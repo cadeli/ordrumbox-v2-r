@@ -1,0 +1,164 @@
+//! The files the MCP tools write, read back: patterns, songs and kits.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use super::super::Session;
+use super::demo_session;
+use ordrumbox_core::json::{self, Value};
+use ordrumbox_core::{Library, Pattern};
+use ordrumbox_engine::offline::EXPORT_RATE;
+use ordrumbox_engine::wav;
+use ordrumbox_test_support::scratch_dir;
+
+/// Two patterns of four beats at 120 bpm (two seconds), and a song of three measures of them.
+const LIBRARY: &str = r#"{"patterns":[
+    {"id":"b1","name":"beat","bpm":120,"tracks":[
+        {"name":"KICK","notes":[{"beat":0},{"beat":1},{"beat":2},{"beat":3}]},
+        {"name":"SNARE","notes":[{"beat":1},{"beat":3}]},
+        {"name":"CHH","notes":[]}]},
+    {"id":"f1","name":"fill","bpm":120,"tracks":[{"name":"SNARE","notes":[{"beat":3},{"beat":3,"step":2}]}]}],
+  "songs":[{"id":"s1","name":"Opening","bpm":120,"clips":[
+    {"pattern":"b1","startMeasure":0,"measureCount":2},{"pattern":"f1","startMeasure":2,"measureCount":1}]}]}"#;
+const PATTERN_SECONDS: f64 = 2.0;
+const SONG_SECONDS: f64 = 6.0;
+
+/// The demo's kits on [`LIBRARY`], its exports under `dir`.
+fn session(dir: &Path) -> Session {
+    let (mut s, _audio) = demo_session(&dir.join("samples"));
+    s.put_library(Library::parse(LIBRARY).unwrap().0, "the test's library");
+    s.saving.exports_dir = Some(dir.join("exports"));
+    s
+}
+
+fn call(s: &mut Session, tool: &str, args: &str) -> Value {
+    s.mcp_call(tool, &json::parse(args).unwrap()).unwrap_or_else(|e| panic!("{tool}: {e}"))
+}
+
+/// The answer of `tool`, given the file at `path`.
+fn call_on_file(s: &mut Session, tool: &str, path: &Path) -> Value {
+    let mut args = json::Object::new();
+    args.insert("filePath", Value::from(path.display().to_string()));
+    call(s, tool, &Value::Object(args).to_json())
+}
+
+/// The file or folder `tool` says it wrote: there, in the exports folder.
+fn written(s: &mut Session, tool: &str, args: &str) -> PathBuf {
+    let answer = call(s, tool, args);
+    let path = PathBuf::from(answer.get("filePath").and_then(Value::as_str).expect("a filePath"));
+    assert!(path.exists(), "{tool}: {}", path.display());
+    assert_eq!(path.parent(), s.saving.exports_dir.as_deref(), "{tool}");
+    path
+}
+
+/// The left channel of the WAV file at `path`.
+fn left(path: &Path) -> Vec<f32> {
+    wav::decode(&fs::read(path).unwrap()).unwrap().left().to_vec()
+}
+
+fn seconds(frames: usize) -> f64 {
+    frames as f64 / f64::from(EXPORT_RATE)
+}
+
+/// The stems in folder `dir`, by name.
+fn stems(dir: &Path) -> Vec<(String, Vec<f32>)> {
+    let mut stems: Vec<_> = fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap())
+        .map(|entry| (entry.file_name().to_string_lossy().into_owned(), left(&entry.path())))
+        .collect();
+    stems.sort_by(|a, b| a.0.cmp(&b.0));
+    stems
+}
+
+/// The notes of each track of `pattern`, by name.
+fn note_counts(pattern: &Pattern) -> Vec<(&str, usize)> {
+    pattern.tracks.iter().filter(|t| !t.notes.is_empty()).map(|t| (t.name.as_str(), t.notes.len())).collect()
+}
+
+#[test]
+fn a_pattern_exported_by_the_tools_is_read_back() {
+    let dir = scratch_dir("mcp-pattern-files");
+    let mut s = session(&dir);
+    let beat = s.editor.library().patterns[0].clone();
+
+    let json_file = written(&mut s, "savePatternToJson", r#"{"patternName":"beat"}"#);
+    assert_eq!(json::parse(&fs::read_to_string(json_file).unwrap()).unwrap(), beat.to_json());
+
+    let wav_file = written(&mut s, "exportPatternWav", r#"{"patternName":"beat","loopCount":2}"#);
+    let mix = left(&wav_file);
+    assert!(seconds(mix.len()) >= 2.0 * PATTERN_SECONDS, "{} s", seconds(mix.len()));
+    assert!(mix.iter().any(|v| *v != 0.0));
+
+    // A stem for each track heard, none for the empty one.
+    let folder = written(&mut s, "exportPatternStems", r#"{"patternName":"beat"}"#);
+    let stems = stems(&folder);
+    let names: Vec<&str> = stems.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(names, ["01-KICK.wav", "02-SNARE.wav"]);
+    let first_sound = |samples: &[f32]| seconds(samples.iter().position(|v| v.abs() > 0.001).unwrap());
+    assert!(first_sound(&stems[0].1) < 0.1, "the kick is on the first beat");
+    assert!((first_sound(&stems[1].1) - 0.5).abs() < 0.1, "the snare on the second");
+
+    // The MIDI file comes back as the same notes, twice as many for two loops.
+    let midi = written(&mut s, "exportPatternMidi", r#"{"patternName":"beat","loopCount":2}"#);
+    call_on_file(&mut s, "importMidi", &midi);
+    assert_eq!(note_counts(s.pattern().unwrap()).iter().map(|(_, count)| count).sum::<usize>(), 12);
+}
+
+#[test]
+fn a_song_exported_by_the_tools_is_read_back() {
+    let dir = scratch_dir("mcp-song-files");
+    let mut s = session(&dir);
+    let song = r#"{"song":"Opening"}"#;
+
+    let mix = left(&written(&mut s, "exportSongWav", song));
+    assert!((SONG_SECONDS..SONG_SECONDS + 5.0).contains(&seconds(mix.len())), "{} s", seconds(mix.len()));
+    let folder = written(&mut s, "exportSongStems", song);
+    let stems = stems(&folder);
+    assert!(!stems.is_empty());
+    for (name, stem) in &stems {
+        assert!(seconds(stem.len()) >= SONG_SECONDS, "{name} starts and ends with the song");
+    }
+
+    // The song alone, into a project that has a pattern of the same name.
+    let file = written(&mut s, "exportSong", song);
+    let (mut other, _audio) = demo_session(&dir.join("other"));
+    let (library, _) = Library::parse(r#"{"patterns":[{"name":"beat","tracks":[{"name":"TOM"}]}]}"#).unwrap();
+    other.put_library(library, "another project");
+    let before = other.editor.library().clone();
+    let answer = call_on_file(&mut other, "importSong", &file);
+    let message = answer.get("message").and_then(Value::as_str).unwrap();
+    assert!(message.starts_with("song \"Opening\" imported with 2 new patterns; renamed"), "{message}");
+    let library = other.editor.library();
+    assert_eq!(library.patterns.len(), 3);
+    assert_eq!(library.patterns[0], before.patterns[0], "the project's own pattern is left as it is");
+    let clips = &library.songs[0].clips;
+    let played: Vec<_> = clips
+        .iter()
+        .map(|clip| note_counts(library.patterns.iter().find(|p| p.id == clip.pattern_id).expect("its pattern")))
+        .collect();
+    assert_eq!(played, [vec![("KICK", 4), ("SNARE", 2)], vec![("SNARE", 2)]]);
+    call(&mut other, "undo", "{}");
+    assert_eq!(other.editor.library(), &before, "one undo step");
+
+    // Two measures of six notes and one of two.
+    let midi = written(&mut s, "exportSongMidi", song);
+    let pattern_count = s.editor.library().patterns.len();
+    call_on_file(&mut s, "importMidi", &midi);
+    let imported = &s.editor.library().patterns[pattern_count..];
+    assert_eq!(imported.iter().flat_map(note_counts).map(|(_, count)| count).sum::<usize>(), 14);
+}
+
+#[test]
+fn a_kit_mapping_exported_by_the_tool_restores_the_kit() {
+    let dir = scratch_dir("mcp-kit-mapping");
+    let mut s = session(&dir);
+    let kit = s.kits.kits()[1].clone();
+    let file = written(&mut s, "exportKitMapping", r#"{"kit":"b"}"#);
+    assert!(s.kits.kit_mut(1).unwrap().remove_sample(0).is_some());
+    call_on_file(&mut s, "loadKitMapping", &file);
+    let paths = |samples: &[ordrumbox_engine::kit::KitSample]| {
+        samples.iter().map(|sample| (sample.key.clone(), sample.path.clone())).collect::<Vec<_>>()
+    };
+    assert_eq!(paths(&s.kits.kits()[1].samples), paths(&kit.samples));
+}

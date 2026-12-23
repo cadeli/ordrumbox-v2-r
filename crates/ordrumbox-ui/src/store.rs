@@ -435,7 +435,6 @@ mod tests {
         assert_eq!(load(&path).unwrap().unwrap().0.bpm, 99.0);
         fs::write(&path, "{").unwrap();
         assert!(load(&path).is_err());
-        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -450,7 +449,6 @@ mod tests {
         write_atomic(&path, "{}").unwrap();
         assert_eq!(fs::read_to_string(&path).unwrap(), "{}");
         assert!(!dir.join("library.json.tmp").exists());
-        fs::remove_dir_all(dir).unwrap();
     }
 
     #[cfg(unix)]
@@ -466,7 +464,6 @@ mod tests {
         fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
         write_private(&path, "{}").unwrap();
         assert_eq!(mode(&path), 0o600);
-        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -478,7 +475,6 @@ mod tests {
         save_project(&dir.join("a.odbox"), &json::parse(r#"{"name":"a"}"#).unwrap()).unwrap();
         fs::write(dir.join("c.json"), "{}").unwrap();
         assert_eq!(list_projects(&dir).unwrap(), [dir.join("a.odbox"), dir.join("b.odbox")]);
-        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -498,7 +494,6 @@ mod tests {
         assert!(load_settings(&path).is_err(), "a file that does not parse");
         fs::write(&path, "[1]").unwrap();
         assert!(load_settings(&path).is_err(), "a file that is not an object");
-        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -527,7 +522,6 @@ mod tests {
         assert_eq!(chosen_dir_in(&default), Ok(None));
         fs::write(default.join(LOCATION_FILE), "{").unwrap();
         assert!(chosen_dir_in(&default).is_err());
-        fs::remove_dir_all(default).unwrap();
     }
 }
 

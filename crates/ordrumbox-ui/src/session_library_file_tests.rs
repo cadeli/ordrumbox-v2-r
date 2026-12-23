@@ -7,11 +7,11 @@
 //! [`Session::load`] does, on that folder's `library.json`.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Instant;
 
 use ordrumbox_core::Library;
-use ordrumbox_test_support::scratch_dir;
+use ordrumbox_test_support::{ScratchDir, scratch_dir};
 
 use super::Session;
 use crate::kits::KitSet;
@@ -21,9 +21,9 @@ use crate::view::Spot;
 
 const DEMO: &str = r#"{"patterns":[{"name":"demo","tracks":[{"name":"KICK","notes":[{}]}]}]}"#;
 
-/// `library.json` in a folder of its own for test `name`, the folder empty.
-fn library_file(name: &str) -> PathBuf {
-    scratch_dir(&format!("library-{name}")).join("library.json")
+/// The folder of the library file of test `name`, empty.
+fn library_dir(name: &str) -> ScratchDir {
+    scratch_dir(&format!("library-{name}"))
 }
 
 /// A session started on the library file `path`, the starter library otherwise.
@@ -52,7 +52,8 @@ fn wait_save_delay(session: &mut Session) {
 
 #[test]
 fn a_library_file_that_cannot_be_read_is_never_written_over() {
-    let path = library_file("unreadable");
+    let dir = library_dir("unreadable");
+    let path = dir.join("library.json");
     let broken = r#"{"patterns":[{"name":"mine","#;
     fs::write(&path, broken).unwrap();
 
@@ -71,12 +72,12 @@ fn a_library_file_that_cannot_be_read_is_never_written_over() {
     s.save_if_changed();
     assert_eq!(fs::read_to_string(&path).unwrap(), broken);
     assert!(!store::temporary_of(&path).exists());
-    fs::remove_dir_all(path.parent().unwrap()).unwrap();
 }
 
 #[test]
 fn an_edit_is_saved_a_moment_later_and_read_at_the_next_start() {
-    let path = library_file("lifecycle");
+    let dir = library_dir("lifecycle");
+    let path = dir.join("library.json");
 
     // First start: no file yet, the starter library, saved to that file.
     let mut s = start(&path);
@@ -121,12 +122,12 @@ fn an_edit_is_saved_a_moment_later_and_read_at_the_next_start() {
     assert_eq!(next.autosave(), None);
     next.save_if_changed();
     assert!(!path.exists(), "written without an edit");
-    fs::remove_dir_all(path.parent().unwrap()).unwrap();
 }
 
 #[test]
 fn a_save_that_fails_is_reported_and_done_later() {
-    let path = library_file("failing");
+    let dir = library_dir("failing");
+    let path = dir.join("library.json");
     let mut s = start(&path);
     // A temporary file left by a save that did not finish.
     fs::write(store::temporary_of(&path), "half a fi").unwrap();
@@ -152,12 +153,12 @@ fn a_save_that_fails_is_reported_and_done_later() {
     assert_eq!(fs::read_to_string(&path).unwrap(), s.editor.library().to_file_text());
     assert!(!store::temporary_of(&path).exists());
     assert_eq!(start(&path).pattern().unwrap().tracks[0].notes.len(), 2);
-    fs::remove_dir_all(path.parent().unwrap()).unwrap();
 }
 
 #[test]
 fn a_save_at_exit_that_fails_is_returned() {
-    let path = library_file("exit");
+    let dir = library_dir("exit");
+    let path = dir.join("library.json");
     let mut s = start(&path);
     add_note(&mut s, 1);
     // A folder where the file goes: the save cannot replace it.
@@ -167,12 +168,12 @@ fn a_save_at_exit_that_fails_is_returned() {
     fs::remove_dir(&path).unwrap();
     assert_eq!(s.save_at_exit(), Ok(()));
     assert_eq!(fs::read_to_string(&path).unwrap(), s.editor.library().to_file_text());
-    fs::remove_dir_all(path.parent().unwrap()).unwrap();
 }
 
 #[test]
 fn the_values_repaired_in_the_library_are_shown() {
-    let path = library_file("repaired");
+    let dir = library_dir("repaired");
+    let path = dir.join("library.json");
     fs::write(&path, r#"{"bpm":"fast","patterns":[{"name":"p"}]}"#).unwrap();
     let s = start(&path);
     assert_eq!(s.status.len(), 1, "{:?}", s.status);
@@ -190,5 +191,4 @@ fn the_values_repaired_in_the_library_are_shown() {
     let opened = Session::open_text_library("{", demo, &mut status);
     assert_eq!((opened.library.patterns[0].name.as_deref(), opened.file), (Some("demo"), None));
     assert!(status[0].starts_with("library given not loaded: "), "{status:?}");
-    fs::remove_dir_all(path.parent().unwrap()).unwrap();
 }

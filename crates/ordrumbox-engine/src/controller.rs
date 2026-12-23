@@ -187,6 +187,9 @@ impl Controller {
             levels: Mutex::new(vec![0.0; MAX_TRACKS]),
             published: Published::default(),
         });
+        // On some systems (macOS) a lock allocates the first time it is
+        // taken: here, not in the audio callback.
+        drop((lock(&link.inbox), lock(&link.scope), lock(&link.levels)));
         let kit = bank.samples().first().map(|s| s.kit.clone()).unwrap_or_default();
         let audio = AudioSide {
             engine: Engine::new(sample_rate, bank.clone()),

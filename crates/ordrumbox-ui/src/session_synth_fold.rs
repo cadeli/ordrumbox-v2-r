@@ -73,6 +73,5 @@ mod tests {
         assert_eq!(again.synth_editor.folded, ["lfos"]);
         again.synth_select(Id::SynthCards, "lfos");
         assert!(again.synth_editor.folded.is_empty(), "unfolded");
-        std::fs::remove_dir_all(dir).unwrap();
     }
 }

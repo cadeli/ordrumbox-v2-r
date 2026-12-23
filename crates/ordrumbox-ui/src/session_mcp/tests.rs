@@ -131,7 +131,8 @@ fn the_returns_are_read_and_set() {
 #[test]
 fn lists_exports_and_imports() {
     let mut s = session();
-    s.saving.exports_dir = Some(scratch_dir("mcp-exports"));
+    let exports = scratch_dir("mcp-exports");
+    s.saving.exports_dir = Some(exports.to_path_buf());
     assert_eq!(call(&mut s, "listSynthPresets", "{}").unwrap().to_json(), r#"{"count":0,"presets":[]}"#);
     let preset = r#"{"patternName":"rock","trackName":"KICK","updates":{"useSynth":true,"synthPreset":"B1"}}"#;
     assert!(call(&mut s, "updateTrack", preset).is_err(), "no such preset");
@@ -149,7 +150,6 @@ fn lists_exports_and_imports() {
     s.write_midi(0, 1, &path).unwrap();
     let args = object([("filePath", Value::from(path.display().to_string()))]);
     let imported = s.mcp_call("importMidi", &args).unwrap();
-    std::fs::remove_dir_all(&dir).unwrap();
     let patterns = get(&imported, &["patterns"]).as_array().unwrap();
     assert_eq!(get(&patterns[0], &["index"]).as_f64(), Some(2.0));
     assert_eq!(s.pattern_index, s.editor.library().patterns.len() - 1);
@@ -279,7 +279,6 @@ fn a_song_file_is_loaded_by_path() {
     call(&mut s, "removePattern", r#"{"patternName":"jazz"}"#).unwrap();
     let args = object([("filePath", Value::from(path.display().to_string()))]);
     let loaded = s.mcp_call("openProject", &args).unwrap();
-    std::fs::remove_dir_all(&dir).unwrap();
     assert_eq!(get(&loaded, &["patterns"]).as_f64(), Some(2.0));
     assert_eq!(s.editor.library().patterns.len(), 2);
 }
@@ -318,7 +317,6 @@ fn a_kit_change_keeps_the_returns_of_the_renders() {
     s.use_returns(returns);
     s.kits_changed("kits changed".into());
     assert_eq!(s.render.as_ref().map(|r| r.returns.echo_beats), Some(2.0));
-    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -334,7 +332,6 @@ fn a_kit_tool_whose_kits_are_not_saved_fails() {
     let error = call(&mut s, "normalizeKit", r#"{"kit":"a"}"#).unwrap_err();
     assert!(error.contains("kits.json"), "{error}");
     assert_eq!(s.message, error, "the window says it too");
-    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -393,7 +390,6 @@ fn kits_are_listed_chosen_and_changed() {
     let random = call(&mut s, "assignSounds", r#"{"patternName":"rock","sounds":"random"}"#).unwrap();
     let sound = get(&random, &["tracks"]).as_array().map(|t| get(&t[0], &["sound"]).clone());
     assert!(sound.as_ref().and_then(Value::as_str).is_some_and(|path| path != "kit"), "{sound:?}");
-    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
@@ -441,7 +437,7 @@ fn playback_is_started_followed_and_stopped() {
 fn songs_are_saved_listed_and_loaded_by_name() {
     let dir = scratch_dir("mcp-songs");
     let mut s = session();
-    s.saving.projects_dir = Some(dir.clone());
+    s.saving.projects_dir = Some(dir.to_path_buf());
     call(&mut s, "setProjectInfo", r#"{"name":"Live set"}"#).unwrap();
     let saved = call(&mut s, "saveProject", "{}").unwrap();
     assert!(get(&saved, &["filePath"]).as_str().is_some_and(|p| p.starts_with(&*dir.to_string_lossy())));
@@ -456,7 +452,6 @@ fn songs_are_saved_listed_and_loaded_by_name() {
     assert_eq!(get(&loaded, &["patterns"]).as_f64(), Some(2.0));
     assert!(call(&mut s, "openProject", r#"{"name":"none"}"#).is_err());
     assert!(call(&mut s, "openProject", r#"{"name":"a","filePath":"b"}"#).is_err());
-    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]

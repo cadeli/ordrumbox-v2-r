@@ -10,6 +10,7 @@
 )]
 
 use std::fs;
+use std::ops::Deref;
 use std::path::{Path, PathBuf};
 
 /// The `tests/fixtures/` folder of the crate at `manifest_dir`: pass
@@ -164,16 +165,46 @@ pub fn assert_lines(actual: &[String], expected: &str, name: &str) {
     assert_eq!(actual.len(), expected.len(), "{name}: line count");
 }
 
+/// A test's folder ([`scratch_dir`]), used as its path: removed with all it
+/// holds when it goes out of scope, whether the test passed or failed.
+#[derive(Debug)]
+pub struct ScratchDir(PathBuf);
+
+impl Deref for ScratchDir {
+    type Target = Path;
+
+    fn deref(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl AsRef<Path> for ScratchDir {
+    fn as_ref(&self) -> &Path {
+        self
+    }
+}
+
+impl Drop for ScratchDir {
+    fn drop(&mut self) {
+        let removed = fs::remove_dir_all(&self.0);
+        // A second panic, in a test that failed already, would hide the first.
+        if !std::thread::panicking() {
+            removed.expect("the scratch folder is removed");
+        }
+    }
+}
+
 /// A folder of its own for test `name`, empty: removed first if an earlier
-/// run left it. The process id keeps two runs of the tests apart.
+/// run left it, and at the end of the test. The process id keeps two runs of
+/// the tests apart.
 #[must_use]
-pub fn scratch_dir(name: &str) -> PathBuf {
+pub fn scratch_dir(name: &str) -> ScratchDir {
     let dir = std::env::temp_dir().join(format!("ordrumbox-{name}-{}", std::process::id()));
     if dir.exists() {
         fs::remove_dir_all(&dir).expect("an earlier scratch folder is removed");
     }
     fs::create_dir_all(&dir).expect("the scratch folder is made");
-    dir
+    ScratchDir(dir)
 }
 
 /// Root mean square of `signal`, 0 when it is empty.

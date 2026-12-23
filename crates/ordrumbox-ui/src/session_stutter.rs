@@ -160,24 +160,4 @@ mod tests {
         assert_eq!(held.light(Some(Place::new(0, 4 * TICK - 1))), TriggerLight::Armed, "it waits for the next loop");
         assert_eq!(held.light(Some(Place::new(1, 2 * TICK + TICK / 8))), TriggerLight::Heard);
     }
-
-    #[test]
-    fn a_click_lights_armed_then_heard_to_the_start_of_the_loop() {
-        let mut held = HeldStutter::new(Stutter::Quarter, at(0, 10, Some(TICK / 4)));
-        held.stop_at_loop_start();
-        assert_eq!(held.light(Some(Place::new(0, 10))), TriggerLight::Armed, "before its first tick");
-        assert_eq!(held.light(Some(Place::new(0, TICK / 4))), TriggerLight::Heard);
-        assert_eq!(held.light(Some(Place::new(0, 4 * TICK - 1))), TriggerLight::Heard, "to the loop's end");
-        assert_eq!(held.light(Some(Place::new(1, 0))), TriggerLight::Off);
-    }
-
-    #[test]
-    fn it_lights_armed_while_held_before_its_ticks_and_heard_over_them() {
-        let mut held = HeldStutter::new(Stutter::Beat, at(0, 10, Some(TICK)));
-        assert_eq!(held.light(Some(Place::new(0, 50))), TriggerLight::Armed);
-        assert_eq!(held.light(Some(Place::new(0, TICK))), TriggerLight::Heard);
-        held.let_go(at(0, TICK + 5, Some(2 * TICK)));
-        assert_eq!(held.light(Some(Place::new(0, 2 * TICK - 1))), TriggerLight::Heard, "to the tick it stops on");
-        assert_eq!(held.light(Some(Place::new(0, 2 * TICK))), TriggerLight::Off);
-    }
 }

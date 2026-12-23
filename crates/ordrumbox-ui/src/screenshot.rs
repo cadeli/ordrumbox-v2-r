@@ -76,7 +76,6 @@ mod tests {
         let path = dir.join("screenshot.bmp");
         save(&path, &[0], 1, 1).unwrap();
         let bytes = std::fs::read(&path).unwrap();
-        std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(bytes.len(), 54 + 4);
     }
 }

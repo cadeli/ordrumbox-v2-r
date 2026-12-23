@@ -17,7 +17,9 @@ Building, testing and changing orDrumbox. The user documentation is
 | `ordrumbox-app` | window, input translation, audio output, MIDI ports, file dialogs (`ordrumbox(.exe)`) | core, engine, ui, winit, softbuffer, cpal, midir, rfd |
 | `xtask` | `audit`, the checks of `AGENTS.md` | none |
 
-The domain crates take no third-party dependency.
+The domain crates take no third-party dependency. `ordrumbox-app` has one for its tests only,
+`assert_no_alloc`: `tests/audio_allocations.rs` plays every library shipped and fails when a block
+of the audio callback allocates or frees.
 
 ## Commands
 
@@ -215,7 +217,7 @@ What the tests of several crates share is `ordrumbox-test-support`, a dev-depend
 depends on it): a crate's fixtures (`fixture_text`, `fixture_bytes`), the files of `assets/data/`
 (`asset_text`), the text snapshots (`TextSnapshot`: the lines are compared before their count, so a failure shows
 the first line that differs) and the render snapshots (`RenderSnapshot`, `thin`, within `AUDIO_TOLERANCE`), a
-scratch folder of its own for each test (`scratch_dir`) and `rms`. A test adds no copy of these.
+scratch folder of its own for each test (`scratch_dir`, removed at its end) and `rms`. A test adds no copy of these.
 
 ### The synth, measured
 

@@ -322,7 +322,7 @@ mod tests {
     }
 
     #[test]
-    fn numbers_match_js_to_string() {
+    fn numbers_are_written_as_short_as_they_read_back() {
         let cases: &[(f64, &str)] = &[
             (0.0, "0"),
             (-0.0, "0"),
@@ -416,7 +416,7 @@ mod tests {
     }
 
     #[test]
-    fn keeps_js_key_order() {
+    fn whole_number_keys_come_first_then_the_others_as_written() {
         let v = parse(r#"{"b":1,"2":2,"a":3,"0":4,"b":5,"10":6,"01":7}"#).unwrap();
         assert_eq!(v.to_json(), r#"{"0":4,"2":2,"10":6,"b":5,"a":3,"01":7}"#);
     }
@@ -435,13 +435,13 @@ mod tests {
     }
 
     #[test]
-    fn escapes_like_json_stringify() {
+    fn control_characters_quotes_and_backslashes_are_escaped() {
         let s = Value::from("q\"b\\\u{8}\u{c}\n\r\t\u{1}\u{1f}é/🥁");
         assert_eq!(s.to_json(), r#""q\"b\\\b\f\n\r\t\u0001\u001fé/🥁""#);
     }
 
     #[test]
-    fn pretty_matches_json_stringify() {
+    fn pretty_text_puts_an_entry_a_line_and_empty_ones_on_theirs() {
         let v = parse(r#"{"a":[1,[],{}],"b":{"c":null},"d":[]}"#).unwrap();
         let expected =
             "{\n  \"a\": [\n    1,\n    [],\n    {}\n  ],\n  \"b\": {\n    \"c\": null\n  },\n  \"d\": []\n}";

@@ -158,9 +158,12 @@ fn factory_presets() -> SynthPresets {
     presets_of(&asset_text("synth_presets.json"))
 }
 
+/// The loudest a preset may peak away from its own pitch.
+const MAX_PEAK: f32 = 4.0;
+
 /// Every preset of `presets` plays a finite note at three pitches, neither
-/// silent nor too loud, that ends in silence.
-fn assert_sane_notes(presets: &SynthPresets) {
+/// silent nor too loud (under `ceiling` at its own pitch), that ends in silence.
+fn assert_sane_notes(presets: &SynthPresets, ceiling: f32) {
     assert!(presets.len() > 20);
     for key in presets.keys() {
         let preset = presets.get(key).unwrap();
@@ -171,7 +174,8 @@ fn assert_sane_notes(presets: &SynthPresets) {
             assert!(left.iter().all(|s| s.is_finite()), "{what}: not a number");
             let loudest = peak(left);
             assert!(loudest > 1e-3, "{what}: silent ({loudest})");
-            assert!(loudest < 4.0, "{what}: peak {loudest}");
+            let ceiling = if ratio == 1.0 { ceiling } else { MAX_PEAK };
+            assert!(loudest < ceiling, "{what}: peak {loudest}");
             assert!(left[left.len() - 8..].iter().all(|s| s.abs() < 1e-3), "{what}: does not end in silence");
         }
     }
@@ -179,7 +183,8 @@ fn assert_sane_notes(presets: &SynthPresets) {
 
 #[test]
 fn every_factory_preset_plays_a_sane_note_at_every_pitch() {
-    assert_sane_notes(&factory_presets());
+    // One note at its own pitch does not clip.
+    assert_sane_notes(&factory_presets(), 1.0);
 }
 
 /// The factory presets of release 0.1.4, written before the synth had its
@@ -190,7 +195,7 @@ fn every_factory_preset_plays_a_sane_note_at_every_pitch() {
 fn the_presets_of_an_earlier_release_still_load_and_play() {
     let presets = presets_of(&fixture_text(env!("CARGO_MANIFEST_DIR"), "synth_presets_0_1_4.json"));
     assert_eq!(presets.issues(), Vec::new());
-    assert_sane_notes(&presets);
+    assert_sane_notes(&presets, MAX_PEAK);
 }
 
 #[test]

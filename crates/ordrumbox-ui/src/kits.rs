@@ -272,7 +272,6 @@ mod tests {
         let saved = store::load_kits(&dir.join("kits.json")).unwrap().unwrap().0;
         assert_eq!((saved[0].name.as_str(), saved[0].samples[0].gain_db), ("a", -3.0));
         assert_eq!(saved[1].removed, ["imported/a/SnareDrum.wav"], "kept, so that the folder does not add it back");
-        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -296,7 +295,6 @@ mod tests {
             let saved = wav::decode(&fs::read(dir.join("samples").join(url)).unwrap()).unwrap();
             assert_eq!(saved.left()[0], level, "{url}");
         }
-        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -329,7 +327,6 @@ mod tests {
         // The same folder again replaces its own kit, over its own files.
         kits.import_folder(&dir.join("sources").join("My Kit")).unwrap();
         assert_eq!(kits.kits[2].samples[0].path, "imported/My_Kit/kick.wav");
-        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -342,7 +339,6 @@ mod tests {
         let error = kits.import_folder(&folder).unwrap_err();
         assert!(error.contains("no sample could be read (not imported: kick.wav: "), "{error}");
         assert_eq!(kits.kits[0].samples.len(), 1, "kit \"a\" kept");
-        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -408,6 +404,5 @@ mod tests {
         let none = dir.join("none");
         assert_eq!(kits.export_folder(0, &none), Err("gone.wav: no audio".into()));
         assert!(!none.exists());
-        fs::remove_dir_all(&dir).unwrap();
     }
 }

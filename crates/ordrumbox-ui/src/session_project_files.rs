@@ -247,7 +247,7 @@ mod tests {
     fn save_as_and_export_write_to_the_folder_picked() {
         let mut s = session();
         let dir = ordrumbox_test_support::scratch_dir("song-destination");
-        s.chrome.last_dir = Some(dir.clone());
+        s.chrome.last_dir = Some(dir.to_path_buf());
         let name = store::safe_name(&s.project_name());
         let path = dir.join(format!("{name}.odbox"));
 
@@ -268,14 +268,13 @@ mod tests {
             assert!(std::fs::read_to_string(path).unwrap().contains(stamp), "{command:?}");
             std::fs::remove_file(path).unwrap();
         }
-        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
     fn replacing_a_file_is_confirmed() {
         let mut s = session();
         let dir = ordrumbox_test_support::scratch_dir("song-replace");
-        s.chrome.last_dir = Some(dir.clone());
+        s.chrome.last_dir = Some(dir.to_path_buf());
         let path = dir.join(s.export_file_name(Export::Song).unwrap());
         std::fs::write(&path, "old").unwrap();
 
@@ -301,7 +300,6 @@ mod tests {
         s.overlay_key(OverlayKey::Enter);
         assert!(!s.overlay_open());
         assert!(std::fs::read_to_string(&path).unwrap().contains("exportedAt"));
-        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -333,7 +331,6 @@ mod tests {
         assert_eq!(s.synths.presets.get("lead"), Some(&lead));
         assert_eq!(s.synths.presets.get("keep"), Some(&lead));
         assert_eq!(s.synths.presets.get("pad"), None, "a preset the song does not play is not in its file");
-        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -362,7 +359,6 @@ mod tests {
         assert_eq!(s.synths.presets.get("lead"), Some(&lead));
         s.undo();
         assert_eq!(s.editor.library().songs.len(), 1);
-        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -394,7 +390,6 @@ mod tests {
         std::fs::write(&path, "{").unwrap();
         s.load_project_file(&path);
         assert!(s.message.starts_with(&format!("load failed: {}: ", path.display())), "{}", s.message);
-        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -412,6 +407,5 @@ mod tests {
         assert!(s.message.contains("value(s) repaired"), "{}", s.message);
         assert!(s.message.contains("song clip(s) dropped"), "{}", s.message);
         assert!(s.status.is_empty(), "an action, not the start: {:?}", s.status);
-        std::fs::remove_dir_all(dir).unwrap();
     }
 }

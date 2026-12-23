@@ -66,7 +66,6 @@ fn a_client_edits_the_session_through_the_bridge() {
     }
     assert!(bridge.wait().unwrap().success());
     let answers: Vec<Value> = reader.join().unwrap().iter().map(|line| json::parse(line).unwrap()).collect();
-    std::fs::remove_dir_all(&dir).unwrap();
 
     // One answer per request, in order; none to the notification.
     let ids: Vec<f64> = answers.iter().map(|a| a.get("id").and_then(Value::as_f64).unwrap()).collect();

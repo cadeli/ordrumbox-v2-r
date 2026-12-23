@@ -274,7 +274,6 @@ mod tests {
             assert_eq!(s.status, [expected]);
             assert_eq!(s.wanted_scale(), Scale::ONE);
         }
-        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -305,6 +304,5 @@ mod tests {
             [r#"settings.json: textSize: "huge" is not a text size (normal, large, larger), normal used"#]
         );
         assert_eq!(wrong.wanted_scale(), Scale::ONE);
-        std::fs::remove_dir_all(dir).unwrap();
     }
 }

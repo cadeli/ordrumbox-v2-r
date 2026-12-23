@@ -131,6 +131,7 @@ assets/           data/*.json and kits/**.wav, read at runtime; fonts/, built in
 - **Nothing reached from the audio callback allocates, frees, takes a
   blocking lock, or does I/O.** This covers `Engine::render` and every
   render path of `ordrumbox-dsp`. Buffers are sized before the stream starts.
+  `ordrumbox-app/tests/audio_allocations.rs` checks that no block allocates or frees.
 - The render path is written for speed first, then for elegance; a modern
   idiom that costs a cycle per sample stays out. Concretely:
   - Work per block, not per sample. Coefficients that depend on parameters

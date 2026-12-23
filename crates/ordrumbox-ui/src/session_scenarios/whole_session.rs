@@ -250,7 +250,6 @@ fn a_session_through_the_menus_draws_every_step() {
     assert!(!s.quit_requested());
     s.run(Command::Quit);
     assert!(s.quit_requested());
-    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -315,5 +314,4 @@ fn every_knob_of_the_editors_is_undone() {
     assert!(s.saving.kits.pending(), "the kit edits wait to be saved");
     assert_eq!(s.editor.library().to_file_text(), start);
     draw(&mut s);
-    std::fs::remove_dir_all(&dir).unwrap();
 }

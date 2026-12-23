@@ -82,7 +82,6 @@ fn each_kit_plays_each_track_with_its_sample() {
         assert!(errors.is_empty(), "{errors:?}");
         banks.push((pack, bank));
     }
-    fs::remove_dir_all(dir).unwrap();
     let (shipped, kit_names) = shipped();
     assert_eq!(kit_names, SHIPPED);
     let synths = factory_synths();

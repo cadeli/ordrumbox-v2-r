@@ -302,7 +302,7 @@ impl Picker {
         match entry {
             Entry::ThisFolder => {
                 if let Some(dir) = &self.dir {
-                    return Outcome::Picked(dir.clone());
+                    return Outcome::Picked(dir.to_path_buf());
                 }
             }
             Entry::Parent => self.up(),
@@ -468,18 +468,17 @@ mod tests {
         let mut folders = Picker::new(Purpose::ImportFolder, Some(&dir));
         assert_eq!(folders.entries[0], Entry::ThisFolder);
         assert!(folders.entries.iter().all(|e| !matches!(e, Entry::File(_))));
-        assert_eq!(folders.activate(), Outcome::Picked(dir.clone()));
+        assert_eq!(folders.activate(), Outcome::Picked(dir.to_path_buf()));
 
         let mut destination = Picker::new(Purpose::Export(Export::Project), Some(&dir));
         assert_eq!(destination.entries[0], Entry::ThisFolder);
         assert!(destination.entries.iter().all(|e| !matches!(e, Entry::File(_))));
-        assert_eq!(destination.activate(), Outcome::Picked(dir.clone()));
+        assert_eq!(destination.activate(), Outcome::Picked(dir.to_path_buf()));
 
         let layout = PickerLayout::new(800, 600, Scale::ONE);
         let mut pixels = vec![0; 800 * 600];
         draw(&mut Canvas::new(&mut pixels, 800, 600), &picker, &layout);
         assert_eq!(layout.entry_at(&picker, layout.panel.x + 20, layout.list_top + 1), Some(0));
-        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

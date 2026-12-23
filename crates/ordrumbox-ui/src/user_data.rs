@@ -220,10 +220,10 @@ fn civil_date(days: i64) -> (i64, u32, u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ordrumbox_test_support::scratch_dir;
+    use ordrumbox_test_support::{ScratchDir, scratch_dir};
 
     /// A user data folder with every kind of file, and what is not the user's work.
-    fn user_folder(name: &str) -> PathBuf {
+    fn user_folder(name: &str) -> ScratchDir {
         let dir = scratch_dir(&format!("user-data-{name}"));
         fs::create_dir_all(dir.join("samples").join("imported").join("a")).unwrap();
         fs::create_dir_all(dir.join("songs")).unwrap();
@@ -268,8 +268,6 @@ mod tests {
         let empty = scratch_dir("user-data-backup-empty");
         assert_eq!(back_up(&empty, &empty.join("b")).unwrap_err().kind(), io::ErrorKind::NotFound);
         assert!(!empty.join("b").exists());
-        fs::remove_dir_all(dir).unwrap();
-        fs::remove_dir_all(empty).unwrap();
     }
 
     #[test]
@@ -287,7 +285,6 @@ mod tests {
         fs::write(dir.join("kits.json"), "[]").unwrap();
         let again = move_aside(&dir, "20261105-115505", "reset").unwrap().unwrap();
         assert_eq!(again.folder, dir.join("backups").join("20261105-115505-reset-2"));
-        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -309,7 +306,6 @@ mod tests {
         let message = move_back(&dir, &folder, &moved[1..]);
         assert!(message.starts_with(&format!(" (still in {}: kits.json: ", folder.display())), "{message}");
         assert!(folder.join("kits.json").is_file());
-        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -335,9 +331,6 @@ mod tests {
         assert!(restore(&empty, &dir, "x").unwrap_err().starts_with("no orDrumbox user files"));
         assert!(restore(&dir, &dir, "x").is_err());
         assert_eq!(fs::read_to_string(dir.join("library.json")).unwrap(), "{\"backup\":1}");
-        for d in [dir, backup, empty] {
-            fs::remove_dir_all(d).unwrap();
-        }
     }
 
     #[test]
@@ -348,19 +341,17 @@ mod tests {
         assert!(!inside.exists());
         // Next to the folders copied, in the user data folder itself, is fine.
         assert_eq!(back_up(&dir, &dir.join("my-backup")).unwrap().len(), 6);
-        fs::remove_dir_all(dir).unwrap();
     }
 
     #[cfg(unix)]
     #[test]
     fn a_link_back_to_a_folder_being_copied_is_an_error() {
         let dir = user_folder("copy-loop");
-        std::os::unix::fs::symlink(&dir, dir.join("samples").join("loop")).unwrap();
-        let to = scratch_dir("user-data-copy-loop-to").join("b");
+        std::os::unix::fs::symlink(&*dir, dir.join("samples").join("loop")).unwrap();
+        let out = scratch_dir("user-data-copy-loop-to");
+        let to = out.join("b");
         let error = back_up(&dir, &to).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::InvalidInput, "{error}");
-        fs::remove_dir_all(dir).unwrap();
-        fs::remove_dir_all(to.parent().unwrap()).unwrap();
     }
 
     #[test]
@@ -374,7 +365,5 @@ mod tests {
         assert_eq!(fs::read_to_string(to.join("notes.txt")).unwrap(), "mine");
         assert!(store::same_folder(&to, &to.join(".")));
         assert!(!store::same_folder(&to, &from));
-        fs::remove_dir_all(from).unwrap();
-        fs::remove_dir_all(to).unwrap();
     }
 }

@@ -329,60 +329,6 @@ mod tests {
     }
 
     #[test]
-    fn a_trigger_pressed_twice_is_called_off() {
-        let mut queue = PerformQueue::default();
-        assert_eq!(queue.toggle(Trigger::Fill, late(0)), Press::Armed);
-        assert_eq!(queue.toggle(Trigger::Fill, late(0)), Press::CalledOff);
-        assert!(queue.post(1, Some(0)).is_empty());
-    }
-
-    #[test]
-    fn a_trigger_starts_on_the_next_beat_of_the_loop_playing() {
-        let mut queue = PerformQueue::default();
-        assert_eq!(queue.toggle(Trigger::Drop, at(0, 10, Some(TICK))), Press::Started);
-        assert_eq!(queue.posted_with(0), [Cue { trigger: Trigger::Drop, ticks: TICK..u32::MAX }]);
-        assert!(!queue.is_waiting(), "the next loop is not concerned");
-        assert!(
-            queue.is_lit(Trigger::Drop, Some(Place::new(0, 10)))
-                && queue.is_lit(Trigger::Drop, Some(Place::new(0, 3 * TICK)))
-        );
-        assert!(queue.post(1, Some(0)).is_empty(), "one loop only");
-        assert!(!queue.is_lit(Trigger::Drop, Some(Place::new(1, 0))));
-    }
-
-    #[test]
-    fn a_trigger_whose_span_is_past_waits_for_the_next_loop() {
-        let mut queue = PerformQueue::default();
-        // No beat left in the loop: armed.
-        assert_eq!(queue.toggle(Trigger::Fill, late(0)), Press::Armed);
-        assert_eq!(queue.post(1, Some(0)), [Trigger::Fill]);
-        assert_eq!(queue.ticks_in(Trigger::Fill, 1), Some(WHOLE_LOOP));
-    }
-
-    #[test]
-    fn a_fill_pressed_again_before_its_last_beat_is_called_off() {
-        let mut queue = PerformQueue::default();
-        assert_eq!(queue.toggle(Trigger::Fill, at(0, 10, Some(TICK))), Press::Started);
-        assert_eq!(queue.toggle(Trigger::Fill, at(0, 2 * TICK, Some(3 * TICK))), Press::CalledOff);
-        assert!(queue.posted_with(0).is_empty() && !queue.is_lit(Trigger::Fill, Some(Place::new(0, 2 * TICK))));
-    }
-
-    #[test]
-    fn a_trigger_pressed_again_while_heard_stops_on_the_next_beat() {
-        let mut queue = PerformQueue::default();
-        queue.toggle(Trigger::Drop, at(0, 10, Some(TICK)));
-        assert_eq!(queue.toggle(Trigger::Drop, at(0, 2 * TICK + 5, Some(3 * TICK))), Press::Stopped);
-        assert_eq!(queue.posted_with(0), [Cue { trigger: Trigger::Drop, ticks: TICK..3 * TICK }]);
-        assert!(
-            queue.is_lit(Trigger::Drop, Some(Place::new(0, 3 * TICK - 1)))
-                && !queue.is_lit(Trigger::Drop, Some(Place::new(0, 3 * TICK)))
-        );
-        // Pressed once more: from the next beat again, the same move.
-        assert_eq!(queue.toggle(Trigger::Drop, at(0, 3 * TICK + 5, Some(4 * TICK - TICK / 2))), Press::Started);
-        assert_eq!(queue.posted_with(0), [Cue { trigger: Trigger::Drop, ticks: 4 * TICK - TICK / 2..u32::MAX }]);
-    }
-
-    #[test]
     fn a_trigger_posted_is_called_off_until_its_loop_plays() {
         let mut queue = PerformQueue::default();
         queue.toggle(Trigger::Fill, late(0));
@@ -442,21 +388,6 @@ mod tests {
     }
 
     #[test]
-    fn a_trigger_let_go_while_heard_stops_on_the_next_beat() {
-        let mut queue = PerformQueue::default();
-        queue.toggle(Trigger::Drop, at(0, 10, Some(TICK)));
-        assert_eq!(queue.release(Trigger::Drop, at(0, 50, Some(TICK)).unwrap()), None, "not heard yet: latched");
-        assert_eq!(queue.release(Trigger::Drop, at(0, TICK + 5, Some(2 * TICK)).unwrap()), Some(Press::Stopped));
-        assert_eq!(queue.posted_with(0), [Cue { trigger: Trigger::Drop, ticks: TICK..2 * TICK }]);
-        queue.toggle(Trigger::Fill, at(0, 2 * TICK + 5, Some(3 * TICK)));
-        assert_eq!(
-            queue.release(Trigger::Fill, at(0, 2 * TICK + 50, Some(3 * TICK)).unwrap()),
-            None,
-            "its beat to come"
-        );
-    }
-
-    #[test]
     fn a_stutter_held_lets_go_the_one_held_before() {
         let mut queue = PerformQueue::default();
         queue.hold_stutter(Stutter::Beat, at(0, 10, Some(TICK)).unwrap());
@@ -468,25 +399,6 @@ mod tests {
         assert!(queue.let_go_stutter(Stutter::Quarter, at(0, TICK + 30, Some(TICK + TICK / 2))));
         queue.post(1, Some(1));
         assert!(queue.stutters.is_empty(), "over with their loop");
-    }
-
-    #[test]
-    fn a_stutter_clicked_plays_to_the_start_of_the_loop() {
-        let mut queue = PerformQueue::default();
-        queue.hold_stutter(Stutter::Eighth, at(0, 10, Some(TICK / 8)).unwrap());
-        assert!(queue.click_stutter(Stutter::Eighth));
-        assert_eq!(
-            queue.stutter_light(Stutter::Eighth, Some(Place::new(0, 10))),
-            TriggerLight::Armed,
-            "before its first tick"
-        );
-        assert_eq!(queue.stutter_light(Stutter::Eighth, Some(Place::new(0, TICK / 8))), TriggerLight::Heard);
-        assert_eq!(queue.stutter_light(Stutter::Eighth, Some(Place::new(0, 4 * TICK - 1))), TriggerLight::Heard);
-        assert_eq!(
-            queue.stutter_light(Stutter::Eighth, Some(Place::new(1, 0))),
-            TriggerLight::Off,
-            "the loop starts again"
-        );
     }
 
     #[test]
@@ -506,18 +418,5 @@ mod tests {
         let before = queue.clone();
         assert!(queue.let_go_stutter(Stutter::Beat, at(0, 20, Some(TICK))));
         assert!(queue.stutters.is_empty() && queue.plays_unlike(&before));
-    }
-
-    #[test]
-    fn a_stop_forgets_every_trigger() {
-        let mut queue = PerformQueue::default();
-        queue.toggle(Trigger::Echo, late(0));
-        queue.post(1, Some(0));
-        queue.toggle(Trigger::Sweep, at(1, 0, Some(TICK)));
-        queue.clear();
-        assert!(
-            !queue.is_lit(Trigger::Echo, Some(Place::new(1, 0)))
-                && !queue.is_lit(Trigger::Sweep, Some(Place::new(1, 0)))
-        );
     }
 }

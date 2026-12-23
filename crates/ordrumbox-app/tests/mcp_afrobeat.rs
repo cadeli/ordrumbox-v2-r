@@ -369,7 +369,6 @@ fn a_client_composes_an_afrobeat_song_of_64_measures() {
     let generated: Vec<&String> = client.called.iter().filter(|c| generation_tools.contains(*c)).collect();
     assert!(generated.is_empty(), "generation was not asked for: {generated:?}");
     client.finish();
-    std::fs::remove_dir_all(&dir).unwrap();
 
     // The song in the session, as the engine reads it.
     let (library, report) = Library::parse(&session.library_text()).unwrap();

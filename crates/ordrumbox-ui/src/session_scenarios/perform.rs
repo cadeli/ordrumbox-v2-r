@@ -100,6 +100,14 @@ fn a_drop_pressed_again_stops_on_the_next_beat() {
         sounds(&heard, 2 * BEAT_FRAMES, 2 * BEAT_FRAMES + BEAT_FRAMES / 2)
             && sounds(&heard, 3 * BEAT_FRAMES, 3 * BEAT_FRAMES + BEAT_FRAMES / 2)
     );
+
+    // Pressed once more after it stopped: dropped again.
+    let (mut s, mut audio) = session(KICKS);
+    let presses = [0, 1, 2].map(|beat| (beat * BEAT_FRAMES + BEAT_FRAMES / 2, drop));
+    let heard = play_pressing(&mut s, &mut audio, 1, &presses);
+    let kicks: Vec<usize> =
+        (0..4).filter(|b| sounds(&heard, b * BEAT_FRAMES, b * BEAT_FRAMES + BEAT_FRAMES / 2)).collect();
+    assert_eq!(kicks, [0, 2]);
 }
 
 #[test]
@@ -232,4 +240,15 @@ fn a_trigger_pressed_too_close_to_the_loop_s_end_waits_for_the_loop_after() {
     let heard = play_pressing(&mut s, &mut audio, 4, &[(2 * LOOP_FRAMES - 2 * CALLBACK_FRAMES, drop)]);
     let dropped: Vec<usize> = (0..4).filter(|&k| !sounds(&heard, k * LOOP_FRAMES, (k + 1) * LOOP_FRAMES)).collect();
     assert_eq!(dropped, [3]);
+}
+
+#[test]
+fn a_trigger_waiting_for_the_loop_after_is_called_off_by_a_second_press() {
+    let (mut s, mut audio) = session(KICKS);
+    // Both presses too close to the loop's end for the next one.
+    let drop = Command::Perform(Trigger::Drop);
+    let presses = [2, 1].map(|callbacks| (2 * LOOP_FRAMES - callbacks * CALLBACK_FRAMES, drop));
+    let heard = play_pressing(&mut s, &mut audio, 5, &presses);
+    assert!(s.message().contains("called off"), "{}", s.message());
+    assert!((0..5).all(|k| sounds(&heard, k * LOOP_FRAMES, (k + 1) * LOOP_FRAMES)), "no loop drops the kick");
 }

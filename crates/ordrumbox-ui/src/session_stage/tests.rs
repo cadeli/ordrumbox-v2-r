@@ -121,9 +121,8 @@ fn the_binaural_button_stays_put_and_its_setting_comes_back() {
     let (x, y) = rect.center();
     crate::test_support::click(&mut s, x, y);
     assert_eq!(button(&s), (rect, true));
-    while let Some(next) = s.flush_output() {
-        std::thread::sleep(next.saturating_duration_since(Instant::now()));
-    }
+    s.saving.expire_all();
+    assert_eq!(s.flush_output(), None, "saved");
     let mut again = session();
     again.open_settings(Some(path.clone()));
     again.load_master();
@@ -134,5 +133,4 @@ fn the_binaural_button_stays_put_and_its_setting_comes_back() {
     wrong.load_master();
     assert!(!button(&wrong).1);
     assert_eq!(wrong.status, ["settings.json: binaural: not true or false, off"]);
-    std::fs::remove_dir_all(dir).unwrap();
 }

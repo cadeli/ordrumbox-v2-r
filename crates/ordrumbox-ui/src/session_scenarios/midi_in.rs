@@ -48,7 +48,6 @@ fn a_knob_learned_moves_the_master_volume_and_a_stranger_does_nothing() {
     run(&mut s, &mut audio, 2000);
     // A whole loop of the pattern: its two kicks are 6857 frames apart.
     assert!(run(&mut s, &mut audio, 14_000) > 0.0, "back up");
-    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
@@ -71,7 +70,6 @@ fn a_mute_knob_shows_on_the_track_and_the_bindings_are_kept_in_the_settings() {
     again.load_controls();
     assert!(again.status.is_empty(), "{:?}", again.status);
     assert!(again.midi_control(0, 22, 127), "the same knob, in a new session");
-    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
@@ -94,7 +92,6 @@ fn clear_lets_a_knob_go_and_a_bad_setting_is_reported() {
     bad.open_settings(Some(dir.join("settings.json")));
     bad.load_controls();
     assert!(bad.status.iter().any(|m| m.contains("midiControls") && m.contains("left out")), "{:?}", bad.status);
-    std::fs::remove_dir_all(dir).unwrap();
 }
 
 /// `frames` of playback to the transport of a MIDI clock at `bpm`, from

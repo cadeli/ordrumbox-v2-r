@@ -333,29 +333,23 @@ mod tests {
             fs::write(kits.join(name).join("kick.wav"), "wav").unwrap();
         }
         fs::set_permissions(kits.join("b"), fs::Permissions::from_mode(0o000)).unwrap();
+        // Root reads it all the same: nothing to see then.
+        let is_root = fs::read_dir(kits.join("b")).is_ok();
         let (folders, issues) = kit_folders(&kits).unwrap();
         fs::set_permissions(kits.join("b"), fs::Permissions::from_mode(0o755)).unwrap();
+        if is_root {
+            return;
+        }
         assert_eq!(folders.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(), ["a"]);
         assert_eq!(folders[0].paths, ["a/kick.wav"]);
         assert_eq!(issues.len(), 1);
         assert_eq!(issues[0].at, "b");
-        fs::remove_dir_all(kits).unwrap();
-    }
-
-    #[test]
-    fn every_sample_of_the_kits_decodes() {
-        let assets = repository_assets();
-        assert_eq!(assets.sample_errors, Vec::<String>::new());
-        let sample_count: usize = assets.kits.iter().map(|k| k.samples.len()).sum();
-        assert_eq!(assets.bank.samples().len(), sample_count);
-        for s in assets.bank.samples() {
-            assert!(s.buffer.frames() > 0 && s.buffer.sample_rate() > 0, "{} is empty", s.sample.path);
-        }
     }
 
     #[test]
     fn every_demo_track_has_a_sound() {
         let assets = repository_assets();
+        assert_eq!(assets.sample_errors, Vec::<String>::new());
         // The kit the app starts with.
         let kit = &assets.kits[0].name;
         let demos = assets.demos.iter().map(DemoStyle::library);

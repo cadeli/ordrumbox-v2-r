@@ -373,20 +373,18 @@ mod tests {
         s.import_library_now(&path);
         assert!(s.message.starts_with("not imported: "), "{}", s.message);
         assert_eq!(first_pattern(&s), Some("mine"));
-        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
     fn a_folder_without_user_files_is_not_offered_for_a_restore() {
         let dir = scratch_dir("session-data-restore-empty");
         let mut s = session();
-        s.picked(Purpose::RestoreUserData, dir.clone());
+        s.picked(Purpose::RestoreUserData, dir.to_path_buf());
         assert!(!s.confirm_open());
         assert!(s.message.starts_with("not restored: no orDrumbox user files"), "{}", s.message);
         fs::write(dir.join("kits.json"), "[]").unwrap();
-        s.picked(Purpose::RestoreUserData, dir.clone());
+        s.picked(Purpose::RestoreUserData, dir.to_path_buf());
         assert!(s.confirm_open());
-        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -395,6 +393,5 @@ mod tests {
         assert!(Session::user_folder_text(&dir).starts_with("The user files are copied to"));
         fs::write(dir.join("library.json"), MINE).unwrap();
         assert!(Session::user_folder_text(&dir).starts_with("The user files already in"));
-        fs::remove_dir_all(dir).unwrap();
     }
 }

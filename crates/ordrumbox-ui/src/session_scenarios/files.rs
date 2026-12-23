@@ -100,7 +100,6 @@ fn a_folder_dropped_becomes_a_kit_and_a_wav_dropped_with_shift_replaces_a_sample
     assert_eq!(s.message, format!("{}: no WAV file in it", empty.display()));
     assert_eq!(s.kits.kits().len(), kit_count + 1);
     draw(&mut s);
-    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -123,7 +122,6 @@ fn a_json_dropped_is_read_as_a_project_or_a_kit_mapping() {
     assert!(!s.confirm_open());
     assert!(s.message.starts_with("Invalid kit mapping"), "{}", s.message);
     assert_eq!(s.kits.kits().len(), kit_count);
-    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -138,7 +136,7 @@ fn synth_presets_exported_are_imported_and_saved_ones_read_at_start() {
     s.run(Command::SynthEditor);
     s.synth_button(SynthButton::Export);
     assert!(s.overlay_open());
-    s.picker_outcome(Outcome::Picked(dir.clone()));
+    s.picker_outcome(Outcome::Picked(dir.to_path_buf()));
     let file = dir.join(SYNTHS_FILE_NAME);
     assert_eq!(s.message, format!("synth presets exported to {}", file.display()));
     assert_eq!(store::load_synths(&file).unwrap().unwrap().to_json().to_json(), exported);
@@ -206,7 +204,6 @@ fn synth_presets_exported_are_imported_and_saved_ones_read_at_start() {
     assert_eq!(Session::read_user_synths(Some(dir.join("cut.json")), &assets, &mut status), None);
     assert_eq!(status.len(), 1);
     assert!(status[0].starts_with("synth presets not loaded: "), "{}", status[0]);
-    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -267,7 +264,6 @@ fn a_project_saved_comes_back_from_the_open_menu() {
     assert!(s.message.starts_with("Save failed: "), "{}", s.message);
     s.run(Command::LoadProject);
     assert!(s.message.starts_with("projects not listed: "), "{}", s.message);
-    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -289,7 +285,6 @@ fn stems_are_one_wav_per_audible_track_in_a_folder_of_their_own() {
     // The mix is not among them, and a second export asks before it writes over the folder.
     s.export_to(Export::PatternStems, &out);
     assert!(s.overlay_open());
-    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -324,7 +319,6 @@ fn native_dialogs_replace_the_picker_and_a_save_names_the_file_itself() {
     s.write_midi(s.pattern_index, 1, &one_loop).unwrap();
     let size = |p: &std::path::Path| std::fs::metadata(p).unwrap().len();
     assert!(size(&path) > size(&one_loop), "two loops are longer than one");
-    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -344,5 +338,4 @@ fn a_song_is_exported_as_midi_and_one_without_a_clip_is_refused() {
     let refused = s.write_song_midi(1, &dir.join("empty.mid")).unwrap_err();
     assert!(refused.contains("no playable clip"), "{refused}");
     assert!(!dir.join("empty.mid").exists());
-    std::fs::remove_dir_all(&dir).unwrap();
 }

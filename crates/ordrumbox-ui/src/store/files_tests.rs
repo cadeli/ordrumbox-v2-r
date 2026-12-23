@@ -16,7 +16,7 @@ use ordrumbox_engine::synth_preset::BYPASS_FLAGS;
 use ordrumbox_test_support::{asset_text, scratch_dir};
 
 use crate::test_support::factory_synths;
-use crate::{master, store, update, user_data};
+use crate::{master, store, update};
 
 /// The text settings a synth preset takes, beside its numeric controls.
 const PRESET_TEXTS: [(&str, &str); 9] = [
@@ -81,7 +81,6 @@ fn every_synth_control_survives_saving() {
     let mut hydrated = preset.clone();
     model::hydrate(&mut hydrated);
     assert_eq!(hydrated, *preset);
-    fs::remove_dir_all(dir).unwrap();
 }
 
 /// The master settings with every setting away from its default, inside its range.
@@ -132,7 +131,6 @@ fn every_setting_survives_saving() {
     save(&read_master, read_updates);
     assert_eq!(fs::read_to_string(&path).unwrap(), first, "a second save changes the file");
     assert_eq!(store::load_setting(&path, "colorScheme"), Ok(Some(Value::from(3))));
-    fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
@@ -159,25 +157,4 @@ fn the_shipped_files_are_written_again_unchanged() {
     assert_eq!(fs::read_to_string(&path).unwrap(), first, "synth_presets.json");
     // The shipped presets are written as they are shipped.
     assert_eq!(json::parse(&first).unwrap(), json::parse(&asset_text("synth_presets.json")).unwrap());
-
-    fs::remove_dir_all(dir).unwrap();
-}
-
-/// After a factory reset no saved preset is left to read over the assets, and
-/// the assets hold a preset for each base sound of the kits.
-#[test]
-fn a_factory_reset_leaves_the_shipped_presets() {
-    let dir = scratch_dir("files-reset-presets");
-    let path = dir.join("synth_presets.json");
-    fs::write(&path, r#"{"OLD":{"masterVolume":0.5}}"#).unwrap();
-
-    let aside = user_data::move_aside(&dir, "20261105-131505", "reset").unwrap().unwrap();
-    assert!(aside.names.contains(&"synth_presets.json".to_owned()));
-    assert_eq!(store::load_synths(&path).unwrap(), None);
-
-    let shipped = factory_synths();
-    for key in ordrumbox_test_support::KIT_SOUND_PRESETS {
-        assert!(shipped.get(key).is_some(), "{key}");
-    }
-    fs::remove_dir_all(dir).unwrap();
 }

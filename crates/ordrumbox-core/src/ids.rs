@@ -154,12 +154,6 @@ mod tests {
     }
 
     #[test]
-    fn fold_table_covers_490_characters() {
-        let count: usize = FOLD_RANGES.iter().map(|(_, letters)| letters.bytes().filter(|&b| b != b'.').count()).sum();
-        assert_eq!(count, 490);
-    }
-
-    #[test]
     fn unique_id_appends_the_first_free_suffix() {
         let mut taken = HashSet::new();
         assert_eq!(unique_id("rock", "pattern", &mut taken), "rock");

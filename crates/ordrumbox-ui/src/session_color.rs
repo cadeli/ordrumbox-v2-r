@@ -70,7 +70,6 @@ mod tests {
         assert_eq!(theme::scheme_number(), 1);
         assert_eq!(store::load_setting(&path, COLOR_SCHEME_KEY), Ok(Some(json::Value::from(1))));
         assert!(store::load_setting(&path, "master").unwrap().is_some(), "the other settings are kept");
-        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -83,7 +82,6 @@ mod tests {
         s.load_color_scheme();
         assert_eq!(theme::scheme_number(), 1);
         assert_eq!(s.status, ["settings.json: colorScheme: 3 is not a colour scheme (1, 6, 7, 8), Indigo used"]);
-        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -103,6 +101,5 @@ mod tests {
         assert_eq!(s.status.len(), 1, "{:?}", s.status);
         assert!(s.status[0].starts_with("settings.json not loaded"), "{:?}", s.status);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "{", "not written over");
-        std::fs::remove_dir_all(dir).unwrap();
     }
 }

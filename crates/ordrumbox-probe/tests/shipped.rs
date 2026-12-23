@@ -1,8 +1,8 @@
 //! What the app ships with (`assets/`), end to end: every sample of every kit
 //! is in the format the kits are made in and needs no repair, and every
-//! demo pattern (the starter library's and those of `demos/`), with every
-//! kit, plays notes that are well formed and renders audio that sounds and
-//! does not clip; so does every demo song.
+//! demo pattern (the starter library's and those of `demos/`) plays notes that
+//! are well formed and renders audio that sounds and does not clip, with the
+//! first kit and another in turn; so does every demo song.
 //!
 //! Nothing here is a snapshot: the demos and the kits change without
 //! the code changing.
@@ -16,6 +16,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use ordrumbox_core::json::{self, Value};
 use ordrumbox_core::{Library, Rng, Scales, expand_hits};
@@ -122,6 +123,20 @@ fn fault((left, right): &(Vec<f32>, Vec<f32>)) -> Option<String> {
     }
 }
 
+/// The faults `faults_of` finds in each of `count` things, a thread a processor taking the next one.
+fn faults_of_each(count: usize, faults_of: impl Fn(usize) -> Vec<String> + Sync) -> Vec<String> {
+    let next = AtomicUsize::new(0);
+    let work = || {
+        let indices = std::iter::from_fn(|| Some(next.fetch_add(1, Ordering::Relaxed)).filter(|&i| i < count));
+        indices.flat_map(&faults_of).collect::<Vec<String>>()
+    };
+    std::thread::scope(|scope| {
+        let thread_count = std::thread::available_parallelism().map_or(1, usize::from);
+        let threads: Vec<_> = (0..thread_count).map(|_| scope.spawn(work)).collect();
+        threads.into_iter().flat_map(|thread| thread.join().expect("the renders")).collect()
+    })
+}
+
 /// The format tag, channel count, sample rate and bits of a WAV file's
 /// `fmt ` chunk, found by walking the chunks after the `RIFF` header.
 fn wav_format(bytes: &[u8]) -> Option<(u16, u16, u32, u16)> {
@@ -219,25 +234,24 @@ fn every_drum_track_of_the_demos_follows_the_kit() {
 }
 
 #[test]
-fn every_demo_pattern_renders_clean_audio_with_every_kit() {
+fn every_demo_pattern_and_every_kit_render_clean_audio() {
     let library = library();
     let kits = kits();
     let bank = bank(&kits);
-    // One thread a kit: some six hundred renders.
-    let faults_of = |kit: &Kit| {
-        let setup = setup(&bank, &kit.name);
-        let mut faults = Vec::new();
-        for (p, pattern) in library.patterns.iter().enumerate() {
-            let render = offline::render_pattern(&library, p, 1, &setup, None).expect("a pattern");
-            if let Some(fault) = fault(&render) {
-                faults.push(format!("{} with kit {}: {fault}", pattern.id, kit.name));
-            }
-        }
-        faults
-    };
-    let faults: Vec<String> = std::thread::scope(|scope| {
-        let threads: Vec<_> = kits.iter().map(|kit| scope.spawn(|| faults_of(kit))).collect();
-        threads.into_iter().flat_map(|thread| thread.join().expect("a kit's renders")).collect()
+    // Every pattern with every kit is thousands of renders: each pattern goes
+    // with the first kit, the one the app starts with, and one of the others in turn.
+    let (first, others) = kits.split_first().unwrap();
+    assert!(library.patterns.len() >= others.len(), "a kit is left out");
+    let setups: Vec<RenderSetup> = kits.iter().map(|kit| setup(&bank, &kit.name)).collect();
+    let faults = faults_of_each(library.patterns.len(), |p| {
+        let render = |k: usize| offline::render_pattern(&library, p, 1, &setups[k], None).expect("a pattern");
+        let turn = p % others.len();
+        [(first, 0), (&others[turn], turn + 1)]
+            .into_iter()
+            .filter_map(|(kit, k)| {
+                Some(format!("{} with {}: {}", library.patterns[p].id, kit.name, fault(&render(k))?))
+            })
+            .collect()
     });
     assert!(faults.is_empty(), "{} faults:\n{}", faults.len(), faults.join("\n"));
 }
@@ -248,10 +262,12 @@ fn every_demo_song_renders_clean_audio() {
     let kits = kits();
     let bank = bank(&kits);
     assert!(!library.songs.is_empty());
-    for (s, song) in library.songs.iter().enumerate() {
-        let render = offline::render_song(&library, s, &setup(&bank, &kits[0].name)).expect("a song with clips");
-        assert_eq!(fault(&render), None, "song {}", song.id);
-    }
+    let setup = setup(&bank, &kits[0].name);
+    let faults = faults_of_each(library.songs.len(), |s| {
+        let render = offline::render_song(&library, s, &setup).expect("a song with clips");
+        fault(&render).map(|fault| format!("song {}: {fault}", library.songs[s].id)).into_iter().collect()
+    });
+    assert!(faults.is_empty(), "{} faults:\n{}", faults.len(), faults.join("\n"));
 }
 
 /// One note of a preset or a kit sample: its instrument, its name, whether

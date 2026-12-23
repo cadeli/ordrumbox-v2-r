@@ -268,7 +268,6 @@ mod tests {
         assert_eq!((again.workspace, again.mode), (Workspace::Grid, PlayMode::Song));
         let panels = EditorPanel::ALL.map(|panel| again.panel_shown(panel));
         assert_eq!(panels, [true, false, false, false]);
-        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -284,7 +283,6 @@ mod tests {
             again.load_resume();
             assert_eq!((again.workspace, again.kit_editor.is_open()), (workspace, true));
         }
-        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -310,7 +308,6 @@ mod tests {
         let mut s = session(&path);
         s.load_resume();
         assert_eq!(s.status, ["settings.json: resume: 1 is not an object, not used"]);
-        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -335,7 +332,6 @@ mod tests {
         again.toggle_note_editor();
         again.chrome.toggle_simple_view();
         assert_eq!(again.shown(), crate::view::Shown::grid_alone(), "from one editor shown: the simple view");
-        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

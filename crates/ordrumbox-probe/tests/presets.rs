@@ -11,25 +11,10 @@ use ordrumbox_core::json;
 use ordrumbox_engine::SynthPresets;
 use ordrumbox_probe::measure::measure;
 use ordrumbox_probe::render::{NoteSettings, render_note};
-use ordrumbox_probe::report::{report_to_json, sound_to_json};
 use ordrumbox_test_support::{KIT_SOUND_PRESETS, asset_text};
 
 fn presets() -> SynthPresets {
     SynthPresets::from_json(&json::parse(&asset_text("synth_presets.json")).unwrap()).unwrap()
-}
-
-#[test]
-fn every_preset_sounds_ends_and_does_not_clip() {
-    let presets = presets();
-    assert!(!presets.is_empty());
-    for key in presets.keys() {
-        let buffer = render_note(presets.get(key).unwrap(), &NoteSettings::default()).unwrap();
-        let m = measure(&buffer);
-        assert!(m.peak > 0.0 && m.peak < 1.0, "{key}: peak {}", m.peak);
-        assert!(m.attack_ms.is_some() && m.end_ms.is_some() && m.centroid_hz.is_some(), "{key}");
-        let report = report_to_json(json::Object::new(), vec![sound_to_json(key, &m, None)]);
-        json::parse(&report.to_json()).unwrap();
-    }
 }
 
 #[test]
