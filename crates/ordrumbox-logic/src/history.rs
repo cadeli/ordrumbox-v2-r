@@ -141,6 +141,8 @@ pub struct Step {
 pub struct History {
     past: VecDeque<Step>,
     future: Vec<Step>,
+    /// The oldest steps dropped past [`MAX_STEPS`].
+    dropped_count: usize,
     /// A gesture is under way (the mouse holds a control): its edits join
     /// however long it pauses.
     is_in_gesture: bool,
@@ -163,6 +165,13 @@ impl History {
     #[must_use]
     pub fn undo_len(&self) -> usize {
         self.past.len()
+    }
+
+    /// The steps done and not undone, those too old to be undone included: one
+    /// more at each new step, past [`MAX_STEPS`] too.
+    #[must_use]
+    pub fn step_count(&self) -> usize {
+        self.dropped_count + self.past.len()
     }
 
     /// The steps that can be redone.
@@ -200,6 +209,7 @@ impl History {
         self.past.push_back(Step { description, change, coalesce_key, at: now });
         if self.past.len() > MAX_STEPS {
             self.past.pop_front();
+            self.dropped_count += 1;
         }
         self.future.clear();
     }

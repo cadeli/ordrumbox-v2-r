@@ -202,4 +202,26 @@ mod tests {
         typed(&mut m, "free");
         assert_eq!(m.picked(), Some(0));
     }
+
+    #[test]
+    fn a_list_keeps_its_place_whatever_is_typed() {
+        // A long list whose bar goes, and a short menu that searches a long one.
+        let labels: Vec<String> = (0..40).map(|i| format!("a rather long item {i}")).collect();
+        let long = Dropdown::new(Id::Sample, Rect::new(10, 10, 20, 12), labels.clone(), labels.clone(), 0);
+        let search = labels.iter().enumerate().map(|(i, label)| (PatternAction::Pattern(i), label.clone()));
+        let styles = [(PatternAction::Style(0), "funk >".to_owned()), (PatternAction::Style(1), "rock >".into())];
+        let short = Dropdown::from_actions(Id::PatternMenu, Rect::new(10, 10, 20, 12), styles, 1)
+            .with_marked(Some(1))
+            .with_search(search, None);
+        for mut d in [long, short] {
+            let before = d.rect(SIZE.0, SIZE.1, Scale::ONE);
+            for c in "item 1x".chars() {
+                d.type_char(c);
+                assert_eq!(d.rect(SIZE.0, SIZE.1, Scale::ONE), before, "{:?}", d.filter());
+            }
+            d.erase();
+            d.step_to(crate::edge::Edge::End);
+            assert_eq!(d.picked(), Some(19), "reached by scrolling");
+        }
+    }
 }

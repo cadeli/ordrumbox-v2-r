@@ -56,10 +56,10 @@ impl Session {
         // The end held stays where it is, the playhead's pages aside.
         self.song_panel.is_scroll_free |= self.is_song_playing();
         self.song_panel.zoom = layout.zoom_for(measures);
-        if edge == Edge::Start {
-            let shown = self.song_layout(size).visible_measures();
-            self.song_panel.scroll.0 = fixed.saturating_sub(shown);
-        }
+        self.song_panel.scroll.0 = match edge {
+            Edge::Start => fixed.saturating_sub(self.song_layout(size).visible_measures()),
+            Edge::End => fixed,
+        };
         before != (self.song_panel.zoom, self.song_panel.scroll.0)
     }
 

@@ -1,5 +1,7 @@
 //! The open drop-down list (and the right-click menu), drawn over everything.
 
+use std::iter;
+
 use super::*;
 use crate::font;
 use crate::menu_action::MenuAction;
@@ -251,11 +253,19 @@ impl Dropdown {
         Self { lines: Lines { shortcuts, ..self.lines }, ..self }
     }
 
+    /// Its lines, and those a filter swaps in or out.
+    fn line_sets(&self) -> impl Iterator<Item = &Lines> {
+        iter::once(&self.lines).chain(self.other.as_deref())
+    }
+
     /// The width of the widest shortcut (or of the playing mark), with the
     /// gap before it; 0 without one.
     fn shortcut_width(&self, scale: Scale) -> i32 {
-        let mark = self.lines.marked.map(|_| text_width(font::NEXT, scale));
-        let widest = self.lines.shortcuts.iter().map(|s| text_width(s, scale)).chain(mark).max().unwrap_or(0);
+        let width = |lines: &Lines| {
+            let mark = lines.marked.map(|_| text_width(font::NEXT, scale));
+            lines.shortcuts.iter().map(|s| text_width(s, scale)).chain(mark).max()
+        };
+        let widest = self.line_sets().filter_map(width).max().unwrap_or(0);
         if widest > 0 { widest + SHORTCUT_GAP * scale } else { 0 }
     }
 
@@ -311,10 +321,13 @@ impl Dropdown {
         usize::from(self.title.is_some())
     }
 
-    /// The rows of options: as many as the lines, up to `LIST_ROWS`. A
-    /// filter does not shrink them: the list keeps its place as one types.
+    /// The rows of options: as many as the lines it opened with, up to
+    /// `LIST_ROWS`. A filter does not change them: the list keeps its place as
+    /// one types.
     fn shown(&self) -> usize {
-        self.lines.labels.len().min(LIST_ROWS)
+        // While a filter is typed, the lines it opened with are the others.
+        let opened = self.other.as_deref().filter(|_| !self.filter.is_empty()).unwrap_or(&self.lines);
+        opened.labels.len().min(LIST_ROWS)
     }
 
     /// Whether the options shown are more than the rows: the list has a scroll bar.
@@ -322,9 +335,11 @@ impl Dropdown {
         self.matches.len() > self.shown()
     }
 
-    /// The width the scroll bar takes at the right of the rows; 0 without one.
+    /// The width kept for the scroll bar at the right of the rows, whether the
+    /// lines a filter leaves need it or not; 0 when no line set does.
     fn bar_width(&self, scale: Scale) -> i32 {
-        if self.scrolls() { BAR * scale } else { 0 }
+        let may_scroll = self.line_sets().any(|lines| lines.labels.len() > self.shown());
+        if may_scroll { BAR * scale } else { 0 }
     }
 
     /// The scroll bar, right of the options, in a `width` × `height` window;
@@ -422,9 +437,8 @@ impl Dropdown {
     pub fn rect(&self, width: i32, height: i32, scale: Scale) -> Rect {
         let row = menu_row_height(scale);
         // As wide as the lines a filter swaps in: the list stays put as one types.
-        let others = self.other.iter().flat_map(|other| &other.labels);
-        let label = self.lines.labels.iter().chain(others).map(|l| text_width(l, scale)).max().unwrap_or(0)
-            + self.shortcut_width(scale);
+        let labels = self.line_sets().flat_map(|lines| &lines.labels);
+        let label = labels.map(|l| text_width(l, scale)).max().unwrap_or(0) + self.shortcut_width(scale);
         let longest = self.title.iter().map(|t| text_width(t, scale)).fold(label, i32::max);
         let w = (longest + LIST_PAD * scale + self.bar_width(scale)).max(self.anchor.w).min(width);
         let h = (self.shown() + self.head()) as i32 * row + 4 * scale;

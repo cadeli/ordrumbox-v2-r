@@ -234,20 +234,21 @@ impl Session {
     }
 
     /// Where the cursor is, in measures: where the song
-    /// plays, else the measure play starts from; kept on the grid.
+    /// plays, through its last measure too, else the measure play starts from,
+    /// inside the song.
     pub(super) fn song_cursor_measure(&self) -> f64 {
         let Some(song) = self.song() else { return 0.0 };
-        let measure = match self.playback.tick() {
+        match self.playback.tick() {
             Some(tick) if self.is_song_playing() => song.measure_at_tick(tick),
-            _ => f64::from(self.transport.song_cursor),
-        };
-        measure.min(last_measure(song))
+            _ => f64::from(self.transport.song_cursor).min(last_measure(song)),
+        }
     }
 
     /// The measure the playhead is on: where the song
     /// plays, else the cursor. What a pattern is added at from the lists.
     pub(super) fn playhead_measure(&self) -> u32 {
-        self.song_cursor_measure().floor() as u32
+        let last = self.song().map_or(0.0, last_measure);
+        self.song_cursor_measure().floor().min(last) as u32
     }
 
     /// The rows the song's grid scrolls through: the patterns', the

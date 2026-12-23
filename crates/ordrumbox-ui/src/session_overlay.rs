@@ -129,9 +129,9 @@ impl Session {
         self.action_log.note(Seen {
             message: &self.message,
             revision: self.editor.revision(),
-            step_count: history.undo_len(),
+            step_count: history.step_count(),
             undo: history.next_undo(),
-            is_dragging: self.chrome.widgets.drag.is_some(),
+            is_dragging: self.held().is_some() || self.chrome.widgets.is_held(),
         });
     }
 
@@ -416,5 +416,18 @@ mod tests {
         assert!(s.overlay_open(), "a click inside keeps it open");
         s.overlay_click(SIZE.0, SIZE.1, SIZE.2, 1, 1);
         assert!(!s.overlay_open());
+    }
+
+    #[test]
+    fn the_history_panel_has_a_line_an_edit_past_the_steps_kept() {
+        let library = Library::parse(r#"{"patterns":[{"name":"p","tracks":[{"name":"KICK"}]}]}"#).unwrap().0;
+        let mut s = Session::for_tests(library);
+        let before = s.action_log.line_count();
+        // More edits than the undo steps kept, without a message.
+        for i in 0..70 {
+            s.editor.set_pattern_beat_count(0, 1 + i % 2).unwrap();
+            s.note_actions();
+        }
+        assert_eq!(s.action_log.line_count() - before, 70);
     }
 }

@@ -97,7 +97,9 @@ impl BeatWindow {
             .clamp(MIN_ZOOM_BEATS, total.max(MIN_ZOOM_BEATS));
         }
         self.zoom_to(beats);
-        self.scroll_to((anchor - across * f64::from(beats)).round() as i32);
+        // A full window: past the pattern's end, fewer beats than asked would show.
+        let first = (anchor - across * f64::from(beats)).round() as i32;
+        self.scroll_to(first.min((total - beats).max(0)));
     }
 
     /// `notches` of Ctrl+wheel with the pointer at `x`, over the beat `beat`:

@@ -614,3 +614,48 @@ fn a_sample_s_character_takes_its_room_from_the_name_only() {
         assert_eq!((cartoon.users_x, cartoon.number_x), (flat.users_x, flat.number_x));
     }
 }
+
+#[test]
+fn a_click_takes_the_cell_drawn_under_it_at_every_width() {
+    let library = library();
+    let pattern = &library.patterns[0];
+    for width in 900..960 {
+        let layout = Layout::new(width, 640, Scale::ONE, pattern, 0, BeatWindow::default(), None);
+        let y = layout.row_top(2) + layout.row / 2;
+        let steps_per_beat = pattern.tracks[2].steps_per_beat();
+        for step in 0..layout.beats() * steps_per_beat {
+            let x = layout.step_x(i64::from(step), steps_per_beat);
+            let cell = |step: i32| Spot::Cell { track: 2, beat: step / steps_per_beat, step: step % steps_per_beat };
+            assert_eq!(layout.spot_at(pattern, x, y), Some(cell(step)), "{width}: step {step}");
+            if step > 0 {
+                assert_eq!(layout.spot_at(pattern, x - 1, y), Some(cell(step - 1)), "{width}: before step {step}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_notice_keeps_its_frame_as_it_scrolls() {
+    let lines: Vec<String> = (0..200).map(|i| "x".repeat(60 + i % 41)).collect();
+    let (width, height) = (1000, 400);
+    let frame = |scroll: usize| {
+        let mut pixels = vec![0; width * height];
+        let mut canvas = Canvas::new(&mut pixels, width, height);
+        draw_notice_scrolled(&mut canvas, "Keys", &lines, scroll, Scale::ONE);
+        let is_drawn = |x: &usize| (0..height).any(|y| pixels[y * width + x] != 0);
+        ((0..width).find(is_drawn), (0..width).rev().find(is_drawn))
+    };
+    let first = frame(0);
+    assert!(first.0.is_some());
+    for scroll in 1..45 {
+        assert_eq!(frame(scroll), first, "from line {scroll}");
+    }
+}
+
+#[test]
+fn a_toast_too_long_says_it_is_cut() {
+    let message = "not exported: /a/long/path/".repeat(20);
+    let (rect, text) = notice::toast_layout(600, &message, 300, Scale::ONE);
+    assert!(text.ends_with(crate::font::ELLIPSIS), "{text}");
+    assert!(rect.x >= 0 && rect.right() <= 600);
+}

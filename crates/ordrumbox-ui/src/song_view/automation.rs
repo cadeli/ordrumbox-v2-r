@@ -161,10 +161,11 @@ impl SongLayout {
     }
 
     /// The add-automation button, a lane's name or one of its steps at
-    /// `(x, y)`, in a song of `total` measures with clips.
+    /// `(x, y)`, in a song of `total` measures; the button only where it is
+    /// drawn, in a song with clips.
     pub(super) fn automation_spot_at(&self, view: &SongView, x: i32, y: i32, total: u32) -> Option<SongSpot> {
-        let song = view.song.filter(|song| !song.clips.is_empty())?;
-        if self.add_automation_rect(view).contains(x, y) {
+        let song = view.song?;
+        if !song.clips.is_empty() && self.add_automation_rect(view).contains(x, y) {
             return Some(SongSpot::AddAutomation);
         }
         let shown = row_at(y, self.body_top(), self.row_height()).filter(|&row| row < self.visible_rows())?;

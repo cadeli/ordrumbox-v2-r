@@ -133,6 +133,14 @@
 - **Note variation** no longer spends on a variation that changes nothing (a single hit where there was one, a fill with no
   free step to fall on): a pattern that uses it varies more, and sounds different.
 - A clip's energy hill pulled down drops the softest of two notes of a step; it could drop the loudest.
+- **Song view**: the right end of a clip is held at every zoom; the cursor crosses the last measure instead of stopping at
+  its start; the end of the scroll bar dragged while the song plays no longer jumps back; a double-click in the strip
+  under the last row no longer adds a clip to a pattern out of sight; the automation lanes of a song without a clip have
+  their menu.
+- **Ctrl+wheel** zooms out at the end of a pattern too, in the grid and the piano roll, and a click takes the step drawn
+  under it to the pixel.
+- The keyboard shortcuts, and a list as a filter is typed, keep their size. A message too long for the window ends in `…`.
+- **History** keeps a line for each drag, and for each edit past the 50 steps that can be undone.
 - **Export song stems** writes one file per instrument of the song, under its own name. Instruments were missing, or under
   another's name, when the patterns of the song do not have the same tracks in the same order.
 - **MIDI export** and **MIDI out**: a drum goes to the key of its own instrument (RIMSHOT 37, CABA 69, LO_CONGAS 64,

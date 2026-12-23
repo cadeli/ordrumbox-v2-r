@@ -364,8 +364,14 @@ impl SongLayout {
         let r = self.clip_rect(view, index)?;
         let grab = CLIP_EDGE * self.scale;
         let (start, length) = view.shown_span(index, view.song?.clips.get(index)?);
-        let end = self.measure_x(f64::from(start) + length, view.scroll.0) - CLIP_INSET * self.scale;
+        let end = self.span_end_x(start, length, view.scroll.0);
         (r.w >= 3 * grab && r.right() >= end).then(|| Rect::new(r.right() - grab, r.y, grab, r.h))
+    }
+
+    /// Where a clip of `length_measures` measures from `start` ends, off the
+    /// page or not; `first` is the first measure shown.
+    fn span_end_x(&self, start: u32, length_measures: f64, first: u32) -> i32 {
+        self.measure_x(f64::from(start) + length_measures, first) - CLIP_INSET * self.scale
     }
 
     /// Where `length_measures` measures from `start` on `row` are drawn.
@@ -376,9 +382,9 @@ impl SongLayout {
         let s = self.scale;
         let x = self.measure_x(f64::from(start), scroll.0);
         // A clip may last a fraction of a measure: its width is not rounded to a cell.
-        let w = ((length_measures * f64::from(self.measure_width())) as i32 - CLIP_INSET * s).max(4 * s);
+        let clip_end = self.span_end_x(start, length_measures, scroll.0).max(x + 4 * s);
         let end = self.body_left() + self.visible_measures() as i32 * self.measure_width();
-        let (left, right) = (x.max(self.body_left()), (x + w).min(end));
+        let (left, right) = (x.max(self.body_left()), clip_end.min(end));
         let y = self.row_y(row, scroll.1) + CLIP_INSET * s / 2;
         (right > left).then(|| Rect::new(left, y, right - left, self.row_height() - 2 * CLIP_INSET * s))
     }
@@ -427,6 +433,8 @@ impl SongLayout {
             return Some(spot);
         }
         let row = row_at(y, self.body_top(), self.row_height())
+            // The strip under the last row shown holds none.
+            .filter(|&row| row < self.visible_rows())
             .map(|row| view.scroll.1 + row)
             .filter(|&row| row < view.rows.len());
         if x < self.body_left() {

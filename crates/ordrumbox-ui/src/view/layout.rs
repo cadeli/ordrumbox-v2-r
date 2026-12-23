@@ -4,7 +4,7 @@ use super::{BEATS_PER_PAGE, BeatWindow, LABEL_CHARS, MIN_STEP_WIDTH, PAGE_BEATS,
 use crate::canvas::text_width;
 use crate::font;
 use crate::frame::{body_top, footer_top, margin};
-use crate::panel::{Rect, row_at};
+use crate::panel::{Rect, row_at, step_under};
 use crate::pattern_ruler::PatternRuler;
 use crate::scale::Scale;
 use crate::scroll_thumb::{self, BarSpot};
@@ -475,8 +475,9 @@ impl Layout {
             return Some(if on_name { Spot::Name(track) } else { Spot::Row(track) });
         }
         let steps_per_beat = pattern.tracks.get(track)?.steps_per_beat();
-        // The step whose cell holds `x`: the cast drops the fraction.
-        let step = ((f64::from(x - self.grid_left) * f64::from(steps_per_beat)) / self.beat_width()) as i32;
+        let at = f64::from(x - self.grid_left) * f64::from(steps_per_beat) / self.beat_width();
+        // On the page: its steps fit an `i32`.
+        let step = step_under(x, at as i64, |step| self.step_x(step, steps_per_beat)) as i32;
         let steps = self.beats.saturating_mul(steps_per_beat);
         (step < steps).then(|| Spot::Cell {
             track,

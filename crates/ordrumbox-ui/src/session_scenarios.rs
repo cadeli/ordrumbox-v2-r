@@ -516,6 +516,8 @@ mod perform_hold;
 mod playing_on;
 #[path = "session_scenarios/reset_values.rs"]
 mod reset_values;
+#[path = "session_scenarios/song_view.rs"]
+mod song_view;
 #[path = "session_scenarios/targets.rs"]
 mod targets;
 #[path = "session_scenarios/transport.rs"]

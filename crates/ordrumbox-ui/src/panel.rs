@@ -33,6 +33,13 @@ pub fn row_at(y: i32, top: i32, row_height: i32) -> Option<usize> {
     usize::try_from((y - top) / row_height).ok()
 }
 
+/// The step whose cell holds `x`, `step_x` giving the left edge of each, cut to
+/// a whole pixel: `at`, where `x` falls among cells not cut, or the next one,
+/// whose first pixel it may be.
+pub fn step_under(x: i32, at: i64, step_x: impl Fn(i64) -> i32) -> i64 {
+    if x >= step_x(at + 1) { at + 1 } else { at }
+}
+
 /// The first index after `from`, wrapping round the `count` of a list, that
 /// satisfies `matches` (a typed letter jumps to the next name that starts with it).
 pub fn next_matching(count: usize, from: usize, matches: impl Fn(usize) -> bool) -> Option<usize> {

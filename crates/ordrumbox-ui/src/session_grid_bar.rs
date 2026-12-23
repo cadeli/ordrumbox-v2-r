@@ -169,4 +169,19 @@ mod tests {
         s.chrome.beat_window.rewind();
         assert_eq!((layout(&s).start_beat(), layout(&s).beats()), (0, 6));
     }
+
+    #[test]
+    fn a_notch_out_shows_more_beats_at_the_end_of_the_pattern_too() {
+        let mut s = long_pattern();
+        let total = s.pattern().unwrap().beat_count();
+        s.chrome.beat_window.zoom_to(4);
+        s.chrome.beat_window.scroll_to(total - 4);
+        let area = layout(&s).beats_area();
+        for _ in 0..5 {
+            let shown = layout(&s).beats();
+            assert!(s.grid_wheel(SIZE, (area.x + 5, area.y + 2), (0, -1), WheelMode::Zoom));
+            assert!(layout(&s).beats() > shown, "{shown}");
+            assert_eq!(layout(&s).start_beat() + layout(&s).beats(), total);
+        }
+    }
 }

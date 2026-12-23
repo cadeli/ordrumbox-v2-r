@@ -1,6 +1,8 @@
 //! Tooltips, toasts and notices drawn over the screen.
 
-use crate::canvas::{Canvas, chars_in, text_width};
+use std::ops::Range;
+
+use crate::canvas::{Canvas, fit, text_width};
 use crate::frame::margin;
 use crate::image::Image;
 use crate::panel::{self, Rect};
@@ -38,7 +40,7 @@ pub(super) fn toast_layout(width: i32, message: &str, bottom: i32, scale: Scale)
     let big = scale.times(2);
     let (margin, pad_x, pad_y) = (margin(scale), 24 * scale, 12 * scale);
     let room = width - 2 * margin - 2 * pad_x;
-    let text: String = message.chars().take(chars_in(room, big)).collect();
+    let text = fit(message, room, big);
     let w = (text_width(&text, big) + 2 * pad_x).max((320 * scale).min(width - 2 * margin));
     let h = font::SIZE * big + 2 * pad_y;
     (Rect::new((width - w) / 2, bottom - h, w, h), text)
@@ -86,12 +88,12 @@ pub fn draw_toast(canvas: &mut Canvas, message: &str, bottom: i32, scale: Scale)
 
 /// A panel over the window: a title and lines of text (the key list, about).
 pub fn draw_notice(canvas: &mut Canvas, title: &str, lines: &[String], scale: Scale) {
-    draw_notice_part(canvas, title, None, lines, scale);
+    draw_notice_part(canvas, title, None, (lines, 0..lines.len()), scale);
 }
 
 /// A notice with `image` centred between its title and its lines (about).
 pub fn draw_notice_with_image(canvas: &mut Canvas, title: &str, image: &Image, lines: &[String], scale: Scale) {
-    draw_notice_part(canvas, title, Some(image), lines, scale);
+    draw_notice_part(canvas, title, Some(image), (lines, 0..lines.len()), scale);
 }
 
 /// A button of a choice notice, drawn as a [`super::Modal`].
@@ -142,7 +144,7 @@ pub fn draw_notice_scrolled(canvas: &mut Canvas, title: &str, lines: &[String], 
     }
     let first = scroll.min(lines.len() - rows);
     let title = format!("{title}  {}-{} of {}, wheel or arrows: more", first + 1, first + rows, lines.len());
-    draw_notice_part(canvas, &title, None, &lines[first..first + rows], scale);
+    draw_notice_part(canvas, &title, None, (lines, first..first + rows), scale);
 }
 
 /// The height an image takes in a notice, the gap under it included: none
@@ -169,16 +171,23 @@ struct NoticeLayout {
 }
 
 impl NoticeLayout {
-    /// The notice of `lines` in a window of `window` pixels, with `image`
-    /// above its lines.
-    fn new(window: (i32, i32), title: &str, image: Option<&Image>, lines: &[String], scale: Scale) -> Self {
+    /// The notice of `row_count` lines of `lines` in a window of `window`
+    /// pixels, with `image` above them: as wide as the widest of `lines`, shown
+    /// or not, so that it stays put as they scroll.
+    fn new(
+        window: (i32, i32),
+        title: &str,
+        image: Option<&Image>,
+        (lines, row_count): (&[String], usize),
+        scale: Scale,
+    ) -> Self {
         let line_h = font::READING_LINE * scale;
         // The title shares its line with the close hint.
         let title_width = text_width(title, scale.title()) + 16 * scale + text_width(CLOSE_HINT, scale);
         let lines_width = lines.iter().map(|l| text_width(l, scale)).max().unwrap_or(0);
         let image_width = image.map_or(0, |image| image.width_at(scale));
         let width = lines_width.max(title_width).max(image_width) + 32 * scale;
-        let row_count = i32::try_from(lines.len()).unwrap_or(i32::MAX).saturating_add(FRAME_ROWS);
+        let row_count = i32::try_from(row_count).unwrap_or(i32::MAX).saturating_add(FRAME_ROWS);
         let height = row_count * line_h + 16 * scale + image_room(image, scale);
         let x = ((window.0 - width) / 2).max(0);
         let y = ((window.1 - height) / 2).max(menu::bar_height(scale));
@@ -193,23 +202,24 @@ impl NoticeLayout {
     }
 }
 
-/// A notice showing `image` (when there is one) then `lines`, as wide as the
-/// widest of them.
+/// A notice showing `image` (when there is one) then the lines `shown` of
+/// `lines`, as wide as the widest of them all.
 pub(super) fn draw_notice_part(
     canvas: &mut Canvas,
     title: &str,
     image: Option<&Image>,
-    lines: &[String],
+    (lines, shown): (&[String], Range<usize>),
     scale: Scale,
 ) {
-    let layout = NoticeLayout::new((canvas.width(), canvas.height()), title, image, lines, scale);
+    let window = (canvas.width(), canvas.height());
+    let layout = NoticeLayout::new(window, title, image, (lines, shown.len()), scale);
     let Rect { x, w: width, .. } = layout.rect;
     panel::draw_popup_frame(canvas, layout.rect, scale);
     canvas.text(layout.text_x, layout.title_y, title, scale.title(), theme::on_ground(theme::ACCENT));
     if let Some(image) = image {
         canvas.draw_image(x + (width - image.width_at(scale)) / 2, layout.title_y + 2 * layout.line_h, image, scale);
     }
-    for (i, line) in lines.iter().enumerate() {
+    for (i, line) in lines[shown].iter().enumerate() {
         canvas.text(layout.text_x, layout.lines_y + i as i32 * layout.line_h, line, scale, theme::text());
     }
     let close_x = x + width - 16 * scale - text_width(CLOSE_HINT, scale);

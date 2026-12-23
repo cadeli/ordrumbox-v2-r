@@ -42,7 +42,7 @@ impl Page {
         let grid_measures = total + view.room;
         let shown_measures = layout.visible_measures().min(grid_measures.saturating_sub(first_measure));
         let shown_rows = layout.visible_rows().min(view.row_count().saturating_sub(first_row));
-        let cursor_measure = view.cursor.clamp(0.0, f64::from(total.saturating_sub(1)));
+        let cursor_measure = view.cursor.clamp(0.0, f64::from(total));
         Self {
             first_measure,
             first_row,

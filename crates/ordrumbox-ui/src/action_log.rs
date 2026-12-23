@@ -19,7 +19,7 @@ pub struct Seen<'a> {
     pub message: &'a str,
     /// The editor's revision.
     pub revision: u64,
-    /// Undo steps there are.
+    /// Undo steps done, those the history dropped included.
     pub step_count: usize,
     /// What undo would revert.
     pub undo: Option<&'a str>,
@@ -54,6 +54,10 @@ impl ActionLog {
     /// Add what changed since the last call. Most actions set a message; an
     /// edit without one (a slider) is known by its undo step.
     pub fn note(&mut self, seen: Seen) {
+        // The drag ended: the outcomes of the next one are another line.
+        if !seen.is_dragging && self.last == LastLine::Drag {
+            self.last = LastLine::Done;
+        }
         if seen.message != self.message {
             self.message = seen.message.to_owned();
             if !seen.message.is_empty() {
@@ -89,6 +93,11 @@ impl ActionLog {
             self.lines.pop_front();
         }
         self.lines.push_back(line.to_owned());
+    }
+
+    #[cfg(test)]
+    pub(crate) fn line_count(&self) -> usize {
+        self.lines.len()
     }
 
     /// The rows of the panel, newest action first; a long line takes several.
@@ -259,5 +268,17 @@ mod tests {
         assert!(!layout.contains(1, 1));
         let mut pixels = vec![0; 800 * 600];
         draw(&mut Canvas::new(&mut pixels, 800, 600), &log, 10_000, &layout);
+    }
+
+    #[test]
+    fn two_drags_are_two_lines() {
+        let mut log = ActionLog::default();
+        for message in ["gain 1", "gain 2", "tune 1", "tune 2"] {
+            if message == "tune 1" {
+                log.note(seen("gain 2", 0, 0, None)); // let go
+            }
+            log.note(Seen { is_dragging: true, ..seen(message, 0, 0, None) });
+        }
+        assert_eq!(log.lines, ["gain 2", "tune 2"]);
     }
 }

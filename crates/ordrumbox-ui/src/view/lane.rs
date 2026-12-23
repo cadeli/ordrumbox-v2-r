@@ -4,7 +4,7 @@
 
 use crate::canvas::{Canvas, Rgb};
 use crate::editors::{self, Prop};
-use crate::panel::Rect;
+use crate::panel::{Rect, step_under};
 use crate::scale::Scale;
 use crate::theme::Look;
 use crate::{piano_roll, theme};
@@ -62,7 +62,8 @@ impl LaneGeometry {
         if self.step_px <= 0.0 {
             return 0;
         }
-        (f64::from(x - self.bars.x) / self.step_px).floor() as i64
+        let at = (f64::from(x - self.bars.x) / self.step_px).floor() as i64;
+        step_under(x, at, |local| self.step_x(local))
     }
 
     /// The fraction of the lane's height at `y`: 0 on its lowest pixel row, 1
