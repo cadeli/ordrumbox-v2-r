@@ -177,9 +177,27 @@ impl KitSample {
                 SetField::Unknown => unknown.push((key.to_owned(), value.clone())),
             }
         }
+        sample.keep_in_ranges(at, issues);
         sample.extra.extend(unknown);
         sample.key = sample.key.filter(|key| !key.is_empty() && key != NOT_FOUND);
         (!sample.path.is_empty()).then_some(sample)
+    }
+
+    /// Bring each setting a knob bounds within the knob's range, and say it.
+    fn keep_in_ranges(&mut self, at: &str, issues: &mut Vec<Issue>) {
+        let settings = [
+            ("gainDb", edit::GAIN_RANGE, Some(&mut self.gain_db)),
+            ("transpose", edit::TRANSPOSE_RANGE, Some(&mut self.transpose)),
+            ("decay", edit::DECAY_RANGE, self.decay_ms.as_mut()),
+            ("attack", edit::ATTACK_RANGE, self.attack_ms.as_mut()),
+            ("hold", edit::HOLD_RANGE, Some(&mut self.hold_ms)),
+        ];
+        for (key, (min, max), setting) in settings {
+            let Some(value) = setting.filter(|value| !(min..=max).contains(*value)) else { continue };
+            let kept = value.clamp(min, max);
+            issues.push(Issue::new(format!("{at}.{key}"), format!("not from {min} to {max} ({value}), {kept} used")));
+            *value = kept;
+        }
     }
 
     /// The entry as kits.json holds it: name, key and path, then the values

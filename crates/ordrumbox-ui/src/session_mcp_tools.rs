@@ -173,9 +173,12 @@ impl Session {
             "analyzeSamples" => mcp_analyze(&self.kits, args),
             "normalizeKit" => {
                 let k = self.mcp_kit(args)?;
-                let n = self.kits.normalize(k)?;
-                self.kits_changed_told(format!("Normalized {n} sample(s)"))?;
-                Ok(object([("kit", Value::from(self.kits.kits()[k].name.as_str())), ("normalized", count(n))]))
+                let done = self.kits.normalize(k)?;
+                self.kits_changed_told(done.message())?;
+                if done.failure.is_some() {
+                    return Err(done.message());
+                }
+                Ok(object([("kit", Value::from(self.kits.kits()[k].name.as_str())), ("normalized", count(done.count))]))
             }
             "addSampleToKit" => {
                 let k = self.mcp_kit(args)?;

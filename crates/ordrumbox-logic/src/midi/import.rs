@@ -25,6 +25,7 @@
 use ordrumbox_core::instruments::{Catalog, Instrument, catalog};
 use ordrumbox_core::midi_keys::{C3_KEY, DRUM_CHANNEL};
 use ordrumbox_core::names::{first_free, numbered};
+use ordrumbox_core::track::MAX_TRACKS;
 use ordrumbox_core::{Note, Pattern, Track};
 
 use super::smf::{self, Faults, NoteOn};
@@ -224,6 +225,9 @@ fn import_message(track_count: usize, pattern_count: usize, cut: bool, unplaced:
     } else {
         format!("MIDI imported: {track_count} track(s)")
     };
+    if track_count > MAX_TRACKS {
+        message.push_str(&format!(", only the first {MAX_TRACKS} play"));
+    }
     if cut {
         message.push_str(&format!(", notes past beat {} left out", MAX_PATTERNS * i64::from(PATTERN_BEATS)));
     }
@@ -235,6 +239,9 @@ fn import_message(track_count: usize, pattern_count: usize, cut: bool, unplaced:
     }
     if faults.ignored_count > 0 {
         message.push_str(&format!(", {} event(s) without a status ignored", faults.ignored_count));
+    }
+    if faults.masked_count > 0 {
+        message.push_str(&format!(", {} event(s) with a value over 127 brought under it", faults.masked_count));
     }
     message
 }

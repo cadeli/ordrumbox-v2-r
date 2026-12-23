@@ -45,7 +45,8 @@ pub struct Event {
 /// The events a lenient reading did not read whole, over all tracks.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Faults {
-    /// Events that start in the file and end past it (their missing bytes
+    /// Events that start in the file and end past it, or past their track for
+    /// a meta event (their missing bytes
     /// read as 0, or as missing). The events of a track declared longer than
     /// the file that start past its end are read too, but not counted: no
     /// byte of theirs is in the file.
@@ -53,6 +54,9 @@ pub struct Faults {
     /// Data bytes with no running status to read them by, skipped as
     /// two-byte events.
     pub ignored_count: usize,
+    /// Note and program events with a data byte over 127, read without its
+    /// high bit.
+    pub masked_count: usize,
 }
 
 /// A parsed file.
@@ -80,6 +84,11 @@ pub struct NoteOn {
 
 fn byte(bytes: &[u8], at: usize) -> Option<u8> {
     bytes.get(at).copied()
+}
+
+/// The 7 bits of the data byte at `at`.
+fn data_byte(bytes: &[u8], at: usize) -> Option<u8> {
+    byte(bytes, at).map(|b| b & DATA_MASK)
 }
 
 /// Value and bytes read (a missing byte reads as 0 and ends it).
@@ -146,14 +155,19 @@ fn parse_track(bytes: &[u8], start: usize, length: usize, faults: &mut Faults) -
                 }
             },
         };
-        let (kind, next) = event_body(bytes, pos, status);
+        let (kind, next) = event_body(bytes, (pos, end), status);
+        if matches!(kind, Some(EventKind::Note { .. } | EventKind::Program { .. })) {
+            let data = bytes.get(pos.min(bytes.len())..next.min(bytes.len())).unwrap_or_default();
+            faults.masked_count += usize::from(data.iter().any(|b| b & !DATA_MASK != 0));
+        }
         if matches!(kind, Some(EventKind::Meta { .. }) | None) {
             // Meta and sysex events cancel running status.
             running = None;
         }
         events.extend(kind.map(|kind| Event { tick, kind }));
         pos = next;
-        if is_in_file && pos > bytes.len() {
+        let is_meta_cut = matches!(events.last(), Some(Event { kind: EventKind::Meta { .. }, .. })) && pos > end;
+        if is_in_file && (pos > bytes.len() || is_meta_cut) {
             faults.truncated_count += 1;
         }
     }
@@ -170,15 +184,20 @@ fn count_skipped(pos: usize, file_length: usize, is_in_file: bool, faults: &mut 
     }
 }
 
-/// The event of `status` whose data starts at `pos`, `None` for a sysex
-/// (skipped by its length), and the position past it.
-fn event_body(bytes: &[u8], pos: usize, status: u8) -> (Option<EventKind>, usize) {
+/// The event of `status` whose data starts at `pos`, in a track that ends at
+/// `end`, `None` for a sysex (skipped by its length), and the position past
+/// it. A data byte keeps its low 7 bits, and a meta event the data its track
+/// holds: declared longer, it would copy the rest of the file.
+fn event_body(bytes: &[u8], (pos, end): (usize, usize), status: u8) -> (Option<EventKind>, usize) {
     if status == META {
         let meta_type = byte(bytes, pos);
         let (len, read) = decode_vlq(bytes, pos + 1);
         let from = pos + 1 + read;
         let to = from.saturating_add(usize::try_from(len).unwrap_or(usize::MAX));
-        let data = bytes.get(from.min(bytes.len())..to.min(bytes.len())).unwrap_or_default().to_vec();
+        let data = bytes
+            .get(from.min(bytes.len())..to.min(end).min(bytes.len()).max(from.min(bytes.len())))
+            .unwrap_or_default()
+            .to_vec();
         return (Some(EventKind::Meta { meta_type, data }), to);
     }
     if status == SYSEX || status == SYSEX_ESCAPE {
@@ -189,12 +208,12 @@ fn event_body(bytes: &[u8], pos: usize, status: u8) -> (Option<EventKind>, usize
     }
     let (hi, channel) = (kind_of(status), channel_of(status));
     if hi == PROGRAM_CHANGE || hi == CHANNEL_PRESSURE {
-        let program = byte(bytes, pos);
+        let program = data_byte(bytes, pos);
         return (Some(EventKind::Program { status: hi, channel, program }), pos + 1);
     }
-    let note = byte(bytes, pos);
+    let note = data_byte(bytes, pos);
     // A missing velocity reads as 0; the event is counted as truncated.
-    let velocity = byte(bytes, pos + 1).unwrap_or(0);
+    let velocity = data_byte(bytes, pos + 1).unwrap_or(0);
     (Some(EventKind::Note { status: hi, channel, note, velocity }), pos + 2)
 }
 
@@ -347,7 +366,7 @@ mod tests {
         // 24 64 before any status, then a kick.
         let midi = parse(&file(0, &[0x00, 36, 100, 0x00, 0x99, 36, 100, 0x00, 0xff, 0x2f, 0x00]));
         assert_eq!(midi.tracks[0].len(), 2, "{:?}", midi.tracks[0]);
-        assert_eq!(midi.faults, Faults { truncated_count: 0, ignored_count: 1 });
+        assert_eq!(midi.faults, Faults { truncated_count: 0, ignored_count: 1, masked_count: 0 });
         // A meta event cancels running status: 26 64 after it is ignored too.
         let midi = parse(&file(0, &[0x00, 0x99, 36, 100, 0x00, 0xff, 0x01, 0x00, 0x00, 38, 100]));
         assert_eq!(midi.faults.ignored_count, 1);
@@ -357,14 +376,14 @@ mod tests {
     fn an_event_cut_by_the_end_of_the_file_is_counted() {
         // A kick, then a note-on missing its velocity.
         let midi = parse(&file(0, &[0x00, 0x99, 36, 100, 0x00, 0x99, 38]));
-        assert_eq!(midi.faults, Faults { truncated_count: 1, ignored_count: 0 });
+        assert_eq!(midi.faults, Faults { truncated_count: 1, ignored_count: 0, masked_count: 0 });
         let notes: Vec<_> = midi.note_ons().iter().map(|n| (n.note, n.duration)).collect();
         assert_eq!(notes, [(36, None)]);
         // The track declared 2000 bytes longer than the file: what is read
         // past its end is not counted.
         let mut bytes = file(0, &[0x00, 0x99, 36, 100, 0x00, 0x99, 38]);
         bytes[18..22].copy_from_slice(&2007_u32.to_be_bytes());
-        assert_eq!(parse(&bytes).faults, Faults { truncated_count: 1, ignored_count: 0 });
+        assert_eq!(parse(&bytes).faults, Faults { truncated_count: 1, ignored_count: 0, masked_count: 0 });
     }
 
     #[test]
@@ -373,5 +392,23 @@ mod tests {
         assert_eq!(midi.faults, Faults::default());
         assert_eq!(midi.track_names, [None]);
         assert_eq!(midi.note_ons()[0].duration, Some(96));
+    }
+
+    #[test]
+    fn a_meta_event_holds_the_bytes_of_its_track_alone() {
+        // Tracks of 7 bytes whose text event is declared 2 MB long: each took
+        // the rest of the file.
+        let chunk = [b"MTrk".as_slice(), &[0, 0, 0, 7, 0x00, 0xff, 0x01, 0xff, 0xff, 0xff, 0x7f]].concat();
+        let midi = parse(&chunk.repeat(5000));
+        assert_eq!((midi.tracks.len(), midi.faults.truncated_count), (5000, 5000));
+        let held = |event: &Event| matches!(&event.kind, EventKind::Meta { data, .. } if data.is_empty());
+        assert!(midi.tracks.iter().flatten().all(held));
+    }
+
+    #[test]
+    fn a_data_byte_over_127_loses_its_high_bit_and_is_counted() {
+        let midi = parse(&file(0, &[0x00, 0x99, 36, 0xff, 0x60, 0x99, 38, 100, 0x00, 0xff, 0x2f, 0x00]));
+        assert_eq!(midi.note_ons().iter().map(|n| (n.note, n.velocity)).collect::<Vec<_>>(), [(36, 127), (38, 100)]);
+        assert_eq!(midi.faults, Faults { truncated_count: 0, ignored_count: 0, masked_count: 1 });
     }
 }

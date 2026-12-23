@@ -79,6 +79,27 @@ pub(crate) fn is_wav(path: &Path) -> bool {
     path.extension().is_some_and(|e| e.eq_ignore_ascii_case("wav"))
 }
 
+/// What normalizing a kit did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Normalized {
+    /// The samples scaled, their files written.
+    pub count: usize,
+    /// Why the next one, and those after it, were not.
+    pub failure: Option<String>,
+}
+
+impl Normalized {
+    /// What to tell the user.
+    #[must_use]
+    pub fn message(&self) -> String {
+        match (&self.failure, self.count) {
+            (None, 0) => "no samples to normalize".into(),
+            (None, count) => format!("Normalized {count} sample(s)"),
+            (Some(e), count) => format!("Normalized {count} sample(s) only: {e}"),
+        }
+    }
+}
+
 impl KitSet {
     pub fn new(
         kits: Vec<Kit>,
@@ -171,19 +192,22 @@ impl KitSet {
         self.kits.get_mut(kit)?.samples.get_mut(sample)
     }
 
-    /// The samples of kit `kit` scaled to the kits' peak (−3 dB); how many.
-    pub fn normalize(&mut self, kit: usize) -> Result<usize, String> {
+    /// The samples of kit `kit` scaled to the kits' peak (−3 dB), up to the
+    /// first whose file cannot be written.
+    pub fn normalize(&mut self, kit: usize) -> Result<Normalized, String> {
         let urls: Vec<String> =
             self.kits.get(kit).ok_or("no such kit")?.samples.iter().map(|s| s.path.clone()).collect();
         let mut count = 0;
         for url in urls {
             let Some(buffer) = self.buffers.get(&url) else { continue };
             let Some(louder) = analysis::normalized(buffer) else { continue };
-            self.store_audio(&url, &louder)?;
+            if let Err(e) = self.store_audio(&url, &louder) {
+                return Ok(Normalized { count, failure: Some(e) });
+            }
             self.buffers.insert(url, Arc::new(louder));
             count += 1;
         }
-        Ok(count)
+        Ok(Normalized { count, failure: None })
     }
 
     // ─── Files ───────────────────────────────────────────────────────────────
@@ -243,7 +267,7 @@ mod tests {
                 .is_some()
         );
 
-        assert_eq!(kits.normalize(0), Ok(1));
+        assert_eq!(kits.normalize(0), Ok(Normalized { count: 1, failure: None }));
         // At the kits' peak, -3 dB.
         let louder = kits.buffer("k.wav").unwrap().left().to_vec();
         let peak = ordrumbox_core::num::db_to_gain(ordrumbox_engine::kit::KIT_PEAK_DB) as f32;
@@ -404,5 +428,38 @@ mod tests {
         let none = dir.join("none");
         assert_eq!(kits.export_folder(0, &none), Err("gone.wav: no audio".into()));
         assert!(!none.exists());
+    }
+
+    #[test]
+    fn a_kit_imported_over_another_keeps_its_own_samples_at_the_next_start() {
+        use ordrumbox_engine::{KitFolder, kits_from_folders};
+        let dir = ordrumbox_test_support::scratch_dir("kitset_over_shipped");
+        let folder = KitFolder { name: "a".into(), paths: vec!["a/kick.wav".into(), "a/snare.wav".into()] };
+        let (shipped, _) = kits_from_folders(std::slice::from_ref(&folder), &[], &[], |_| true);
+        let samples_dir = Some(dir.join("samples"));
+        let mut kits = KitSet::new(shipped.clone(), &SampleBank::default(), None, None, samples_dir);
+        let source = dir.join("a");
+        fs::create_dir_all(&source).unwrap();
+        fs::write(source.join("kick.wav"), wav::encode_float(&SampleBuffer::mono(vec![0.3; 10], 8000)).unwrap())
+            .unwrap();
+        kits.import_folder(&source).unwrap();
+        // As the next start reads them, from the kits saved.
+        let (read, _) = kits_from_folders(&[folder], &shipped, kits.kits(), |_| true);
+        assert_eq!(read[0].samples.iter().map(|s| s.path.as_str()).collect::<Vec<_>>(), ["imported/a/kick.wav"]);
+    }
+
+    #[test]
+    fn a_kit_half_normalized_says_how_many_were() {
+        let dir = ordrumbox_test_support::scratch_dir("kitset_half_normalized");
+        let mut kits = set(&dir);
+        let quiet = Arc::new(SampleBuffer::mono(vec![0.1; 4], 8000));
+        kits.buffers.insert("s.wav".into(), quiet.clone());
+        kits.kits[0].samples.push(KitSample::from_file("s.wav"));
+        // A folder in the way of the second file.
+        fs::create_dir_all(dir.join("samples").join("s.wav")).unwrap();
+        let done = kits.normalize(0).unwrap();
+        assert_eq!(done.count, 1);
+        assert!(done.message().starts_with("Normalized 1 sample(s) only: "), "{}", done.message());
+        assert_eq!(kits.buffer("s.wav"), Some(&quiet), "as its file");
     }
 }

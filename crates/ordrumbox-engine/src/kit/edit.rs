@@ -315,9 +315,18 @@ pub fn move_sample(kits: &mut [Kit], kit: usize, sample: usize, target: usize) -
     Some(message)
 }
 
-/// `kit` in the place of the kit of its name, else added; its index.
-pub fn put_kit(kits: &mut Vec<Kit>, kit: Kit) -> usize {
+/// `kit` in the place of the kit of its name, else added; its index. The
+/// files of the kit it replaces that it does not play count as removed, so
+/// that the kit's folder does not add them back.
+pub fn put_kit(kits: &mut Vec<Kit>, mut kit: Kit) -> usize {
     let name = kit.name.clone();
+    if let Some(replaced) = kits.iter().find(|k| k.name == name) {
+        for path in replaced.samples.iter().map(|s| &s.path).chain(&replaced.removed) {
+            if !kit.removed.contains(path) && kit.samples.iter().all(|s| s.path != *path) {
+                kit.removed.push(path.clone());
+            }
+        }
+    }
     put(kits, kit, |k| k.name == name)
 }
 

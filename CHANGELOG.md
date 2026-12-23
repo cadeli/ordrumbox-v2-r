@@ -133,6 +133,17 @@
 - **Note variation** no longer spends on a variation that changes nothing (a single hit where there was one, a fill with no
   free step to fall on): a pattern that uses it varies more, and sounds different.
 - A clip's energy hill pulled down drops the softest of two notes of a step; it could drop the loudest.
+- **Import library** refuses a JSON file that is no library (a kit list, settings): it replaced yours by an empty one. A
+  library file that is no library at start is told and not saved over.
+- A kit imported in the place of a shipped one no longer gets the shipped samples back at the next start.
+- **Normalize kit** measures the louder channel of a stereo sample: it could make it far too loud. Stopped by a file that
+  cannot be written, it says how many samples it did, and they are heard.
+- **MIDI import**: a damaged file no longer fills the memory; a file of more than 64 tracks says that only the first 64
+  play; a velocity over 127 is brought under it, and said.
+- A file made to play millions of notes, or with thousands of patterns of one name, no longer freezes the window.
+- A kit setting out of its knob's range (a gain of 1000 dB), a song's loop or a clip's start that cannot be read as they
+  are, and a note past the last beat are brought to what can be played, and said.
+- A 24-bit WAV file that says its samples are wider than they are is refused; it played as noise.
 
 ## 0.1.6
 

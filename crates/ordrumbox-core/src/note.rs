@@ -173,8 +173,10 @@ impl Note {
         let mut note = Self::default();
         let mut seen = Vec::new();
         for (key, value) in object.iter() {
-            check_duplicate(&mut seen, note_field(key), key, at, issues);
+            let issue_count = issues.len();
             note.set_or_report(key, value, at, issues);
+            let is_used = issues.len() == issue_count;
+            check_duplicate(&mut seen, (note_field(key), is_used), key, at, issues);
         }
         note
     }
@@ -275,10 +277,16 @@ impl Note {
 
     /// Fold a `beatStep` past the end of its beat into the following beats:
     /// beat 1 step 6 at 4 steps per beat is beat 2 step 2.
-    pub(crate) fn wrap_grid_position(&mut self, steps_per_beat: i32) {
+    /// A beat past the last a file may hold is reported at `at` and left at 0.
+    pub(crate) fn wrap_grid_position(&mut self, steps_per_beat: i32, at: &str, issues: &mut Vec<Issue>) {
         if steps_per_beat > 0 && self.step >= steps_per_beat {
             self.beat += self.step / steps_per_beat;
             self.step %= steps_per_beat;
+        }
+        if self.beat > MAX_LOADED_BEAT_COUNT {
+            let message = format!("a note at beat {}, past {MAX_LOADED_BEAT_COUNT}: put in the first beat", self.beat);
+            issues.push(Issue::new(at, message));
+            self.beat = 0;
         }
     }
 }
@@ -578,9 +586,9 @@ mod tests {
     #[test]
     fn grid_wrap_adds_whole_beats() {
         let mut note = Note { beat: 1, step: 6, ..Note::default() };
-        note.wrap_grid_position(4);
+        note.wrap_grid_position(4, "notes", &mut Vec::new());
         assert_eq!((note.beat, note.step), (2, 2));
-        note.wrap_grid_position(0);
+        note.wrap_grid_position(0, "notes", &mut Vec::new());
         assert_eq!((note.beat, note.step), (2, 2));
     }
 }

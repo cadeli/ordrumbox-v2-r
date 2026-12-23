@@ -15,7 +15,6 @@ use std::collections::HashMap;
 use crate::arp::spanned;
 use crate::chance::Chance;
 use crate::drum_taxonomy::instrument_family;
-use crate::euclidean::fill_positions;
 use crate::hit::Hit;
 use crate::json::Value;
 use crate::note::Note;
@@ -24,7 +23,7 @@ use crate::pattern_engine::{Hits, SpanResolver};
 use crate::retrigger_spacing::RetriggerSpacing;
 use crate::rng::Rng;
 use crate::scales::Scales;
-use crate::steps::{TICK, absolute_step, step_to_beat, step_to_tick};
+use crate::steps::{TICK, step_to_beat, step_to_tick};
 use crate::track::Track;
 
 /// Chance every operation gets outside auto mode, where the per-kind
@@ -113,9 +112,7 @@ impl NoteOp {
                     || (*retrigger_count > 1 && note.retrigger_spacing != RetriggerSpacing::Eighths(*rate))
             }
             Self::EuclideanFill(fill) => {
-                let start = absolute_step(note.beat, note.step, spans.steps_per_beat());
-                let fills = |pulses| fill_positions(start, spans.end(note) - start, pulses, note.euclidean_rotation);
-                fills(*fill) != fills(note.euclidean_pulses)
+                spans.onset_count(note, *fill) != spans.onset_count(note, note.euclidean_pulses)
             }
             Self::Probability(probability) => *probability != note.probability,
             Self::ArpSpan(span) => note.arp.as_array().is_some_and(|intervals| spanned(intervals, *span) != intervals),
@@ -328,7 +325,7 @@ fn candidate_ops(
     is_drum_line: bool,
     target: impl Fn(i64) -> Option<Target>,
 ) -> Vec<HitOp> {
-    let is_played = |step: i64| played.iter().any(|&(s, _)| s == step);
+    let is_played = |step: i64| played.binary_search_by_key(&step, |&(s, _)| s).is_ok();
     let mut ops = Vec::new();
     for &(step, slot) in played {
         let next = (step < steps_in_loop - 1).then_some(step + 1);

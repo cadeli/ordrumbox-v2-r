@@ -2,9 +2,9 @@
 //! patterns it plays, one undo step: the library keeps all it has.
 
 use ordrumbox_core::song::free_song_id;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
-use ordrumbox_core::ids::unique_id;
+use ordrumbox_core::ids::TakenIds;
 use ordrumbox_core::json::Object;
 use ordrumbox_core::{Library, Pattern, Song};
 
@@ -38,7 +38,7 @@ impl Editor {
         let mut new_ids = HashMap::new();
         let mut renamed = Vec::new();
         let before = library.patterns.len();
-        let mut taken: HashSet<String> = library.patterns.iter().map(|p| p.id.clone()).collect();
+        let mut taken: TakenIds = library.patterns.iter().map(|p| p.id.clone()).collect();
         for pattern in file.patterns.iter().filter(|p| source.clips.iter().any(|c| c.pattern_id == p.id)) {
             if library.pattern(&pattern.id) == Some(pattern) {
                 continue;
@@ -50,7 +50,7 @@ impl Editor {
                 renamed.push((name.to_owned(), free.clone()));
                 copy.name = Some(free);
             }
-            copy.id = unique_id(&pattern.id, Pattern::ID_FALLBACK, &mut taken);
+            copy.id = taken.unique_id(&pattern.id, Pattern::ID_FALLBACK);
             if copy.id != pattern.id {
                 new_ids.insert(pattern.id.clone(), copy.id.clone());
             }

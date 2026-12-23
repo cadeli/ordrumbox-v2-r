@@ -606,3 +606,18 @@ fn an_imported_file_exported_and_imported_again_strikes_the_same_keys() {
     }
     assert!(patterns > 20, "{patterns} patterns went round");
 }
+
+#[test]
+fn an_import_of_more_tracks_than_play_says_so() {
+    // Two channels of drum programs, a track per key.
+    let mut events = Vec::new();
+    for channel in 0..4_u8 {
+        events.extend([0x00, 0xc0 | channel, 118]);
+        for key in 35..=81_u8 {
+            events.extend([0x00, 0x90 | channel, key, 100]);
+        }
+    }
+    let imported = midi::import("many.mid", &ordrumbox_test_support::smf(0, 1, 96, &[&events]), &[]).unwrap();
+    assert!(imported.track_count > 64, "{}", imported.track_count);
+    assert!(imported.message.contains("only the first 64 play"), "{}", imported.message);
+}

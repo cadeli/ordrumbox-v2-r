@@ -193,22 +193,21 @@ pub(crate) fn out_of_range<T: Copy + Into<f64> + std::fmt::Display>(
     true
 }
 
-/// Report `key` when an earlier key of the same object named the same
-/// `field` (a web-version name and its current one): the later value is used.
+/// Report `key`, read, when an earlier key of the same object gave the same
+/// `field` (a web-version name and its current one): the later value is
+/// used, unless it could not be read (`is_used`), which leaves the earlier one.
 pub(crate) fn check_duplicate(
     seen: &mut Vec<&'static str>,
-    field: Option<&'static str>,
+    (field, is_used): (Option<&'static str>, bool),
     key: &str,
     at: &str,
     issues: &mut Vec<Issue>,
 ) {
     let Some(field) = field else { return };
     if seen.contains(&field) {
-        issues.push(Issue::new(
-            format!("{at}.{key}"),
-            format!("same setting as an earlier key ({field}), this value used"),
-        ));
-    } else {
+        let kept = if is_used { "this value used" } else { "the earlier value kept" };
+        issues.push(Issue::new(format!("{at}.{key}"), format!("same setting as an earlier key ({field}), {kept}")));
+    } else if is_used {
         seen.push(field);
     }
 }

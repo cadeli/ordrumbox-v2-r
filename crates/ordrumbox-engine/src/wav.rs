@@ -118,7 +118,7 @@ fn decode_samples(format: &Format, data: &[u8]) -> Result<SampleBuffer, WavError
         (FORMAT_FLOAT, 64) => |b| finite(f64::from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]) as f32),
         (code, bits) => return Err(WavError::Unsupported(format!("format {code:#06x}, {bits} bits"))),
     };
-    if format.channels == 0 || format.sample_rate == 0 || format.block_align < format.channels * bytes_per_sample {
+    if format.channels == 0 || format.sample_rate == 0 || format.block_align != format.channels * bytes_per_sample {
         return Err(WavError::Unsupported("inconsistent fmt chunk".into()));
     }
     let frames = data.len() / format.block_align;
@@ -429,5 +429,14 @@ pub(crate) mod tests {
         assert_eq!(decode(&encode_float(&mono).unwrap()).unwrap(), mono);
         let stereo = SampleBuffer::from_channels(vec![0.1, 0.2], Some(vec![-0.3, 0.4]), 48_000);
         assert_eq!(decode(&encode_float(&stereo).unwrap()).unwrap(), stereo);
+    }
+
+    #[test]
+    fn samples_spaced_wider_than_they_are_long_are_refused() {
+        // 24 bits kept in 4 bytes: the right channel was read a byte early.
+        let mut bytes = wav(1, 2, 44_100, 24, &[0; 16]);
+        let at = bytes.windows(4).position(|w| w == b"fmt ").unwrap() + 8 + 12;
+        bytes[at..at + 2].copy_from_slice(&8u16.to_le_bytes());
+        assert!(matches!(decode(&bytes), Err(WavError::Unsupported(_))));
     }
 }

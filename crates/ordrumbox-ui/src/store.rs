@@ -463,9 +463,26 @@ fn create(path: &Path, access: Access) -> io::Result<fs::File> {
 
 /// The saved library, if there is one, with what loading it repaired (to be
 /// shown). A file that cannot be read or parsed is an error (the caller must
-/// not overwrite it).
+/// not overwrite it), and so is one that is no library at all (`[]`).
 pub fn load(path: &Path) -> Result<Option<(Library, LoadReport)>, String> {
-    load_present(path, Library::parse)
+    load_library(path, |value| value.as_object().is_some())
+}
+
+/// A library file the user chose, as [`load`]: any other JSON file (one
+/// without a list of patterns) is an error too, not an empty library.
+pub fn load_chosen(path: &Path) -> Result<Option<(Library, LoadReport)>, String> {
+    load_library(path, Library::is_project_record)
+}
+
+/// The library of the file at `path`, whose JSON `is_library` takes.
+fn load_library(
+    path: &Path,
+    is_library: impl FnOnce(&json::Value) -> bool,
+) -> Result<Option<(Library, LoadReport)>, String> {
+    load_present(path, |text| {
+        let value = json::parse(text).map_err(|e| e.to_string())?;
+        if is_library(&value) { Ok(Library::from_json(&value)) } else { Err("not a library file".to_owned()) }
+    })
 }
 
 /// Write `library` to `path` through a temporary file, so a crash never
@@ -486,8 +503,11 @@ mod tests {
         let (library, _) = Library::parse(r#"{"bpm":99,"patterns":[{"name":"p"}]}"#).unwrap();
         save(&path, &library).unwrap();
         assert_eq!(load(&path).unwrap().unwrap().0.bpm, 99.0);
-        fs::write(&path, "{").unwrap();
-        assert!(load(&path).is_err());
+        // Neither text that is not JSON nor another JSON file: not saved over.
+        for other in ["{", "[]", "null"] {
+            fs::write(&path, other).unwrap();
+            assert!(load(&path).is_err(), "{other}");
+        }
     }
 
     #[test]

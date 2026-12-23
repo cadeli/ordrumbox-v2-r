@@ -300,6 +300,14 @@ snapshots it rewrote, or "No snapshot changed". A change of the interface alone 
 `CHANGELOG.md`, the code says how it works. An entry says what was true when it was written; when a later change undoes
 part of it, that part is taken out of it, so that no two entries contradict each other.
 
+What a file gives is held to what plays, and said (an `Issue`): a pass to `MAX_PASS_HITS` hits (the notes past them are
+left out), a kit sample's gain, tune, decay, attack and hold to their knob's range (the shipped kits are within them), a
+note folded past the last beat to the first one, a `retriggerRate` that rounds to 0 to its default; a style's weight that
+cannot be read is 0 on its own step. A WAV file whose frames are not as long as its samples is refused. A MIDI data byte
+keeps its low 7 bits, a meta event the bytes of its track. A kit that replaces another lists the files it does not play as
+`removed` (`put_kit`). A sample is normalized by its louder channel, not by its mono mix. `tests/library.rs` (core) expects
+one more line, the clip of `edge_library.json` that starts at 3.7. No snapshot changed.
+
 The note variation offers only what changes how a note plays (`NoteOp::changes`): not a retrigger of one hit on a plain
 note, nor a Euclidean fill of one pulse or with no free step before the next note. Their cost goes to other variations, so
 every track with a note variation varies differently. Rewrote `flat_notes_rust.txt`, its cases with a note variation.

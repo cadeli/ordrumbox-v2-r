@@ -7,11 +7,10 @@ use crate::{generate, midi};
 use ordrumbox_core::Macro;
 use ordrumbox_core::Rng;
 use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
-use ordrumbox_core::ids::{slugify, unique_id};
+use ordrumbox_core::ids::{TakenIds, slugify};
 use ordrumbox_core::pattern_macros::{MACRO_MAX, MACRO_NEUTRAL};
 use ordrumbox_core::scales::OCTAVE;
 use ordrumbox_core::{Pattern, Scales, Styles, Track};
-use std::collections::HashSet;
 
 /// What to tell the user of a track generation may not change.
 fn locked(track: &Track) -> String {
@@ -327,9 +326,9 @@ impl Editor {
     ) -> Result<(usize, String), String> {
         let imported = midi::import(file_name, bytes, roots)?;
         let index = self.edit_patterns("Import MIDI file".to_owned(), |patterns| {
-            let mut taken: HashSet<String> = patterns.iter().map(|p| p.id.clone()).collect();
+            let mut taken: TakenIds = patterns.iter().map(|p| p.id.clone()).collect();
             for mut pattern in imported.patterns {
-                pattern.id = unique_id(&slugify(pattern.display_name()), Pattern::ID_FALLBACK, &mut taken);
+                pattern.id = taken.unique_id(&slugify(pattern.display_name()), Pattern::ID_FALLBACK);
                 patterns.push(pattern);
             }
             patterns.len() - 1

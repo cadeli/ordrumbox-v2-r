@@ -213,8 +213,8 @@ impl Session {
     /// N: every sample of the kit to the kits' peak (−3 dB, `KIT_PEAK_DB`).
     pub fn kit_normalize(&mut self) {
         match self.kits.normalize(self.kit_index) {
-            Ok(0) => self.message = "no samples to normalize".into(),
-            Ok(n) => self.kits_changed(format!("Normalized {n} sample(s)")),
+            Ok(done) if done.count == 0 => self.message = done.message(),
+            Ok(done) => self.kits_changed(done.message()),
             Err(e) => self.message = e,
         }
     }

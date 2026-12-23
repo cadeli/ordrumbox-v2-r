@@ -15,7 +15,7 @@ use std::collections::HashSet;
 
 use crate::Pattern;
 use crate::automation::{AutomationLane, AutomationTarget, STEPS_PER_MEASURE};
-use crate::ids::{slugify, unique_id};
+use crate::ids::{TakenIds, slugify};
 use crate::json::{Object, Value};
 use crate::num::floor_u32;
 use crate::record::{Issue, refusal};
@@ -173,8 +173,8 @@ impl DropReason {
 /// An id for a new song named `name`, made from it, that none of `songs` has.
 #[must_use]
 pub fn free_song_id(songs: &[Song], name: &str) -> String {
-    let mut taken: HashSet<String> = songs.iter().map(|s| s.id.clone()).collect();
-    unique_id(&slugify(name), Song::ID_FALLBACK, &mut taken)
+    let mut taken: TakenIds = songs.iter().map(|s| s.id.clone()).collect();
+    taken.unique_id(&slugify(name), Song::ID_FALLBACK)
 }
 
 /// Measure `measure` as the user reads it, counted from 1.
@@ -306,7 +306,12 @@ impl Song {
             }
             let at = format!("{at}.clips[{index}]");
             // Without a start: the first measure; without a positive count: one measure.
-            let start = clip_number(clip, "startMeasure", &at, |n| n >= 0.0, issues).map_or(0.0, f64::floor);
+            let written_start = clip_number(clip, "startMeasure", &at, |n| n >= 0.0, issues).unwrap_or(0.0);
+            let start = written_start.floor();
+            if start != written_start {
+                let message = format!("not a whole measure ({written_start}), {start} used");
+                issues.push(Issue::new(format!("{at}.startMeasure"), message));
+            }
             let count = clip_number(clip, "measureCount", &at, |n| n > 0.0, issues).unwrap_or(1.0);
             let offset = clip_number(clip, "offsetMeasures", &at, |n| (0.0..=MAX_LOADED_MEASURES).contains(&n), issues)
                 .unwrap_or(0.0);
@@ -327,14 +332,6 @@ impl Song {
 
         let text = |key: &str| field(key).and_then(Value::to_text).unwrap_or_default();
         let bpm = field("bpm").map_or(DEFAULT_BPM, |raw| bpm_from_json(raw, &format!("{at}.bpm"), issues));
-        let loop_count =
-            ["loopMeasures", "loopMeasureCount"].iter().find_map(|key| object.get(key)).and_then(Value::to_number);
-        if let Some(loop_count) = loop_count
-            && loop_count > MAX_LOADED_MEASURES
-        {
-            let message = format!("{loop_count} measures, over {MAX_LOADED_MEASURES}: no loop");
-            issues.push(Issue::new(format!("{at}.loopMeasures"), message));
-        }
         let id = match text("id").trim() {
             "" => Some(slugify(&text("name")))
                 .filter(|slug| !slug.is_empty())
@@ -346,8 +343,7 @@ impl Song {
             name: text("name"),
             description: text("description"),
             bpm,
-            // As a song edit leaves it, fractional; 0 or less is no loop.
-            loop_measures: loop_count.filter(|count| *count > 0.0 && *count <= MAX_LOADED_MEASURES),
+            loop_measures: loop_from_json(object, at, issues),
             clips,
             row_order: row_ids_from_json(field("rowOrder"), &format!("{at}.rowOrder"), issues),
             muted_rows: row_ids_from_json(field("mutedRows"), &format!("{at}.mutedRows"), issues),
@@ -499,6 +495,21 @@ fn automations_from_json(raw: Option<&Value>, at: &str, issues: &mut Vec<Issue>)
     }
 }
 
+/// The loop of a song, in measures, as a song edit leaves it: fractional; 0
+/// is no loop. One that is no length of a song is none too, and said.
+fn loop_from_json(object: &Object, at: &str, issues: &mut Vec<Issue>) -> Option<f64> {
+    let read = |key| object.get(key).filter(|raw| !raw.is_null()).map(|raw| (key, raw));
+    let (key, raw) = ["loopMeasures", "loopMeasureCount"].into_iter().find_map(read)?;
+    let count = raw.to_number();
+    let problem = match count {
+        Some(count) if (0.0..=MAX_LOADED_MEASURES).contains(&count) => return Some(count).filter(|count| *count > 0.0),
+        Some(count) if count > MAX_LOADED_MEASURES => format!("{count} measures, over {MAX_LOADED_MEASURES}"),
+        _ => format!("not a number of measures ({})", raw.to_json()),
+    };
+    issues.push(Issue::new(format!("{at}.{key}"), format!("{problem}: no loop")));
+    None
+}
+
 /// Load a `songs` array: unusable songs skipped, a
 /// repeated id renamed `<id>-alt` (then `-alt-2`…).
 pub fn songs_from_json(
@@ -514,7 +525,7 @@ pub fn songs_from_json(
             &[]
         }
     };
-    let mut taken = HashSet::new();
+    let mut taken = TakenIds::default();
     let mut songs = Vec::new();
     let mut dropped = Vec::new();
     for (i, item) in items.iter().enumerate() {
@@ -527,7 +538,7 @@ pub fn songs_from_json(
             }
         };
         if taken.contains(&song.id) {
-            song.id = unique_id(&format!("{}-alt", song.id), Song::ID_FALLBACK, &mut taken);
+            song.id = taken.unique_id(&format!("{}-alt", song.id), Song::ID_FALLBACK);
         } else {
             taken.insert(song.id.clone());
         }

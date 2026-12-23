@@ -2,6 +2,7 @@
 //! `retriggerRate` code the files write it as.
 
 use crate::json::Value;
+use crate::num::round2;
 use crate::record::{JsonField, MAX_NUMBER};
 
 /// The first code of [`RetriggerSpacing::Steps`]: codes below it are eighths
@@ -52,10 +53,11 @@ impl RetriggerSpacing {
 }
 
 /// A number above 0, within [`MAX_NUMBER`], read as a `retriggerRate` code:
-/// at 0 the repeats would all play at once, below it before their note.
+/// at 0 the repeats would all play at once, below it before their note. One
+/// a file, which keeps 2 decimals, would write as 0 is refused too.
 impl JsonField for RetriggerSpacing {
     fn from_json(value: &Value) -> Option<Self> {
-        value.as_f64().filter(|n| *n > 0.0 && *n <= MAX_NUMBER).map(Self::from_code)
+        value.as_f64().filter(|n| round2(*n) > 0.0 && *n <= MAX_NUMBER).map(Self::from_code)
     }
     fn to_json(&self) -> Value {
         Value::Number(self.code())
@@ -68,7 +70,7 @@ mod tests {
 
     #[test]
     fn a_rate_of_0_or_less_is_refused() {
-        for code in [0.0, -2.0] {
+        for code in [0.0, -2.0, 0.004] {
             assert_eq!(RetriggerSpacing::from_json(&Value::Number(code)), None, "{code}");
         }
         assert_eq!(RetriggerSpacing::from_json(&Value::Number(0.5)), Some(RetriggerSpacing::from_code(0.5)));

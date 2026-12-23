@@ -6,7 +6,7 @@
 //! from the [`Rng`] passed in: same seed, same pass. A pass whose notes are
 //! all certain draws nothing.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 
 use crate::arp;
 use crate::euclidean;
@@ -19,6 +19,10 @@ use crate::scales::Scales;
 use crate::steps::{TICK, absolute_step, beat_ticks, position_to_tick, step_to_tick};
 use crate::track::Track;
 use crate::variation;
+
+/// The most hits a pass plays, far past what an edit makes: what a file may
+/// give is bounded setting by setting (beats, steps, repeats), their product here.
+pub const MAX_PASS_HITS: usize = 1 << 20;
 
 /// The hits of one pass (the notes expanded into what plays), by tick (a beat is [`TICK`] ticks).
 pub type Hits = BTreeMap<u32, Vec<Hit>>;
@@ -83,11 +87,12 @@ pub fn fires_on_pass(offset: i32, cycle: i32, pass: u32) -> bool {
 
 /// Compute pass `pass` (0-based, it selects the notes by `cycle`/`cycle_offset`) of a
 /// pattern. Within a tick, notes come in track order,
-/// then note order, then repeats.
+/// then note order, then repeats. The notes past [`MAX_PASS_HITS`] are left out.
 pub fn expand_hits(pattern: &Pattern, pass: u32, rng: &mut Rng, scales: &Scales) -> Hits {
     let mut flat = Hits::new();
     let pattern_ticks = pattern_ticks(pattern);
     let macro_factor = pattern.macros.variation_factor();
+    let mut room = MAX_PASS_HITS;
     for (track_index, track) in pattern.tracks.iter().enumerate() {
         let spans = SpanResolver::new(track);
         let varied = variation::vary_notes(track, &spans, macro_factor, rng);
@@ -103,9 +108,16 @@ pub fn expand_hits(pattern: &Pattern, pass: u32, rng: &mut Rng, scales: &Scales)
             let step = absolute_step(note.beat, note.step, track.steps_per_beat());
             let late_ticks = position_to_tick(note.late_steps(), track.steps_per_beat());
             let note_context = NoteContext { track_index, track, note, note_index, pattern_ticks, late_ticks };
-            for at in played_steps(track, step, pattern_ticks) {
+            let occurrences = played_steps(track, step, pattern_ticks);
+            let Some(left) = room.checked_sub(occurrences.len().saturating_mul(spans.hit_count(note))) else {
+                room = 0;
+                break;
+            };
+            room = left;
+            let fills = note_context.euclidean_fills(&spans);
+            for at in occurrences {
                 note_context.add_sub_notes(&mut flat, at, rng);
-                note_context.add_euclidean_fill(&mut flat, at, &spans, rng);
+                note_context.add_euclidean_fill(&mut flat, at, &fills, rng);
             }
         }
         let loop_steps = track_loop_steps(track);
@@ -115,6 +127,24 @@ pub fn expand_hits(pattern: &Pattern, pass: u32, rng: &mut Rng, scales: &Scales)
         extend_to_next_note(&mut flat, track_index, track.steps_per_beat(), pattern_ticks);
     }
     flat
+}
+
+/// Whether a pass of `pattern` where every note plays holds more than
+/// [`MAX_PASS_HITS`], and so leaves notes out.
+#[must_use]
+pub(crate) fn is_over_pass_hits(pattern: &Pattern) -> bool {
+    let pattern_ticks = pattern_ticks(pattern);
+    let mut room = MAX_PASS_HITS;
+    pattern.tracks.iter().any(|track| {
+        let spans = SpanResolver::new(track);
+        track.notes.iter().any(|note| {
+            let step = absolute_step(note.beat, note.step, track.steps_per_beat());
+            let count = played_steps(track, step, pattern_ticks).len().saturating_mul(spans.hit_count(note));
+            let is_over = count > room;
+            room = room.saturating_sub(count);
+            is_over
+        })
+    })
 }
 
 /// Make every hit of `track_index` last until the next tick where that track
@@ -151,7 +181,8 @@ fn loop_occurrences(step: i64, loop_steps: i64, steps_per_beat: i32, pattern_tic
 /// track end. Built once per track and pass.
 #[derive(Debug)]
 pub struct SpanResolver {
-    occupied: HashSet<i64>,
+    /// The steps with a note, in order.
+    occupied: Vec<i64>,
     last: i64,
     loop_at: Option<i64>,
     steps_per_beat: i32,
@@ -161,27 +192,35 @@ impl SpanResolver {
     /// The resolver of `track`'s notes.
     pub fn new(track: &Track) -> Self {
         let steps_per_beat = track.steps_per_beat();
-        Self {
-            occupied: track.notes.iter().map(|n| absolute_step(n.beat, n.step, steps_per_beat)).collect(),
-            last: track.step_count(),
-            loop_at: track.loop_steps.map(i64::from),
-            steps_per_beat,
-        }
-    }
-
-    /// The track's steps a beat.
-    pub(crate) const fn steps_per_beat(&self) -> i32 {
-        self.steps_per_beat
+        let mut occupied: Vec<i64> =
+            track.notes.iter().map(|n| absolute_step(n.beat, n.step, steps_per_beat)).collect();
+        occupied.sort_unstable();
+        Self { occupied, last: track.step_count(), loop_at: track.loop_steps.map(i64::from), steps_per_beat }
     }
 
     /// End (exclusive step) of the span of `note`, a note of the track.
     pub fn end(&self, note: &Note) -> i64 {
         let first = absolute_step(note.beat, note.step, self.steps_per_beat);
-        let end = (first + 1..self.last).find(|step| self.occupied.contains(step)).unwrap_or(self.last);
+        let next = self.occupied.get(self.occupied.partition_point(|&step| step <= first));
+        let end = next.copied().filter(|&step| step < self.last).unwrap_or(self.last);
         match self.loop_at {
             Some(loop_at) if loop_at > first && loop_at < end => loop_at,
             _ => end,
         }
+    }
+
+    /// The hits of a euclidean fill of `pulses` on `note`, itself included:
+    /// one a step at most, up to the end of its span.
+    pub(crate) fn onset_count(&self, note: &Note, pulses: i32) -> i64 {
+        let span = self.end(note) - absolute_step(note.beat, note.step, self.steps_per_beat);
+        i64::from(pulses).min(span).max(1)
+    }
+
+    /// The most hits `note` plays each time it sounds: itself, its repeats
+    /// and its fill.
+    fn hit_count(&self, note: &Note) -> usize {
+        let fill_count = self.onset_count(note, note.euclidean_pulses) - 1;
+        non_negative(note.retrigger_count.max(1)).saturating_add(usize::try_from(fill_count).unwrap_or(usize::MAX))
     }
 }
 
@@ -257,22 +296,26 @@ impl NoteContext<'_> {
         }
     }
 
-    /// Euclidean onsets over the span to the next note, for the note sounding
-    /// at absolute step `at`; with an arpeggio they continue its sequence
+    /// The note's euclidean onsets over the span to the next note, in steps
+    /// after it: the same each time it sounds.
+    fn euclidean_fills(&self, spans: &SpanResolver) -> Vec<i64> {
+        let note = self.note;
+        let span = spans.end(note) - absolute_step(note.beat, note.step, self.track.steps_per_beat());
+        euclidean::fill_positions(0, span, note.euclidean_pulses, note.euclidean_rotation)
+    }
+
+    /// The euclidean onsets `fills` of the note sounding at absolute step `at`; with an arpeggio they continue its sequence
     /// after the arpeggio notes.
-    fn add_euclidean_fill(&self, flat: &mut Hits, at: i64, spans: &SpanResolver, rng: &mut Rng) {
+    fn add_euclidean_fill(&self, flat: &mut Hits, at: i64, fills: &[i64], rng: &mut Rng) {
         let note = self.note;
         if note.euclidean_pulses <= 0 {
             return;
         }
         let sequence = arp::sequence(&note.arp, rng);
         let steps_per_beat = self.track.steps_per_beat();
-        let start = absolute_step(note.beat, note.step, steps_per_beat);
-        let positions =
-            euclidean::fill_positions(start, spans.end(note) - start, note.euclidean_pulses, note.euclidean_rotation);
-        for (i, step) in positions.into_iter().enumerate() {
+        for (i, step) in fills.iter().enumerate() {
             // From the onset's own step, as a note written there would be.
-            let tick = step_to_tick(at + step - start, steps_per_beat);
+            let tick = step_to_tick(at + step, steps_per_beat);
             if tick >= self.pattern_ticks || !rng.chance(note.retrigger_probability) {
                 continue;
             }

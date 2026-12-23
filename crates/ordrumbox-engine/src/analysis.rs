@@ -266,8 +266,8 @@ pub fn analyze(buffer: &SampleBuffer) -> Analysis {
 /// `None` when silent.
 #[must_use]
 pub fn normalized(buffer: &SampleBuffer) -> Option<SampleBuffer> {
-    // The peak of the mono mix, as the analysis measures it.
-    let peak_linear = peak(&mono(buffer));
+    // The louder channel: each plays by itself, and their mix may cancel out.
+    let peak_linear = peak(buffer.left()).max(buffer.right().map_or(0.0, peak));
     if peak_linear <= 0.0 {
         return None;
     }
@@ -315,5 +315,16 @@ mod tests {
         let louder = normalized(&SampleBuffer::mono(vec![0.25, -0.5], 8000)).unwrap();
         let peak = db_to_gain(KIT_PEAK_DB) as f32;
         assert!((louder.left()[1] + peak).abs() < 1e-6 && (louder.left()[0] - peak / 2.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_stereo_sample_is_normalized_to_its_louder_channel() {
+        // Their mix cancels out: 0.05 at most, then nothing at all.
+        for right in [-0.9, -1.0] {
+            let buffer = SampleBuffer::from_channels(vec![0.0, 1.0], Some(vec![0.0, right]), 8000);
+            let louder = normalized(&buffer).unwrap();
+            let peak = db_to_gain(KIT_PEAK_DB) as f32;
+            assert!((louder.left()[1] - peak).abs() < 1e-6 && (louder.right().unwrap()[1] - right * peak).abs() < 1e-6);
+        }
     }
 }

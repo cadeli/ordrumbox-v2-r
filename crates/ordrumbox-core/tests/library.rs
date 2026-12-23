@@ -15,7 +15,8 @@
 use std::fs;
 
 use ordrumbox_core::json::{self, Object, Value};
-use ordrumbox_core::{DropReason, DroppedClip, Library, LoadReport};
+use ordrumbox_core::pattern_engine::MAX_PASS_HITS;
+use ordrumbox_core::{DropReason, DroppedClip, Library, LoadReport, Rng, Scales, expand_hits};
 use ordrumbox_test_support::{fixture_text, fixtures};
 
 /// Each input and the snapshot of its save.
@@ -109,6 +110,7 @@ fn edge_cases_repair_and_report() {
             "patterns[0].tracks[4].mono: wrong type (\"yes\"), default kept",
             "patterns[0].tracks[4].notes[0]: more values than noteKeys, extra values ignored",
             "songs[0].clips[1].startMeasure: out of range (-3), default kept",
+            "songs[0].clips[6].startMeasure: not a whole measure (3.7), 3 used",
             "songs[1].bpm: 10 outside 20–300, 120 used",
             "songs[2].bpm: 301 outside 20–300, 120 used",
             "songs[3]: \"clips\" must be an array, skipped",
@@ -142,4 +144,64 @@ fn the_info_is_kept_as_written() {
     let (library, _) = load("song.json");
     let info: &Object = &library.info;
     assert_eq!(info.get("name").and_then(Value::as_str), Some("orDrumbox Demo lib"));
+}
+
+/// What loading `text` repairs, as `at: message`.
+fn repairs(text: &str) -> (Library, Vec<String>) {
+    let (library, report) = Library::parse(text).unwrap();
+    (library, report.issues.iter().map(ToString::to_string).collect())
+}
+
+#[test]
+fn a_file_whose_settings_multiply_plays_a_bounded_pass_and_says_so() {
+    // One step looped over 1024 beats of 96 steps, 64 hits a step: each setting
+    // is one a file may give, together they are six million hits a note.
+    let note = r#"{"retriggerCount":64}"#;
+    let text = format!(
+        r#"{{"patterns":[{{"beatCount":1024,"tracks":[{{"stepsPerBeat":96,"loopLength":1,"notes":[{{}},{note},{note}]}}]}}]}}"#
+    );
+    let (library, repairs) = repairs(&text);
+    assert_eq!(repairs, ["patterns[0]: plays more than 1048576 hits a pass: the notes past them are silent"]);
+    let hits = expand_hits(&library.patterns[0], 0, &mut Rng::new(1), &Scales::default());
+    let count = hits.values().map(Vec::len).sum::<usize>();
+    assert!(count == 1024 * 96 && count <= MAX_PASS_HITS, "the first note plays: {count}");
+}
+
+#[test]
+fn many_patterns_and_songs_of_one_name_load_at_once() {
+    let count = 30_000;
+    let patterns = vec!["{}"; count].join(",");
+    let songs = vec![r#"{"id":"s","clips":[]}"#; count].join(",");
+    let (library, _) = repairs(&format!(r#"{{"patterns":[{patterns}],"songs":[{songs}]}}"#));
+    assert_eq!(library.patterns[count - 1].id, format!("pattern-{count}"));
+    assert_eq!(library.songs[count - 1].id, format!("s-alt-{}", count - 1));
+}
+
+#[test]
+fn a_note_past_the_last_beat_loads_as_its_save_does() {
+    let (library, repairs) =
+        repairs(r#"{"patterns":[{"tracks":[{"stepsPerBeat":4,"notes":[{"step":98304},{"retriggerRate":0.004}]}]}]}"#);
+    assert_eq!(
+        repairs,
+        [
+            "patterns[0].tracks[0].notes[1].retriggerRate: out of range (0.004), default kept",
+            "patterns[0].tracks[0].notes: a note at beat 24576, past 1024: put in the first beat",
+        ]
+    );
+    let (again, report) = Library::parse(&library.to_file_text()).unwrap();
+    assert!(report.issues.is_empty(), "{:?}", report.issues);
+    assert_eq!(again.patterns[0].tracks[0].notes, library.patterns[0].tracks[0].notes);
+}
+
+#[test]
+fn a_loop_that_is_no_length_is_none_and_said() {
+    let songs = [r#""abc""#, "-4", "0", "null", "2.5"].map(|loop_measures| {
+        let (library, repairs) = repairs(&format!(r#"{{"songs":[{{"clips":[],"loopMeasures":{loop_measures}}}]}}"#));
+        (library.songs[0].loop_measures, repairs)
+    });
+    let said = |what: &str| vec![format!("songs[0].loopMeasures: not a number of measures ({what}): no loop")];
+    assert_eq!(
+        songs,
+        [(None, said(r#""abc""#)), (None, said("-4")), (None, vec![]), (None, vec![]), (Some(2.5), vec![])]
+    );
 }

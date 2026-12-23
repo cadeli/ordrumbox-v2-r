@@ -135,3 +135,22 @@ fn a_damaged_synth_preset_plays_numbers_or_is_refused_never_a_panic() {
     assert!(failures.is_empty(), "{} failures:\n{}", failures.len(), failures.join("\n"));
     assert!(played > 100, "only {played} damaged presets read: the test plays nothing");
 }
+
+#[test]
+fn a_kit_setting_out_of_its_knob_s_range_is_brought_within_it() {
+    let kits = json::parse(
+        r#"[{"name":"a","samples":[{"key":"KICK","path":"a/kick.wav","gainDb":1000,"decay":1,"transpose":-3}]}]"#,
+    )
+    .unwrap();
+    let (kits, issues) = kits_from_json(&kits).unwrap();
+    let sample = &kits[0].samples[0];
+    assert_eq!((sample.gain_db, sample.decay_ms, sample.transpose), (6.0, Some(20.0), -3.0));
+    let said: Vec<String> = issues.iter().map(ToString::to_string).collect();
+    assert_eq!(
+        said,
+        [
+            "[0].samples[0].gainDb: not from -24 to 6 (1000), 6 used",
+            "[0].samples[0].decay: not from 20 to 5000 (1), 20 used"
+        ]
+    );
+}

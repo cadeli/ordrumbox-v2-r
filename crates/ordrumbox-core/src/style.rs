@@ -316,6 +316,18 @@ fn list<T>(
     issues: &mut Vec<Issue>,
     item: impl Fn(&Value) -> Option<T>,
 ) -> Vec<T> {
+    placed_list(parent, key, at, issues, (item, "skipped")).into_iter().flatten().collect()
+}
+
+/// The items of list `key`, each at its place: `None` for one that `item`
+/// does not read, which is reported with what becomes of it.
+fn placed_list<T>(
+    parent: &Object,
+    key: &str,
+    at: &str,
+    issues: &mut Vec<Issue>,
+    (item, outcome): (impl Fn(&Value) -> Option<T>, &str),
+) -> Vec<Option<T>> {
     let Some(value) = parent.get(key) else { return Vec::new() };
     let Some(items) = value.as_array() else {
         issues.push(Issue::new(join(at, key), "not a list"));
@@ -323,10 +335,11 @@ fn list<T>(
     };
     let mut out = Vec::with_capacity(items.len());
     for (i, v) in items.iter().enumerate() {
-        match item(v) {
-            Some(x) => out.push(x),
-            None => issues.push(Issue::new(format!("{}[{i}]", join(at, key)), "invalid item, skipped")),
+        let read = item(v);
+        if read.is_none() {
+            issues.push(Issue::new(format!("{}[{i}]", join(at, key)), format!("invalid item, {outcome}")));
         }
+        out.push(read);
     }
     out
 }
@@ -348,7 +361,9 @@ fn steps(parent: &Object, key: &str, at: &str, measure: usize, issues: &mut Vec<
 fn read_part(part: &Object, at: &str, measure: usize, issues: &mut Vec<Issue>) -> StylePart {
     let d = StylePart::default();
     let weight = |v: &Value| v.as_f64().filter(|n| (0.0..=1.0).contains(n));
-    let mut weights = list(part, "weights", at, issues, weight);
+    // A weight is its step's: one unread leaves the next ones in their place.
+    let read = placed_list(part, "weights", at, issues, (weight, "0 used"));
+    let mut weights: Vec<f64> = read.into_iter().map(|weight| weight.unwrap_or(0.0)).collect();
     if !weights.is_empty() && weights.len() != measure {
         issues.push(Issue::new(
             join(at, "weights"),
@@ -490,5 +505,14 @@ mod tests {
         assert_eq!(part.read(4, 6, 3).map(|r| (r.weight, r.required)), Some((0.5, true)));
         assert_eq!(part.read(1, 6, 3), None);
         assert_eq!(part.read(0, 3, 3).map(|r| r.weight), Some(1.0));
+    }
+
+    #[test]
+    fn a_weight_that_cannot_be_read_leaves_the_others_on_their_steps() {
+        let part = json::parse(r#"{"weights":[1,"x",0.5,0.2]}"#).unwrap();
+        let mut issues = Vec::new();
+        let part = read_part(part.as_object().unwrap(), "p", 4, &mut issues);
+        assert_eq!(part.weights, [1.0, 0.0, 0.5, 0.2]);
+        assert_eq!(issues, [Issue::new("p.weights[1]", "invalid item, 0 used")]);
     }
 }

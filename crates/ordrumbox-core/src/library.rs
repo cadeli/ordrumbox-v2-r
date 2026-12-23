@@ -4,9 +4,10 @@
 
 use std::collections::HashSet;
 
-use crate::ids::{slugify, unique_id};
+use crate::ids::{TakenIds, slugify};
 use crate::json::{self, Object, ParseError, Value};
 use crate::pattern::{Pattern, pattern_index};
+use crate::pattern_engine::{MAX_PASS_HITS, is_over_pass_hits};
 use crate::record::{Issue, refusal};
 use crate::song::{DEFAULT_BPM, DroppedClip, Song, bpm_from_json, songs_from_json};
 
@@ -112,6 +113,11 @@ impl Library {
             .filter_map(|(i, raw)| {
                 let at = format!("patterns[{i}]");
                 let pattern = Pattern::from_json(raw, &at, &mut report.issues)?;
+                if is_over_pass_hits(&pattern) {
+                    let message =
+                        format!("plays more than {MAX_PASS_HITS} hits a pass: the notes past them are silent");
+                    report.issues.push(Issue::new(at, message));
+                }
                 Some((i, pattern))
             })
             .collect();
@@ -326,13 +332,13 @@ fn synths_from_json(raw: &Value, issues: &mut Vec<Issue>) -> Object {
 /// the name, and an id met before is renamed (an issue), each made unique
 /// against all the ids written. A clip naming a repeated id plays the first.
 fn assign_pattern_ids(patterns: &mut [(usize, Pattern)], issues: &mut Vec<Issue>) {
-    let mut taken = HashSet::new();
+    let mut taken = TakenIds::default();
     let repeated: Vec<bool> = patterns.iter().map(|(_, p)| !p.id.is_empty() && !taken.insert(p.id.clone())).collect();
     for ((i, pattern), repeated) in patterns.iter_mut().zip(repeated) {
         if pattern.id.is_empty() {
-            pattern.id = unique_id(&slugify(pattern.display_name()), Pattern::ID_FALLBACK, &mut taken);
+            pattern.id = taken.unique_id(&slugify(pattern.display_name()), Pattern::ID_FALLBACK);
         } else if repeated {
-            let id = unique_id(&pattern.id, Pattern::ID_FALLBACK, &mut taken);
+            let id = taken.unique_id(&pattern.id, Pattern::ID_FALLBACK);
             let message = format!("\"{}\" is the id of an earlier pattern: \"{id}\" used", pattern.id);
             issues.push(Issue::new(format!("patterns[{i}].id"), message));
             pattern.id = id;

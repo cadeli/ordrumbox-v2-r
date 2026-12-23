@@ -379,7 +379,7 @@ impl Track {
         let mut toolbar_auto = false;
         let mut unknown = Vec::new();
         for (key, value) in object.iter() {
-            check_duplicate(&mut seen, Self::canonical_key(key), key, at, issues);
+            let issue_count = issues.len();
             match key {
                 // `fxSelected`: an editor tab the web version saved with the track.
                 "notes" | "noteKeys" | "fxSelected" => {}
@@ -406,6 +406,8 @@ impl Track {
                     SetField::Unknown => unknown.push((key.to_owned(), value.clone())),
                 },
             }
+            let is_used = issues.len() == issue_count;
+            check_duplicate(&mut seen, (Self::canonical_key(key), is_used), key, at, issues);
         }
         track.extra.extend(unknown);
         track.auto_mode |= toolbar_auto;
@@ -429,8 +431,9 @@ impl Track {
             Some(_) => issues.push(Issue::new(format!("{at}.notes"), "notes is not an array, skipped")),
         }
         let steps_per_beat = track.steps_per_beat();
+        let notes_at = format!("{at}.notes");
         for note in &mut track.notes {
-            note.wrap_grid_position(steps_per_beat);
+            note.wrap_grid_position(steps_per_beat, &notes_at, issues);
         }
         Some(track)
     }
@@ -644,5 +647,16 @@ mod tests {
     fn rounds_mix_parameters() {
         let (track, _) = load(r#"{"name":"KICK","velocity":0.876,"filterFreq":1234.567,"filterQ":0.707}"#);
         assert_eq!(track.to_json().to_json(), r#"{"name":"KICK","volume":0.88,"filterCutoff":1234.57}"#);
+    }
+
+    #[test]
+    fn a_setting_given_twice_says_which_value_stays() {
+        let (track, issues) = load(r#"{"name":"KICK","volume":0.5,"velocity":"x"}"#);
+        assert_eq!(track.volume, 0.5);
+        let said: Vec<&str> = issues.iter().map(|i| i.message.as_str()).collect();
+        assert_eq!(said[1..], ["same setting as an earlier key (volume), the earlier value kept"]);
+        // The first one unread: the second is the setting's only value.
+        let (track, issues) = load(r#"{"name":"KICK","volume":"x","velocity":0.8}"#);
+        assert_eq!((track.volume, issues.len()), (0.8, 1));
     }
 }

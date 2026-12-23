@@ -1,7 +1,7 @@
 //! Stable identifiers: pattern and song ids are slugs of
 //! their names, made unique within a library, and never rewritten afterwards.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 /// Maximum slug length.
 const MAX_SLUG_LEN: usize = 48;
@@ -36,17 +36,49 @@ pub fn slugify(value: &str) -> String {
     slug
 }
 
-/// `candidate`, or the first free `candidate-2`, `candidate-3`…; the result is
-/// added to `taken`. An empty candidate becomes `fallback` (`pattern`, `song`).
-pub fn unique_id(candidate: &str, fallback: &str, taken: &mut HashSet<String>) -> String {
-    let base = if candidate.is_empty() { fallback } else { candidate };
-    let id = if taken.contains(base) {
-        (2..).map(|n| format!("{base}-{n}")).find(|id| !taken.contains(id)).unwrap_or_default()
-    } else {
-        base.to_owned()
-    };
-    taken.insert(id.clone());
-    id
+/// The ids of a library already used, which a new one keeps clear of.
+#[derive(Debug, Clone, Default)]
+pub struct TakenIds {
+    ids: HashSet<String>,
+    /// The next suffix to try for each id met again: every lower one is
+    /// taken, so that a file of one id written a thousand times loads at once.
+    next_suffixes: HashMap<String, u64>,
+}
+
+impl TakenIds {
+    /// Whether `id` is taken.
+    #[must_use]
+    pub fn contains(&self, id: &str) -> bool {
+        self.ids.contains(id)
+    }
+
+    /// Take `id`; whether it was free.
+    pub fn insert(&mut self, id: String) -> bool {
+        self.ids.insert(id)
+    }
+
+    /// `candidate`, or the first free `candidate-2`, `candidate-3`…, then
+    /// taken. An empty candidate becomes `fallback` (`pattern`, `song`).
+    pub fn unique_id(&mut self, candidate: &str, fallback: &str) -> String {
+        let base = if candidate.is_empty() { fallback } else { candidate };
+        if self.ids.insert(base.to_owned()) {
+            return base.to_owned();
+        }
+        let suffix = self.next_suffixes.entry(base.to_owned()).or_insert(2);
+        loop {
+            let id = format!("{base}-{suffix}");
+            *suffix += 1;
+            if self.ids.insert(id.clone()) {
+                return id;
+            }
+        }
+    }
+}
+
+impl FromIterator<String> for TakenIds {
+    fn from_iter<I: IntoIterator<Item = String>>(ids: I) -> Self {
+        Self { ids: ids.into_iter().collect(), next_suffixes: HashMap::new() }
+    }
 }
 
 enum Fold {
@@ -155,12 +187,20 @@ mod tests {
 
     #[test]
     fn unique_id_appends_the_first_free_suffix() {
-        let mut taken = HashSet::new();
-        assert_eq!(unique_id("rock", "pattern", &mut taken), "rock");
-        assert_eq!(unique_id("rock", "pattern", &mut taken), "rock-2");
-        assert_eq!(unique_id("rock", "pattern", &mut taken), "rock-3");
-        assert_eq!(unique_id("", "pattern", &mut taken), "pattern");
-        assert_eq!(unique_id("", "pattern", &mut taken), "pattern-2");
-        assert_eq!(unique_id("", "song", &mut taken), "song");
+        let mut taken = TakenIds::default();
+        assert_eq!(taken.unique_id("rock", "pattern"), "rock");
+        assert_eq!(taken.unique_id("rock", "pattern"), "rock-2");
+        assert_eq!(taken.unique_id("rock", "pattern"), "rock-3");
+        assert_eq!(taken.unique_id("", "pattern"), "pattern");
+        assert_eq!(taken.unique_id("", "pattern"), "pattern-2");
+        assert_eq!(taken.unique_id("", "song"), "song");
+    }
+
+    #[test]
+    fn a_suffix_taken_by_another_id_is_passed_over() {
+        let mut taken: TakenIds = ["rock", "rock-2", "rock-4"].map(str::to_owned).into_iter().collect();
+        assert_eq!(taken.unique_id("rock", "pattern"), "rock-3");
+        assert_eq!(taken.unique_id("rock", "pattern"), "rock-5");
+        assert_eq!(taken.unique_id("rock-2", "pattern"), "rock-2-2");
     }
 }

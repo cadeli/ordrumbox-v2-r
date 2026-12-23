@@ -27,7 +27,7 @@ pub(super) const NO_EXPORTS_DIR: &str = "no user data folder to export to";
 
 /// A library file read: the library, and how many values were repaired.
 pub(super) fn read_library(path: &Path) -> Result<(Library, usize), String> {
-    let (library, report) = store::load(path)?.ok_or_else(|| format!("{}: not found", path.display()))?;
+    let (library, report) = store::load_chosen(path)?.ok_or_else(|| format!("{}: not found", path.display()))?;
     Ok((library, report.issues.len()))
 }
 
@@ -434,6 +434,13 @@ mod tests {
         s.import_library_now(&path);
         assert!(s.message.starts_with("not imported: "), "{}", s.message);
         assert_eq!(first_pattern(&s), Some("mine"));
+        // Another JSON file (a kit list, settings): not an empty library.
+        for other in ["[]", r#"{"theme":"dark"}"#] {
+            fs::write(&path, other).unwrap();
+            s.import_library_now(&path);
+            assert!(s.message.ends_with("not a library file"), "{}", s.message);
+            assert_eq!(first_pattern(&s), Some("mine"));
+        }
     }
 
     #[test]
