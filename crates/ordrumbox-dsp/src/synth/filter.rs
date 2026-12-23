@@ -23,8 +23,9 @@ pub(super) fn octaves_towards(cutoff: f64, end: f64, depth: f64) -> f64 {
 /// The range a stage's coefficient `g` is kept in: past it the filter
 /// blows up or stops passing anything.
 const G_RANGE: (f64, f64) = (0.0001, 10.0);
-/// The range a stage's damping `k` is kept in (a Q of 20 to 0.1).
-const K_RANGE: (f64, f64) = (0.05, 10.0);
+/// The range a stage's damping `k` is kept in: from the resonant stage's of a
+/// 24 dB/oct filter at the highest Q to the lowest Q's.
+const K_RANGE: (f64, f64) = (slope::resonant_damping(1.0 / crate::MAX_SYNTH_Q), 1.0 / crate::MIN_SYNTH_Q);
 
 /// The coefficients of a stage at coefficient `g` and damping `k`, which a
 /// modulation may have pushed out of range.

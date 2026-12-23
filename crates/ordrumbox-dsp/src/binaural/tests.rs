@@ -129,3 +129,24 @@ fn off_it_ends_on_the_sound_as_it_came() {
     binaural.process(false, place, &mut left, &mut right);
     assert_eq!((left, right), ([0.5; MAX_BLOCK], [0.25; MAX_BLOCK]));
 }
+
+#[test]
+fn turned_back_on_it_plays_nothing_of_the_sound_before() {
+    for is_playing in [false, true] {
+        let ahead = Place { side: 0.0, distance: FURTHEST };
+        let mut binaural = Binaural::new(RATE);
+        binaural.settle(true);
+        for _ in 0..20 {
+            binaural.process(true, ahead, &mut [0.5; MAX_BLOCK], &mut [0.2; MAX_BLOCK]);
+        }
+        binaural.settle(false);
+        if !is_playing {
+            binaural.settle(true);
+        }
+        for _ in 0..20 {
+            let (mut left, mut right) = ([0.0; MAX_BLOCK], [0.0; MAX_BLOCK]);
+            binaural.process(true, ahead, &mut left, &mut right);
+            assert!(left.iter().chain(&right).all(|&s| s == 0.0), "silence in, silence out");
+        }
+    }
+}

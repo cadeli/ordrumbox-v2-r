@@ -167,6 +167,11 @@ impl History {
         Self { samples: vec![0.0; frames.next_power_of_two()], at: 0 }
     }
 
+    /// Silence.
+    fn clear(&mut self) {
+        self.samples.fill(0.0);
+    }
+
     fn write(&mut self, block: impl Iterator<Item = f32>) {
         let mask = self.samples.len() - 1;
         for sample in block {
@@ -285,8 +290,20 @@ impl Binaural {
 
     /// Go straight to on or off: nothing is playing to be cut.
     pub fn settle(&mut self, is_on: bool) {
+        self.clear_before_coming_in(is_on);
         self.mix = if is_on { 1.0 } else { 0.0 };
         self.place = None;
+    }
+
+    /// Coming in from off, forget the sound held from before it went off.
+    fn clear_before_coming_in(&mut self, is_on: bool) {
+        if !is_on || self.mix > 0.0 {
+            return;
+        }
+        self.middle.clear();
+        self.sides.clear();
+        self.shades = [Shade::default(); 2];
+        self.walls = [0.0; 2];
     }
 
     /// Place a block (of [`MAX_BLOCK`] frames at most) at `target`, in
@@ -297,6 +314,7 @@ impl Binaural {
     pub fn process(&mut self, is_on: bool, target: Place, left: &mut [f32], right: &mut [f32]) {
         let frames = left.len().min(right.len()).min(MAX_BLOCK);
         let (left, right) = (&mut left[..frames], &mut right[..frames]);
+        self.clear_before_coming_in(is_on);
         let sample_rate = self.sample_rate;
         let place = match self.place {
             Some(place) => place.toward(target, pole_step(MOVE_SECONDS, sample_rate / frames.max(1) as f64)),

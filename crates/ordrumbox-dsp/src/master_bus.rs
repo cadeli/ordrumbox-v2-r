@@ -4,8 +4,9 @@
 
 use std::f64::consts::PI;
 
-use crate::denormal::FLUSH;
-use crate::{db_to_gain, gain_to_db};
+use crate::denormal::{FLUSH, flush};
+use crate::svf::MAX_CUTOFF_RATIO;
+use crate::{db_to_gain, gain_to_db, knee};
 
 /// Level from which the output limit bends toward ±1.
 const LIMIT_KNEE: f64 = 0.9;
@@ -14,9 +15,7 @@ const LIMIT_KNEE: f64 = 0.9;
 const SILENCE_PEAK: f64 = 1e-10;
 /// The level the compressor gives silence, dB.
 const SILENCE_DB: f64 = -100.0;
-/// The highest cutoff of the low cut and the high cut, as a share of the
-/// sample rate (under Nyquist), and their lowest, Hz.
-const CUTOFF_SHARE_MAX: f64 = 0.45;
+/// The lowest cutoff of the low cut and the high cut, Hz.
 const CUTOFF_MIN_HZ: f64 = 0.1;
 
 /// `x` unchanged within ±[`LIMIT_KNEE`], then bent smoothly (same slope at
@@ -80,22 +79,6 @@ pub struct MasterBus {
     high_cut_y: [f64; 2],
 }
 
-/// The compressor's gain reduction in dB (positive) for a level `input_db`:
-/// the curve the bus applies and the output panel draws.
-#[must_use]
-#[inline]
-pub fn gain_reduction(input_db: f64, threshold: f64, ratio: f64, knee: f64) -> f64 {
-    let over = input_db - threshold;
-    if over <= -knee / 2.0 {
-        return 0.0;
-    }
-    if knee > 0.0 && over < knee / 2.0 {
-        let d = over + knee / 2.0;
-        return (1.0 - 1.0 / ratio) * d * d / (2.0 * knee);
-    }
-    over * (1.0 - 1.0 / ratio)
-}
-
 impl MasterBus {
     /// A silent bus at `sample_rate`.
     #[must_use]
@@ -148,9 +131,10 @@ impl MasterBus {
 
         let peak = x[0].abs().max(x[1].abs());
         let peak_db = if peak > SILENCE_PEAK { gain_to_db(peak) } else { SILENCE_DB };
-        let target = -gain_reduction(peak_db, c.threshold, c.ratio, c.knee);
+        let target = -knee::reduction(peak_db - c.threshold, c.slope, c.knee);
         let keep = if target < self.envelope_db { c.attack_keep } else { c.release_keep };
         self.envelope_db = keep * self.envelope_db + (1.0 - keep) * target;
+        flush(&mut self.envelope_db);
         let gain = db_to_gain(self.envelope_db) * c.makeup;
 
         for (((x, low_y), low_x), high_y) in
@@ -188,7 +172,8 @@ impl MasterBus {
 #[derive(Debug, Clone, Copy)]
 struct Chain {
     threshold: f64,
-    ratio: f64,
+    /// [`knee::slope`] of the ratio.
+    slope: f64,
     knee: f64,
     makeup: f64,
     pre_gain: f64,
@@ -207,11 +192,11 @@ impl Chain {
     fn new(s: &MasterSettings, sample_rate: f64) -> Self {
         let period = 1.0 / sample_rate;
         let time_constant =
-            |hz: f32| 1.0 / (2.0 * PI * f64::from(hz).clamp(CUTOFF_MIN_HZ, sample_rate * CUTOFF_SHARE_MAX));
+            |hz: f32| 1.0 / (2.0 * PI * f64::from(hz).clamp(CUTOFF_MIN_HZ, sample_rate * MAX_CUTOFF_RATIO));
         let (low_cut_rc, high_cut_rc) = (time_constant(s.lowcut), time_constant(s.hicut));
         Self {
             threshold: f64::from(s.threshold),
-            ratio: f64::from(s.ratio),
+            slope: knee::slope(f64::from(s.ratio)),
             knee: f64::from(s.knee),
             makeup: db_to_gain(f64::from(s.makeup)),
             pre_gain: db_to_gain(f64::from(s.pre_gain)),
@@ -226,14 +211,6 @@ impl Chain {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn knee_curve() {
-        assert_eq!(gain_reduction(-30.0, -18.0, 8.0, 3.0), 0.0);
-        assert!((gain_reduction(-6.0, -18.0, 8.0, 3.0) - 12.0 * 7.0 / 8.0).abs() < 1e-12);
-        // Middle of the knee: (1 - 1/R) * (W/2)^2 / (2W).
-        assert!((gain_reduction(-18.0, -18.0, 2.0, 4.0) - 0.5 * 4.0 / 8.0).abs() < 1e-12);
-    }
 
     #[test]
     fn loud_input_is_held_under_one() {

@@ -3,10 +3,10 @@
 
 use std::f64::consts::SQRT_2;
 
-use super::oscillator::{WaveTables, cycle_lookup, fold, held_value, layer_step, pulse, sawtooth, triangle, warp};
+use super::oscillator::{WaveTables, cycle_lookup, fold, held_value, layer_step, pulse, sawtooth, warp};
 use super::wavetable::table_index;
 use super::{cents_ratio, within};
-use crate::lfo::{self, Wave};
+use crate::lfo::{self, Wave, triangle};
 
 /// The most layers one oscillator sounds as.
 pub const MAX_UNISON: usize = 8;

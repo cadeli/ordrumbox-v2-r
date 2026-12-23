@@ -387,7 +387,8 @@ fn case(name: &'static str, frames: usize, release_time: f64, patch: SynthPatch)
 }
 
 /// The synth cases: presets of every kind, two note variants, busy patches
-/// (every LFO target and wave, FM algorithm, modulation target) and bypasses.
+/// (every LFO target and wave, FM algorithm, modulation target: a test checks
+/// that each route is heard) and bypasses.
 #[must_use]
 pub fn synth_cases() -> Vec<SynthCase> {
     vec![
@@ -638,7 +639,7 @@ pub fn synth_cases() -> Vec<SynthCase> {
                 peak: 1.2142857142857144,
                 envelope: Adsr { attack: 0.003, decay: 0.66, sustain: 0.18, release: 0.338 },
                 lfo1: SynthLfo::free(Wave::Square, 0.0),
-                lfo2: SynthLfo::free(Wave::Square, 0.0),
+                lfo2: SynthLfo::free(Wave::Square, 13.333333333333334),
                 mod_envelope: Adsr { attack: 0.005, decay: 0.45, sustain: 0.52, release: 0.248 },
                 bypass: SynthBypass {
                     noise: true,
@@ -832,7 +833,7 @@ pub fn synth_cases() -> Vec<SynthCase> {
                 peak: 0.6071428571428572,
                 envelope: Adsr { attack: 0.003, decay: 0.66, sustain: 0.18, release: 0.338 },
                 lfo1: SynthLfo::free(Wave::Square, 0.0),
-                lfo2: SynthLfo::free(Wave::Square, 0.0),
+                lfo2: SynthLfo::free(Wave::Square, 13.333333333333334),
                 mod_envelope: Adsr { attack: 0.005, decay: 0.45, sustain: 0.52, release: 0.248 },
                 bypass: SynthBypass {
                     noise: true,
@@ -888,7 +889,7 @@ pub fn synth_cases() -> Vec<SynthCase> {
             0.08125,
             SynthPatch {
                 lfo1: SynthLfo::free(Wave::Triangle, 4.0),
-                lfo2: SynthLfo::free(Wave::Square, 0.0),
+                lfo2: SynthLfo::free(Wave::Square, 13.333333333333334),
                 fm_amount: 0.1,
                 fm_algorithm: 1.0,
                 matrix: lfo_routes(&[
@@ -905,7 +906,7 @@ pub fn synth_cases() -> Vec<SynthCase> {
             0.08125,
             SynthPatch {
                 lfo1: SynthLfo::free(Wave::Sawtooth, 5.0),
-                lfo2: SynthLfo::free(Wave::Random, 0.0),
+                lfo2: SynthLfo::free(Wave::Random, 13.333333333333334),
                 fm_amount: 0.2,
                 fm_algorithm: 2.0,
                 matrix: lfo_routes(&[
@@ -939,7 +940,7 @@ pub fn synth_cases() -> Vec<SynthCase> {
             0.08125,
             SynthPatch {
                 lfo1: SynthLfo::free(Wave::Random, 7.0),
-                lfo2: SynthLfo::free(Wave::Triangle, 0.0),
+                lfo2: SynthLfo::free(Wave::Triangle, 13.333333333333334),
                 fm_algorithm: 4.0,
                 matrix: lfo_routes(&[
                     (MatrixSource::Lfo1, MatrixTarget::Volume, 0.3),
@@ -955,7 +956,7 @@ pub fn synth_cases() -> Vec<SynthCase> {
             0.08125,
             SynthPatch {
                 lfo1: SynthLfo::free(Wave::Sine, 8.0),
-                lfo2: SynthLfo::free(Wave::Sawtooth, 0.0),
+                lfo2: SynthLfo::free(Wave::Sawtooth, 13.333333333333334),
                 fm_amount: 0.1,
                 matrix: lfo_routes(&[
                     (MatrixSource::Lfo1, MatrixTarget::Osc1Gain, 0.3),
@@ -987,7 +988,7 @@ pub fn synth_cases() -> Vec<SynthCase> {
             0.08125,
             SynthPatch {
                 lfo1: SynthLfo::free(Wave::Sawtooth, 10.0),
-                lfo2: SynthLfo::free(Wave::Random, 0.0),
+                lfo2: SynthLfo::free(Wave::Random, 13.333333333333334),
                 fm_amount: 0.30000000000000004,
                 fm_algorithm: 2.0,
                 matrix: lfo_routes(&[
@@ -1004,7 +1005,9 @@ pub fn synth_cases() -> Vec<SynthCase> {
             0.08125,
             SynthPatch {
                 lfo1: SynthLfo::free(Wave::Square, 11.0),
+                lfo2: SynthLfo::free(Wave::Sine, 13.333333333333334),
                 fm_algorithm: 3.0,
+                fm_amount: 0.2,
                 matrix: lfo_routes(&[
                     (MatrixSource::Lfo1, MatrixTarget::Osc2Gain, 0.3),
                     (MatrixSource::Lfo2, MatrixTarget::FilterEnvAmount, 0.5),
@@ -1036,7 +1039,7 @@ pub fn synth_cases() -> Vec<SynthCase> {
             0.08125,
             SynthPatch {
                 lfo1: SynthLfo::free(Wave::Sine, 13.0),
-                lfo2: SynthLfo::free(Wave::Sawtooth, 0.0),
+                lfo2: SynthLfo::free(Wave::Sawtooth, 13.333333333333334),
                 fm_amount: 0.2,
                 matrix: lfo_routes(&[
                     (MatrixSource::Lfo1, MatrixTarget::Osc2Octave, 0.3),
@@ -1051,7 +1054,7 @@ pub fn synth_cases() -> Vec<SynthCase> {
             0.08125,
             SynthPatch {
                 lfo1: SynthLfo::free(Wave::Triangle, 14.0),
-                lfo2: SynthLfo::free(Wave::Square, 0.0),
+                lfo2: SynthLfo::free(Wave::Square, 13.333333333333334),
                 fm_amount: 0.30000000000000004,
                 fm_algorithm: 1.0,
                 matrix: lfo_routes(&[
@@ -1084,6 +1087,7 @@ pub fn synth_cases() -> Vec<SynthCase> {
             0.08125,
             SynthPatch {
                 lfo1: SynthLfo::free(Wave::Square, 16.0),
+                lfo2: SynthLfo::free(Wave::Sine, 13.333333333333334),
                 fm_amount: 0.1,
                 fm_algorithm: 3.0,
                 matrix: lfo_routes(&[
@@ -1100,7 +1104,7 @@ pub fn synth_cases() -> Vec<SynthCase> {
             0.08125,
             SynthPatch {
                 lfo1: SynthLfo::free(Wave::Random, 17.0),
-                lfo2: SynthLfo::free(Wave::Triangle, 0.0),
+                lfo2: SynthLfo::free(Wave::Triangle, 13.333333333333334),
                 fm_amount: 0.2,
                 fm_algorithm: 4.0,
                 matrix: lfo_routes(&[
@@ -1132,7 +1136,7 @@ pub fn synth_cases() -> Vec<SynthCase> {
             0.08125,
             SynthPatch {
                 lfo1: SynthLfo::free(Wave::Triangle, 19.0),
-                lfo2: SynthLfo::free(Wave::Square, 0.0),
+                lfo2: SynthLfo::free(Wave::Square, 13.333333333333334),
                 fm_algorithm: 1.0,
                 matrix: lfo_routes(&[
                     (MatrixSource::Lfo1, MatrixTarget::FilterQ, 0.3),
@@ -1148,12 +1152,12 @@ pub fn synth_cases() -> Vec<SynthCase> {
             0.08125,
             SynthPatch {
                 lfo1: SynthLfo::free(Wave::Sawtooth, 20.0),
-                lfo2: SynthLfo::free(Wave::Random, 0.0),
+                lfo2: SynthLfo::free(Wave::Random, 13.333333333333334),
                 fm_amount: 0.1,
                 fm_algorithm: 2.0,
                 matrix: lfo_routes(&[
                     (MatrixSource::Lfo1, MatrixTarget::NoiseMix, 0.3),
-                    (MatrixSource::Lfo2, MatrixTarget::FmAlgorithm, 0.5),
+                    (MatrixSource::Lfo2, MatrixTarget::FmAlgorithm, 1.0),
                     (MatrixSource::ModEnvelope, MatrixTarget::Pitch, 1.0),
                 ]),
                 ..base()
@@ -1182,7 +1186,7 @@ pub fn synth_cases() -> Vec<SynthCase> {
             0.08125,
             SynthPatch {
                 lfo1: SynthLfo::free(Wave::Random, 22.0),
-                lfo2: SynthLfo::free(Wave::Triangle, 0.0),
+                lfo2: SynthLfo::free(Wave::Triangle, 13.333333333333334),
                 fm_amount: 0.30000000000000004,
                 fm_algorithm: 4.0,
                 matrix: lfo_routes(&[
@@ -1199,7 +1203,7 @@ pub fn synth_cases() -> Vec<SynthCase> {
             0.08125,
             SynthPatch {
                 lfo1: SynthLfo::free(Wave::Sine, 23.0),
-                lfo2: SynthLfo::free(Wave::Sawtooth, 0.0),
+                lfo2: SynthLfo::free(Wave::Sawtooth, 13.333333333333334),
                 matrix: lfo_routes(&[
                     (MatrixSource::Lfo1, MatrixTarget::Drive, 0.3),
                     (MatrixSource::Lfo2, MatrixTarget::EnvSustain, 0.5),
@@ -1210,7 +1214,7 @@ pub fn synth_cases() -> Vec<SynthCase> {
         case(
             "busy_21",
             3072,
-            0.08125,
+            0.03,
             SynthPatch {
                 lfo1: SynthLfo::free(Wave::Triangle, 24.0),
                 lfo2: SynthLfo::free(Wave::Square, 13.333333333333334),
@@ -1230,7 +1234,7 @@ pub fn synth_cases() -> Vec<SynthCase> {
             0.08125,
             SynthPatch {
                 lfo1: SynthLfo::free(Wave::Sawtooth, 25.0),
-                lfo2: SynthLfo::free(Wave::Random, 0.0),
+                lfo2: SynthLfo::free(Wave::Random, 13.333333333333334),
                 fm_amount: 0.2,
                 fm_algorithm: 2.0,
                 matrix: lfo_routes(&[
@@ -1247,6 +1251,7 @@ pub fn synth_cases() -> Vec<SynthCase> {
             0.08125,
             SynthPatch {
                 lfo1: SynthLfo::free(Wave::Square, 26.0),
+                lfo2: SynthLfo::free(Wave::Sine, 13.333333333333334),
                 fm_amount: 0.30000000000000004,
                 fm_algorithm: 3.0,
                 matrix: lfo_routes(&[
@@ -1265,8 +1270,9 @@ pub fn synth_cases() -> Vec<SynthCase> {
                 lfo1: SynthLfo::free(Wave::Random, 27.0),
                 lfo2: SynthLfo::free(Wave::Triangle, 13.333333333333334),
                 fm_algorithm: 4.0,
+                fm_amount: 0.2,
                 matrix: lfo_routes(&[
-                    (MatrixSource::Lfo1, MatrixTarget::FmAlgorithm, 0.3),
+                    (MatrixSource::Lfo1, MatrixTarget::FmAlgorithm, -1.0),
                     (MatrixSource::Lfo2, MatrixTarget::ModEnvSustain, 0.5),
                     (MatrixSource::ModEnvelope, MatrixTarget::Shape, 1.0),
                 ]),
@@ -1276,14 +1282,15 @@ pub fn synth_cases() -> Vec<SynthCase> {
         case(
             "busy_25",
             3072,
-            0.08125,
+            0.03,
             SynthPatch {
                 lfo1: SynthLfo::free(Wave::Sine, 28.0),
-                lfo2: SynthLfo::free(Wave::Sawtooth, 0.0),
+                lfo2: SynthLfo::free(Wave::Sawtooth, 13.333333333333334),
                 fm_amount: 0.1,
                 matrix: lfo_routes(&[
                     (MatrixSource::Lfo1, MatrixTarget::EnvAttack, 0.3),
                     (MatrixSource::Lfo2, MatrixTarget::ModEnvRelease, 0.5),
+                    (MatrixSource::ModEnvelope, MatrixTarget::FilterOpen, 1.0),
                 ]),
                 ..base()
             },
@@ -1294,7 +1301,7 @@ pub fn synth_cases() -> Vec<SynthCase> {
             0.08125,
             SynthPatch {
                 lfo1: SynthLfo::free(Wave::Triangle, 29.0),
-                lfo2: SynthLfo::free(Wave::Square, 0.0),
+                lfo2: SynthLfo::free(Wave::Square, 13.333333333333334),
                 fm_amount: 0.2,
                 fm_algorithm: 1.0,
                 matrix: lfo_routes(&[
@@ -1325,10 +1332,12 @@ pub fn synth_cases() -> Vec<SynthCase> {
         case(
             "busy_28",
             3072,
-            0.08125,
+            0.03,
             SynthPatch {
                 lfo1: SynthLfo::free(Wave::Square, 31.0),
+                lfo2: SynthLfo::free(Wave::Sine, 13.333333333333334),
                 fm_algorithm: 3.0,
+                fm_amount: 0.2,
                 matrix: lfo_routes(&[
                     (MatrixSource::Lfo1, MatrixTarget::EnvRelease, 0.3),
                     (MatrixSource::Lfo2, MatrixTarget::Osc2Octave, 0.5 * 1000.0 / 1200.0),
@@ -1343,7 +1352,7 @@ pub fn synth_cases() -> Vec<SynthCase> {
             0.08125,
             SynthPatch {
                 lfo1: SynthLfo::free(Wave::Random, 32.0),
-                lfo2: SynthLfo::free(Wave::Triangle, 0.0),
+                lfo2: SynthLfo::free(Wave::Triangle, 13.333333333333334),
                 fm_amount: 0.1,
                 fm_algorithm: 4.0,
                 matrix: lfo_routes(&[
@@ -1365,6 +1374,7 @@ pub fn synth_cases() -> Vec<SynthCase> {
                 matrix: lfo_routes(&[
                     (MatrixSource::Lfo1, MatrixTarget::ModEnvDecay, 0.3),
                     (MatrixSource::Lfo2, MatrixTarget::Volume, 0.5),
+                    (MatrixSource::ModEnvelope, MatrixTarget::FilterOpen, 1.0),
                 ]),
                 ..base()
             },
@@ -1375,7 +1385,7 @@ pub fn synth_cases() -> Vec<SynthCase> {
             0.08125,
             SynthPatch {
                 lfo1: SynthLfo::free(Wave::Triangle, 34.0),
-                lfo2: SynthLfo::free(Wave::Square, 0.0),
+                lfo2: SynthLfo::free(Wave::Square, 13.333333333333334),
                 fm_amount: 0.30000000000000004,
                 fm_algorithm: 1.0,
                 matrix: lfo_routes(&[
@@ -1389,10 +1399,10 @@ pub fn synth_cases() -> Vec<SynthCase> {
         case(
             "busy_32",
             3072,
-            0.08125,
+            0.03,
             SynthPatch {
                 lfo1: SynthLfo::free(Wave::Sawtooth, 35.0),
-                lfo2: SynthLfo::free(Wave::Random, 0.0),
+                lfo2: SynthLfo::free(Wave::Random, 13.333333333333334),
                 fm_algorithm: 2.0,
                 matrix: lfo_routes(&[
                     (MatrixSource::Lfo1, MatrixTarget::ModEnvRelease, 0.3),

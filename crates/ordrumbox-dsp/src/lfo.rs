@@ -157,15 +157,7 @@ pub fn wave(phase: f64, wave: Wave) -> f64 {
     let p = (phase - 0.25) - (phase - 0.25).floor();
     match wave {
         Wave::Sine => (TAU * p).sin(),
-        Wave::Triangle => {
-            if p < 0.25 {
-                p * 4.0
-            } else if p < 0.75 {
-                2.0 - p * 4.0
-            } else {
-                p * 4.0 - 4.0
-            }
-        }
+        Wave::Triangle => triangle(p),
         Wave::Sawtooth => p * 2.0 - 1.0,
         Wave::Square => {
             if p < 0.5 {
@@ -189,6 +181,18 @@ pub fn wave(phase: f64, wave: Wave) -> f64 {
         | Wave::Tom
         | Wave::HiTom
         | Wave::Ride => (TAU * p).sin(),
+    }
+}
+
+/// The triangle wave at `phase` (0–1).
+#[inline]
+pub(crate) fn triangle(phase: f64) -> f64 {
+    if phase < 0.25 {
+        phase * 4.0
+    } else if phase < 0.75 {
+        2.0 - phase * 4.0
+    } else {
+        phase * 4.0 - 4.0
     }
 }
 

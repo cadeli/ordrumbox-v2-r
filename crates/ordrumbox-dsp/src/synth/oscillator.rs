@@ -178,18 +178,6 @@ pub(super) fn noise_sample(state: u32) -> f64 {
     f64::from(state) / 2_147_483_648.0 - 1.0
 }
 
-/// The triangle wave at `phase` (0–1).
-#[inline]
-pub(super) fn triangle(phase: f64) -> f64 {
-    if phase < 0.25 {
-        phase * 4.0
-    } else if phase < 0.75 {
-        2.0 - phase * 4.0
-    } else {
-        phase * 4.0 - 4.0
-    }
-}
-
 /// The band-limited sawtooth at `phase`, moving by `dt` a sample.
 #[inline]
 pub(super) fn sawtooth(phase: f64, dt: f64) -> f64 {
@@ -256,7 +244,7 @@ pub(super) fn warp(table: &SineTable, phase: f64, width: f64) -> f64 {
 pub(super) fn oscillator(tables: WaveTables, wave: Wave, phase: f64, dt: f64, cycle: f64, width: f64) -> f64 {
     match wave {
         Wave::Sine => cycle_lookup(tables.sine, phase),
-        Wave::Triangle => triangle(phase),
+        Wave::Triangle => lfo::triangle(phase),
         Wave::Sawtooth => sawtooth(phase, dt),
         Wave::Square => pulse(phase, dt, width),
         Wave::Random => held_value(tables.source, cycle),

@@ -494,6 +494,17 @@ fn resonance_raises_the_cutoff() {
     assert!(loss_at(&member, 10) > 14.0, "{} dB", loss_at(&member, 10));
 }
 
+#[test]
+fn the_resonance_rises_up_to_the_top_of_its_knob() {
+    for slope in [12, 24] {
+        for q in [10.0, 15.0, 20.0, 24.0] {
+            let peak = loss_at(&filter("lowpass", C3 * 10.0, q, slope), 10);
+            let expected = 20.0 * q.log10();
+            assert!((peak - expected).abs() < 1.0, "{slope} dB/oct, Q {q}: {peak:.1} dB, not {expected:.1}");
+        }
+    }
+}
+
 // ─── Envelope ────────────────────────────────────────────────────────────────
 
 #[test]

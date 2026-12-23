@@ -45,9 +45,14 @@ macro_rules! audio_params {
 
             /// Every value moved toward `target` by one step of an exponential
             /// approach: `keep` is
-            /// `exp(-step / time_constant)`, 0 jumps to the target.
+            /// `exp(-step / time_constant)`, 0 jumps to the target. It ends on the
+            /// target ([`SETTLED_SHARE`]), so that a stage turned off goes off.
             pub fn approach(&mut self, target: &Self, keep: f32) {
-                $( self.$field = target.$field + (self.$field - target.$field) * keep; )*
+                $(
+                    let gap = (self.$field - target.$field) * keep;
+                    let is_settled = gap.abs() <= crate::SETTLED_SHARE * (Self::MAX.$field - Self::MIN.$field);
+                    self.$field = if is_settled { target.$field } else { target.$field + gap };
+                )*
             }
 
             /// Values clamped to their nominal range.
@@ -58,6 +63,10 @@ macro_rules! audio_params {
         }
     };
 }
+
+/// How near its target a parameter that glides is there, as a share of its
+/// range. Rounding would else hold it a denormal away for good.
+const SETTLED_SHARE: f32 = 1e-6;
 
 /// Decibels per neper: `20 / ln 10`.
 const DB_PER_NEPER: f64 = 20.0 / std::f64::consts::LN_10;
@@ -132,6 +141,7 @@ pub(crate) fn wrap(x: f64, period: f64) -> f64 {
 pub mod binaural;
 mod dc_blocker;
 mod denormal;
+mod knee;
 pub mod lfo;
 pub mod master_bus;
 pub mod region;
@@ -144,7 +154,8 @@ pub mod synth;
 pub mod voice;
 
 pub use binaural::Binaural;
-pub use master_bus::{MasterBus, MasterSettings, gain_reduction};
+pub use knee::gain_reduction;
+pub use master_bus::{MasterBus, MasterSettings};
 pub use returns::ReturnSettings;
 pub use sample::SampleBuffer;
 pub use strip::{Strip, StripSettings};

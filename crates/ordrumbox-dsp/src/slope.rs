@@ -82,6 +82,13 @@ impl FilterMode {
     }
 }
 
+/// Damping (1/Q) of the stage of a 24 dB/oct lowpass or highpass that carries
+/// the resonance, whose single stage would have damping `k`: the lowest a stage takes.
+#[inline]
+pub(crate) const fn resonant_damping(k: f64) -> f64 {
+    k * FRAC_1_SQRT_2 / BUTTERWORTH_Q2
+}
+
 /// Dampings (1/Q) of the two stages of a 24 dB/oct filter in `mode` whose
 /// single stage would have damping `k`, and the gain applied to the second
 /// stage's output.
@@ -94,7 +101,7 @@ impl FilterMode {
 #[must_use]
 pub fn stages(k: f64, mode: FilterMode) -> (f64, f64, f64) {
     match mode {
-        FilterMode::Lowpass | FilterMode::Highpass => (1.0 / BUTTERWORTH_Q1, k * FRAC_1_SQRT_2 / BUTTERWORTH_Q2, 1.0),
+        FilterMode::Lowpass | FilterMode::Highpass => (1.0 / BUTTERWORTH_Q1, resonant_damping(k), 1.0),
         FilterMode::Bandpass => (k, k, k),
         FilterMode::Notch => (k, k, 1.0),
     }

@@ -10,6 +10,7 @@
 
 mod render_cases;
 
+use ordrumbox_dsp::synth::patch::{MatrixRoute, MatrixSource};
 use ordrumbox_dsp::{MasterBus, MasterSettings, Strip, StripSettings, SynthVoice};
 use ordrumbox_test_support::{Noise, RenderSnapshot, thin};
 use render_cases::{MASTER_CASES, MasterCase, STRIP_CASES, StripCase, SynthCase, synth_cases};
@@ -122,4 +123,21 @@ fn the_synth_voice_matches_its_snapshot() {
 #[test]
 fn the_strip_and_master_bus_match_their_snapshot() {
     snapshot(EFFECT_SNAPSHOT).check(&renders(EFFECT_SNAPSHOT));
+}
+
+/// A route that changes nothing is a target no snapshot watches.
+#[test]
+fn every_route_of_the_busy_patches_is_heard() {
+    let mut dead = Vec::new();
+    for case in synth_cases().iter().filter(|case| case.name.starts_with("busy_")) {
+        let whole = render_synth(case);
+        for (i, route) in case.patch.matrix.iter().enumerate().filter(|(_, r)| r.source != MatrixSource::Off) {
+            let mut patch = case.patch;
+            patch.matrix[i] = MatrixRoute::default();
+            if render_synth(&SynthCase { patch, ..*case }) == whole {
+                dead.push((case.name, route.target));
+            }
+        }
+    }
+    assert!(dead.is_empty(), "{dead:?}");
 }

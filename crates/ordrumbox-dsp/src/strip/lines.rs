@@ -17,6 +17,11 @@ impl Ring {
         Self { samples: vec![0.0; len], index: 0 }
     }
 
+    /// Silence.
+    fn clear(&mut self) {
+        self.samples.fill(0.0);
+    }
+
     /// The oldest sample, the one [`Ring::push`] writes over.
     #[inline]
     fn oldest(&self) -> f64 {
@@ -43,6 +48,12 @@ pub(super) struct Comb {
 impl Comb {
     pub(super) fn new(len: usize) -> Self {
         Self { ring: Ring::new(len), store: 0.0 }
+    }
+
+    /// Forget the sound held.
+    pub(super) fn clear(&mut self) {
+        self.ring.clear();
+        self.store = 0.0;
     }
 
     /// Frames the comb holds.
@@ -78,6 +89,11 @@ impl Allpass {
         Self { ring: Ring::new(len) }
     }
 
+    /// Forget the sound held.
+    pub(super) fn clear(&mut self) {
+        self.ring.clear();
+    }
+
     #[inline]
     pub(super) fn process(&mut self, input: f64) -> f64 {
         let delayed = self.ring.oldest();
@@ -100,6 +116,11 @@ pub(super) struct DelayLine {
 impl DelayLine {
     pub(super) fn new(len: usize) -> Self {
         Self { ring: Ring::new(len) }
+    }
+
+    /// Forget the sound held.
+    pub(super) fn clear(&mut self) {
+        self.ring.clear();
     }
 
     /// The sample `delay` frames ago, linearly interpolated. A delay under

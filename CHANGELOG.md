@@ -55,6 +55,11 @@
 - **A sound output unplugged** while nothing plays is said at once, and an `audioDevice` setting that is not a name is
   reported.
 - **Check for updates**: the daily check goes on after the computer's clock was ahead for a while.
+- **Hard clip and bitcrush** turned off while playing, or absent from a song's next pattern, really go off; they kept
+  colouring the sound until the next stop.
+- **Reverb, filter, bitcrush and binaural** turned back on no longer play a leftover of the sound from before.
+- **Synth resonance**: Q is heard up to 24, the top of its knob and what the curve draws; the sound stopped at 20, and
+  near 11 with a 24 dB/oct filter. Sounds set above that ring more (`MOD_RIMSHOT` very slightly).
 - **Recording**: a note goes on the step heard when the pattern plays in a loop or from the play cursor, and in the
   pattern heard while the one chosen waits for its turn.
 - **LFOs and automation**: the volume, the filter and the sends they move no longer jump for an instant at the start of

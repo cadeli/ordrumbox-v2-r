@@ -9,7 +9,7 @@ use super::{
 use crate::denormal::flush;
 use crate::slope::{self, FilterMode};
 use crate::svf::{self, SvfCoeffs};
-use crate::{db_to_gain, equal_power_pan, gain_to_db, is_on, pole_step};
+use crate::{db_to_gain, equal_power_pan, gain_to_db, is_on, knee, pole_step};
 
 /// The filter's stages: one, or two in series for 24 dB/oct.
 #[derive(Debug, Clone, Copy)]
@@ -221,7 +221,7 @@ const DUCK_FULL_LEVEL: f64 = 0.5;
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Compressor {
     threshold_db: f64,
-    /// `1 - 1 / ratio`: the share of the excess over the threshold taken off.
+    /// [`knee::slope`] of the ratio.
     slope: f64,
     attack: f64,
     release: f64,
@@ -237,7 +237,7 @@ impl Compressor {
             return None;
         }
         let threshold_db = f64::from(s.comp_threshold_db);
-        let slope = 1.0 - 1.0 / f64::from(s.comp_ratio);
+        let slope = knee::slope(f64::from(s.comp_ratio));
         let makeup_db = -threshold_db * slope * COMP_MAKEUP_SHARE;
         Some(Self {
             threshold_db,
@@ -252,15 +252,7 @@ impl Compressor {
     /// The gain reduction, dB, the gain computer asks for at `level_db`.
     #[inline]
     pub(super) fn target_db(&self, level_db: f64) -> f64 {
-        let over = level_db - self.threshold_db;
-        if over <= -COMP_KNEE_DB / 2.0 {
-            0.0
-        } else if over >= COMP_KNEE_DB / 2.0 {
-            -self.slope * over
-        } else {
-            let x = over + COMP_KNEE_DB / 2.0;
-            -self.slope * x * x / (2.0 * COMP_KNEE_DB)
-        }
+        -knee::reduction(level_db - self.threshold_db, self.slope, COMP_KNEE_DB)
     }
 
     /// Compress one frame, moving the gain reduction `reduction_db` toward

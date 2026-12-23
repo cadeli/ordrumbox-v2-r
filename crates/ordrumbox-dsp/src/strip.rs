@@ -25,6 +25,7 @@ mod blocks;
 mod curves;
 mod eq;
 mod lines;
+mod rest;
 mod saturation;
 mod stages;
 
@@ -180,6 +181,8 @@ pub struct Strip {
     combs: [[Comb; COMB_TUNINGS[0].len()]; 2],
     allpasses: [[Allpass; ALLPASS_TUNINGS[0].len()]; 2],
     predelay: DelayLine,
+    /// Whether the reverb holds a sound: it ran since it was last cleared.
+    has_reverb_tail: bool,
     dispersion: [Dispersion; DISPERSION_STAGES],
     /// Frames the gate stays open, and its gain.
     gate_hold_frames: f64,
@@ -217,6 +220,7 @@ impl Strip {
             combs: COMB_TUNINGS.map(|side| side.map(|len| Comb::new(tuned(len)))),
             allpasses: ALLPASS_TUNINGS.map(|side| side.map(|len| Allpass::new(tuned(len)))),
             predelay: DelayLine::new(whole_frames((PREDELAY_SECONDS * sample_rate).ceil()) + 2),
+            has_reverb_tail: false,
             dispersion: [Dispersion::default(); DISPERSION_STAGES],
             gate_hold_frames: 0.0,
             gate_gain: 0.0,
@@ -277,18 +281,11 @@ impl Strip {
         let comp = Compressor::new(&s, sr);
         let duck = if KEYED { Ducker::new(&s, sr) } else { None };
 
-        // A stage turned back on starts from silence, or released.
-        if clip.is_none() {
-            self.clip_prev = [0.0; 2];
-        }
-        if comp.is_none() {
-            self.comp_reduction_db = 0.0;
-        }
+        self.rest_filter(&filter);
+        self.rest_shaping(comp.is_some(), crush.is_some(), clip.is_some());
+        self.rest_reverb(reverb.is_some());
         if duck.is_none() {
             self.duck_envelope = 0.0;
-        }
-        if filter.stage_2.is_none() {
-            self.filter_steep = [Svf::default(); 2];
         }
         self.eq.prepare(eq.as_ref());
         self.saturation.prepare(saturation.as_ref());
@@ -652,5 +649,66 @@ mod tests {
         let echo: Vec<f32> = wet.iter().zip(&dry).map(|(w, d)| w - d).collect();
         assert!(echo[1..4].iter().any(|x| x.abs() > 0.1), "the echo follows the hit by one frame");
         assert!(echo[100..].iter().all(|x| x.abs() < 1e-6), "and nothing comes back later");
+    }
+
+    /// A sine of 5 kHz at 0.9, `frames` long.
+    fn loud_sine(frames: usize) -> Vec<f32> {
+        (0..frames).map(|i| 0.9 * (TAU * 5_000.0 * i as f64 / f64::from(RATE)).sin() as f32).collect()
+    }
+
+    /// `input` through `strip`, its settings gliding from `settings` to
+    /// `target` as the engine's do, quantum by quantum.
+    fn glide(strip: &mut Strip, settings: &mut StripSettings, target: &StripSettings, input: &[f32]) -> Vec<f32> {
+        let mut out = vec![0.0; input.len()];
+        let mut right = vec![0.0; input.len()];
+        for ((x, l), r) in input.chunks(128).zip(out.chunks_mut(128)).zip(right.chunks_mut(128)) {
+            settings.approach(target, 0.875);
+            strip.process(settings, None, x, x, l, r);
+        }
+        out
+    }
+
+    #[test]
+    fn a_stage_turned_off_while_it_plays_goes_off() {
+        let off = StripSettings { filter_on: 0.0, ..StripSettings::default() };
+        let input = loud_sine(48_000);
+        for on in [
+            StripSettings { clip: 1.0, ..off },
+            StripSettings { crush: 1.0, ..off },
+            StripSettings { comp_mix: 1.0, comp_threshold_db: -30.0, ..off },
+            StripSettings { saturation_on: 1.0, saturation_drive: 5.0, ..off },
+            StripSettings { eq_low_db: 6.0, eq_high_db: -6.0, ..off },
+        ] {
+            let (mut strip, mut settings) = (Strip::new(RATE), on);
+            glide(&mut strip, &mut settings, &off, &input);
+            assert_eq!(settings, off, "on its target");
+            let out = glide(&mut strip, &mut settings, &off, &input);
+            assert!(out.iter().zip(&input).all(|(o, i)| (o - i).abs() < 1e-6), "the sound as it came: {on:?}");
+        }
+    }
+
+    #[test]
+    fn a_stage_turned_back_on_starts_from_silence() {
+        let off = StripSettings { filter_on: 0.0, ..StripSettings::default() };
+        for on in [
+            StripSettings { filter_on: 1.0, cutoff: 1_000.0, q: 8.0, filter_slope: 24.0, ..off },
+            StripSettings { crush: 1.0, ..off },
+            StripSettings {
+                reverb_mix: 1.0,
+                reverb_predelay_seconds: 0.05,
+                reverb_dispersion: 0.6,
+                reverb_gate_seconds: 0.5,
+                ..off
+            },
+        ] {
+            let mut strip = Strip::new(RATE);
+            // Settings applied at once, as a note's locks are.
+            let mut play =
+                |settings: &StripSettings, input: &[f32]| glide(&mut strip, &mut { *settings }, settings, input);
+            play(&on, &loud_sine(4_810));
+            play(&off, &[0.0; 1_024]);
+            let out = play(&on, &[0.0; 9_600]);
+            assert!(out.iter().all(|&s| s == 0.0), "nothing of the sound before: {on:?}");
+        }
     }
 }

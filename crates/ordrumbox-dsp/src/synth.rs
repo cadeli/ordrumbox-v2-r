@@ -483,7 +483,8 @@ impl SynthVoice {
             dry[1] = if b.is_stereo { drive.pre(dry[1]) } else { dry[0] };
         }
 
-        let is_swept = (filter_env_amount > SILENT && self.is_filter_env_running(p)) || filter_open.abs() > SILENT;
+        let is_env_swept = !p.bypass.filter_env && filter_env_amount > SILENT && self.is_filter_env_running(p);
+        let is_swept = is_env_swept || filter_open.abs() > SILENT;
         let filtered = if p.bypass.filter { dry } else { self.filter(b, mods, dry, cutoff, is_swept) };
         let mut filtered = match &b.filter2 {
             Some(stage) => self.filter_2nd(b, mods, stage, filtered, dry),
