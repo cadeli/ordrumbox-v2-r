@@ -10,11 +10,17 @@ use crate::theme;
 const COLOR_SCHEME_KEY: &str = "colorScheme";
 
 impl Session {
-    /// The colour scheme of the settings file, if it names one.
+    /// The colour scheme of the settings file, if it names one; the default
+    /// when it names none or an unknown one.
     pub(super) fn load_color_scheme(&mut self) {
-        if let Some(value) = self.saving.setting(COLOR_SCHEME_KEY) {
-            let number = value.as_f64().filter(|n| n.fract() == 0.0 && *n >= 1.0).map(|n| n as usize); // whole and positive: saturating is meant
-            if !number.is_some_and(theme::set_scheme) {
+        let value = self.saving.setting(COLOR_SCHEME_KEY);
+        let number =
+            value.as_ref().and_then(|v| v.as_f64().filter(|n| n.fract() == 0.0 && *n >= 1.0).map(|n| n as usize)); // whole and positive: saturating is meant
+        let is_scheme = number.is_some_and(theme::set_scheme);
+        if !is_scheme {
+            let is_default = theme::set_scheme(theme::DEFAULT_SCHEME);
+            debug_assert!(is_default, "the default scheme is listed");
+            if let Some(value) = value {
                 self.status.push(format!(
                     "settings.json: {COLOR_SCHEME_KEY}: {} is not a colour scheme ({}), {} used",
                     value.to_json(),
@@ -73,15 +79,26 @@ mod tests {
     }
 
     #[test]
-    fn an_unknown_scheme_is_reported_and_the_first_used() {
+    fn a_new_installation_uses_the_cartoon_scheme() {
+        let mut s = Session::for_tests(Library::default());
+        s.open_settings(None);
+        s.load_color_scheme();
+        assert_eq!(theme::scheme_number(), theme::DEFAULT_SCHEME);
+        assert_eq!(theme::scheme().name, "Cartoon");
+        assert_eq!(s.chrome.color_scheme, theme::DEFAULT_SCHEME);
+        assert!(s.status.is_empty(), "{:?}", s.status);
+    }
+
+    #[test]
+    fn an_unknown_scheme_is_reported_and_the_default_used() {
         let dir = scratch_dir("color-unknown");
         let path = dir.join("settings.json");
         std::fs::write(&path, r#"{"colorScheme":3}"#).unwrap();
         let mut s = Session::for_tests(Library::default());
         s.open_settings(Some(path));
         s.load_color_scheme();
-        assert_eq!(theme::scheme_number(), 1);
-        assert_eq!(s.status, ["settings.json: colorScheme: 3 is not a colour scheme (1, 6, 7, 8), Indigo used"]);
+        assert_eq!(theme::scheme_number(), theme::DEFAULT_SCHEME);
+        assert_eq!(s.status, ["settings.json: colorScheme: 3 is not a colour scheme (1, 6, 7, 8), Cartoon used"]);
     }
 
     #[test]

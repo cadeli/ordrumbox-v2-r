@@ -15,6 +15,7 @@ use super::{
 use crate::meter;
 use crate::panel::{Dropdown, Entry, Id};
 use crate::scale::Scale;
+use crate::theme;
 
 /// A drag in progress.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -307,7 +308,8 @@ pub(super) struct Chrome {
     pub(super) panes: Panes,
     /// The zoom of the UI (`session_zoom.rs`).
     pub(super) zoom: session_zoom::Zoom,
-    /// The colour scheme in use, from 1, set again on the thread that draws.
+    /// The colour scheme in use, its number in `settings.json`, set again on
+    /// the thread that draws.
     pub(super) color_scheme: usize,
     /// Smoothed per-track levels for the VU meter stripe.
     track_levels: Vec<f32>,
@@ -336,7 +338,7 @@ impl Default for Chrome {
             last_note_click: LastClick::default(),
             panes: Panes::default(),
             zoom: session_zoom::Zoom::default(),
-            color_scheme: 1,
+            color_scheme: theme::DEFAULT_SCHEME,
             track_levels: Vec::new(),
             last_frame: None,
         }

@@ -92,7 +92,8 @@ impl Scheme {
 /// The colour schemes, in the order Shift + C cycles them: indigo (a
 /// saturated ground), graphite, a neutral one, high contrast, for low vision
 /// and bright rooms, and cartoon, the one whose controls have a look of its
-/// own. Their numbers have gaps: 2 to 5 were schemes removed since.
+/// own and the default of a new installation ([`DEFAULT_SCHEME`]). Their
+/// numbers have gaps: 2 to 5 were schemes removed since.
 pub const SCHEMES: [Scheme; 4] = [
     Scheme {
         number: 1,
@@ -178,12 +179,15 @@ pub const SCHEMES: [Scheme; 4] = [
     },
 ];
 
+/// The colour scheme a new installation starts in: the last, Cartoon.
+pub const DEFAULT_SCHEME: usize = SCHEMES[SCHEMES.len() - 1].number;
+
 // audit: allow(globals): the scheme in use is one value for every view, read
 // where it draws; passing it to each draw function would touch all of them.
 thread_local! {
     /// The index in [`SCHEMES`] of the scheme in use. The UI draws on one
-    /// thread; each test thread has its own.
-    static CURRENT: Cell<usize> = const { Cell::new(0) };
+    /// thread; each test thread has its own, starting on [`DEFAULT_SCHEME`].
+    static CURRENT: Cell<usize> = const { Cell::new(SCHEMES.len() - 1) };
 }
 
 /// The scheme in use.
@@ -418,6 +422,7 @@ mod tests {
 
     #[test]
     fn track_colours_cycle_and_notes_follow_velocity() {
+        assert!(set_scheme(1), "the flat look keeps the scheme's colours");
         assert_eq!(track(0), SKY);
         assert_eq!(track(6), SKY);
         assert_ne!(track(1), track(2));
@@ -467,7 +472,9 @@ mod tests {
 
     #[test]
     fn schemes_cycle_and_change_the_ground_only() {
-        assert_eq!(scheme_number(), 1);
+        assert_eq!(scheme_number(), DEFAULT_SCHEME);
+        assert_eq!(DEFAULT_SCHEME, CARTOON, "Cartoon is the default scheme");
+        assert_eq!(scheme().look, Look::Cartoon);
         assert_eq!(next_scheme(1), 6);
         assert_eq!(next_scheme(CARTOON), 1);
         assert_eq!(next_scheme(3), 1, "a removed scheme goes to the first");
@@ -479,7 +486,7 @@ mod tests {
         assert!(!set_scheme(3), "removed");
         assert!(!set_scheme(9));
         assert_eq!(scheme_number(), 6);
-        assert!(set_scheme(1));
+        assert!(set_scheme(DEFAULT_SCHEME));
         assert_eq!(bg(), first);
     }
 }

@@ -377,8 +377,8 @@ loads is the same. No snapshot changed.
 
 Four colour schemes are removed: Amber, Deep sea, Crimson and Toxic (`theme::SCHEMES`). Shift + C cycles Indigo,
 Graphite, High contrast and Cartoon; each keeps its number in `settings.json` (`colorScheme` 1, 6, 7, 8, now a field
-of `Scheme`), so a saved choice stays, and a removed number (2 to 5) is reported at start, Indigo used. No snapshot
-changed.
+of `Scheme`), so a saved choice stays. Cartoon is the default of a new installation (`theme::DEFAULT_SCHEME`), and a
+removed number (2 to 5) is reported at start, Cartoon used. No snapshot changed.
 
 The `generated` kit gains a bass and a guitar, copies of `ghost/crash.wav`: `bass.wav` (`BASS`, root C2) and
 `guitar.wav` (`GUITAR`, root C3). Its `BASS`, `GUITAR`, `e guitar` and `SUB BASS` tracks play them, and the kits

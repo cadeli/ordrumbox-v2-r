@@ -507,6 +507,7 @@ fn spots_match_the_drawing() {
 
 #[test]
 fn a_row_marks_its_effects_under_its_volume_lit_when_on() {
+    assert!(theme::set_scheme(1), "the flat look marks them in the scheme's colours");
     let json = r#"{"patterns":[{"name":"p","tracks":[{"name":"A","compMix":0.5},{"name":"B"}]}]}"#;
     let library = Library::parse(json).unwrap().0;
     let pattern = &library.patterns[0];
@@ -548,6 +549,7 @@ fn the_mouse_finds_each_effect_mark_of_a_row_and_nothing_beside_them() {
 
 #[test]
 fn the_focused_track_stands_out_in_the_list_and_its_steps() {
+    assert!(theme::set_scheme(1), "the flat look frames the list with the accent");
     let library = library();
     let pattern = library.patterns.first().unwrap();
     let layout = Layout::new(1024, 640, Scale::ONE, pattern, 0, BeatWindow::default(), None);

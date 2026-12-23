@@ -22,16 +22,16 @@
   instrument, from soft to hard and short to long; the mouse on one plays it, a click puts it on the track.
 - **Search the menus** (Ctrl+F, or **Search** in the menu bar): a few letters find any command.
 - **Export song as MIDI**: the whole song in one file, one track per instrument. MCP tool: `exportSongMidi`.
-- **Cartoon colour scheme**: a light one, with a character per instrument, a rounded font, and a DJ who plays along and
-  says the messages.
+- **Cartoon colour scheme**: the default of a new installation, a light one, with a character per instrument, a rounded font,
+  and a DJ who plays along and says the messages.
 - **Track list**: the title of the track editor chooses the track, in song mode among those of the whole song, and tells
   the sound each one plays.
 - **Crash report**: after a crash, the next start says where its report is (`last-crash.txt`, in the user data folder).
   Nothing is sent.
 
 ### Changed
-- **Colour schemes**: Amber, Deep sea, Crimson and Toxic are removed; Indigo, Graphite, High contrast and Cartoon stay. A
-  removed scheme kept in the settings is reported at start, and Indigo is used.
+- **Colour schemes**: Amber, Deep sea, Crimson and Toxic are removed; Indigo, Graphite, High contrast and Cartoon stay, with
+  Cartoon as the default of a new installation. A removed scheme kept in the settings is reported at start, and Cartoon is used.
 - **Header**: it fills the window's width, with the track editor shown or folded, and its VIEW card has the new views.
 
 ### Fixed
