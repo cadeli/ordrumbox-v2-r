@@ -144,7 +144,7 @@ pub(super) fn centroid(power: &[f64], bin_hz: f64, first_bin: usize) -> Option<f
         weighted += p * i as f64 * bin_hz;
         sum += p;
     }
-    (sum > 0.0).then(|| weighted / sum)
+    (sum > 0.0).then_some(weighted / sum)
 }
 
 /// The strongest local maxima, strongest first, their frequency refined from

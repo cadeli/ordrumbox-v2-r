@@ -252,14 +252,14 @@ impl Song {
     /// wrapped on [`Song::length_measures`], unwrapped when it has no length.
     #[must_use]
     pub fn measure_at_tick(&self, tick: u64) -> f64 {
-        self.wrapped_measures(tick).unwrap_or_else(|| tick as f64 / MEASURE_TICKS)
+        self.wrapped_measures(tick).unwrap_or(tick as f64 / MEASURE_TICKS)
     }
 
     /// Transport `tick` in measures, wrapped on [`Song::length_measures`];
     /// `None` when the song has no length to wrap on.
     fn wrapped_measures(&self, tick: u64) -> Option<f64> {
         let total = self.length_measures();
-        (total > 0.0).then(|| (tick as f64 / MEASURE_TICKS) % total)
+        (total > 0.0).then_some((tick as f64 / MEASURE_TICKS) % total)
     }
 
     /// Load one song: numbers read from numbers or

@@ -130,7 +130,7 @@ impl OrbitLayout {
         let steps_per_beat = i64::from(track.steps_per_beat());
         let local = step - i64::from(self.turn.first_beat) * steps_per_beat;
         let count = i64::from(self.turn.beats) * steps_per_beat;
-        (0..count).contains(&local).then(|| local as f64 / count as f64)
+        (0..count).contains(&local).then_some(local as f64 / count as f64)
     }
 
     /// The place of note `i` of the `count` on step `step` of `track`, the

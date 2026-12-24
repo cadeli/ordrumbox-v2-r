@@ -226,7 +226,7 @@ pub fn fix(buffer: &SampleBuffer, settings: &FixSettings) -> Fixed {
     let narrow = |channel: &[f64]| channel.iter().map(|&s| s as f32).collect::<Vec<f32>>();
     let fixed = SampleBuffer::from_channels(
         narrow(&channels[0]),
-        channels.get(1).map(Vec::as_slice).map(&narrow),
+        channels.get(1).map(Vec::as_slice).map(narrow),
         buffer.sample_rate(),
     );
     if changes.is_empty() {
