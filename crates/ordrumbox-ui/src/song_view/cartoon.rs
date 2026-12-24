@@ -6,7 +6,7 @@
 use super::draw::{Page, draw_clip_name, draw_repeats};
 use super::*;
 use crate::character::{Character, Mood, draw_eyes, outline_width};
-use crate::panel::fill_rounded;
+use crate::panel::{fill_framed, fill_rounded};
 use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
 use ordrumbox_core::pattern_engine::played_steps;
 use ordrumbox_core::steps::{absolute_step, beat_ticks};
@@ -29,8 +29,7 @@ const BEANIE: Rgb = 0x00B2_1FC4;
 fn draw_card(canvas: &mut Canvas, r: Rect, color: Rgb, is_marked: bool, s: Scale) {
     let radius = CARD_RADIUS * s;
     if is_marked {
-        fill_rounded(canvas, r, theme::ink(), radius);
-        fill_rounded(canvas, r.inset(2 * s.px()), color, radius - 2 * s.px());
+        fill_framed(canvas, (r, theme::ink(), radius), 2 * s.px(), (color, radius - 2 * s.px()));
     } else {
         fill_rounded(canvas, r, color, radius);
     }

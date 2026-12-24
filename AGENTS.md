@@ -41,6 +41,7 @@ ordrumbox-test-support  what the tests share (dev-dependency only)  no deps
 xtask             `cargo xtask audit`, `cargo xtask release`        no deps
 fuzz/             the file readers fuzzed (nightly, own workspace)  → core, logic, engine, libfuzzer-sys
 assets/           data/ (*.json, demos/*.json) and kits/**.wav, read at runtime; fonts/ and images/, built in
+vendor/           dependencies patched for orDrumbox (DEVELOPMENT.md, "Patched dependencies")
 ```
 
 - The four domain crates (`core`, `dsp`, `logic`, `engine`) take **no

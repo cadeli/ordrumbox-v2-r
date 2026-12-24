@@ -487,10 +487,11 @@ pub const LFOS: [Lfo; 2] =
 /// The lines of the matrix of `draft` that read `source` and move something:
 /// target and amount.
 pub fn routes_of<'a>(draft: &'a Object, source: &'a str) -> impl Iterator<Item = (&'a str, f64)> + 'a {
-    (1..=MATRIX_SIZE).filter_map(move |n| {
+    // The source first: most lines read another one, and are passed by on one look.
+    (1..=MATRIX_SIZE).filter(move |&n| text(draft, &MatrixField::Source.path(n)) == Some(source)).filter_map(move |n| {
         let target = text(draft, &MatrixField::Target.path(n)).filter(|t| *t != MATRIX_TARGET_OFF)?;
         let amount = number(draft, &MatrixField::Amount.path(n)).filter(|a| *a != 0.0)?;
-        (text(draft, &MatrixField::Source.path(n)) == Some(source)).then_some((target, amount))
+        Some((target, amount))
     })
 }
 

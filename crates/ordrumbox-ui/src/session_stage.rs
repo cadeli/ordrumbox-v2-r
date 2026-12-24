@@ -104,6 +104,7 @@ impl Session {
             levels,
             focused: self.editor_track(),
             dj_pose: self.dj_pose(),
+            images: &self.scaled_images,
         };
         stage_view::draw(canvas, &view, &layout);
     }

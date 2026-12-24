@@ -7,7 +7,7 @@ pub(super) mod frame;
 mod icons;
 
 use super::shapes::draw_label_in;
-use super::{Rect, TriggerLight, fill_rounded};
+use super::{Rect, TriggerLight, fill_framed, fill_rounded};
 use crate::canvas::{Canvas, fit};
 use crate::scale::Scale;
 use crate::theme::{self, BLACK, Rgb, WHITE};
@@ -108,11 +108,9 @@ pub(super) fn draw_fader(
     canvas.fill_disc(pompom, f64::from(3 * s), (ink, ink));
     canvas.fill_disc(pompom, f64::from(3 * s - t), (BEANIE, BEANIE));
     let dome = Rect::new(hat.x + s.px(), hat.y, hat.w - 2 * s.px(), hat.h);
-    fill_rounded(canvas, dome, ink, dome.w / 2);
-    fill_rounded(canvas, dome.inset(t), BEANIE, dome.w / 2 - t);
+    fill_framed(canvas, (dome, ink, dome.w / 2), t, (BEANIE, dome.w / 2 - t));
     let band = Rect::new(hat.x, hat.bottom() - 5 * s, hat.w, 5 * s);
-    fill_rounded(canvas, band, ink, 2 * s);
-    fill_rounded(canvas, band.inset(t), WHITE, 2 * s - t);
+    fill_framed(canvas, (band, ink, 2 * s), t, (WHITE, 2 * s - t));
 }
 
 /// A button's body in `fill`: outlined, a shadow under it when it is high
@@ -136,8 +134,7 @@ pub(super) fn draw_trigger(canvas: &mut Canvas, r: Rect, label: &str, light: Tri
         None => draw_key(canvas, r, fill, s),
         Some(frame) => {
             let radius = (KEY_RADIUS * s).min(r.h / 3);
-            fill_rounded(canvas, r, frame, radius);
-            fill_rounded(canvas, r.inset(2 * s.px()), fill, radius - s.px());
+            fill_framed(canvas, (r, frame, radius), 2 * s.px(), (fill, radius - s.px()));
         }
     }
     draw_label_in(canvas, r, label, if light == TriggerLight::Armed { theme::ARMED } else { theme::ink() }, s);
@@ -146,8 +143,7 @@ pub(super) fn draw_trigger(canvas: &mut Canvas, r: Rect, label: &str, light: Tri
 /// A list closed on its choice `label`: a pale pill with its triangle.
 pub(super) fn draw_select(canvas: &mut Canvas, r: Rect, label: &str, s: Scale) {
     let radius = (r.h / 2).min(8 * s);
-    fill_rounded(canvas, r, theme::ink(), radius);
-    fill_rounded(canvas, r.inset(s.px()), theme::cell(), radius - s.px());
+    fill_framed(canvas, (r, theme::ink(), radius), s.px(), (theme::cell(), radius - s.px()));
     canvas.text(r.x + 5 * s, r.text_top(s), &fit(label, r.w - 18 * s, s), s, theme::ink());
     let (x, y) = (f64::from(r.right() - 8 * s), r.exact_center().1);
     let half = f64::from(3 * s);
@@ -168,8 +164,7 @@ pub(super) fn draw_list(canvas: &mut Canvas, r: Rect, s: Scale) {
 /// A white frame outlined in ink, its corners rounded by `radius`.
 fn draw_frame(canvas: &mut Canvas, r: Rect, radius: i32, s: Scale) {
     let t = 2 * s.px();
-    fill_rounded(canvas, r, theme::ink(), radius);
-    fill_rounded(canvas, r.inset(t), theme::panel(), radius - t);
+    fill_framed(canvas, (r, theme::ink(), radius), t, (theme::panel(), radius - t));
 }
 
 /// What the DJ says, in `r`: a bubble whose tail, `tail` pixels high, points

@@ -1,9 +1,13 @@
 //! Filled polygons with a smoothed edge, their corners rounded.
 
+use std::ops::Range;
+
 use super::{Canvas, Rgb};
 
 /// The lines a pixel is cut in to measure how much of it a polygon covers.
 const LINES_PER_PIXEL: i32 = 4;
+/// The share of a pixel every line covers whole.
+const FULL: f64 = LINES_PER_PIXEL as f64;
 
 impl Canvas<'_> {
     /// The closed polygon `points` grown by `round` pixels, which rounds its
@@ -28,38 +32,56 @@ impl Canvas<'_> {
         let (x0, x1) = ((left.floor() as i32).max(0), (right.ceil() as i32).min(self.width()));
         let (y0, y1) = ((top.floor() as i32).max(0), (bottom.ceil() as i32).min(self.height()));
         let mut covered = vec![0.0; usize::try_from(x1 - x0).unwrap_or(0)];
+        // Kept from line to line: no allocation in the loop.
+        let mut found = Vec::with_capacity(points.len());
         for y in y0..y1 {
-            covered.fill(0.0);
+            // The pixels of the row the polygon reaches: only those are blended, then cleared.
+            let mut reached = covered.len()..0;
             for line in 0..LINES_PER_PIXEL {
-                let at = f64::from(y) + (f64::from(line) + 0.5) / f64::from(LINES_PER_PIXEL);
-                for [from, to] in crossings(points, at).as_chunks().0 {
-                    cover(&mut covered, from - f64::from(x0), to - f64::from(x0));
+                let at = f64::from(y) + (f64::from(line) + 0.5) / FULL;
+                crossings(points, at, &mut found);
+                for [from, to] in found.as_chunks().0 {
+                    reached = join(reached, cover(&mut covered, from - f64::from(x0), to - f64::from(x0)));
                 }
             }
-            for (x, share) in (x0..).zip(&covered) {
-                self.blend(x, y, color, (share / f64::from(LINES_PER_PIXEL) * 255.0).round() as u8);
+            let Some(shares) = covered.get_mut(reached.clone()) else { continue };
+            for (x, share) in (x0 + reached.start as i32..).zip(shares) {
+                self.blend(x, y, color, (*share / FULL * 255.0).round() as u8);
+                *share = 0.0;
             }
         }
     }
 }
 
-/// Where the edges of `points` cross the horizontal line `y`, from left to right.
-fn crossings(points: &[(f64, f64)], y: f64) -> Vec<f64> {
-    let edges = points.iter().zip(points.iter().cycle().skip(1));
-    let mut found: Vec<f64> = edges
-        .filter(|((_, y0), (_, y1))| (*y0 <= y) != (*y1 <= y))
-        .map(|(&(x0, y0), &(x1, y1))| x0 + (y - y0) / (y1 - y0) * (x1 - x0))
-        .collect();
-    found.sort_by(f64::total_cmp);
-    found
+/// The pixels of `reached` and of `span`, and those between.
+fn join(reached: Range<usize>, span: Range<usize>) -> Range<usize> {
+    if span.is_empty() { reached } else { reached.start.min(span.start)..reached.end.max(span.end) }
 }
 
-/// Add to each pixel of `covered` the share of it between `from` and `to`.
-fn cover(covered: &mut [f64], from: f64, to: f64) {
+/// Where the edges of `points` cross the horizontal line `y`, from left to right, into `found`.
+fn crossings(points: &[(f64, f64)], y: f64, found: &mut Vec<f64>) {
+    let edges = points.iter().zip(points.iter().cycle().skip(1));
+    found.clear();
+    found.extend(
+        edges
+            .filter(|((_, y0), (_, y1))| (*y0 <= y) != (*y1 <= y))
+            .map(|(&(x0, y0), &(x1, y1))| x0 + (y - y0) / (y1 - y0) * (x1 - x0)),
+    );
+    found.sort_by(f64::total_cmp);
+}
+
+/// Add to each pixel of `covered` the share of it between `from` and `to`;
+/// the pixels it reached.
+fn cover(covered: &mut [f64], from: f64, to: f64) -> Range<usize> {
+    // Truncated to the pixels of `covered`: the casts saturate.
     let first = from.max(0.0).floor() as usize;
-    for (x, share) in covered.iter_mut().enumerate().skip(first).take_while(|(x, _)| (*x as f64) < to) {
-        *share += (to.min(x as f64 + 1.0) - from.max(x as f64)).max(0.0);
+    let end = (to.ceil().max(0.0) as usize).min(covered.len());
+    let Some(pixels) = covered.get_mut(first..end) else { return 0..0 };
+    for (x, share) in (first..).zip(pixels) {
+        let x = x as f64;
+        *share += (to.min(x + 1.0) - from.max(x)).max(0.0);
     }
+    first..end
 }
 
 #[cfg(test)]

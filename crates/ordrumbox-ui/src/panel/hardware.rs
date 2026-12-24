@@ -199,8 +199,7 @@ pub(crate) fn draw_colored_card(
 /// A card over `r` in `body`, its frame and the line `head_h` under its top in `edge`.
 fn paint_card(canvas: &mut Canvas, r: Rect, head_h: Option<i32>, (body, edge): (Rgb, Rgb), s: Scale) {
     let (t, radius) = (s.px(), card_radius() * s);
-    fill_rounded(canvas, r, edge, radius);
-    fill_rounded(canvas, r.inset(t), body, radius - t);
+    fill_framed(canvas, (r, edge, radius), t, (body, radius - t));
     if let Some(h) = head_h {
         let inset_x = HEAD_LINE_INSET * s;
         canvas.fill_rect(r.x + inset_x, r.y + t + h, r.w - 2 * inset_x, t, edge);

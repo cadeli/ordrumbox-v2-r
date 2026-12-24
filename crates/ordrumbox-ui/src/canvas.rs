@@ -5,12 +5,14 @@
 //! with the editors.
 
 use crate::font;
-use crate::image::{Image, Resampled};
+use crate::image::{Image, Resampled, Scaled};
 use crate::scale::Scale;
 use crate::theme;
 use crate::theme::{Rgb, per_channel};
 
+mod copy;
 mod polygon;
+mod rounded;
 mod smooth;
 
 /// Which way a shape grows from its baseline, or points, on the screen.
@@ -27,6 +29,9 @@ pub struct Canvas<'a> {
     width: usize,
     height: usize,
 }
+
+/// The channels of an `Rgb`: what a blend keeps of a colour.
+const RGB_MASK: Rgb = 0x00FF_FFFF;
 
 impl<'a> Canvas<'a> {
     /// `pixels` holds `width * height` pixels, row by row.
@@ -70,34 +75,6 @@ impl<'a> Canvas<'a> {
         for row in y.max(0)..y.saturating_add(h).min(self.height as i32) {
             for col in x.max(0)..x.saturating_add(w).min(self.width as i32) {
                 self.blend(col, row, color, opacity);
-            }
-        }
-    }
-
-    /// Fill the rectangle at `(x, y)` of size `w × h` with a vertical gradient
-    /// from `top` to `bottom` (the pair), its corners rounded to `radius` pixels and
-    /// smoothed over what is under them; parts outside the canvas are dropped.
-    pub fn fill_rounded_gradient(&mut self, x: i32, y: i32, w: i32, h: i32, (top, bottom): (Rgb, Rgb), radius: i32) {
-        if w <= 0 || h <= 0 {
-            return;
-        }
-        let radius = radius.clamp(0, w.min(h) / 2);
-        for row in 0..h {
-            let color = lerp(top, bottom, row, h - 1);
-            // Distance below the top or above the bottom edge, inside the corner band.
-            let edge = row.min(h - 1 - row);
-            if edge >= radius {
-                self.fill_rect(x, y + row, w, 1, color);
-                continue;
-            }
-            self.fill_rect(x + radius, y + row, w - 2 * radius, 1, color);
-            for col in 0..radius {
-                // Coverage of the pixel by the circle of the corner, from its centre.
-                let (dx, dy) = (f64::from(radius - col) - 0.5, f64::from(radius - edge) - 0.5);
-                let coverage = (f64::from(radius) + 0.5 - dx.hypot(dy)).clamp(0.0, 1.0);
-                let alpha = (coverage * 255.0).round() as u8;
-                self.blend(x + col, y + row, color, alpha);
-                self.blend(x + w - 1 - col, y + row, color, alpha);
             }
         }
     }
@@ -255,28 +232,14 @@ impl<'a> Canvas<'a> {
         }
     }
 
-    /// Draw `image` `height` pixels high with its top-left corner at `(x, y)`,
-    /// its aspect kept: each pixel drawn is the average of the source pixels
-    /// it covers (weighted by their opacity), so that a logo shrunk to a few
-    /// pixels stays smooth; `opacity` (0–255) fades it as a whole. Parts
-    /// outside the canvas are dropped; nothing is allocated.
-    pub fn draw_image_scaled(&mut self, x: i32, y: i32, height: i32, image: &Image, opacity: u8) {
-        let (source_w, source_h) = image.size();
-        let (Ok(w), Ok(h)) = (usize::try_from(image.width_for(height)), usize::try_from(height)) else { return };
-        if w == 0 || h == 0 {
-            return;
-        }
-        // The source pixels `[from, to)` that drawn pixel `i` of `n` covers, one at least.
-        let span = |i: usize, n: usize, source: usize| {
-            let from = i * source / n;
-            (from, ((i + 1) * source / n).max(from + 1))
-        };
-        for row in 0..h {
-            let rows = span(row, h, source_h);
-            for col in 0..w {
-                if let Some((color, alpha)) = average(image, span(col, w, source_w), rows) {
+    /// Draw `image`, scaled, with its top-left corner at `(x, y)`;
+    /// `opacity` (0–255) fades it as a whole. Parts outside the canvas are dropped.
+    pub fn draw_scaled(&mut self, x: i32, y: i32, image: &Scaled, opacity: u8) {
+        for (row, pixels) in (y..).zip(image.pixels.chunks(image.width.max(1))) {
+            for (column, pixel) in (x..).zip(pixels) {
+                if let Some((color, alpha)) = *pixel {
                     let faded = u16::from(alpha) * u16::from(opacity) / 255;
-                    self.blend(x + col as i32, y + row as i32, color, u8::try_from(faded).unwrap_or(u8::MAX));
+                    self.blend(column, row, color, u8::try_from(faded).unwrap_or(u8::MAX));
                 }
             }
         }
@@ -297,6 +260,11 @@ impl<'a> Canvas<'a> {
             return;
         }
         let pixel = &mut self.pixels[y as usize * self.width + x as usize];
+        // Covered whole: the colour itself, as the blend below gives it, for less.
+        if coverage == u8::MAX {
+            *pixel = color & RGB_MASK;
+            return;
+        }
         let a = u32::from(coverage);
         *pixel = per_channel(color, *pixel, |over, under| (over * a + under * (255 - a) + 127) / 255);
     }
@@ -419,30 +387,6 @@ pub fn small_char_width(scale: Scale) -> i32 {
 /// The scale of the small font's cells at `scale`.
 fn small(scale: Scale) -> Scale {
     scale.part(font::SMALL_QUARTERS)
-}
-
-/// The colour and opacity of the source pixels of `image` in columns
-/// `[x0, x1)` and rows `[y0, y1)`: the colour averaged by opacity, the
-/// opacity averaged; none when every one is transparent.
-fn average(image: &Image, (x0, x1): (usize, usize), (y0, y1): (usize, usize)) -> Option<(Rgb, u8)> {
-    let (mut sum, mut red, mut green, mut blue, mut count) = (0u64, 0u64, 0u64, 0u64, 0u64);
-    for y in y0..y1 {
-        for x in x0..x1 {
-            count += 1;
-            let Some((color, alpha)) = image.pixel(x, y) else { continue };
-            let a = u64::from(alpha);
-            sum += a;
-            red += a * u64::from(color >> 16 & 0xff);
-            green += a * u64::from(color >> 8 & 0xff);
-            blue += a * u64::from(color & 0xff);
-        }
-    }
-    if sum == 0 {
-        return None;
-    }
-    let channel = |c: u64| u32::try_from(c / sum).unwrap_or(0xff).min(0xff);
-    let alpha = u8::try_from(sum / count).unwrap_or(u8::MAX);
-    Some((channel(red) << 16 | channel(green) << 8 | channel(blue), alpha))
 }
 
 #[cfg(test)]

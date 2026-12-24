@@ -7,6 +7,10 @@ fn coverage(inside: f64) -> u8 {
     ((inside + 0.5).clamp(0.0, 1.0) * 255.0).round() as u8
 }
 
+/// How much a squared distance is kept from a limit to be passed by
+/// unmeasured: far more than the rounding of a root.
+const MARGIN: f64 = 1e-9;
+
 /// The length of `(x, y)`: a few hundred pixels at most, so the plain root
 /// does, in less time than `hypot`, which guards against overflow.
 fn length(x: f64, y: f64) -> f64 {
@@ -69,9 +73,18 @@ impl Canvas<'_> {
         let ((start_y, start_x), (end_y, end_x)) = (direction(start), direction(start + sweep));
         // Whole pixels around the arc: rounding outwards is meant.
         let ((left, right), (top, bottom)) = arc_bounds((inner, outer), (start, sweep));
+        // Squared distances surely inside the hole or past the rim, where no
+        // pixel is reached: passed by without a root (a hair inside, so that
+        // a pixel on the limit is measured as it was).
+        let hole_2 = if inner > 0.5 { (inner - 0.5).powi(2) * (1.0 - MARGIN) } else { 0.0 };
+        let rim_2 = (outer + 0.5).powi(2) * (1.0 + MARGIN);
         for y in (cy + top).floor() as i32 - 1..=(cy + bottom).ceil() as i32 + 1 {
             for x in (cx + left).floor() as i32 - 1..=(cx + right).ceil() as i32 + 1 {
                 let (px, py) = (f64::from(x) + 0.5 - cx, f64::from(y) + 0.5 - cy);
+                let distance_2 = px * px + py * py;
+                if distance_2 < hole_2 || distance_2 > rim_2 {
+                    continue;
+                }
                 let distance = length(px, py);
                 let across = (outer - distance).min(distance - inner);
                 if across <= -0.5 {

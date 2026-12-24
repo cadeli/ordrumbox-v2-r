@@ -4,7 +4,7 @@
 
 use ordrumbox_core::song::energy::{ENERGY_MAX, written_energy};
 
-use super::draw::{Page, clip_color};
+use super::draw::clip_color;
 use super::*;
 use crate::character::{Mood, draw_eyes};
 use crate::theme::Look;
@@ -157,11 +157,11 @@ impl SongLayout {
     }
 }
 
-/// The hills of `page`, with their name in the frozen column.
-pub(super) fn draw(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, page: &Page) {
+/// The hills of the page, with their name in the frozen column.
+pub(super) fn draw(canvas: &mut Canvas, view: &SongView, layout: &SongLayout) {
     draw_label(canvas, view, layout);
     for hill in layout.hills(view) {
-        draw_hill(canvas, view, layout, &hill, page);
+        draw_hill(canvas, view, layout, &hill);
     }
 }
 
@@ -183,7 +183,7 @@ fn draw_label(canvas: &mut Canvas, view: &SongView, layout: &SongLayout) {
     canvas.text(layout.grid.x, y + line, &fit(&text, layout.label_width() - 4 * s, s), s, color);
 }
 
-fn draw_hill(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, hill: &Hill, page: &Page) {
+fn draw_hill(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, hill: &Hill) {
     let s = layout.scale;
     let Some((song, clip)) = view.song.and_then(|song| Some((song, song.clips.get(hill.clip)?))) else { return };
     let row = view.rows.iter().position(|row| row.id == clip.pattern_id).unwrap_or(0);
@@ -195,9 +195,7 @@ fn draw_hill(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, hill: &H
     canvas.fill_polygon(&hill.outline(f64::from(s.px())), 0.0, edge);
     canvas.fill_polygon(&hill.outline(0.0), 0.0, color);
     if theme::look() == Look::Cartoon {
-        let (start, length) = view.shown_span(hill.clip, clip);
-        let is_playing = view.playing && (f64::from(start)..f64::from(start) + length).contains(&page.cursor_measure);
-        let mood = match (is_silent, is_playing) {
+        let mood = match (is_silent, view.is_clip_playing(hill.clip, clip)) {
             (true, _) => Mood::Asleep,
             (false, true) => Mood::Playing,
             (false, false) => Mood::Idle,

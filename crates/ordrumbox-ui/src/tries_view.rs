@@ -8,7 +8,7 @@ use ordrumbox_core::{Pattern, Track};
 use ordrumbox_logic::tries::Try;
 
 use crate::canvas::Canvas;
-use crate::panel::{Rect, fill_rounded, hardware};
+use crate::panel::{Rect, fill_framed, fill_rounded, hardware};
 use crate::scale::Scale;
 use crate::theme::{self, Look, Rgb};
 use crate::view::repeats;
@@ -38,8 +38,7 @@ pub fn draw_place(canvas: &mut Canvas, r: Rect, (index, found): (usize, Option<&
         return fill_rounded(canvas, r, theme::mix(ground, theme::panel(), EMPTY_FADE), RADIUS * s);
     };
     if is_shown {
-        fill_rounded(canvas, r, theme::selection(), RADIUS * s);
-        fill_rounded(canvas, r.inset(2 * s.px()), ground, RADIUS * s - 2 * s.px());
+        fill_framed(canvas, (r, theme::selection(), RADIUS * s), 2 * s.px(), (ground, RADIUS * s - 2 * s.px()));
     } else {
         fill_rounded(canvas, r, ground, RADIUS * s);
     }

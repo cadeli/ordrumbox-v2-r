@@ -13,9 +13,10 @@ use ordrumbox_logic::block::{StepAt, Zone};
 
 use crate::pattern_ruler::RulerMarks;
 use crate::piano_roll::RollView;
-use crate::song_view::SongView;
+use crate::song_view::{GroundCache, SongView};
 use crate::theme;
 use crate::theme::Rgb;
+use std::cell::RefCell;
 
 /// The fewest beats a page of the pattern grid shows; a wide grid shows 8
 /// or 16 ([`page_beats`]).
@@ -129,7 +130,8 @@ pub struct MuteSolo {
 #[derive(Debug)]
 pub enum MainView<'a> {
     Kit(KitView<'a>),
-    Song(SongView<'a>),
+    /// The song panel, and where its ground is kept while the song plays.
+    Song(SongView<'a>, &'a RefCell<GroundCache>),
     /// The piano roll and its title.
     PianoRoll(RollView<'a>, String),
     /// The synth editor (the session paints it).

@@ -2,7 +2,7 @@
 //! place and size: PLAY and REC with their symbols, the mode as a pill, the
 //! views as icons over their names, the new lines in colour.
 
-use super::{draw_key, fill_rounded, icons};
+use super::{draw_key, fill_framed, fill_rounded, icons};
 use crate::canvas::{Canvas, text_width};
 use crate::command::Command;
 use crate::font;
@@ -98,8 +98,7 @@ fn draw_view(canvas: &mut Canvas, r: Rect, (view, label): (ViewButton, &str), ac
 /// An outlined tile without a shadow, over `r`.
 fn draw_tile(canvas: &mut Canvas, r: Rect, fill: Rgb, s: Scale) {
     let radius = super::KEY_RADIUS * s;
-    fill_rounded(canvas, r, theme::ink(), radius);
-    fill_rounded(canvas, r.inset(s.px()), fill, radius - s.px());
+    fill_framed(canvas, (r, theme::ink(), radius), s.px(), (fill, radius - s.px()));
 }
 
 /// The colour of a view's tile: none is its own ground, so that it stands out.

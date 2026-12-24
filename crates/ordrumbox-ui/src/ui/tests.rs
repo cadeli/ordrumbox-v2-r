@@ -401,3 +401,20 @@ fn ctrl_f_opens_the_search_of_the_menus_which_takes_words() {
     press(Key::Enter, "\r");
     assert!(!ui.session.overlay_open(), "a space joins the search: Tap tempo is found and run");
 }
+
+#[test]
+fn the_frames_of_an_animation_keep_to_a_grid_however_late_the_window_wakes() {
+    let mut ui = one_track_ui();
+    ui.set_refresh_rate(Some(100_000));
+    let ms = Duration::from_millis;
+    let start = Instant::now();
+    assert!(ui.plan_frame(start), "the first frame at once");
+    assert!(!ui.plan_frame(start + ms(4)), "not before the next refresh");
+    assert_eq!(ui.next_frame, Some(start + ms(10)));
+    // Woken 6 ms late: the frame is drawn, the next one stays on the grid.
+    assert!(ui.plan_frame(start + ms(16)));
+    assert_eq!(ui.next_frame, Some(start + ms(20)), "the lateness is not carried over");
+    // After a pause of more than a frame, the grid starts again.
+    assert!(ui.plan_frame(start + ms(55)));
+    assert_eq!(ui.next_frame, Some(start + ms(65)));
+}

@@ -4,7 +4,9 @@
 use crate::scale::Scale;
 
 mod resampled;
+mod scaled;
 pub use resampled::{FaceCache, Resampled};
+pub use scaled::{Scaled, ScaledCache};
 
 /// An RGBA image, row by row, drawn at its pixel size times the UI scale.
 #[derive(Debug, Clone, Copy)]

@@ -127,6 +127,17 @@ cargo about generate --all-features --manifest-path crates/ordrumbox-app/Cargo.t
 
 A new license must be added to `accepted` in `about.toml` on purpose.
 
+## Patched dependencies
+
+`vendor/` holds a dependency changed for orDrumbox, used in place of the crates.io one through `[patch.crates-io]`
+(`Cargo.toml`); it is not a crate of the workspace (`exclude`), so the rules of `AGENTS.md` and the audit do not apply to
+it. Each change is marked `orDrumbox:` in its comments.
+
+- `vendor/softbuffer`: softbuffer 0.4.8, the macOS image tagged with the window's colour space instead of Device RGB.
+  Otherwise Core Animation converts each frame to the display's colours on the CPU, on the UI thread: 9.7 ms a frame
+  for a window of 2560 × 1728 pixels, against 0.1 ms. The colours are then shown as the display gives them, without
+  colour matching. When a later softbuffer does the same, or presents through the GPU, the patch goes.
+
 ## Known flaws
 
 `.github/workflows/advisories.yml` compares `Cargo.lock` with the RustSec advisories, when it changes and each

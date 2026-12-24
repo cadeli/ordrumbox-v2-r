@@ -36,6 +36,11 @@
 - **File > Demos...**: every style in sight at once, in a grid; a style's list draws the parts of each song and the notes of
   each pattern, with the songs' tempo, and descriptions have room to be read.
 - **Header**: it fills the window's width, with the track editor shown or folded, and its VIEW card has the new views.
+- **Smoother window**, on macOS above all: a frame is shown without being converted to the display's colours first
+  (10 ms less each), and while playing the window draws one frame per refresh of the display (120 a second on a
+  ProMotion display) instead of as many as it could, leaving the processor free between them. While a song plays, its
+  panel is drawn once and only its cursor moves over it, and the synth editor draws in a quarter less time. On a
+  wide-gamut display the colours look slightly more vivid.
 
 ### Fixed
 - **Compact tracks** no longer changes what plays when a track or its loop is shorter than the pattern.

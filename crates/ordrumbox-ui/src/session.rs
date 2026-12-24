@@ -42,9 +42,10 @@ use ordrumbox_logic::demo_catalog::DemoStyle;
 
 use crate::action_log::ActionLog;
 use crate::editors::EditorState;
-use crate::image::FaceCache;
+use crate::image::{FaceCache, ScaledCache};
 use crate::kits::KitSet;
 use crate::play_mode::PlayMode;
+use crate::song_view::GroundCache;
 use crate::spectrum_bars::SpectrumBars;
 use crate::{mcp_link, menu};
 use session_automation_live::LiveAutomation;
@@ -401,6 +402,10 @@ pub struct Session {
     mcp: Option<mcp_link::Server>,
     /// The faces, at the sizes they are drawn at (Orbit, the family of a preset).
     crew: FaceCache,
+    /// The logo and the DJ, at the heights they are drawn at.
+    scaled_images: ScaledCache,
+    /// The song panel's ground while the song plays (`song_view/ground_cache.rs`).
+    song_ground: RefCell<GroundCache>,
     /// The wheel of chords under the mouse (`session_chords.rs`).
     chords: session_chords::WheelState,
     /// The synth editor (`session_synth.rs`).

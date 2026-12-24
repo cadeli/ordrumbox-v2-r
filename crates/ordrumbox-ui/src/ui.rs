@@ -16,8 +16,9 @@ use crate::session::{Session, WavDrop, WheelMode};
 use crate::ui_input::{Button, Modifiers, PointerShape, ScrollDelta, WheelRemainder};
 use crate::view;
 
-/// Redraw interval while playing (the playhead moves).
-const REDRAW_INTERVAL: Duration = Duration::from_millis(16);
+/// The time between two frames while the view moves (the playhead), on a
+/// display whose refresh rate is not known: 60 Hz.
+const FRAME_INTERVAL: Duration = Duration::from_micros(16_667);
 /// Lines one line of wheel scrolls in the file picker.
 const WHEEL_ROWS: isize = 3;
 /// A point off the UI, where nothing is hovered.
@@ -51,6 +52,11 @@ pub struct Ui {
     is_button_down: bool,
     /// The part of a line the wheel or touchpad scrolled and nothing took yet.
     wheel_remainder: WheelRemainder,
+    /// When the next frame of an animation is due: one per `frame_interval`,
+    /// on a grid that a frame asked for late does not shift.
+    next_frame: Option<Instant>,
+    /// The display's refresh period.
+    frame_interval: Duration,
 }
 
 impl Ui {
@@ -65,7 +71,17 @@ impl Ui {
             alt_alone: false,
             is_button_down: false,
             wheel_remainder: WheelRemainder::default(),
+            next_frame: None,
+            frame_interval: FRAME_INTERVAL,
         }
+    }
+
+    /// The refresh rate of the display the window is on, in millihertz, if
+    /// the system tells it: an animation draws one frame per refresh.
+    pub fn set_refresh_rate(&mut self, millihertz: Option<u32>) {
+        self.frame_interval = millihertz
+            .filter(|&mhz| mhz > 0)
+            .map_or(FRAME_INTERVAL, |mhz| Duration::from_secs_f64(1000.0 / f64::from(mhz)));
     }
 
     /// The smallest window, in physical pixels, that shows the whole UI at
@@ -131,7 +147,8 @@ impl Ui {
         self.scroll.fit(&viewport);
         let (content_w, content_h) = viewport.content();
         self.session.set_size((content_w, content_h, scale));
-        self.session.update_view((content_w, content_h, scale), Instant::now());
+        let now = Instant::now();
+        self.session.update_view((content_w, content_h, scale), now);
         if !viewport.scrolls() {
             self.session.draw(&mut Canvas::new(pixels, width, height), scale);
             return;
@@ -167,15 +184,27 @@ impl Ui {
             || self.session.spectrum_moving();
         self.session.note_message();
         let now = Instant::now();
+        let is_frame_due = animating && self.plan_frame(now);
         // A toast goes when its time is over, playing or not: checked first,
         // so `animating` cannot skip it.
-        redraw |= self.session.end_flash(now) || animating;
+        redraw |= self.session.end_flash(now) || is_frame_due;
         let wake_at = if animating {
-            Some(now + REDRAW_INTERVAL)
+            self.next_frame
         } else {
             [save_at, self.session.flash_until(), self.session.message_until()].into_iter().flatten().min()
         };
         Idle { redraw, wake_at }
+    }
+
+    /// Whether a frame of an animation is due at `now`; the frame after it
+    /// is then planned. One per refresh of the display, however late the
+    /// window wakes for each (a timer of the system, never on time); after a
+    /// pause of more than a frame, the grid starts again from `now`.
+    fn plan_frame(&mut self, now: Instant) -> bool {
+        let due = self.next_frame.filter(|&due| now < due + self.frame_interval).unwrap_or(now);
+        let is_due = now >= due;
+        self.next_frame = Some(if is_due { due + self.frame_interval } else { due });
+        is_due
     }
 
     /// A button pressed at the pointer.

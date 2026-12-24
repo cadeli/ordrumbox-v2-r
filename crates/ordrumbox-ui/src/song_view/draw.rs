@@ -57,8 +57,9 @@ impl Page {
     }
 }
 
-/// Draw the song (the strip is panel items).
-pub fn draw(canvas: &mut Canvas, view: &SongView, layout: &SongLayout) {
+/// All of the song (the strip is panel items) but its cursor (and what is drawn over it): what stays
+/// the same from frame to frame while the song plays (`ground_cache.rs`).
+pub(super) fn draw_ground(canvas: &mut Canvas, view: &SongView, layout: &SongLayout) {
     let s = layout.scale;
     let g = layout.grid;
     let Some(song) = view.song else {
@@ -73,7 +74,7 @@ pub fn draw(canvas: &mut Canvas, view: &SongView, layout: &SongLayout) {
     let meta = format!("{}  {measures}  plays at {bpm} BPM", song.name);
     canvas.text(title, g.y, &fit(&meta, g.right() - title, s), s, theme::text());
     let page = Page::new(view, layout, total);
-    super::hills::draw(canvas, view, layout, &page);
+    super::hills::draw(canvas, view, layout);
     super::ruler::draw(canvas, view, layout, &page);
     super::row_names::draw(canvas, view, layout, &page);
     super::automation::draw_lanes(canvas, song, layout, view, &page.within_song(layout));
@@ -86,6 +87,16 @@ pub fn draw(canvas: &mut Canvas, view: &SongView, layout: &SongLayout) {
         draw_empty_hint(canvas, view, layout);
     }
     draw_row_drop(canvas, view, layout, &page);
+}
+
+/// The cursor, which moves as the song plays, and what is drawn over it:
+/// the scroll bars and the add buttons.
+pub(super) fn draw_moving(canvas: &mut Canvas, view: &SongView, layout: &SongLayout) {
+    let s = layout.scale;
+    if view.song.is_none() {
+        return;
+    }
+    let page = Page::new(view, layout, view.song_measures());
     // The cursor, from the ruler down: where the song plays, else (dimmer)
     // where play starts.
     if (f64::from(page.first_measure)..f64::from(page.first_measure + page.shown_measures))

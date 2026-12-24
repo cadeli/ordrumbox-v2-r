@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+# A dependency patched here (`[patch.crates-io]`), not a crate of ours.
+exclude = ["vendor"]
 
 [workspace.package]
 version = "0.1.6"
@@ -30,6 +32,11 @@ cpal = "0.18.2"
 midir = "0.11.1"
 fontdue = "0.9.5"
 png = "0.18"
+
+# softbuffer 0.4.8 with the macOS image in the window's color space, so that
+# presenting a frame costs no conversion (DEVELOPMENT.md, "Patched dependencies").
+[patch.crates-io]
+softbuffer = { path = "vendor/softbuffer" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

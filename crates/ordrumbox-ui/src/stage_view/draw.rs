@@ -6,7 +6,7 @@ use super::{GHOSTS, GRIP, Grip, Place, Player, SENDS, StageLayout, TEXT_LINE};
 use crate::canvas::{Canvas, fit, small_char_width, text_width};
 use crate::character::{Character, Mood};
 use crate::font;
-use crate::image;
+use crate::image::{self, ScaledCache};
 use crate::mixer::TrackKnob;
 use crate::note_look::note_gradient;
 use crate::panel::{Rect, hardware};
@@ -26,6 +26,8 @@ pub struct StageView<'a> {
     pub focused: Option<usize>,
     /// The DJ's pose (`image::dj`).
     pub dj_pose: usize,
+    /// Where the DJ is made at the height drawn.
+    pub images: &'a ScaledCache,
 }
 
 impl StageView<'_> {
@@ -142,7 +144,7 @@ impl Painter<'_> {
 
     fn draw_dj(&self, canvas: &mut Canvas) {
         let dj = self.layout.dj();
-        canvas.draw_image_scaled(dj.x, dj.y, dj.h, &image::dj(self.view.dj_pose), u8::MAX);
+        canvas.draw_scaled(dj.x, dj.y, &self.view.images.image(&image::dj(self.view.dj_pose), dj.h), u8::MAX);
     }
 
     /// The colour of track `t`, faded when it is silent.

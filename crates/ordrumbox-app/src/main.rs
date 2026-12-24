@@ -204,6 +204,14 @@ impl App {
         }
     }
 
+    /// Tell the UI the refresh rate of the display the window is on.
+    fn sync_refresh_rate(&mut self) {
+        if let Some(gfx) = &self.gfx {
+            let millihertz = gfx.window.current_monitor().and_then(|monitor| monitor.refresh_rate_millihertz());
+            self.ui.set_refresh_rate(millihertz);
+        }
+    }
+
     #[expect(clippy::print_stderr, reason = "the screenshot mode is run from a terminal, which reads it")]
     fn redraw(&mut self) -> Result<(), String> {
         self.sync_size();
@@ -274,7 +282,10 @@ impl ApplicationHandler for App {
             Err(e) => return self.fail(event_loop, "create graphics context", e),
         };
         match softbuffer::Surface::new(&context, window.clone()) {
-            Ok(surface) => self.gfx = Some(Gfx { window, surface }),
+            Ok(surface) => {
+                self.gfx = Some(Gfx { window, surface });
+                self.sync_refresh_rate();
+            }
             Err(e) => self.fail(event_loop, "create surface", e),
         }
     }
@@ -299,7 +310,15 @@ impl ApplicationHandler for App {
                 }
                 true
             }
-            WindowEvent::ScaleFactorChanged { .. } => true,
+            // On another display, maybe of another refresh rate.
+            WindowEvent::Moved(_) => {
+                self.sync_refresh_rate();
+                false
+            }
+            WindowEvent::ScaleFactorChanged { .. } => {
+                self.sync_refresh_rate();
+                true
+            }
             WindowEvent::ModifiersChanged(state) => {
                 self.ui.set_modifiers(input::modifiers(state.state()));
                 false

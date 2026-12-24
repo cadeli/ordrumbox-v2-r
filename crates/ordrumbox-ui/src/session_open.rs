@@ -312,6 +312,8 @@ impl Session {
             updates: session_update::Updates::default(),
             mcp: None,
             crew: crate::image::FaceCache::default(),
+            scaled_images: crate::image::ScaledCache::default(),
+            song_ground: std::cell::RefCell::default(),
             chords: WheelState::default(),
             synth_editor: session_synth::SynthEditor::new(),
             track_analysis: std::cell::RefCell::default(),

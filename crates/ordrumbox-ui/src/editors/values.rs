@@ -319,22 +319,17 @@ pub fn track_tooltip(track: &Track, sound: &str) -> Vec<String> {
 /// The order of names in a list: punctuation, then digits,
 /// then letters (case-insensitive), lower case first on a tie.
 pub fn name_cmp(a: &str, b: &str) -> std::cmp::Ordering {
-    let key = |s: &str| -> Vec<(u8, char)> {
-        s.chars()
-            .map(|c| {
-                let class = if c.is_alphabetic() {
-                    2
-                } else if c.is_numeric() {
-                    1
-                } else {
-                    0
-                };
-                (class, c.to_lowercase().next().unwrap_or(c))
-            })
-            .collect()
+    // Compared character by character, as they come: nothing allocated (a list sorts at every frame).
+    let key = |c: char| {
+        let class = if c.is_alphabetic() {
+            2
+        } else if c.is_numeric() {
+            1
+        } else {
+            0
+        };
+        (class, c.to_lowercase().next().unwrap_or(c))
     };
-    key(a).cmp(&key(b)).then_with(|| {
-        let tertiary = |s: &str| s.chars().map(|c| c.is_uppercase()).collect::<Vec<_>>();
-        tertiary(a).cmp(&tertiary(b))
-    })
+    let tertiary = |a: &str, b: &str| a.chars().map(char::is_uppercase).cmp(b.chars().map(char::is_uppercase));
+    a.chars().map(key).cmp(b.chars().map(key)).then_with(|| tertiary(a, b))
 }

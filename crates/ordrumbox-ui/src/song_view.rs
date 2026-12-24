@@ -136,6 +136,14 @@ impl SongView<'_> {
         (start, length)
     }
 
+    /// Whether clip `index` plays: the song plays, its cursor in the clip
+    /// as shown.
+    fn is_clip_playing(&self, index: usize, clip: &SongClip) -> bool {
+        let cursor = self.cursor.clamp(0.0, f64::from(self.song_measures()));
+        let (start, length) = self.shown_span(index, clip);
+        self.playing && (f64::from(start)..f64::from(start) + length).contains(&cursor)
+    }
+
     /// The energy clip `index` is shown at, as the pull of its hill would leave it.
     fn shown_energy(&self, index: usize, clip: &SongClip) -> f64 {
         self.pulled_hill.filter(|&(c, _)| c == index).map_or(clip.energy, |(_, energy)| energy)
@@ -467,6 +475,7 @@ mod add_buttons;
 mod automation;
 mod cartoon;
 mod draw;
+mod ground_cache;
 mod hills;
 mod lasso;
 mod overlaps;
@@ -475,7 +484,7 @@ mod ruler;
 mod song_loop;
 mod zoom;
 pub use automation::level_at_y;
-pub use draw::draw;
+pub use ground_cache::{GroundCache, draw_cached};
 pub use hills::energy_label;
 pub use zoom::MeasureZoom;
 
@@ -587,7 +596,8 @@ mod tests {
                     current_pattern: Some("a"),
                     lasso: Some(((0, 1), (3, 40))),
                 };
-                draw(&mut canvas, &view, &layout);
+                let region = Rect::new(0, 0, w as i32, h as i32);
+                draw_cached(&mut canvas, &view, &layout, region, &std::cell::RefCell::default());
             }
         }
     }

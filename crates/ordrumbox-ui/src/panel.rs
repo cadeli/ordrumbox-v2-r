@@ -406,6 +406,18 @@ pub(crate) fn fill_rounded(canvas: &mut Canvas, r: Rect, color: Rgb, radius: i32
     canvas.fill_rounded_gradient(r.x, r.y, r.w, r.h, (color, color), radius);
 }
 
+/// `r` filled in `edge`, its corners rounded to `radius`, and inside it the
+/// rectangle `t` pixels in filled in `fill`, its corners rounded to `inner_radius`:
+/// a frame of `edge` round `fill`.
+pub(crate) fn fill_framed(
+    canvas: &mut Canvas,
+    (r, edge, radius): (Rect, Rgb, i32),
+    t: i32,
+    (fill, inner_radius): (Rgb, i32),
+) {
+    canvas.fill_rounded_framed((r, edge, radius), (r.inset(t), fill, inner_radius));
+}
+
 mod cartoon;
 mod controls;
 mod draw;

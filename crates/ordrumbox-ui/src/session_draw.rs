@@ -116,7 +116,7 @@ impl Session {
         let roll_layout = self.roll_layout(size);
         let main = match self.main_editor() {
             MainEditor::Kit => self.kit_view(kit_first, &levels).map(MainView::Kit),
-            MainEditor::Song => Some(MainView::Song(self.song_view_data(&rows, &song_layout))),
+            MainEditor::Song => Some(MainView::Song(self.song_view_data(&rows, &song_layout), &self.song_ground)),
             MainEditor::PianoRoll => pattern.and_then(|shown| {
                 let mut view = self.roll_view_of(&roll_layout, shown)?;
                 if preview.is_some() {
@@ -214,7 +214,7 @@ impl Session {
             Look::Flat => view::LOGO_OPACITY,
             Look::Cartoon => u8::MAX,
         };
-        canvas.draw_image_scaled(logo.x, logo.y, logo.h, &image::LOGO, logo_opacity);
+        canvas.draw_scaled(logo.x, logo.y, &self.scaled_images.image(&image::LOGO, logo.h), logo_opacity);
         self.draw_dj(canvas, scale);
         self.draw_chords(canvas, items, scale);
         self.draw_tries(canvas, scale);
@@ -243,7 +243,8 @@ impl Session {
     /// The DJ of the cartoon look, who plays along.
     fn draw_dj(&self, canvas: &mut Canvas, scale: Scale) {
         let Some(rect) = view::live_bar(canvas.width(), canvas.height(), scale).dj else { return };
-        canvas.draw_image_scaled(rect.x, rect.y, rect.h, &image::dj(self.dj_pose()), u8::MAX);
+        let dj = self.scaled_images.image(&image::dj(self.dj_pose()), rect.h);
+        canvas.draw_scaled(rect.x, rect.y, &dj, u8::MAX);
     }
 
     /// How far the pattern shown has played, from 0 to 1: the pattern's

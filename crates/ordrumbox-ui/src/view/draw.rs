@@ -10,6 +10,7 @@ use super::{
 };
 use crate::canvas::{Canvas, chars_width, fit};
 use crate::frame::{LINE_HEIGHT, footer_top, info_line, live_bar_top, margin};
+use crate::panel::Rect;
 use crate::piano_roll::RollLayout;
 use crate::scale::Scale;
 use crate::song_view::SongLayout;
@@ -26,9 +27,11 @@ pub fn draw(canvas: &mut Canvas, view: &View, scale: Scale) {
     // The main editor (top-left): exactly one of the song panel, the kit
     // editor, the synth editor (painted by the session), the piano roll, the grid.
     match &view.main {
-        MainView::Song(song) => {
+        MainView::Song(song, ground) => {
             let layout = SongLayout::new(body.main_w, body.editor_h, scale, view.status.len(), song.zoom);
-            song_view::draw(canvas, song, &layout);
+            // Above the footer, which changes as the song plays: nothing else is drawn there yet.
+            let region = Rect::new(0, 0, body.main_w, footer_top(canvas.height(), scale, view.status.len()));
+            song_view::draw_cached(canvas, song, &layout, region, ground);
         }
         MainView::Kit(kit) => {
             let layout = KitLayout::new(body.main_w, body.editor_h, scale, view.status.len());
@@ -90,7 +93,7 @@ fn draw_footer(canvas: &mut Canvas, view: &View, scale: Scale) {
         let help = view.hint.unwrap_or(match view.main {
             MainView::Kit(ref kit) if !kit.is_table_shown => MAP_HELP,
             MainView::Kit(_) => KIT_HELP,
-            MainView::Song(_) => SONG_HELP,
+            MainView::Song(..) => SONG_HELP,
             MainView::PianoRoll(..) => ROLL_HELP,
             MainView::Synth => SYNTH_HELP,
             MainView::Breed => BREED_HELP,

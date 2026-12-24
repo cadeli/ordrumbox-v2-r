@@ -5,6 +5,8 @@ use super::{CALLBACK_FRAMES, LIBRARY, position, run, session};
 use crate::command::Command;
 use crate::panel::Step;
 use crate::play_mode::PlayMode;
+use crate::ui::Ui;
+use std::time::{Duration, Instant};
 
 // ─── pause, rewind, loop, metronome, recording ─────────────────────────────
 
@@ -388,4 +390,23 @@ fn the_cursor_reaches_the_last_measure_of_a_song_that_ends_inside_it() {
     assert_eq!(s.transport.song_cursor, 2, "the last measure, the one the song ends in");
     s.move_song_cursor(-1);
     assert_eq!(s.transport.song_cursor, 1);
+}
+
+#[test]
+fn a_song_playing_draws_one_frame_per_refresh_of_the_display() {
+    let (mut s, _audio) = session(LIBRARY);
+    s.show_mode(PlayMode::Song);
+    s.toggle_play();
+    let mut ui = Ui::new(s);
+    ui.set_refresh_rate(Some(60_000));
+    let frame = Duration::from_secs_f64(1.0 / 60.0);
+
+    // The first frame at once, the next one a refresh later, not sooner.
+    let start = Instant::now();
+    assert!(ui.idle().redraw);
+    let idle = ui.idle();
+    assert!(!idle.redraw, "no frame drawn again at once");
+    let planned = idle.wake_at.expect("woken for the next frame");
+    assert!(planned >= start + frame && planned <= Instant::now() + frame, "{planned:?}");
+    assert_eq!(ui.idle().wake_at, Some(planned), "the same frame waited for");
 }
