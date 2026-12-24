@@ -41,7 +41,7 @@ impl Session {
             has_cursor: self.selection.cursor.is_some(),
             clip_count: self.song().map_or(0, |song| song.clips.len()),
             selected_clip_count: self.selected_clips().len(),
-            has_clip_clipboard: !self.song_panel.clipboard.is_empty(),
+            has_clip_clipboard: !self.song_panel.clipboard().is_empty(),
             focus_track: focus,
             can_remove_track: focus.is_some() && self.editor.can_remove_track(self.pattern_index).is_ok(),
             copied: self.selection.clipboard.as_ref().map(|clipboard| match clipboard {

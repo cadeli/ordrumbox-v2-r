@@ -59,7 +59,7 @@ impl Session {
         if p != self.pattern_index {
             self.show_pattern(p);
             // The song playing would take the view back to its own pattern.
-            self.song_panel.is_pattern_pinned = true;
+            self.song_panel.pin_pattern();
         }
         self.show_track(t);
     }

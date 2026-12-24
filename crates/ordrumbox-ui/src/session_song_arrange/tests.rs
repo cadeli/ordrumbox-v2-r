@@ -39,7 +39,7 @@ fn measures_are_inserted_deleted_and_repeated_from_the_ruler() {
 fn a_clip_splits_from_its_menu_and_the_keys_move_it() {
     let mut s = session();
     s.set_size(SIZE);
-    s.song_panel.zoom = MeasureZoom::new(40);
+    s.song_panel.set_zoom(MeasureZoom::new(40));
     let (x, y) = find_spot(&s, |spot| spot == SongSpot::Clip(0));
     assert!(s.song_click(SIZE, x + 50, y, Button::Right));
     assert_eq!(menu(&s)[2], SongAction::SplitClip { clip: 0, measure: 1 }.into());

@@ -15,7 +15,7 @@ use super::session_toast::Flash;
 use super::session_transport::Transport;
 use super::session_types::Workspace;
 use super::{
-    Session, session_mixer, session_output, session_roll, session_song, session_synth, session_synth_presets,
+    Session, session_mixer, session_output, session_roll, session_song_panel, session_synth, session_synth_presets,
     session_update,
 };
 use crate::action_log::ActionLog;
@@ -288,7 +288,7 @@ impl Session {
             workspace: Workspace::Grid,
             mode: PlayMode::Pattern,
             transport: Transport::default(),
-            song_panel: session_song::SongPanel::default(),
+            song_panel: session_song_panel::SongPanel::default(),
             roll: session_roll::RollState::default(),
             render: None,
             playback: Playback::default(),

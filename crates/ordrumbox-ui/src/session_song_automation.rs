@@ -25,6 +25,7 @@ use ordrumbox_core::automation::{
 use ordrumbox_logic::Editor;
 
 use super::Session;
+use super::session_song_panel::Gesture;
 use crate::menu_action::AutomationAction;
 use crate::panel::{Dropdown, Id, SUBMENU_MARK};
 use crate::scale::Scale;
@@ -111,7 +112,7 @@ impl Session {
             (SongSpot::LaneStep { lane, step }, _) => self.press_lane(size, lane, (step, y), button, false),
             (SongSpot::LaneEdge(lane), _) => {
                 self.editor.start_gesture();
-                self.song_panel.lane_resize = Some(LaneResize { lane, undo_key: self.lane_rows_key(lane) });
+                self.song_panel.hold(Gesture::LaneResize(LaneResize { lane, undo_key: self.lane_rows_key(lane) }));
             }
             _ => {}
         }
@@ -155,7 +156,7 @@ impl Session {
         };
         self.editor.start_gesture();
         self.paint_lane(&paint);
-        self.song_panel.paint = Some(paint);
+        self.song_panel.hold(Gesture::Paint(paint));
     }
 
     /// The pointer at `(x, y)` while a lane is pressed (`is_fine`: Shift held): the
@@ -165,7 +166,7 @@ impl Session {
         let layout = self.song_layout(size);
         let first = self.song_scroll(&layout, self.song_grid_rows()).0;
         let step = layout.step_at(x, first).min(self.song_step_count() - 1);
-        let Some(paint) = &mut self.song_panel.paint else { return false };
+        let Some(Gesture::Paint(paint)) = self.song_panel.gesture_mut() else { return false };
         let brush = match paint.brush {
             Brush::Line { band, from, .. } => Brush::Line { band, from, to: level_at_y(band, y) },
             Brush::Segment { band, zone, level, grab_y, .. } => Brush::Segment { band, zone, level, grab_y, y },
@@ -183,7 +184,9 @@ impl Session {
     /// The bottom edge of the lane held moved to `y`: the lane as many
     /// rows tall as the edge is near; whether that changed it.
     pub(super) fn lane_resize_move(&mut self, size: (i32, i32, Scale), y: i32) -> bool {
-        let Some(LaneResize { lane, undo_key }) = self.song_panel.lane_resize.clone() else { return false };
+        let Some(Gesture::LaneResize(LaneResize { lane, undo_key })) = self.song_panel.gesture().cloned() else {
+            return false;
+        };
         let count = self.with_song_view(size, |layout, view| layout.lane_rows_at(view, lane, y));
         self.set_lane_rows(lane, count, &undo_key)
     }
@@ -219,7 +222,7 @@ impl Session {
     /// What the lane painted, else the one under the mouse, sets at the
     /// pointer's step: `KICK Volume -4.5 dB at 2.3`.
     pub(super) fn lane_tooltip(&self) -> Option<String> {
-        let (lane, step, value) = match &self.song_panel.paint {
+        let (lane, step, value) = match self.song_panel.paint() {
             Some(paint) => (&paint.base, paint.to, paint.stroke().value_at(paint.to)),
             None => {
                 let (lane, step) = self.song_panel.hovered_lane()?;
@@ -236,7 +239,7 @@ impl Session {
     /// The lane released: the zone stays as painted; whether one was pressed.
     pub fn lane_paint_release(&mut self) -> bool {
         self.editor.end_gesture();
-        self.song_panel.paint.take().is_some()
+        self.song_panel.paint().is_some() && self.song_panel.let_go().is_some()
     }
 
     /// The instruments the song plays, at `(x, y)`: each opens its controls.
@@ -500,7 +503,7 @@ mod tests {
     #[test]
     fn a_press_paints_what_the_zoom_shows_and_shift_a_step() {
         let mut s = with_lane(AutomationTarget::Mute);
-        s.song_panel.zoom = MeasureZoom::new(24);
+        s.song_panel.set_zoom(MeasureZoom::new(24));
         assert_eq!(s.song_layout(SIZE).snap_steps(), 16, "measures only on the ruler");
         let (x, y) = step_at(&s, 5);
         assert!(s.song_click(SIZE, x, y, Button::Left));
@@ -510,7 +513,7 @@ mod tests {
         assert!(s.lane_paint_release());
         assert_eq!(points(&s), [(0, ON), (5, OFF), (6, ON), (16, None)], "Shift: the step alone");
 
-        s.song_panel.zoom = MeasureZoom::new(40);
+        s.song_panel.set_zoom(MeasureZoom::new(40));
         assert_eq!(s.song_layout(SIZE).snap_steps(), 4, "beats marked");
         s.undo();
         s.undo();

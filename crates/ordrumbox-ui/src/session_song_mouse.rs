@@ -6,8 +6,8 @@ use std::time::Instant;
 
 use super::Session;
 use super::session_pattern_tags::PatternPick;
-use super::session_song::DragSource;
 use super::session_song_menu::clip_label;
+use super::session_song_panel::DragSource;
 use super::session_song_zoom::BarDrag;
 use super::session_types::Workspace;
 use crate::canvas::Canvas;
@@ -147,7 +147,7 @@ impl Session {
     /// still, the grid kept on it. Whether it was a double-click.
     fn clip_double_click(&mut self, clip: usize) -> bool {
         let now = Instant::now();
-        if !self.song_panel.last_clip_click.is_double(clip, now) {
+        if !self.song_panel.is_double_clip_click(clip, now) {
             return false;
         }
         let Some(id) = self.song().and_then(|s| s.clips.get(clip)).map(|c| c.pattern_id.clone()) else { return false };
@@ -157,7 +157,7 @@ impl Session {
                 self.show_pattern(index);
                 if self.is_song_playing() {
                     self.show_grid();
-                    self.song_panel.is_pattern_pinned = true;
+                    self.song_panel.pin_pattern();
                     // show_pattern has just said which pattern.
                     self.message = format!("{}: the song plays on, F3 shows it", self.message);
                 } else {
@@ -173,7 +173,7 @@ impl Session {
     /// a second click soon enough adds the row's pattern there. Whether it did.
     fn cell_click(&mut self, row: &Row, cell: (usize, u32)) -> bool {
         let now = Instant::now();
-        let is_double = self.song_panel.last_cell_click.is_double(cell, now);
+        let is_double = self.song_panel.is_double_cell_click(cell, now);
         self.clear_clip_selection();
         if !is_double {
             return false;
@@ -209,9 +209,11 @@ impl Session {
             }
             Axis::Vertical => sy = layout.first_at(axis, x, y, layout.visible_rows(), rows),
         }
-        let changed = (sx, sy) != self.song_panel.scroll;
-        self.song_panel.scroll = (sx, sy);
-        self.song_panel.is_scroll_free |= axis == Axis::Horizontal && self.is_song_playing();
+        let changed = (sx, sy) != self.song_panel.scroll();
+        self.song_panel.set_scroll((sx, sy));
+        if axis == Axis::Horizontal {
+            self.hold_song_view();
+        }
         changed
     }
 
@@ -234,9 +236,9 @@ impl Session {
             let measures = WHEEL_MEASURES.saturating_mul(i64::try_from(lines).unwrap_or(i64::MAX));
             // Within 0..=last, a u32.
             sx = (i64::from(sx) - measures).clamp(0, i64::from(last)) as u32;
-            self.song_panel.is_scroll_free |= self.is_song_playing();
+            self.hold_song_view();
         }
-        self.song_panel.scroll = (sx, sy);
+        self.song_panel.set_scroll((sx, sy));
         true
     }
 
@@ -246,7 +248,15 @@ impl Session {
         let rows = self.song_grid_rows();
         let (sx, sy) = self.song_scroll(&layout, rows);
         let last = rows.saturating_sub(layout.visible_rows());
-        self.song_panel.scroll = (sx, sy.saturating_add_signed(delta).min(last));
+        self.song_panel.set_scroll((sx, sy.saturating_add_signed(delta).min(last)));
+    }
+
+    /// The measures shown moved by the user: while the song plays, the view
+    /// stays there instead of turning its pages with the playhead (FOLLOW).
+    pub(super) fn hold_song_view(&mut self) {
+        if self.is_song_playing() {
+            self.song_panel.free_scroll();
+        }
     }
 
     /// The mouse over the song: the clip or the lane's step it is
@@ -254,15 +264,13 @@ impl Session {
     pub fn song_hover(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
         let hover = if self.workspace == Workspace::Song
             && self.chrome.widgets.drag.is_none()
-            && self.song_panel.drag.is_none()
+            && self.song_panel.clip_drag().is_none()
         {
             self.song_spot_at(size, x, y)
         } else {
             None
         };
-        let changed = hover != self.song_panel.hovered;
-        self.song_panel.hovered = hover;
-        changed
+        self.song_panel.hover(hover)
     }
 
     /// The tooltip of the clip or the lane's step under the mouse.
@@ -307,7 +315,7 @@ mod tests {
         let mut s = Session::for_tests(Library::parse(&json).unwrap().0);
         s.toggle_song_view();
         // Measures 24 px wide, whatever the zoom the panel opens at.
-        s.song_panel.zoom = song_view::MeasureZoom::new(24);
+        s.song_panel.set_zoom(song_view::MeasureZoom::new(24));
         let l = s.song_layout(SIZE);
         let rows = s.song_rows();
         assert!(rows.len() > l.visible_rows());
@@ -358,11 +366,11 @@ mod tests {
 
         // Two clicks too far apart are two clicks.
         s.toggle_song_view();
-        s.song_panel.last_clip_click.forget();
+        s.song_panel.forget_clip_click();
         s.pattern_index = 0;
         assert!(s.song_click(SIZE, clip.0, clip.1, Button::Left));
         s.song_release(SIZE);
-        s.song_panel.last_clip_click.expire();
+        s.song_panel.expire_clip_click();
         assert!(!s.song_double_click(SIZE, clip.0, clip.1));
         assert_eq!((s.pattern_index, s.workspace), (0, Workspace::Song));
     }

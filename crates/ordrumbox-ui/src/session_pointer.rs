@@ -9,7 +9,7 @@
 
 use super::Session;
 use super::session_chrome::GridHold;
-use super::session_song::DragSource;
+use super::session_song_panel::{DragSource, Gesture};
 use super::session_song_zoom::BarDrag;
 use crate::panel::scroll_thumb::Axis;
 use crate::panel::scroll_thumb::{self, BarSpot, HELD_SHAPE};
@@ -79,13 +79,15 @@ impl Session {
             Some(BarHold::Scroll) => return Some(HELD_SHAPE),
             None => {}
         }
-        if self.song_panel.lane_resize.is_some() || matches!(self.chrome.grid_hold, Some(GridHold::LaneResize(_))) {
+        if matches!(self.song_panel.gesture(), Some(Gesture::LaneResize(_)))
+            || matches!(self.chrome.grid_hold, Some(GridHold::LaneResize(_)))
+        {
             return Some(PointerShape::ResizeVertical);
         }
         if self.roll.length_drag.is_some() || self.is_wave_dragging() {
             return Some(PointerShape::ResizeHorizontal);
         }
-        if let Some(drag) = self.song_panel.drag.filter(|drag| drag.is_started) {
+        if let Some(drag) = self.song_panel.clip_drag().filter(|drag| drag.is_started) {
             return Some(match drag.source {
                 DragSource::ClipEnd(_) => PointerShape::ResizeHorizontal,
                 DragSource::Clip { .. } | DragSource::Row(_) => PointerShape::Move,

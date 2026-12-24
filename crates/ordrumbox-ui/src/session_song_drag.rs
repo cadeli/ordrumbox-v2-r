@@ -8,7 +8,7 @@ use ordrumbox_core::num;
 use ordrumbox_core::song::{measures_for_pattern, shown_measure};
 
 use super::Session;
-use super::session_song::{DragSource, SongDrag};
+use super::session_song_panel::{DragSource, Gesture, SongDrag};
 use crate::gesture::is_drag_start;
 use crate::scale::Scale;
 use crate::song_view::{Row, SongLayout};
@@ -19,7 +19,7 @@ pub(super) const TAIL_MEASURES: u32 = 4;
 impl Session {
     /// A press at `(x, y)` on `source`: a drag of it may start, or a click.
     pub(super) fn press_song_drag(&mut self, source: DragSource, x: i32, y: i32) {
-        self.song_panel.drag = Some(SongDrag {
+        self.song_panel.hold(Gesture::Drag(SongDrag {
             source,
             press: (x, y),
             x,
@@ -28,12 +28,12 @@ impl Session {
             is_fine: false,
             revision: self.editor.revision(),
             song: self.editor.selected_song(),
-        });
+        }));
     }
 
     /// The drag under way, unless what it holds may have changed under it.
     pub(super) fn live_song_drag(&self) -> Option<SongDrag> {
-        self.song_panel.drag.filter(|d| {
+        self.song_panel.clip_drag().filter(|d| {
             d.is_started
                 && self.is_song_view_open()
                 && d.revision == self.editor.revision()
@@ -101,19 +101,14 @@ impl Session {
     /// The mouse moved to `(x, y)` with a press held (`shift` held): the
     /// ruler's loop, a lane's paint or a held clip follows; whether to redraw.
     pub(super) fn song_drag_move(&mut self, size: (i32, i32, Scale), (x, y): (i32, i32), shift: bool) -> bool {
-        if self.song_panel.loop_drag.is_some() {
-            return self.loop_drag_move(size, x);
-        }
-        if self.song_panel.paint.is_some() {
-            return self.lane_paint_move(size, (x, y), shift);
-        }
-        if self.song_panel.lane_resize.is_some() {
-            return self.lane_resize_move(size, y);
-        }
-        if self.song_panel.lane_press.is_some() {
-            return self.lane_press_move(size, (x, y), shift);
-        }
-        let Some(drag) = &mut self.song_panel.drag else { return false };
+        let drag = match self.song_panel.gesture_mut() {
+            None => return false,
+            Some(Gesture::Loop(_)) => return self.loop_drag_move(size, x),
+            Some(Gesture::Paint(_)) => return self.lane_paint_move(size, (x, y), shift),
+            Some(Gesture::LaneResize(_)) => return self.lane_resize_move(size, y),
+            Some(Gesture::LanePress(_)) => return self.lane_press_move(size, (x, y), shift),
+            Some(Gesture::Drag(drag)) => drag,
+        };
         (drag.x, drag.y, drag.is_fine) = (x, y, shift);
         drag.is_started |= is_drag_start(drag.press, x, y);
         let (is_started, source) = (drag.is_started, drag.source);
@@ -127,21 +122,17 @@ impl Session {
     /// without one selects the clip or shows the row's pattern; whether
     /// there was a press.
     pub fn song_release(&mut self, size: (i32, i32, Scale)) -> bool {
-        if self.song_panel.paint.is_some() {
-            return self.lane_paint_release();
-        }
-        if self.song_panel.loop_drag.is_some() {
-            return self.loop_drag_release();
-        }
-        if self.song_panel.lane_resize.take().is_some() {
-            return true;
-        }
-        if self.lane_press_release() {
-            return true;
+        match self.song_panel.gesture() {
+            None => return false,
+            Some(Gesture::Paint(_)) => return self.lane_paint_release(),
+            Some(Gesture::Loop(_)) => return self.loop_drag_release(),
+            Some(Gesture::LaneResize(_)) => return self.song_panel.let_go().is_some(),
+            Some(Gesture::LanePress(_)) => return self.lane_press_release(),
+            Some(Gesture::Drag(_)) => {}
         }
         // A press let go without a drag: a click on what was pressed.
-        if let Some(SongDrag { source, is_started: false, .. }) = self.song_panel.drag {
-            self.song_panel.drag = None;
+        if let Some(SongDrag { source, is_started: false, .. }) = self.song_panel.clip_drag() {
+            self.song_panel.let_go();
             match source {
                 DragSource::Clip { clip, .. } | DragSource::ClipEnd(clip) | DragSource::Hill(clip) => {
                     self.select_clip(clip);
@@ -155,7 +146,7 @@ impl Session {
         let layout = self.song_layout(size);
         let rows = self.song_rows();
         let Some(source) = self.live_song_drag().map(|drag| drag.source) else {
-            self.song_panel.drag = None;
+            self.song_panel.let_go();
             return false;
         };
         // Read while the drag still holds, then let it go.
@@ -163,7 +154,7 @@ impl Session {
         let resized = self.song_resized_clip(&layout, rows.len());
         let pulled = self.song_pulled_hill(&layout);
         let row_drop = self.song_row_drop(&layout, &rows);
-        self.song_panel.drag = None;
+        self.song_panel.let_go();
         match source {
             // Selected as it was drawn.
             DragSource::Lasso { .. } => {}

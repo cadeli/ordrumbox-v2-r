@@ -31,7 +31,7 @@ fn the_end_of_a_clip_is_held_at_every_zoom() {
     let (mut s, _audio) = song_session(r#"{"pattern":"a","startMeasure":1,"measureCount":0.75}"#);
     let mut held_count = 0;
     for units in MeasureZoom::MIN..=MeasureZoom::MAX {
-        s.song_panel.zoom = MeasureZoom::new(units);
+        s.song_panel.set_zoom(MeasureZoom::new(units));
         let rect = s.with_song_view(SIZE, |layout, view| layout.clip_rect(view, 0));
         // Too narrow, or run off the page: no end to hold.
         let Some(rect) = rect.filter(|r| r.w >= 40) else { continue };

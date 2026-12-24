@@ -61,7 +61,7 @@ use session_roll::RollState;
 use session_saving::Saving;
 pub use session_selection::CopyScope;
 use session_selection::Selection;
-use session_song::SongPanel;
+use session_song_panel::SongPanel;
 use session_synth::SynthEditor;
 use session_synth_presets::Synths;
 use session_toast::Flash;
@@ -254,6 +254,8 @@ mod session_song_loop;
 mod session_song_menu;
 #[path = "session_song_mouse.rs"]
 mod session_song_mouse;
+#[path = "session_song_panel.rs"]
+mod session_song_panel;
 #[path = "session_song_shake.rs"]
 mod session_song_shake;
 #[path = "session_song_value.rs"]

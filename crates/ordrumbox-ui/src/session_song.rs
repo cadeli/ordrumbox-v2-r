@@ -1,7 +1,7 @@
-//! The session's side of the song panel: its state, opening it (which
-//! chooses the song mode), the song select, its buttons and the cursor;
-//! Space plays the song while the song mode is chosen. Its widgets are in
-//! `session_song_cards.rs`.
+//! The session's side of the song panel: opening it (which chooses the
+//! song mode), the song select, its buttons and the cursor; Space plays the
+//! song while the song mode is chosen. Its state and the gesture held in it
+//! are in `session_song_panel.rs`, its widgets in `session_song_cards.rs`.
 //!
 //! Projects are saved to `songs/` in the user data folder and, with Save as
 //! and Export, to a folder picked, as `.odbox` files.
@@ -10,175 +10,22 @@
 //! lead to in `session_song_menu.rs`, project files in
 //! `session_project_files.rs`.
 
+use ordrumbox_core::Song;
 use ordrumbox_core::automation::AutomationLane;
 use ordrumbox_core::json::Value;
-use ordrumbox_core::{Song, SongClip};
 use ordrumbox_engine::Mode;
 
 use super::Session;
 use super::session_panel::PanelLayout;
-use super::session_song_automation::{LanePaint, LaneResize};
-use super::session_song_loop::LoopDrag;
-use super::session_song_value::LanePress;
-use super::session_song_zoom::BarDrag;
 use super::session_types::{MainEditor, Workspace};
-use crate::gesture::LastClick;
 use crate::panel::{Id, Item, Kind, Rect};
 use crate::scale::Scale;
 use crate::song_button::SongButton;
-use crate::song_view::{self, MeasureZoom, Row, SongLayout, SongSpot, SongView};
+use crate::song_view::{self, Row, SongLayout, SongSpot, SongView};
 use crate::theme;
 
 /// The message of Delete without a song.
 const NO_SONG_TO_REMOVE: &str = "no song to remove";
-
-/// What a drag on the song panel carries.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum DragSource {
-    /// A clip, held `grab` measures after its start.
-    Clip { clip: usize, grab: u32 },
-    /// A clip's right edge.
-    ClipEnd(usize),
-    /// The hill of a clip, over the ruler: pulled, it sets the clip's energy.
-    Hill(usize),
-    /// A row of the song, held by its name.
-    Row(usize),
-    /// A rectangle drawn from the bare grid, on this row and measure: it
-    /// selects the clips it touches.
-    Lasso { row: usize, measure: u32 },
-}
-
-/// A press on the song panel that may become a drag. Nothing is edited before
-/// the release, so a drag is one undo step and playback hears only the result.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct SongDrag {
-    pub(super) source: DragSource,
-    pub(super) press: (i32, i32),
-    /// Where the pointer is.
-    pub(super) x: i32,
-    pub(super) y: i32,
-    /// The pointer has really moved: this is no longer a click.
-    pub(super) is_started: bool,
-    /// Shift is held: a clip's end moves by beats.
-    pub(super) is_fine: bool,
-    /// What it was pressed on; another edit or song cancels the drag.
-    pub(super) revision: u64,
-    pub(super) song: usize,
-}
-
-/// The song panel's scrolls and what the mouse holds in it.
-#[derive(Debug, Default)]
-pub(super) struct SongPanel {
-    /// First measure and first row of the song shown.
-    pub(super) scroll: (u32, usize),
-    pub(super) drag: Option<SongDrag>,
-    /// The song's scroll bar held by the mouse.
-    bar_drag: Option<BarDrag>,
-    /// How wide a measure is drawn (`session_song_zoom.rs`).
-    pub(super) zoom: MeasureZoom,
-    /// The last clip pressed and when, for double-clicks.
-    pub(super) last_clip_click: LastClick<usize>,
-    /// An automation lane being painted (`session_song_automation.rs`).
-    pub(super) paint: Option<LanePaint>,
-    /// The view stays where it was scrolled while the song plays, instead of
-    /// following the playhead.
-    pub(super) is_scroll_free: bool,
-    /// The grid keeps the pattern of the clip opened while the song plays,
-    /// instead of following the one it plays.
-    pub(super) is_pattern_pinned: bool,
-    /// The clips selected before a lasso held with Shift (`session_song_lasso.rs`).
-    pub(super) lasso_base: Vec<usize>,
-    /// A lane pressed with the right button, not dragged yet (`session_song_value.rs`).
-    pub(super) lane_press: Option<LanePress>,
-    /// The ruler pressed: the song's loop set or moved (`session_song_loop.rs`).
-    pub(super) loop_drag: Option<LoopDrag>,
-    /// An automation lane's bottom edge held.
-    pub(super) lane_resize: Option<LaneResize>,
-    /// What of the panel is under the pointer: drawn lighter, with the mark of its menu.
-    pub(super) hovered: Option<SongSpot>,
-    /// The clips selected, each by its pattern and its first measure
-    /// (`session_song_clip.rs`).
-    pub(super) selected_clips: Vec<(String, u32)>,
-    /// The clips copied, their starts counted from the first one's.
-    pub(super) clipboard: Vec<SongClip>,
-    /// The cell of the bare grid last pressed and when, for double-clicks.
-    pub(super) last_cell_click: LastClick<(usize, u32)>,
-}
-
-impl SongPanel {
-    /// A pattern, a clip or a row is held by the mouse, a lane painted or the ruler pressed.
-    pub(super) fn is_dragging(&self) -> bool {
-        self.drag.is_some()
-            || self.paint.is_some()
-            || self.loop_drag.is_some()
-            || self.lane_resize.is_some()
-            || self.lane_press.is_some()
-    }
-
-    /// The scroll bar held by the mouse, if any.
-    pub(super) fn held_bar(&self) -> Option<BarDrag> {
-        self.bar_drag
-    }
-
-    /// The scroll bar pressed: held by the mouse until released.
-    pub(super) fn hold_bar(&mut self, bar: BarDrag) {
-        self.bar_drag = Some(bar);
-    }
-
-    pub(super) fn release_bar(&mut self) {
-        self.bar_drag = None;
-    }
-
-    /// Drop whatever the mouse holds, without finishing it (the view changed):
-    /// what a drag or a paint already did stays, one undo step.
-    pub(super) fn abandon(&mut self) {
-        self.drag = None;
-        self.bar_drag = None;
-        self.paint = None;
-        self.loop_drag = None;
-        self.lane_resize = None;
-        self.lane_press = None;
-    }
-
-    /// The clip under the mouse (its tooltip).
-    pub(super) fn hovered_clip(&self) -> Option<usize> {
-        match self.hovered {
-            Some(SongSpot::Clip(c) | SongSpot::ClipEnd(c)) => Some(c),
-            _ => None,
-        }
-    }
-
-    /// The step of an automation lane under the mouse, `(lane, step)` (its tooltip).
-    pub(super) fn hovered_lane(&self) -> Option<(usize, u32)> {
-        match self.hovered {
-            Some(SongSpot::LaneStep { lane, step }) => Some((lane, step)),
-            _ => None,
-        }
-    }
-
-    /// The view changed: nothing is hovered any more, and what the mouse
-    /// held is dropped ([`Self::abandon`]).
-    pub(super) fn leave(&mut self) {
-        self.hovered = None;
-        self.abandon();
-    }
-
-    /// The grid shows the pattern the song plays again.
-    pub(super) fn unpin_pattern(&mut self) {
-        self.is_pattern_pinned = false;
-    }
-
-    /// The grid follows the song again: its view, and the pattern it plays.
-    pub(super) fn follow_playhead(&mut self) {
-        self.is_scroll_free = false;
-        self.is_pattern_pinned = false;
-    }
-
-    /// The song shown from its first measure and row.
-    pub(super) fn scroll_to_start(&mut self) {
-        self.scroll = (0, 0);
-    }
-}
 
 /// What is shown for a song without a name.
 const UNTITLED: &str = "Untitled";
@@ -276,12 +123,12 @@ impl Session {
         }
         let visible = layout.visible_measures();
         let last = self.song_measure_total(layout).saturating_sub(visible);
-        let x = if self.is_song_playing() && !self.song_panel.is_scroll_free {
+        let x = if self.is_song_playing() && !self.song_panel.is_scroll_free() {
             (self.song_cursor_measure() as u32 / visible * visible).min(last)
         } else {
-            self.song_panel.scroll.0.min(last)
+            self.song_panel.scroll().0.min(last)
         };
-        (x, self.song_panel.scroll.1.min(row_count.saturating_sub(layout.visible_rows())))
+        (x, self.song_panel.scroll().1.min(row_count.saturating_sub(layout.visible_rows())))
     }
 
     /// Measures the song's grid spans: the song, and the room to drop on.
@@ -291,7 +138,7 @@ impl Session {
 
     pub(super) fn song_layout(&self, size: (i32, i32, Scale)) -> SongLayout {
         let body = self.body(size);
-        SongLayout::new(body.main_w, body.editor_h, size.2, self.status.len(), self.song_panel.zoom)
+        SongLayout::new(body.main_w, body.editor_h, size.2, self.status.len(), self.song_panel.zoom())
     }
 
     /// `query` asked of the song panel's layout and what it shows, at window `size`.
@@ -326,11 +173,11 @@ impl Session {
             room: self.song_room(layout),
             loop_region: self.song_loop_marks(),
             is_loop_on: self.song_loop_region().is_some(),
-            zoom: self.song_panel.zoom,
+            zoom: self.song_panel.zoom(),
             taken_back: self.taken_back_lanes(),
             selected_clips: self.selected_clips(),
             lasso: self.song_lasso(layout),
-            hovered: self.song_panel.hovered,
+            hovered: self.song_panel.hovered(),
             current_pattern: self.pattern().map(|pattern| pattern.id.as_str()),
         }
     }
@@ -378,7 +225,7 @@ impl Session {
     pub(super) fn select_song(&mut self, index: usize) {
         let playing = self.is_song_playing();
         let selected = self.editor.set_selected_song(index);
-        self.song_panel.scroll = (0, 0);
+        self.song_panel.scroll_to_start();
         self.song_panel.follow_playhead();
         if playing {
             self.playback.play_from(&self.editor, Mode::Song(selected), self.song_start());
@@ -396,7 +243,7 @@ impl Session {
             self.playback.stop();
         }
         self.editor.add_song(name);
-        self.song_panel.scroll = (0, 0);
+        self.song_panel.scroll_to_start();
         self.edited();
         if was_playing {
             self.message += " (the song that played stopped)";
@@ -410,7 +257,7 @@ impl Session {
         }
         let name = self.song().map(|song| song.name.clone()).unwrap_or_default();
         if self.editor.remove_song(None) {
-            self.song_panel.scroll = (0, 0);
+            self.song_panel.scroll_to_start();
             self.edited();
             self.message = format!("removed the song \"{name}\"");
         } else {

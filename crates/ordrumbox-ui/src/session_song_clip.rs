@@ -19,7 +19,7 @@ impl Session {
     /// there, in the song's order.
     pub(super) fn selected_clips(&self) -> Vec<usize> {
         let Some(song) = self.song() else { return Vec::new() };
-        let mut wanted: Vec<&(String, u32)> = self.song_panel.selected_clips.iter().collect();
+        let mut wanted: Vec<&(String, u32)> = self.song_panel.selected_clips().iter().collect();
         song.clips
             .iter()
             .enumerate()
@@ -35,7 +35,7 @@ impl Session {
     /// The clips at `indices` of the song shown selected, and no other.
     pub(super) fn select_clips(&mut self, indices: &[usize]) {
         let keys = indices.iter().filter_map(|&c| self.song()?.clips.get(c)).map(clip_key).collect();
-        self.song_panel.selected_clips = keys;
+        self.song_panel.select_clips(keys);
     }
 
     /// Clip `clip` selected alone.
@@ -64,7 +64,7 @@ impl Session {
     /// Nothing selected; whether something was.
     pub fn clear_clip_selection(&mut self) -> bool {
         let had_one = !self.selected_clips().is_empty();
-        self.song_panel.selected_clips.clear();
+        self.song_panel.clear_selected_clips();
         had_one
     }
 
@@ -120,7 +120,7 @@ impl Session {
                 });
             }
         }
-        self.song_panel.selected_clips.clear();
+        self.song_panel.clear_selected_clips();
         true
     }
 
@@ -150,7 +150,7 @@ impl Session {
         let label = self.pattern_label(&pattern_id);
         let repeated = self.editor.repeat_song_clip(clip, None);
         if let Ok(copy) = &repeated {
-            self.song_panel.selected_clips = vec![clip_key(copy)];
+            self.song_panel.select_clips(vec![clip_key(copy)]);
         }
         let result =
             repeated.map(|copy| format!("\"{label}\" repeated at measure {}", shown_measure(copy.start_measure)));
@@ -169,14 +169,14 @@ impl Session {
             clip.start_measure -= first;
         }
         self.message = format!("{} copied", count_label(block.len(), "clip"));
-        self.song_panel.clipboard = block;
+        self.song_panel.copy_clips(block);
         true
     }
 
     /// Ctrl+V: the clips copied placed from the measure under the pointer
     /// (the room past the song's end too), else the cursor's, and selected.
     fn paste_clips(&mut self) {
-        let block = self.song_panel.clipboard.clone();
+        let block = self.song_panel.clipboard().to_vec();
         if block.is_empty() {
             self.message = "no clip copied".into();
             return;
@@ -216,7 +216,7 @@ impl Session {
                 return;
             }
         }
-        self.song_panel.selected_clips = copies.iter().map(clip_key).collect();
+        self.song_panel.select_clips(copies.iter().map(clip_key).collect());
         self.song_edit_result(Ok(format!("{} {verb}", count_label(copies.len(), "clip"))));
     }
 

@@ -162,7 +162,7 @@ impl Session {
     /// every frame (`Session::update`).
     pub(super) fn follow_song_pattern(&mut self) {
         if !matches!(self.workspace, Workspace::Grid | Workspace::Orbit | Workspace::PianoRoll)
-            || self.song_panel.is_pattern_pinned
+            || self.song_panel.is_pattern_pinned()
             || self.is_busy()
         {
             return;

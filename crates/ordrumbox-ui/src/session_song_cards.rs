@@ -39,7 +39,7 @@ impl Session {
     pub(super) fn arrange_item(&self, id: SongButton, rect: Rect) -> Item {
         let is_on = match id {
             SongButton::Loop => self.song_loop_region().is_some(),
-            SongButton::Follow => !self.song_panel.is_scroll_free,
+            SongButton::Follow => !self.song_panel.is_scroll_free(),
             _ => false,
         };
         let has_nothing = match id {
@@ -111,13 +111,13 @@ mod tests {
         s.song_button(SongButton::Rename);
         type_entry(&mut s, "Tune");
         assert_eq!(s.song().unwrap().name, "Tune");
-        let before = s.song_panel.zoom;
+        let before = s.song_panel.zoom();
         s.set_size(SIZE);
         s.song_button(SongButton::Fit);
-        assert_ne!(s.song_panel.zoom, before);
+        assert_ne!(s.song_panel.zoom(), before);
         let layout = s.song_layout(SIZE);
         assert!(layout.visible_measures() >= 2);
-        assert_eq!(s.song_panel.scroll.0, 0);
+        assert_eq!(s.song_panel.scroll().0, 0);
     }
 
     #[test]

@@ -48,22 +48,22 @@ impl Session {
 
     /// FOLLOW: the view turns its pages with the playhead, or stays.
     fn toggle_follow(&mut self) {
-        if self.song_panel.is_scroll_free {
+        if self.song_panel.is_scroll_free() {
             self.song_panel.follow_playhead();
             self.message = "the view follows the playhead".into();
             return;
         }
         // It stays on the page shown now.
         let layout = self.song_layout(self.chrome.panel_size);
-        self.song_panel.scroll = self.song_scroll(&layout, self.song_grid_rows());
-        self.song_panel.is_scroll_free = true;
+        self.song_panel.set_scroll(self.song_scroll(&layout, self.song_grid_rows()));
+        self.song_panel.free_scroll();
         self.message = "the view stays while the song plays".into();
     }
 
     /// The measures `factor` times as wide, the first one shown kept.
     fn zoom_song(&mut self, factor: f64) {
         if self.workspace == Workspace::Song {
-            self.song_panel.zoom = self.song_panel.zoom.times(factor);
+            self.song_panel.set_zoom(self.song_panel.zoom().times(factor));
         }
     }
 

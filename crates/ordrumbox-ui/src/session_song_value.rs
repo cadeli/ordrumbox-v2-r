@@ -3,6 +3,7 @@
 //! segment; a right button dragged erases, as on any lane.
 
 use super::Session;
+use super::session_song_panel::Gesture;
 use crate::gesture::is_drag_start;
 use crate::menu_action::AutomationAction;
 use crate::panel::{Dropdown, Id};
@@ -26,17 +27,17 @@ impl Session {
 
     /// The right button on `step` of level lane `lane`, at `at`.
     pub(super) fn press_lane_right(&mut self, lane: usize, step: u32, at: (i32, i32)) {
-        self.song_panel.lane_press = Some(LanePress { lane, step, at });
+        self.song_panel.hold(Gesture::LanePress(LanePress { lane, step, at }));
     }
 
     /// The pointer moved with that button held: a drag erases from the step
     /// pressed; whether to redraw.
     pub(super) fn lane_press_move(&mut self, size: (i32, i32, Scale), (x, y): (i32, i32), shift: bool) -> bool {
-        let Some(press) = self.song_panel.lane_press else { return false };
+        let Some(&Gesture::LanePress(press)) = self.song_panel.gesture() else { return false };
         if !is_drag_start(press.at, x, y) {
             return false;
         }
-        self.song_panel.lane_press = None;
+        self.song_panel.let_go();
         self.press_lane(size, press.lane, (press.step, press.at.1), Button::Right, shift);
         self.lane_paint_move(size, (x, y), shift);
         true
@@ -44,7 +45,8 @@ impl Session {
 
     /// Released without a drag: the menu of the value there; whether it was pressed.
     pub(super) fn lane_press_release(&mut self) -> bool {
-        let Some(LanePress { lane, step, at }) = self.song_panel.lane_press.take() else { return false };
+        let Some(&Gesture::LanePress(LanePress { lane, step, at })) = self.song_panel.gesture() else { return false };
+        self.song_panel.let_go();
         let Some(shown) = self.song_lane(lane) else { return true };
         let value = shown.value_at(step);
         let label = shown.target().lane_value_label(value);

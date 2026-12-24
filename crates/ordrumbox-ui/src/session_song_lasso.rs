@@ -3,14 +3,14 @@
 //! Shift is held.
 
 use super::Session;
-use super::session_song::DragSource;
+use super::session_song_panel::DragSource;
 use crate::song_view::SongLayout;
 
 impl Session {
     /// A press on the bare grid, row `row` at `measure`: a drag from it
     /// selects, keeping the clips of `base`.
     pub(super) fn press_lasso(&mut self, base: &[usize], (row, measure): (usize, u32), (x, y): (i32, i32)) {
-        self.song_panel.lasso_base = base.to_vec();
+        self.song_panel.set_lasso_base(base);
         self.press_song_drag(DragSource::Lasso { row, measure }, x, y);
     }
 
@@ -38,7 +38,7 @@ impl Session {
                 && start < high
                 && clip.end_measure() > low
         };
-        let base = &self.song_panel.lasso_base;
+        let base = self.song_panel.lasso_base();
         let selected: Vec<usize> = song
             .clips
             .iter()

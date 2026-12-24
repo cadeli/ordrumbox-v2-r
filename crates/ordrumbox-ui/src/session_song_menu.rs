@@ -171,7 +171,7 @@ mod tests {
     fn the_mouse_places_repeats_and_removes_clips() {
         let mut s = session();
         // Measures 24 px wide, whatever the zoom the panel opens at.
-        s.song_panel.zoom = song_view::MeasureZoom::new(24);
+        s.song_panel.set_zoom(song_view::MeasureZoom::new(24));
         let l = s.song_layout(SIZE);
         // The ruler aims the cursor; a row's pattern is added there.
         let ruler_y = l.body_top() - 14;

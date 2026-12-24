@@ -8,7 +8,7 @@ use crate::ui_input::Button;
 /// The two-clip song, measures 24 px wide.
 fn two_clips() -> crate::session::Session {
     let mut s = session();
-    s.song_panel.zoom = MeasureZoom::new(24);
+    s.song_panel.set_zoom(MeasureZoom::new(24));
     s.song_menu_pick(SongAction::Add { measure: 3, pattern_id: "a".into() });
     s
 }
@@ -61,4 +61,15 @@ fn the_bare_grid_takes_a_clip_on_a_double_click_only() {
     assert!(s.song_click(SIZE, x, y, Button::Left));
     assert_eq!(clips(&s).len(), 3);
     assert_eq!(s.selected_clips(), [2]);
+}
+
+#[test]
+fn the_right_button_let_go_keeps_a_clip_dragged_with_the_left() {
+    let mut s = two_clips();
+    let (x, y) = find_spot(&s, |spot| spot == SongSpot::Clip(1));
+    assert!(s.song_click(SIZE, x, y, Button::Left));
+    assert!(s.mouse_move(SIZE, x - 3 * 24, y, false));
+    assert!(!s.lane_paint_release(), "no lane painted");
+    assert!(s.song_release(SIZE), "the clip is still held");
+    assert_eq!(clips(&s)[1].1, 0, "dropped where the left button let it go");
 }

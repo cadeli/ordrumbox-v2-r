@@ -2,7 +2,7 @@
 //! clip, on the release (one undo step); its menu gives a few energies.
 
 use super::Session;
-use super::session_song::DragSource;
+use super::session_song_panel::DragSource;
 use crate::menu_action::SongAction;
 use crate::panel::{Dropdown, Id};
 use crate::song_view::{SongLayout, energy_label};
