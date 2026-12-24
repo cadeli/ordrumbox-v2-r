@@ -3,7 +3,7 @@
 #
 # usage: screenshots.sh <work folder> [view...]
 #   <work folder>  a scratch folder: data folders, raw captures (live-<view>.png)
-#   view           grid gen roll synth kit mix song (default: all of them)
+#   view           grid gen roll orbit synth kit mix stage song (default: all of them)
 #   $OUT           where the pictures go (default: docs/images/screenshots)
 #
 # Each view runs the program in a data folder of its own ($HOME set to
@@ -11,7 +11,8 @@
 # settings and lock are never touched. settings.json's "resume" opens the
 # view with the track and note editors shown and no Demos window (a first
 # start would show both); ORDRUMBOX_VIEW opens the views resume cannot
-# (gen, roll, synth, kit). The startup toast is gone after 8 s; the window is
+# (gen, roll, orbit, synth, kit, stage). A new data folder is a new
+# installation: the pictures are in its colour scheme, Cartoon. The startup toast is gone after 8 s; the window is
 # then captured without its shadow (screencapture -o -l), and the program
 # killed (nothing to save: the data folder is a scratch one).
 #
@@ -21,7 +22,7 @@
 set -e
 work=${1:?usage: screenshots.sh <work folder> [view...]}
 shift
-views=(grid gen roll synth kit mix song)
+views=(grid gen roll orbit synth kit mix stage song)
 (( $# )) && views=("$@")
 repo=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 out=${OUT:-$repo/docs/images/screenshots}
@@ -97,7 +98,7 @@ for v in $views; do
       shoot grid '' '' "$repo/assets/data/library.json"
       crop grid 2560 1726 0 64 window-grid.png
       crop grid 2560 210 0 64 header.png
-      crop grid 2020 160 20 1578 live-bar.png
+      crop grid 2452 160 20 1578 live-bar.png
       crop grid 1924 1064 0 282 grid.png
       crop grid 1924 196 0 1350 note-editor.png
       crop grid 616 1240 1942 282 track-editor.png ;;
@@ -107,6 +108,9 @@ for v in $views; do
     roll)
       shoot roll '' roll "$work/library-piano.json"
       crop roll 2560 1726 0 64 piano-roll.png ;;
+    orbit)
+      shoot orbit '' orbit "$repo/assets/data/library.json"
+      crop orbit 2560 1726 0 64 orbit.png ;;
     synth)
       shoot synth '' synth "$work/library-piano.json"
       crop synth 2560 1726 0 64 synth-editor.png ;;
@@ -116,10 +120,13 @@ for v in $views; do
     mix)
       shoot mix ', "view": "mixer"' '' "$repo/assets/data/library.json"
       crop mix 2560 1726 0 64 mixer.png ;;
+    stage)
+      shoot stage '' stage "$repo/assets/data/library.json"
+      crop stage 2560 1726 0 64 stage.png ;;
     song)
       shoot song ', "view": "song", "mode": "song"' '' "$repo/assets/data/library.json"
       crop song 2560 1726 0 64 song-panel.png ;;
-    *) echo "unknown view: $v (grid gen roll synth kit mix song)"; exit 1 ;;
+    *) echo "unknown view: $v (grid gen roll orbit synth kit mix stage song)"; exit 1 ;;
   esac
 done
 echo "pictures written to $out"

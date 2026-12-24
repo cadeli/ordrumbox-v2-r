@@ -98,7 +98,8 @@ figure per section, with a caption and an `alt`). The site copies all three
 
    It builds the program and, per view, runs it in a data folder of its own
    (`$HOME` in the work folder, a copy of the starter library): the user's
-   library and settings are never touched. It waits for the startup toast to
+   library and settings are never touched. A new data folder is a new
+   installation, so the pictures are in its colour scheme, Cartoon. It waits for the startup toast to
    go, captures the window (`screencapture -o -l`), kills the program and
    crops the pictures into `docs/images/screenshots/`. Its header says how
    each state is reached. What it shows:
@@ -108,9 +109,11 @@ figure per section, with a caption and an `alt`). The site copies all three
    | `grid` | `window-grid`, `header`, `live-bar`, `grid`, `note-editor`, `track-editor` | Funk Song Intro, kit matt, cursor on the first KICK step, track editor on FX, lane on VELOCITY |
    | `gen` | `track-editor-gen` | Generate tab on PIANO (PIANO moved first in the copy of the library: the cursor starts on the first track) |
    | `roll` | `piano-roll` | piano roll on PIANO |
+   | `orbit` | `orbit` | Orbit on Funk Song Intro |
    | `synth` | `synth-editor` | PIANO_CLAV, the preset PIANO plays |
    | `kit` | `kit-editor` | kit matt, KICK.wav selected, folder shown as `assets/kits/matt` |
    | `mix` | `mixer` | the mixer |
+   | `stage` | `stage` | the stage, KICK selected |
    | `song` | `song-panel` | Funk Song, song mode |
 
    Its crops are measured on the window it opens, 2560 × 1792 pixels; a
