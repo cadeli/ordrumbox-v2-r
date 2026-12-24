@@ -54,7 +54,9 @@ vendor/           dependencies patched for orDrumbox (DEVELOPMENT.md, "Patched d
   (`process.rs`: `curl`, the browser, the file manager). `store.rs` says where
   the user's files are and writes them ("Files"); the module of a subject may
   read files itself (`assets.rs`, `kits/import_export.rs`, `user_data.rs`,
-  `picker.rs`), never a view.
+  `picker.rs`, `font.rs` for `$ORDRUMBOX_FONT`) and keep a file of its own
+  (`single_instance.rs`, its lock; `crash_log.rs`, which sets `crash.txt`
+  aside once told), never a view.
 - `ordrumbox-ui` is the whole UI without a window or a sound device:
   `Session`, the views drawn into a pixel buffer, and `Ui`, which takes the
   neutral input of `ui_input.rs` (keys, modifiers, pointer, wheel). Its only
