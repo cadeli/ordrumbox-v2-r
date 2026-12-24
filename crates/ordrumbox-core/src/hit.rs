@@ -51,10 +51,11 @@ impl Default for Hit {
 }
 
 impl Hit {
-    /// Stereo position: the mean of the note and track pans, floored to 0.01.
+    /// Stereo position: the mean of the note and track pans, exact (it was
+    /// floored to the hundredth, which leaned every pan a little left).
     #[must_use]
     pub fn playback_pan(&self, track: &Track) -> f64 {
-        ((self.pan + track.pan) / 2.0 * 100.0).floor() / 100.0
+        (self.pan + track.pan) / 2.0
     }
 
     /// Playback-rate ratio of the note pitch plus the track pitch.
@@ -84,10 +85,12 @@ mod tests {
     }
 
     #[test]
-    fn pan_is_the_floored_mean() {
+    fn pan_is_the_exact_mean() {
         let track = Track { pan: 0.3, ..Track::default() };
         assert_eq!(note(0, 0.0, 0.0).playback_pan(&track), 0.15);
-        assert_eq!(note(0, 0.0, -0.33).playback_pan(&track), -0.02); // floor of -0.015
+        assert!((note(0, 0.0, -0.33).playback_pan(&track) + 0.015).abs() < 1e-12, "not floored to -0.02");
+        let left = Track { pan: -1.0, ..Track::default() };
+        assert_eq!(note(0, 0.0, -1.0).playback_pan(&left), -1.0);
     }
 
     #[test]

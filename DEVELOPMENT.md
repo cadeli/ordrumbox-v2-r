@@ -317,6 +317,10 @@ snapshots it rewrote, or "No snapshot changed". A change of the interface alone 
 `CHANGELOG.md`, the code says how it works. An entry says what was true when it was written; when a later change undoes
 part of it, that part is taken out of it, so that no two entries contradict each other.
 
+A hit's stereo position is the exact mean of the note and track pans (`Hit::playback_pan`): it was floored to the
+hundredth, which put every pan between two hundredths up to 0.01 further left (and, through the rounding of 0.57 × 100 to
+56.999…, a track and a note both at 0.57 at 0.56). No snapshot changed: no render of `pattern_renders.bin` has such a pan.
+
 The stems of a song are its strips, one per track name (`offline::stem_names`): they were counted and named by the place
 of the tracks in the patterns, so the files exported change. A track's MIDI key is that of the instrument whose id it is,
 its number left out (`Catalog::by_track_name`), before the first one whose patterns fit, in the file as live; PERC, not a

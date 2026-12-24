@@ -43,6 +43,8 @@
   wide-gamut display the colours look slightly more vivid.
 
 ### Fixed
+- **Pan**: a note plays exactly where its pan and its track's put it; it was rounded down to the hundredth, a little to
+  the left.
 - **Compact tracks** no longer changes what plays when a track or its loop is shorter than the pattern.
 - **Steps per beat**: a track's loop keeps its length in beats when they change, from a menu, the editor or an MCP client,
   whose change of them also keeps the notes where they play.
