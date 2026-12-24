@@ -5,9 +5,9 @@ name: Advisories
 on:
   push:
     branches: [main]
-    paths: [Cargo.lock, deny.toml, .github/workflows/advisories.yml]
+    paths: [Cargo.lock, deny.toml, vendor/**, .github/workflows/advisories.yml]
   pull_request:
-    paths: [Cargo.lock, deny.toml, .github/workflows/advisories.yml]
+    paths: [Cargo.lock, deny.toml, vendor/**, .github/workflows/advisories.yml]
   schedule:
     - cron: "17 6 * * 1" # each Monday
   workflow_dispatch:
@@ -24,3 +24,24 @@ jobs:
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
           command: check advisories sources
+      # cargo deny passes by a crate with no source in Cargo.lock: those of
+      # vendor/, patched in by path. Each one's advisories are looked up by
+      # its name; one not in deny.toml's `ignore` is an error.
+      - name: Known flaws in the patched dependencies
+        # Also when cargo deny found a flaw: one does not hide the other.
+        if: ${{ !cancelled() }}
+        run: |
+          git clone --depth 1 https://github.com/rustsec/advisory-db.git "$RUNNER_TEMP/advisory-db"
+          status=0
+          for crate in vendor/*/; do
+            name=$(basename "$crate")
+            for advisory in "$RUNNER_TEMP/advisory-db/crates/$name"/*.md; do
+              [ -e "$advisory" ] || continue
+              id=$(basename "$advisory" .md)
+              if ! grep -q "$id" deny.toml; then
+                echo "::error::vendor/$name: $id (https://rustsec.org/advisories/$id)"
+                status=1
+              fi
+            done
+          done
+          exit $status

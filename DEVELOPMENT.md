@@ -138,6 +138,10 @@ it. Each change is marked `orDrumbox:` in its comments.
   for a window of 2560 × 1728 pixels, against 0.1 ms. The colours are then shown as the display gives them, without
   colour matching. When a later softbuffer does the same, or presents through the GPU, the patch goes.
 
+A patched crate has no source in `Cargo.lock`, and `cargo deny` passes it by: `advisories.yml` looks up the advisories
+of each folder of `vendor/` by its name in the RustSec database ("Known flaws"). One that reaches the patched version
+is cured by patching a fixed release; one that does not goes in `ignore` of `deny.toml`, with its reason.
+
 ## Known flaws
 
 `.github/workflows/advisories.yml` compares `Cargo.lock` with the RustSec advisories, when it changes and each
@@ -149,6 +153,7 @@ cargo install --locked cargo-deny   # once
 cargo deny check advisories sources
 ```
 
+It also looks up the advisories of the crates of `vendor/`, which `cargo deny` does not see ("Patched dependencies").
 The cure is a `cargo update -p <crate>`, then the licenses again ("Licenses"). An advisory that does not reach the program goes in `ignore`, with its reason.
 
 ## Instrument catalog
