@@ -425,17 +425,24 @@ impl Track {
         if track.sample_path.as_deref().is_some_and(|path| path.is_empty() || path == WEB_NO_SAMPLE) {
             track.sample_path = None;
         }
-        match object.get("notes") {
-            Some(Value::Array(notes)) => track.notes = decode_notes(notes, object.get("noteKeys"), at, issues),
+        track.read_notes(object.get("notes"), object.get("noteKeys"), at, issues);
+        Some(track)
+    }
+
+    /// The notes of the track at `at`, from its `notes` and `noteKeys`, their
+    /// steps past their beat folded into the next ones; what cannot be read,
+    /// as issues.
+    fn read_notes(&mut self, notes: Option<&Value>, note_keys: Option<&Value>, at: &str, issues: &mut Vec<Issue>) {
+        match notes {
+            Some(Value::Array(notes)) => self.notes = decode_notes(notes, note_keys, at, issues),
             Some(Value::Null) | None => {}
             Some(_) => issues.push(Issue::new(format!("{at}.notes"), "notes is not an array, skipped")),
         }
-        let steps_per_beat = track.steps_per_beat();
+        let steps_per_beat = self.steps_per_beat();
         let notes_at = format!("{at}.notes");
-        for note in &mut track.notes {
+        for note in &mut self.notes {
             note.wrap_grid_position(steps_per_beat, &notes_at, issues);
         }
-        Some(track)
     }
 
     /// What the track's LFOs cannot read, as issues at `at`.

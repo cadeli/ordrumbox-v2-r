@@ -50,7 +50,7 @@ impl Session {
             }
             None => "nothing to undo".into(),
         };
-        self.after_history(shown);
+        self.after_history(shown.as_ref());
     }
 
     /// Ctrl+Y: the last edit undone made again, and said.
@@ -63,7 +63,7 @@ impl Session {
             }
             None => "nothing to redo".into(),
         };
-        self.after_history(shown);
+        self.after_history(shown.as_ref());
     }
 
     /// The id of the pattern shown, and how many tracks it has.
@@ -74,13 +74,13 @@ impl Session {
     /// After an undo or a redo: the pattern `shown` before stays shown where
     /// it moved to (a pattern moved, added or removed); what was held or open
     /// is dropped, and the zones when its tracks are not the same.
-    pub(super) fn after_history(&mut self, shown: Option<(String, usize)>) {
+    pub(super) fn after_history(&mut self, shown: Option<&(String, usize)>) {
         self.drop_targets();
-        if let Some(index) = shown.as_ref().and_then(|(id, _)| self.editor.library().pattern_index(id)) {
+        if let Some(index) = shown.and_then(|(id, _)| self.editor.library().pattern_index(id)) {
             self.pattern_index = index;
         }
         self.selection.selected = None;
-        if self.shown_place() != shown {
+        if self.shown_place().as_ref() != shown {
             self.selection.drop_zones();
         }
         self.clamp_selection();

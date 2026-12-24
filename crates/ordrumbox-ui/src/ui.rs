@@ -19,6 +19,9 @@ use crate::view;
 /// The time between two frames while the view moves (the playhead), on a
 /// display whose refresh rate is not known: 60 Hz.
 const FRAME_INTERVAL: Duration = Duration::from_micros(16_667);
+/// The refresh rates, in millihertz, taken as a display's: another one is a
+/// fault of the system, and the frames keep to [`FRAME_INTERVAL`].
+const REFRESH_MILLIHERTZ: std::ops::RangeInclusive<u32> = 24_000..=500_000;
 /// Lines one line of wheel scrolls in the file picker.
 const WHEEL_ROWS: isize = 3;
 /// A point off the UI, where nothing is hovered.
@@ -77,10 +80,11 @@ impl Ui {
     }
 
     /// The refresh rate of the display the window is on, in millihertz, if
-    /// the system tells it: an animation draws one frame per refresh.
+    /// the system tells it: an animation draws one frame per refresh. A rate
+    /// no display has (`REFRESH_MILLIHERTZ`) is taken as 60 Hz.
     pub fn set_refresh_rate(&mut self, millihertz: Option<u32>) {
         self.frame_interval = millihertz
-            .filter(|&mhz| mhz > 0)
+            .filter(|mhz| REFRESH_MILLIHERTZ.contains(mhz))
             .map_or(FRAME_INTERVAL, |mhz| Duration::from_secs_f64(1000.0 / f64::from(mhz)));
     }
 

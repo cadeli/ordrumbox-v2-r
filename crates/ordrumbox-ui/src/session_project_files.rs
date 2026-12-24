@@ -180,7 +180,8 @@ impl Session {
     /// one undo step, `description`; what is selected and shown stays.
     pub(super) fn put_grown_library(&mut self, library: Library, description: &str) {
         self.editor.grow_library(library, self.editor.selected_song(), description);
-        self.after_history(self.shown_place());
+        let shown = self.shown_place();
+        self.after_history(shown.as_ref());
     }
 
     /// The views after a library put in the place of the other: pattern

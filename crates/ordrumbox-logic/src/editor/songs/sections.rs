@@ -67,32 +67,33 @@ impl Editor {
 
     /// Two parts of song `song` swapped ([`Song::swap_parts`]): the measures
     /// they were at, if there were two to swap.
-    pub fn swap_song_parts(&mut self, song: Option<usize>, rng: &mut Rng) -> Option<[Range<u32>; 2]> {
+    pub fn swap_song_parts(&mut self, song: Option<usize>, rng: &mut Rng) -> Result<Option<[Range<u32>; 2]>, String> {
         self.shake_song(song, "Swap two parts", |song| song.swap_parts(rng))
     }
 
     /// A break in song `song` ([`Song::surprise_break`]): its measures, if
     /// there was room for one.
-    pub fn add_song_break(&mut self, song: Option<usize>, rng: &mut Rng) -> Option<Range<u32>> {
+    pub fn add_song_break(&mut self, song: Option<usize>, rng: &mut Rng) -> Result<Option<Range<u32>>, String> {
         self.shake_song(song, "Surprise break", |song| song.surprise_break(rng))
     }
 
     /// The end of song `song` made to climb ([`Song::build_finish`]): the
     /// measures that do, if that changed them.
-    pub fn build_song_finish(&mut self, song: Option<usize>) -> Option<Range<u32>> {
+    pub fn build_song_finish(&mut self, song: Option<usize>) -> Result<Option<Range<u32>>, String> {
         self.shake_song(song, "Build a bigger finish", Song::build_finish)
     }
 
-    /// `shake` run on song `song`; where it changed it.
+    /// `shake` run on song `song`; where it changed it. Refused, the song as
+    /// it was, when it would be longer than a file may hold.
     fn shake_song<T>(
         &mut self,
         song: Option<usize>,
         description: &str,
         shake: impl FnOnce(&mut Song) -> Option<T>,
-    ) -> Option<T> {
+    ) -> Result<Option<T>, String> {
         let mut place = None;
-        self.arrange_song(song, description.to_owned(), |song| place = shake(song)).ok()?;
-        place
+        self.arrange_song(song, description.to_owned(), |song| place = shake(song))?;
+        Ok(place)
     }
 
     /// `edit` of song `song`'s clips or measures, its loop then at the end of
@@ -153,12 +154,24 @@ mod tests {
         let mut e = editor();
         let written = e.library().songs.clone();
         let mut rng = Rng::new(1);
-        assert_eq!(e.swap_song_parts(None, &mut rng), None, "a single part");
+        assert_eq!(e.swap_song_parts(None, &mut rng), Ok(None), "a single part");
         assert_eq!(e.history().undo_len(), 0);
-        assert_eq!(e.build_song_finish(None), Some(1..2));
+        assert_eq!(e.build_song_finish(None), Ok(Some(1..2)));
         assert_eq!(e.history().undo_len(), 1);
         e.undo();
         assert_eq!(e.library().songs, written);
+    }
+
+    #[test]
+    fn a_shake_of_a_song_too_long_is_refused_and_says_why() {
+        let json = r#"{"songs":[{"name":"s","clips":[{"pattern":"a","startMeasure":0,"measureCount":2}]}],
+            "patterns":[{"name":"a"}]}"#;
+        let mut library = Library::parse(json).unwrap().0;
+        library.songs[0].clips[0].length_measures = MAX_LOADED_MEASURES + 1.0;
+        let mut e = Editor::new(library);
+        let written = e.library().songs.clone();
+        assert_eq!(e.build_song_finish(None), Err(past_longest_song()));
+        assert_eq!(e.library().songs, written, "the song as it was");
     }
 
     #[test]

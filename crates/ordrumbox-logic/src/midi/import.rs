@@ -179,18 +179,7 @@ pub fn import(file_name: &str, bytes: &[u8], roots: &[(String, f64)]) -> Result<
         }
         unplaced.push(Unplaced { notes: list.clone(), key: None });
     }
-    let mut ids: Vec<&str> = c.instruments.iter().map(|i| i.id.as_str()).collect();
-    ids.sort_unstable();
-    // The notes no instrument was found for, each group on the first instrument left.
-    let mut left_out = 0;
-    for Unplaced { notes, key } in unplaced {
-        let Some(id) = ids.iter().find(|id| !has_track(&defs, id)) else {
-            left_out += notes.len();
-            continue;
-        };
-        let base_note = key.map_or_else(|| root_or_c3(id), f64::from);
-        defs.push(TrackDef { name: (*id).to_owned(), notes, base_note });
-    }
+    let left_out = place_unplaced(c, &mut defs, unplaced, root_or_c3);
     if defs.is_empty() {
         return Err("no matching instruments found in MIDI file".into());
     }
@@ -203,6 +192,29 @@ pub fn import(file_name: &str, bytes: &[u8], roots: &[(String, f64)]) -> Result<
         message.push_str(&format!(", {moved_count} note(s) off the 1/16 grid moved to the nearest step"));
     }
     Ok(Imported { patterns, track_count: defs.len(), message })
+}
+
+/// The notes no instrument was found for, each group on the first instrument
+/// of `c` left, in alphabetical order, at its key or else at `root_note` of the
+/// instrument; how many notes are left out, the catalog used up.
+fn place_unplaced(
+    c: &Catalog,
+    defs: &mut Vec<TrackDef>,
+    unplaced: Vec<Unplaced>,
+    root_note: impl Fn(&str) -> f64,
+) -> usize {
+    let mut ids: Vec<&str> = c.instruments.iter().map(|i| i.id.as_str()).collect();
+    ids.sort_unstable();
+    let mut left_out = 0;
+    for Unplaced { notes, key } in unplaced {
+        let Some(id) = ids.iter().find(|id| !has_track(defs, id)) else {
+            left_out += notes.len();
+            continue;
+        };
+        let base_note = key.map_or_else(|| root_note(id), f64::from);
+        defs.push(TrackDef { name: (*id).to_owned(), notes, base_note });
+    }
+    left_out
 }
 
 /// `notes` by channel, in the order channels first play, each with its name:

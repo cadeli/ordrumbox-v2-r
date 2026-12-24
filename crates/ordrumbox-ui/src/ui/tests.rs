@@ -418,3 +418,14 @@ fn the_frames_of_an_animation_keep_to_a_grid_however_late_the_window_wakes() {
     assert!(ui.plan_frame(start + ms(55)));
     assert_eq!(ui.next_frame, Some(start + ms(65)));
 }
+
+#[test]
+fn a_refresh_rate_no_display_has_is_taken_as_60_hz() {
+    let mut ui = one_track_ui();
+    for millihertz in [None, Some(0), Some(1), Some(10_000_000)] {
+        ui.set_refresh_rate(millihertz);
+        assert_eq!(ui.frame_interval, FRAME_INTERVAL, "{millihertz:?}");
+    }
+    ui.set_refresh_rate(Some(120_000));
+    assert_eq!(ui.frame_interval, Duration::from_secs_f64(1.0 / 120.0));
+}

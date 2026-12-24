@@ -327,33 +327,14 @@ impl ApplicationHandler for App {
             // The keys held as the window takes or loses the keyboard: nobody
             // pressed them here, and `focus_lost` let go those held.
             WindowEvent::KeyboardInput { is_synthetic: true, .. } => false,
-            WindowEvent::KeyboardInput { event, .. } => match event.physical_key {
-                PhysicalKey::Code(code) => self.ui.key(&KeyEvent {
-                    key: input::key(code),
-                    pressed: event.state == ElementState::Pressed,
-                    repeat: event.repeat,
-                    unmodified: event.key_without_modifiers().to_text().and_then(single_char),
-                    text: event.text.map(|t| t.to_string()),
-                }),
-                PhysicalKey::Unidentified(_) => false,
-            },
+            WindowEvent::KeyboardInput { event, .. } => self.keyboard_input(&event),
             WindowEvent::CursorMoved { position, .. } => self.ui.pointer_moved(position.x, position.y),
             WindowEvent::MouseWheel { delta, .. } => self.ui.wheel(match delta {
                 MouseScrollDelta::LineDelta(x, y) => ScrollDelta::Lines(x, y),
                 MouseScrollDelta::PixelDelta(p) => ScrollDelta::Pixels(p.x, p.y),
             }),
             WindowEvent::DroppedFile(path) => self.ui.drop_path(&path),
-            WindowEvent::MouseInput { state, button, .. } => {
-                let button = match button {
-                    MouseButton::Left => Button::Left,
-                    MouseButton::Right => Button::Right,
-                    _ => return self.after_event(event_loop),
-                };
-                match state {
-                    ElementState::Pressed => self.ui.pointer_pressed(button),
-                    ElementState::Released => self.ui.pointer_released(button),
-                }
-            }
+            WindowEvent::MouseInput { state, button, .. } => self.mouse_input(state, button),
             _ => false,
         };
         if redraw {
@@ -391,6 +372,32 @@ impl ApplicationHandler for App {
 }
 
 impl App {
+    /// A key pressed or let go, given to the UI; whether to redraw.
+    fn keyboard_input(&mut self, event: &winit::event::KeyEvent) -> bool {
+        let PhysicalKey::Code(code) = event.physical_key else { return false };
+        self.ui.key(&KeyEvent {
+            key: input::key(code),
+            pressed: event.state == ElementState::Pressed,
+            repeat: event.repeat,
+            unmodified: event.key_without_modifiers().to_text().and_then(single_char),
+            text: event.text.as_ref().map(|t| t.to_string()),
+        })
+    }
+
+    /// A mouse button pressed or let go, given to the UI (the left and the
+    /// right only); whether to redraw.
+    fn mouse_input(&mut self, state: ElementState, button: MouseButton) -> bool {
+        let button = match button {
+            MouseButton::Left => Button::Left,
+            MouseButton::Right => Button::Right,
+            _ => return false,
+        };
+        match state {
+            ElementState::Pressed => self.ui.pointer_pressed(button),
+            ElementState::Released => self.ui.pointer_released(button),
+        }
+    }
+
     /// Show the dialog the session asked for, and give it the answer of the
     /// one open when it has one.
     fn serve_dialog(&mut self) {

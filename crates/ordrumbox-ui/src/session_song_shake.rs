@@ -10,11 +10,12 @@ impl Session {
     pub(super) fn swap_song_parts(&mut self) {
         let swapped = self.editor.swap_song_parts(None, &mut self.generators.rng);
         self.song_edit_result(match swapped {
-            Some([first, second]) => {
+            Ok(Some([first, second])) => {
                 let (first, second) = (measure_span(first.start, first.end), measure_span(second.start, second.end));
                 Ok(format!("swapped {first} and {second}"))
             }
-            None => Err("the song needs two different parts to swap".into()),
+            Ok(None) => Err("the song needs two different parts to swap".into()),
+            Err(refused) => Err(refused),
         });
     }
 
@@ -22,8 +23,9 @@ impl Session {
     pub(super) fn add_song_break(&mut self) {
         let added = self.editor.add_song_break(None, &mut self.generators.rng);
         self.song_edit_result(match added {
-            Some(measures) => Ok(format!("a break at {}", measure_span(measures.start, measures.end))),
-            None => Err("no room left for a break".into()),
+            Ok(Some(measures)) => Ok(format!("a break at {}", measure_span(measures.start, measures.end))),
+            Ok(None) => Err("no room left for a break".into()),
+            Err(refused) => Err(refused),
         });
     }
 
@@ -31,11 +33,12 @@ impl Session {
     pub(super) fn build_song_finish(&mut self) {
         let climbing = self.editor.build_song_finish(None);
         self.song_edit_result(match climbing {
-            Some(measures) => Ok(format!("a bigger finish over {}", measure_span(measures.start, measures.end))),
-            None if self.song().is_none_or(|song| song.clips.is_empty()) => {
+            Ok(Some(measures)) => Ok(format!("a bigger finish over {}", measure_span(measures.start, measures.end))),
+            Ok(None) if self.song().is_none_or(|song| song.clips.is_empty()) => {
                 Err("no clip to build a finish from".into())
             }
-            None => Err("the finish is as big as it gets".into()),
+            Ok(None) => Err("the finish is as big as it gets".into()),
+            Err(refused) => Err(refused),
         });
     }
 }
