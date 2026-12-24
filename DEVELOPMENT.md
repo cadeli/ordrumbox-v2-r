@@ -252,7 +252,7 @@ a meant change of behaviour, and note that change below).
 
 | Crate | Snapshots | Inputs |
 |---|---|---|
-| core | `flat_notes_rust.txt`, `library_rust.json`, `edge_library_rust.json`, `sub_positions_rust.txt` | `edge_library.json`, `engine_cases.json`, `song.json` |
+| core | `flat_notes_rust.txt`, `library_rust.json`, `edge_library_rust.json`, `sub_positions_rust.txt`, `draw_order_rust.txt` | `edge_library.json`, `engine_cases.json`, `song.json` |
 | dsp | `effect_renders.bin`, `synth_renders.bin` | |
 | engine | `analysis_rust.txt`, `mapping_rust.txt`, `pattern_renders.bin`, `synth_editor_rust.txt` | `generated_sounds.json`, `kick.wav` |
 | logic | `compose_rust.txt`, `composition_rust.txt`, `generators_rust.txt`, `midi_rust.txt` | `generator_cases.json`, `midi/`, `midi_exports.json` |

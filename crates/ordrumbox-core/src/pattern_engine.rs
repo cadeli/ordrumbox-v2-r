@@ -9,7 +9,6 @@
 use std::collections::BTreeMap;
 
 use crate::arp;
-use crate::euclidean;
 use crate::hit::Hit;
 use crate::note::{MIN_LENGTH_STEPS, Note};
 use crate::num::non_negative;
@@ -17,6 +16,7 @@ use crate::pattern::Pattern;
 use crate::rng::Rng;
 use crate::scales::Scales;
 use crate::steps::{TICK, absolute_step, beat_ticks, position_to_tick, step_to_tick};
+use crate::sub_events::{SubEvent, sub_events};
 use crate::track::Track;
 use crate::variation;
 
@@ -114,10 +114,9 @@ pub fn expand_hits(pattern: &Pattern, pass: u32, rng: &mut Rng, scales: &Scales)
                 break;
             };
             room = left;
-            let fills = note_context.euclidean_fills(&spans);
+            let span_steps = spans.end(note) - step;
             for at in occurrences {
-                note_context.add_sub_notes(&mut flat, at, rng);
-                note_context.add_euclidean_fill(&mut flat, at, &fills, rng);
+                note_context.add_sub_notes(&mut flat, at, span_steps, rng);
             }
         }
         let loop_steps = track_loop_steps(track);
@@ -263,66 +262,62 @@ impl NoteContext<'_> {
         });
     }
 
-    /// Tick of the `i`-th repeat / arpeggio note of the note sounding at
-    /// absolute step `at`: rounded from its exact place, so the repeats keep
-    /// their spacing where a step is a fractional number of ticks.
-    fn repeat_tick(&self, at: i64, i: usize) -> i64 {
-        let offset = i as f64 * self.note.retrigger_spacing.steps();
-        position_to_tick(at as f64 + offset, self.track.steps_per_beat())
+    /// Tick of a repeat / arpeggio note `offset_steps` after the note
+    /// sounding at absolute step `at`: rounded from its exact place, so the
+    /// repeats keep their spacing where a step is a fractional number of ticks.
+    fn repeat_tick(&self, at: i64, offset_steps: f64) -> i64 {
+        position_to_tick(at as f64 + offset_steps, self.track.steps_per_beat())
     }
 
-    /// The note sounding at absolute step `at` and its repeats, or its
-    /// arpeggio. Every arpeggio note, the first included, and every repeat
-    /// after the first pass `retriggerProbability`; the repeats fade by
-    /// `retriggerFade`.
-    fn add_sub_notes(&self, flat: &mut Hits, at: i64, rng: &mut Rng) {
+    /// The note sounding at absolute step `at`, its repeats or its arpeggio,
+    /// then its euclidean fill over the `span_steps` after it ([`sub_events`]).
+    /// Every arpeggio note, the first included, every repeat after the
+    /// first and every onset of the fill pass `retriggerProbability`; the
+    /// repeats fade by `retriggerFade`; the fill continues the arpeggio,
+    /// drawn again.
+    fn add_sub_notes(&self, flat: &mut Hits, at: i64, span_steps: i64, rng: &mut Rng) {
         let note = self.note;
         let trigger = note.retrigger_probability;
-        if let Some(sequence) = arp::sequence(&note.arp, rng) {
-            for i in 0..arp::note_count(note.retrigger_count) {
-                let tick = self.repeat_tick(at, i);
+        let sequence = arp::sequence(&note.arp, rng);
+        let events = sub_events(note, sequence.as_deref(), span_steps);
+        match &sequence {
+            Some(sequence) => {
+                let tick = self.repeat_tick(at, 0.0);
                 if rng.chance(trigger) && tick < self.pattern_ticks {
-                    self.push(flat, tick, sequence[i % sequence.len()], i > 0);
+                    self.push(flat, tick, sequence[0], false);
                 }
             }
-        } else {
-            self.push(flat, step_to_tick(at, self.track.steps_per_beat()), 0.0, false);
-            for i in 1..non_negative(note.retrigger_count) {
-                let tick = self.repeat_tick(at, i);
-                if rng.chance(trigger) && tick < self.pattern_ticks {
-                    self.push_at(flat, tick, 0.0, note.velocity * note.retrigger_gain(i), true);
+            None => self.push(flat, step_to_tick(at, self.track.steps_per_beat()), 0.0, false),
+        }
+        for &event in &events {
+            let SubEvent::Repeat { index, offset_steps } = event else { continue };
+            let tick = self.repeat_tick(at, offset_steps);
+            if rng.chance(trigger) && tick < self.pattern_ticks {
+                match &sequence {
+                    Some(sequence) => self.push(flat, tick, sequence[index % sequence.len()], true),
+                    None => self.push_at(flat, tick, 0.0, note.velocity * note.retrigger_gain(index), true),
                 }
             }
         }
-    }
-
-    /// The note's euclidean onsets over the span to the next note, in steps
-    /// after it: the same each time it sounds.
-    fn euclidean_fills(&self, spans: &SpanResolver) -> Vec<i64> {
-        let note = self.note;
-        let span = spans.end(note) - absolute_step(note.beat, note.step, self.track.steps_per_beat());
-        euclidean::fill_positions(0, span, note.euclidean_pulses, note.euclidean_rotation)
-    }
-
-    /// The euclidean onsets `fills` of the note sounding at absolute step `at`; with an arpeggio they continue its sequence
-    /// after the arpeggio notes.
-    fn add_euclidean_fill(&self, flat: &mut Hits, at: i64, fills: &[i64], rng: &mut Rng) {
-        let note = self.note;
-        if note.euclidean_pulses <= 0 {
-            return;
+        if note.euclidean_pulses > 0 {
+            self.add_fill(flat, at, &events, rng);
         }
+    }
+
+    /// The euclidean onsets among `events` of the note sounding at absolute
+    /// step `at`; with an arpeggio they continue its sequence.
+    fn add_fill(&self, flat: &mut Hits, at: i64, events: &[SubEvent], rng: &mut Rng) {
+        let note = self.note;
         let sequence = arp::sequence(&note.arp, rng);
         let steps_per_beat = self.track.steps_per_beat();
-        for (i, step) in fills.iter().enumerate() {
+        for &event in events {
+            let SubEvent::Fill { index, steps } = event else { continue };
             // From the onset's own step, as a note written there would be.
-            let tick = step_to_tick(at + step, steps_per_beat);
+            let tick = step_to_tick(at + steps, steps_per_beat);
             if tick >= self.pattern_ticks || !rng.chance(note.retrigger_probability) {
                 continue;
             }
-            let offset = sequence.as_ref().map_or(0.0, |seq| {
-                let index = arp::note_count(note.retrigger_count) + i;
-                seq[index % seq.len()]
-            });
+            let offset = sequence.as_ref().map_or(0.0, |sequence| sequence[index % sequence.len()]);
             self.push(flat, tick, offset, true);
         }
     }

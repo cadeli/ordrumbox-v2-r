@@ -2,10 +2,10 @@
 //! retriggers or arpeggio steps, then its euclidean fills — what the piano
 //! roll draws as ghosts and lights while playing.
 
-use crate::euclidean;
 use crate::pattern_engine::SpanResolver;
 use crate::rng::Rng;
 use crate::steps::absolute_step;
+use crate::sub_events::{SubEvent, sub_events};
 use crate::{Note, Track, arp};
 
 /// What a sub-event comes from.
@@ -39,36 +39,18 @@ pub fn sub_positions(
 ) -> Vec<SubPosition> {
     let base = absolute_step(note.beat, note.step, track.steps_per_beat());
     let sequence = arp::sequence(&note.arp, rng);
-    // The engine clamps the arpeggio's note count: the ghosts stay on the same steps.
-    let count = match &sequence {
-        Some(_) => arp::note_count(note.retrigger_count) as i64,
-        None => i64::from(note.retrigger_count),
-    };
-    if sequence.is_none() && count <= 1 && note.euclidean_pulses <= 0 {
-        return Vec::new();
-    }
-    let offset = |i: i64| sequence.as_ref().map_or(0.0, |s| s[(i as usize) % s.len()]);
-    let spacing = note.retrigger_spacing.steps();
-    let mut positions: Vec<SubPosition> = (1..count)
-        .map(|i| SubPosition {
-            step: (base as f64 + i as f64 * spacing).round() as i64,
+    let offset = |index: usize| sequence.as_ref().map_or(0.0, |s| s[index % s.len()]);
+    let events = sub_events(note, sequence.as_deref(), span.end(note) - base);
+    let positions = events.into_iter().map(|event| match event {
+        // The engine plays it on its tick: drawn on the step nearest.
+        SubEvent::Repeat { index, offset_steps } => SubPosition {
+            step: (base as f64 + offset_steps).round() as i64,
             kind: SubKind::Retrigger,
-            pitch_offset: offset(i),
-        })
-        .filter(|p| p.step < total_steps)
-        .collect();
-    if note.euclidean_pulses > 0 {
-        let fills =
-            euclidean::fill_positions(base, span.end(note) - base, note.euclidean_pulses, note.euclidean_rotation);
-        for (k, pos) in fills.into_iter().enumerate() {
-            if pos < total_steps {
-                positions.push(SubPosition {
-                    step: pos,
-                    kind: SubKind::Euclidean,
-                    pitch_offset: offset(count + k as i64),
-                });
-            }
+            pitch_offset: offset(index),
+        },
+        SubEvent::Fill { index, steps } => {
+            SubPosition { step: base + steps, kind: SubKind::Euclidean, pitch_offset: offset(index) }
         }
-    }
-    positions
+    });
+    positions.filter(|position| position.step < total_steps).collect()
 }

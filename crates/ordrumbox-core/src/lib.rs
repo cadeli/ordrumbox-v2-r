@@ -35,6 +35,7 @@ pub mod song;
 pub mod sound_choice;
 pub mod steps;
 pub mod style;
+pub mod sub_events;
 pub mod switch;
 pub mod tags;
 pub mod track;
