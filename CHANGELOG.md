@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### In short
+- **New views**: Orbit (Ctrl+8), the pattern as a record with a ring per track, and the stage (Ctrl+9), the mix seen
+  from where you listen, with a binaural mode for headphones.
+- **Cartoon look**: the default of a new installation, with a pastel ground for each view, a character per instrument,
+  notes in the shape of their instrument and a DJ who plays along; Amber, Deep sea, Crimson and Toxic are gone.
+- **Generation**: your tries keep the last seven versions of a pattern, so a good one is never lost, and DRUMS writes
+  the drum lines only.
+- **Song panel**: energy hills make a part louder or calmer without changing its pattern, SWAP, BREAK and FINISH shake
+  a song up, and a whole song can be exported as one MIDI file.
+- **Sounds**: Breed finds a synth sound by ear among a preset's children, Try others plays the sounds of every kit for
+  a track's instrument, and a Chords tab offers the chords of the pattern's key.
+- **Easier to use**: Search finds any menu command (Ctrl+F), the track editor's title chooses the track, the demos are
+  all in sight at once, and the window is smoother, on macOS above all.
+- **Fixes**: many, including songs and loops that keep their place while playing, a MIDI clock followed without losing
+  notes, drums sent to their own MIDI key, edits never lost when a save fails, and a crash report at the next start.
+
 ### New
 - **Orbit** (Ctrl+8): the pattern on a record, a ring per track and an arm that goes round as it plays; notes are added,
   moved and deleted there as in the grid, and each ring has its own loop length.
