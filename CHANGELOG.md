@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.7
 
 ### In short
 - **New views**: Orbit (Ctrl+8), the pattern as a record with a ring per track, and the stage (Ctrl+9), the mix seen

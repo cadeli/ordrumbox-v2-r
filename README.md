@@ -22,7 +22,7 @@ which still runs in a browser but does less; the files it saved open here.
 - GitHub releases: <https://github.com/cadeli/ordrumbox-v2-r/releases>
 
 The app is a single program with its `assets/` folder next to it (on macOS, both inside
-`orDrumbox.app`). In the file names below, `<version>` is the release's tag, such as `v0.1.6`.
+`orDrumbox.app`). In the file names below, `<version>` is the release's tag, such as `v0.1.7`.
 
 - **Windows, setup**: `ordrumbox-<version>-windows-x64-setup.exe` installs orDrumbox in `Program Files`,
   with a Start menu shortcut; the setup of a newer version updates it. Uninstalling removes what the
