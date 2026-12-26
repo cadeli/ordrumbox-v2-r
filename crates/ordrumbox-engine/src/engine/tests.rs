@@ -9,6 +9,7 @@ use ordrumbox_dsp::{SampleBuffer, SynthPatch, VoiceStart};
 use ordrumbox_test_support::peak;
 
 mod going_on;
+mod surface;
 
 const RATE: f32 = 48_000.0;
 

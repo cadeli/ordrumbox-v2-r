@@ -2,16 +2,17 @@
 //! `midir`. A note on plays the pattern's tracks (the engine's key map) and, when recording, is written to the pattern. The
 //! notes cross two ways: a ring the audio callback empties without locking
 //! or allocating, and a channel the UI thread reads between frames. A
-//! control change goes to the UI thread (the knobs, `Session::midi_control`);
-//! the clock goes to `midi_sync` when it is followed.
+//! control change goes to the UI thread (the knobs, `Session::midi_control`),
+//! as do the notes of the pads bound to a control ([`BoundPads`]), which play
+//! no track; the clock goes to `midi_sync` when it is followed.
 
-use ordrumbox_core::midi_bytes::{CONTROL_CHANGE, DATA_MASK, NOTE_ON, channel_of, kind_of};
+use ordrumbox_core::midi_bytes::{CONTROL_CHANGE, DATA_MASK, NOTE_OFF, NOTE_ON, channel_of, kind_of};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::Sender;
 
 use midir::{MidiIO, MidiInput, MidiInputConnection};
-use ordrumbox_engine::ClockMessage;
+use ordrumbox_engine::{ClockMessage, MidiNote, NOTE_WORDS, NoteSet};
 use ordrumbox_ui::{MidiPort, Waker};
 
 use crate::midi_sync::{Clock, ClockRun};
@@ -37,8 +38,31 @@ pub enum Event {
         controller: u8,
         value: u8,
     },
+    /// A pad bound to a control hit at `velocity` (1–127), or let go (0).
+    Pad {
+        note: MidiNote,
+        velocity: u8,
+    },
     /// The machine whose clock is followed started or stopped.
     Clock(ClockRun),
+}
+
+/// The notes of the pads bound to a control, which the UI thread writes and
+/// the MIDI thread reads.
+#[derive(Debug, Default)]
+pub struct BoundPads([AtomicU64; NOTE_WORDS]);
+
+impl BoundPads {
+    /// The pads bound are now `notes`.
+    pub fn set(&self, notes: &NoteSet) {
+        for (shared, word) in self.0.iter().zip(notes.words()) {
+            shared.store(*word, Ordering::Relaxed);
+        }
+    }
+
+    fn contains(&self, note: MidiNote) -> bool {
+        NoteSet::place(note).is_some_and(|(word, bit)| self.0[word].load(Ordering::Relaxed) & bit != 0)
+    }
 }
 
 /// Notes the ring holds; past them the oldest wait and the newest are lost.
@@ -120,6 +144,17 @@ pub fn control(message: &[u8]) -> Option<Event> {
     })
 }
 
+/// The pad a note message is of, and how hard it was hit (0: let go).
+fn pad(message: &[u8]) -> Option<(MidiNote, u8)> {
+    let [status, key, velocity, ..] = *message else { return None };
+    let velocity = match kind_of(status) {
+        NOTE_ON => velocity.min(DATA_MASK),
+        NOTE_OFF => 0,
+        _ => return None,
+    };
+    (key <= DATA_MASK).then_some((MidiNote { channel: channel_of(status), key }, velocity))
+}
+
 /// The name the program's MIDI clients give the system, inputs and outputs.
 pub(crate) const CLIENT_NAME: &str = "orDrumbox";
 
@@ -163,8 +198,30 @@ impl std::fmt::Debug for Input {
 pub struct Routes {
     pub(crate) notes: Arc<Notes>,
     pub(crate) clock: Arc<Clock>,
+    pub(crate) pads: Arc<BoundPads>,
     pub(crate) ui: Sender<Event>,
     pub(crate) waker: Waker,
+}
+
+impl Routes {
+    /// What `message` tells the UI thread, its note given to the sound output
+    /// when it plays a track and its timing to the clock.
+    fn event(&self, message: &[u8]) -> Option<Event> {
+        if let Some(timing) = ClockMessage::parse(message) {
+            return self.clock.input(timing).map(Event::Clock);
+        }
+        if let Some((note, velocity)) = pad(message).filter(|(note, _)| self.pads.contains(*note)) {
+            return Some(Event::Pad { note, velocity });
+        }
+        let Some(note) = note_on(message) else { return control(message) };
+        if let Some(pattern) = ordrumbox_engine::pattern_key(note.channel, note.key) {
+            return Some(Event::Pattern(pattern));
+        }
+        // A note lost to a full ring is counted there, and told by
+        // `take_error`; without a sound output, it is only recorded.
+        self.notes.push(note);
+        Some(Event::Note(note))
+    }
 }
 
 /// Open the port `choice` names, its notes going to `routes.notes` and to
@@ -187,30 +244,16 @@ pub fn open(choice: &MidiPort, routes: Routes) -> Result<Option<Input>, String> 
     };
     let name = input.port_name(port).map_err(|e| format!("MIDI: {e}"))?;
     let notes = routes.notes.clone();
-    let Routes { notes: to_audio, clock, ui, waker } = routes;
     let connection = input
         .connect(
             port,
             "orDrumbox in",
             move |_, message, ()| {
-                let event = match ClockMessage::parse(message) {
-                    Some(message) => clock.input(message).map(Event::Clock),
-                    None => note_on(message).map(|note| match ordrumbox_engine::pattern_key(note.channel, note.key) {
-                        Some(pattern) => Event::Pattern(pattern),
-                        None => {
-                            // A note lost to a full ring is counted there, and told by
-                            // `take_error`; without a sound output, it is only recorded.
-                            to_audio.push(note);
-                            Event::Note(note)
-                        }
-                    }),
-                }
-                .or_else(|| control(message));
                 // The UI thread is gone when the app quits: nobody to tell.
-                if let Some(event) = event
-                    && ui.send(event).is_ok()
+                if let Some(event) = routes.event(message)
+                    && routes.ui.send(event).is_ok()
                 {
-                    waker.wake();
+                    routes.waker.wake();
                 }
             },
             (),
@@ -238,6 +281,32 @@ mod tests {
         assert_eq!(control(&[0xB0, 120, 0]), None, "all sound off");
         assert_eq!(control(&[0x90, 21, 99]), None);
         assert_eq!(control(&[0xB0, 7]), None);
+    }
+
+    #[test]
+    fn a_pad_bound_to_a_control_plays_no_track_and_says_when_it_is_let_go() {
+        let (ui, _events) = std::sync::mpsc::channel();
+        let routes =
+            Routes { notes: Arc::default(), clock: Arc::default(), pads: Arc::default(), ui, waker: Waker::new(|| {}) };
+        routes.notes.add_reader();
+        let (on, off, off_as_on) = ([0x99, 36, 100], [0x89, 36, 64], [0x99, 36, 0]);
+        let played = NoteOn { channel: 9, key: 36, velocity: 100.0 / 127.0 };
+        assert_eq!(routes.event(&on), Some(Event::Note(played)));
+        assert_eq!(routes.event(&off), None, "a track's notes have no end");
+        assert!(routes.notes.pop().is_some());
+
+        let note = MidiNote { channel: 9, key: 36 };
+        let mut bound = NoteSet::default();
+        bound.insert(note);
+        routes.pads.set(&bound);
+        assert_eq!(routes.event(&on), Some(Event::Pad { note, velocity: 100 }));
+        for let_go in [off, off_as_on] {
+            assert_eq!(routes.event(&let_go), Some(Event::Pad { note, velocity: 0 }));
+        }
+        assert_eq!(routes.notes.pop(), None, "nothing for the sound output");
+        assert!(matches!(routes.event(&[0x99, 38, 100]), Some(Event::Note(_))), "the other keys play");
+        routes.pads.set(&NoteSet::default());
+        assert!(matches!(routes.event(&on), Some(Event::Note(_))), "let go, it plays its track again");
     }
 
     #[test]

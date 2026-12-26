@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **JAM** (Ctrl+J, or the stage's **MIX | JAM** switch): the stage's other side, to play live. Thirteen large pads and
+  four stutters, a surface for the filter and the echo of the whole mix, a musician who plays along (the DJ, the drummer,
+  then the guitarist) and a character per track: drag it up or down for the volume, click it to mute.
+- **Everything in JAM from a MIDI controller**: light **MIDI**, click a control, hit a pad or turn a knob. **Edit > MIDI
+  controls** lists the same controls, and now binds pads as well as knobs: the moves and stutters, AUTO, EVOLVE, the
+  variation, the transport, recording, the metronome, the patterns and kits, the tempo, and the filter and echo of the mix.
+
 ## 0.1.7
 
 ### In short

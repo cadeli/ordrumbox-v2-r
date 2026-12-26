@@ -1,6 +1,6 @@
 //! MIDI input: a controller's knobs (learned, heard, kept) and a MIDI clock followed.
 
-use ordrumbox_engine::{AudioSide, HostTransport};
+use ordrumbox_engine::{AudioSide, Control, ControlTrack, HostTransport};
 use ordrumbox_test_support::scratch_dir;
 
 use super::super::Session;
@@ -20,7 +20,7 @@ fn open_controls_at(s: &mut Session, moves: usize) {
 }
 
 /// Bind controller `controller` (channel 1) to the control `moves` choices
-/// along the modal's list (the master is the first, the echo's feedback next).
+/// along the modal's list (the master is the first).
 fn learn(s: &mut Session, moves: usize, controller: u8) {
     open_controls_at(s, moves);
     s.overlay_key(OverlayKey::Move(1));
@@ -28,6 +28,12 @@ fn learn(s: &mut Session, moves: usize, controller: u8) {
     assert!(s.midi_control(0, controller, 99), "learning shows");
     assert!(s.message.contains(&format!("CC {controller}, channel 1")), "{}", s.message);
     s.overlay_key(OverlayKey::Escape);
+}
+
+/// The place of the first track's mute in the modal's list.
+fn first_mute() -> usize {
+    let mute = ControlTrack::new(0).map(Control::Mute);
+    Control::all(1).iter().position(|&control| Some(control) == mute).unwrap()
 }
 
 #[test]
@@ -55,8 +61,7 @@ fn a_mute_knob_shows_on_the_track_and_the_bindings_are_kept_in_the_settings() {
     let dir = scratch_dir("controls-mute");
     let (mut s, mut audio) = session(LIBRARY);
     s.saving.settings_file = Some(dir.join("settings.json"));
-    // Master, the echo's feedback, then the first track's volume, pan, cutoff, mute.
-    learn(&mut s, 5, 22);
+    learn(&mut s, first_mute(), 22);
     s.toggle_play();
     assert!(s.midi_control(0, 22, 127), "the mute box shows it");
     assert_eq!(s.followed.muted, 1);
@@ -77,13 +82,13 @@ fn clear_lets_a_knob_go_and_a_bad_setting_is_reported() {
     let dir = scratch_dir("controls-clear");
     let (mut s, _audio) = session(LIBRARY);
     s.saving.settings_file = Some(dir.join("settings.json"));
-    learn(&mut s, 5, 22);
+    learn(&mut s, first_mute(), 22);
     s.midi_control(0, 22, 127);
     assert_eq!(s.followed.muted, 1);
-    open_controls_at(&mut s, 5);
+    open_controls_at(&mut s, first_mute());
     s.overlay_key(OverlayKey::Move(2));
     s.overlay_key(OverlayKey::Enter);
-    assert!(s.message.ends_with("knob let go"), "{}", s.message);
+    assert!(s.message.ends_with("mute: let go"), "{}", s.message);
     assert_eq!(s.followed.muted, 0, "unmuted with it");
     assert!(!s.midi_control(0, 22, 127), "bound to nothing");
 

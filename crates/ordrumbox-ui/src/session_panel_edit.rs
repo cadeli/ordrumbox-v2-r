@@ -19,7 +19,7 @@ use crate::command::Command;
 use crate::editors::{self, ArpChange, KNOB_BAR};
 use crate::file_request::{FileTarget, Purpose};
 use crate::menu_action::InstrumentAction;
-use crate::panel::{BreedControl, ChordControl, Dropdown, Id, LfoParam};
+use crate::panel::{BreedControl, ChordControl, Dropdown, Id, JamControl, LfoParam};
 use ordrumbox_engine::kit::edit::{SampleField, move_sample};
 use std::path::Path;
 use std::time::Instant;
@@ -27,6 +27,9 @@ use std::time::Instant;
 impl Session {
     /// View > Track editor.
     pub fn toggle_track_editor(&mut self) {
+        if self.is_jam_open() {
+            return self.say("JAM shows no track editor: MIX, or another view, does");
+        }
         self.chrome.panes.toggle(self.track_editor_pane());
         self.chrome.widgets.focus = None;
         self.chrome.widgets.close_dropdown();
@@ -34,6 +37,9 @@ impl Session {
 
     /// View > Note editor.
     pub fn toggle_note_editor(&mut self) {
+        if self.is_jam_open() {
+            return self.say("JAM shows no note editor: the grid does");
+        }
         self.chrome.panes.toggle(EditorPane::Note);
         self.chrome.widgets.focus = None;
         self.chrome.widgets.close_dropdown();
@@ -292,6 +298,7 @@ impl Session {
                 }
             }
             Id::StyleList => self.choose_style(value),
+            Id::Jam(JamControl::Side) => self.select_stage_side(value),
             Id::PatternScale | Id::PatternKey => self.set_harmony(id, value),
             Id::PatternGroove => self.set_pattern_groove(value),
             Id::Beats => {
@@ -423,6 +430,7 @@ impl Session {
             Id::SoundMap(control) => self.sound_map_activate(control),
             Id::Chord(control) => self.chord_activate(control),
             Id::Orbit(control) => self.orbit_activate(control),
+            Id::Jam(control) => self.jam_activate(control),
             Id::Try(place) => self.go_back_to_try(place),
             Id::KeepTry => self.toggle_kept_try(),
             Id::GeneratePattern => self.run(Command::GeneratePattern),

@@ -67,7 +67,7 @@ for it in `$ORDRUMBOX_ASSETS`, next to the program, in the working folder, then
 in this repository's `assets/`. `$ORDRUMBOX_LIBRARY` names a library file to use
 instead of the one in the user data folder.
 
-To check a layout, `$ORDRUMBOX_VIEW` opens a view at start (`roll`, `orbit`, `stage`, `song`, `synth`, `breed`,
+To check a layout, `$ORDRUMBOX_VIEW` opens a view at start (`roll`, `orbit`, `stage`, `jam`, `song`, `synth`, `breed`,
 `kit`, `sounds`, `gen`, or `reset`, the starter library) and `$ORDRUMBOX_SCREENSHOT=<file>.bmp` keeps the first frame there and quits.
 `$ORDRUMBOX_FONT` names another font file (`AGENTS.md`, "Text font").
 
@@ -1126,3 +1126,8 @@ alphabet (`safe_name`; only ASCII ones before, "Été" gave `_t_`), cut at 200 b
 get another file name, and a project saved before stays under its old one. `write_atomic` follows a link to the file it
 leads to, where it put a plain file in the link's place, and keeps the rights of the file it replaces (Unix). A failed
 copy of the user's files takes away what it copied. No snapshot changed.
+
+The filter and the echo of the whole mix (`mix_filter.rs` in `ordrumbox-dsp`, `Surface` in `HostMix`), moved live by JAM's
+surface or a MIDI controller. At rest, where they start and where the surface leaves them, the mix is not touched: no
+snapshot changed. The exports do not hear them. In `settings.json`, a binding of `midiControls` may name a pad's note in
+the place of a knob's controller, and an action or the filter and echo of the mix in the place of a track's control.

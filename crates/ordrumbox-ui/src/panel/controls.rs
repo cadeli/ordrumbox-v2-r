@@ -32,6 +32,20 @@ pub enum OrbitControl {
     Turn(Step),
 }
 
+/// A control of JAM that is none of the header's or the live bar's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum JamControl {
+    /// The stage's switch: MIX, or JAM.
+    Side,
+    /// The character of a track: muted, or heard again.
+    Track(usize),
+    /// The MIDI button: a control clicked is bound to a controller.
+    Learn,
+    /// The value of the surface's filter, and that of its echo.
+    Filter,
+    Echo,
+}
+
 /// A control of the map.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum MapControl {

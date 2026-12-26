@@ -1,20 +1,26 @@
-//! A MIDI controller's knobs: Edit > MIDI controls binds a control change
-//! (a knob of the controller) to the master volume or to a track's volume,
-//! pan, filter cutoff or mute (choose the control, press Learn, turn the
-//! knob); and a knob turned then moves what it is bound to, on top of the
-//! tracks' settings. The bindings are a setting
-//! (`midiControls`); the knobs' places are not saved, nor an undo step.
+//! A MIDI controller's knobs and pads: Edit > MIDI controls binds a control
+//! change (a knob) or a note (a pad) to a control of the mix (the master
+//! volume, the filter and the echo of the whole mix, a track's volume, pan,
+//! filter cutoff, mute or sends) or to an action (Perform's moves, Evolve,
+//! the transport...: `session_control_action.rs`): choose the control, press
+//! Learn, then turn the knob or hit the pad. JAM binds them from the screen
+//! (`session_jam_learn.rs`). A knob turned then moves what it is bound to, on
+//! top of the tracks' settings; a pad bound plays no track. The bindings are a
+//! setting (`midiControls`); the knobs' places are not saved, nor an undo step.
 
 use super::session_labels::modal_help;
 use ordrumbox_core::wording::capitalized;
-use ordrumbox_engine::{Control, ControlMap, Knob};
+use ordrumbox_engine::{Control, ControlMap, ControlSource, Knob, MidiNote, NoteSet, Turn};
 
 use super::Session;
+use super::session_jam_learn::{Learn, control_for};
 use super::session_overlay::Overlay;
+use super::session_perform_hold::Holder;
 use super::session_user_data::NO_USER_FOLDER;
 use crate::overlay_key::OverlayKey;
 use crate::scale::Scale;
 use crate::view::{Modal, ModalHit, Press};
+use std::time::Instant;
 
 /// The key of the bindings in `settings.json`.
 const CONTROLS_KEY: &str = "midiControls";
@@ -22,8 +28,9 @@ const CONTROLS_KEY: &str = "midiControls";
 const NAME_CHARS: usize = 10;
 /// The modal's title.
 const TITLE: &str = "MIDI controls";
-/// The widest text of the Knob row, `CC 127, channel 16`: the modal keeps its width.
-const KNOB_CHARS: usize = 18;
+/// The widest text of the Knob row, `note 127, channel 16`, or what it waits
+/// for: the modal keeps its width.
+const SOURCE_CHARS: usize = 24;
 
 /// A control of the modal: the choice of a control, then its buttons.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,7 +44,7 @@ enum Row {
 const ROWS: [Row; 4] = [Row::Control, Row::Learn, Row::Clear, Row::Close];
 
 /// The modal's state: the controls of the pattern shown, the one chosen, and
-/// whether the next control change turned is the knob to bind to it.
+/// whether the next knob turned or pad hit is to be bound to it.
 #[derive(Debug, Clone)]
 pub(super) struct Draft {
     controls: Vec<Control>,
@@ -54,27 +61,21 @@ impl Draft {
 
     /// What `control` is called: "Master volume", "T3 KICK cutoff".
     fn label(&self, control: Control) -> String {
-        match control.track() {
-            None => capitalized(control.what()),
-            Some(t) => {
-                let name: String = self.names.get(t).map_or("", String::as_str).chars().take(NAME_CHARS).collect();
-                format!("T{} {name} {}", t + 1, control.what())
-            }
-        }
+        label(control, control.track().and_then(|t| self.names.get(t)).map_or("", String::as_str))
     }
 
-    /// The modal: the control chosen, its knob, then Learn (lit while it
-    /// waits for a knob), Clear and Close.
+    /// The modal: the control chosen, its knob or its pad, then Learn (lit while
+    /// it waits for one), Clear and Close.
     pub(super) fn modal(&self, map: &ControlMap) -> Modal {
         let labels = self.controls.iter().map(|&c| self.label(c)).collect();
-        let knob = match (self.learning, map.knob_of(self.selected())) {
-            (true, _) => "turn a knob...".to_owned(),
-            (false, Some(Knob { channel, controller })) => format!("CC {controller}, channel {}", channel + 1),
+        let source = match (self.learning, map.source_of(self.selected())) {
+            (true, _) => "turn a knob, hit a pad...".to_owned(),
+            (false, Some(source)) => source.to_string(),
             (false, None) => "not bound".to_owned(),
         };
         Modal::new(TITLE)
             .choice("Control", labels, self.at)
-            .text("Knob", format!("{knob:<KNOB_CHARS$}"))
+            .text("Knob, pad", format!("{source:<SOURCE_CHARS$}"))
             .button("Learn", self.learning)
             .button("Clear", false)
             .button("Close", false)
@@ -87,6 +88,13 @@ impl Draft {
         self.at = press.index(self.at, self.controls.len());
         self.learning = false;
     }
+}
+
+/// What `control` is called, its track named `name`.
+fn label(control: Control, name: &str) -> String {
+    let Some(t) = control.track() else { return capitalized(control.what()) };
+    let name: String = name.chars().take(NAME_CHARS).collect();
+    format!("T{} {name} {}", t + 1, control.what())
 }
 
 impl Session {
@@ -124,35 +132,84 @@ impl Session {
     }
 
     /// The live mix the knobs make, given to the engine; the mutes shown.
-    fn post_controls(&mut self) {
+    pub(super) fn post_controls(&mut self) {
         let mix = *self.controls.mix();
         self.playback.set_live_mix(mix);
         self.set_live_muted(mix.muted);
     }
 
+    /// What `control` is called, on the pattern shown.
+    pub(super) fn control_label(&self, control: Control) -> String {
+        label(control, control.track().and_then(|t| self.track(t)).map_or("", |track| track.name.as_str()))
+    }
+
+    /// The notes of the pads bound: they play no track. Every note while a
+    /// control waits for one.
+    #[must_use]
+    pub fn bound_pads(&self) -> NoteSet {
+        if self.control_learning().is_some() { NoteSet::EVERY } else { self.controls.pads() }
+    }
+
+    /// The control that waits for a knob or a pad: the one of the modal, or the one clicked in JAM.
+    fn control_learning(&self) -> Option<Control> {
+        match (&self.chrome.overlay, self.chrome.jam.learn) {
+            (Some(Overlay::Controls(draft)), _) => draft.learning.then(|| draft.selected()),
+            (_, Some(Learn::Source(control))) => Some(control),
+            _ => None,
+        }
+    }
+
     /// A MIDI control change: `value` (0–127) of controller `controller` on
-    /// `channel`. While the modal learns, it binds the knob to the control
-    /// chosen; else it moves the control the knob is bound to. True when
-    /// something shown changed.
+    /// `channel`. True when something shown changed.
     pub fn midi_control(&mut self, channel: u8, controller: u8, value: u8) -> bool {
-        let knob = Knob { channel, controller };
-        if let Some(Overlay::Controls(draft)) = &mut self.chrome.overlay
-            && draft.learning
-        {
-            draft.learning = false;
-            let (control, label) = (draft.selected(), draft.label(draft.selected()));
-            self.controls.bind(knob, control);
-            self.message = format!("CC {controller}, channel {}: {label}", channel + 1);
-            self.save_controls();
-            self.post_controls();
-            return true;
+        self.turn_control(ControlSource::Knob(Knob { channel, controller }), value)
+    }
+
+    /// The pad of `note`, one of [`Self::bound_pads`], hit at `velocity`
+    /// (1–127) or let go (0). True when something shown changed.
+    pub fn midi_pad(&mut self, note: MidiNote, velocity: u8) -> bool {
+        self.turn_control(ControlSource::Pad(note), velocity)
+    }
+
+    /// `source` at `value`: bound to the control that waits for one, else it
+    /// moves what it is bound to.
+    fn turn_control(&mut self, source: ControlSource, value: u8) -> bool {
+        if let Some(control) = self.control_learning() {
+            let is_let_go = value == 0 && matches!(source, ControlSource::Pad(_));
+            if !is_let_go {
+                self.bind_control(source, control);
+            }
+            return !is_let_go;
         }
         let muted = self.followed.muted;
-        if self.controls.turn(knob, value).is_none() {
-            return false;
+        match self.controls.turn(source, value) {
+            None => false,
+            Some(Turn::Action(action, gesture)) => {
+                self.run_action(action, gesture, Instant::now());
+                true
+            }
+            Some(Turn::Mix) => {
+                self.post_controls();
+                self.followed.muted != muted || self.is_jam_open()
+            }
         }
+    }
+
+    /// `source` bound to `control`, which waited for it.
+    fn bind_control(&mut self, source: ControlSource, control: Control) {
+        let is_modal = matches!(self.chrome.overlay, Some(Overlay::Controls(_)));
+        if let Some(Overlay::Controls(draft)) = &mut self.chrome.overlay {
+            draft.learning = false;
+        } else {
+            self.chrome.jam.learn = Some(Learn::Control);
+        }
+        let control = if is_modal { control } else { control_for(source, control) };
+        // A pad held may be the one bound to something else: what it held is let go.
+        self.release_perform(Holder::Midi, None, Instant::now());
+        self.controls.bind(source, control);
+        self.message = format!("{source}: {}", self.control_label(control));
+        self.save_controls();
         self.post_controls();
-        self.followed.muted != muted
     }
 
     /// A key while the modal is open; whether it was.
@@ -185,9 +242,10 @@ impl Session {
             Row::Clear => {
                 let (control, label) = (draft.selected(), draft.label(draft.selected()));
                 draft.learning = false;
-                let had_knob = self.controls.knob_of(control).is_some();
+                let was_bound = self.controls.source_of(control).is_some();
+                self.release_perform(Holder::Midi, None, Instant::now());
                 self.controls.unbind(control);
-                self.message = if had_knob { format!("{label}: knob let go") } else { format!("{label}: no knob") };
+                self.message = if was_bound { format!("{label}: let go") } else { format!("{label}: not bound") };
                 self.save_controls();
                 self.post_controls();
             }

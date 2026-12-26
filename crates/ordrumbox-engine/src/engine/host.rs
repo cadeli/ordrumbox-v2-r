@@ -3,7 +3,7 @@
 
 use ordrumbox_core::song::SECONDS_PER_MINUTE;
 use ordrumbox_core::track::MAX_TRACKS;
-use ordrumbox_dsp::StripSettings;
+use ordrumbox_dsp::{StripSettings, mix_filter};
 
 /// The transport followed (a MIDI clock's) at the start of a block.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -56,13 +56,48 @@ pub struct HostMix {
     pub split: u64,
     /// Added to the echo return's feedback, the sum kept within its range.
     pub echo_feedback: f32,
+    /// The filter and the echo thrown on the whole mix.
+    pub surface: Surface,
     /// The changes to each of the first tracks.
     pub tracks: [HostTrack; HOST_TRACKS],
 }
 
 impl Default for HostMix {
     fn default() -> Self {
-        Self { gain: 1.0, muted: 0, split: 0, echo_feedback: 0.0, tracks: [HostTrack::default(); HOST_TRACKS] }
+        Self {
+            gain: 1.0,
+            muted: 0,
+            split: 0,
+            echo_feedback: 0.0,
+            surface: Surface::REST,
+            tracks: [HostTrack::default(); HOST_TRACKS],
+        }
+    }
+}
+
+/// The two effects played by hand on the whole mix, each from 0 to 1.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Surface {
+    /// The low-pass filter's position, from dark to open.
+    pub filter: f32,
+    /// How much of the mix goes into the shared echo.
+    pub echo: f32,
+}
+
+impl Surface {
+    /// Nothing done to the mix: the filter open, no echo.
+    pub const REST: Self = Self { filter: mix_filter::OPEN, echo: 0.0 };
+
+    /// How near its target a value is there: rounding would else hold it
+    /// short of it, and the filter would never be let go.
+    const SETTLED: f32 = 1e-5;
+
+    /// Both values moved toward `target`, `keep` of the way left to go.
+    pub(super) fn approach(&mut self, target: &Self, keep: f32) {
+        for (value, target) in [(&mut self.filter, target.filter), (&mut self.echo, target.echo)] {
+            let gap = (*value - target) * keep;
+            *value = if gap.abs() <= Self::SETTLED { target } else { target + gap };
+        }
     }
 }
 

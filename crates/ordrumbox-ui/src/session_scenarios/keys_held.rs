@@ -140,6 +140,7 @@ fn the_tempo_keys_work_in_every_view() {
         Command::PianoRoll,
         Command::Mixer,
         Command::Stage,
+        Command::Jam,
         Command::Orbit,
         Command::SynthEditor,
         Command::KitEditor,

@@ -19,7 +19,7 @@ impl Workspace {
             Self::Synth => ViewButton::Synth,
             Self::Mixer => ViewButton::Mixer,
             Self::Orbit => ViewButton::Orbit,
-            Self::Stage => ViewButton::Stage,
+            Self::Stage | Self::Jam => ViewButton::Stage,
         }
     }
 }
@@ -46,6 +46,7 @@ impl Session {
             Workspace::Mixer => self.toggle_mixer(),
             Workspace::Orbit => self.toggle_orbit(),
             Workspace::Stage => self.toggle_stage(),
+            Workspace::Jam => self.toggle_jam(),
         }
     }
 

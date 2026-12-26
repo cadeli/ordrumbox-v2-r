@@ -22,6 +22,9 @@ const BINAURAL_W: i32 = 66;
 const GAP: i32 = 4;
 /// The line of text at the top of the stage (at scale 1).
 const TEXT_LINE: i32 = 18;
+/// The MIX | JAM switch, and how far from the stage's side it is (at scale 1).
+const SWITCH: (i32, i32) = (84, 16);
+const SWITCH_INSET: i32 = 5;
 /// The radius of a player at the front: a part of the stage's height and of
 /// its width, whichever is less, for as many players as `CROWD`; less past them.
 const OF_HEIGHT: f64 = 0.095;
@@ -201,6 +204,13 @@ impl StageLayout {
         let h = (self.radius * 2.6) as i32;
         let w = crate::image::dj(crate::image::DJ_REST).width_for(h);
         Rect::new(self.middle as i32 - w / 2, self.stage.y + TEXT_LINE * self.scale, w, h)
+    }
+
+    /// The MIX | JAM switch, at the top left of the stage, under its line of text.
+    #[must_use]
+    pub fn switch(&self) -> Rect {
+        let s = self.scale;
+        Rect::new(self.stage.x + SWITCH_INSET * s, self.stage.y + TEXT_LINE * s, SWITCH.0 * s, SWITCH.1 * s)
     }
 
     /// What is at `(x, y)`: the grips of the focused player first, then what is the furthest in front.

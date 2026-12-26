@@ -3,6 +3,8 @@
 //! of a pattern in auto mode posted ahead. The session reaches the engine
 //! only through it.
 
+use std::ops::Range;
+
 use ordrumbox_core::pattern_engine::pattern_pass_ticks;
 use ordrumbox_core::{AutomationTarget, Stutter, Track, Trigger};
 use ordrumbox_engine::{Controller, HostMix, HostTransport, Mode, PatternLoop, Position, SongLoop};
@@ -350,13 +352,29 @@ impl Playback {
         if !self.perform.is_lit(trigger, playing) {
             return TriggerLight::Off;
         }
-        let is_heard = playing.is_some_and(|Place { pass, tick }| {
-            let span = trigger.span(loop_ticks);
-            self.perform
-                .ticks_in(trigger, pass)
-                .is_some_and(|ticks| (span.start.max(ticks.start)..span.end.min(ticks.end)).contains(&tick))
-        });
+        let is_heard = playing.is_some_and(|at| self.heard_ticks(trigger, at, loop_ticks).is_some());
         if is_heard { TriggerLight::Heard } else { TriggerLight::Armed }
+    }
+
+    /// The ticks over which the move of `trigger` is heard in the pass of
+    /// `at`, while it is at that place.
+    fn heard_ticks(&self, trigger: Trigger, at: Place, loop_ticks: u32) -> Option<Range<u32>> {
+        let span = trigger.span(loop_ticks);
+        let ticks = self.perform.ticks_in(trigger, at.pass)?;
+        let heard = span.start.max(ticks.start)..span.end.min(ticks.end);
+        heard.contains(&at.tick).then_some(heard)
+    }
+
+    /// What is left of the move of `trigger`, from 1 to 0; 0 while it is not heard.
+    pub(super) fn trigger_left(&self, trigger: Trigger, loop_ticks: u32) -> f64 {
+        let Some(at) = self.playing_place() else { return 0.0 };
+        self.heard_ticks(trigger, at, loop_ticks)
+            .map_or(0.0, |heard| f64::from(heard.end - at.tick) / f64::from(heard.end - heard.start))
+    }
+
+    /// Whether Perform mode plays `trigger` by itself, now or in a loop to come.
+    pub(super) fn is_trigger_automatic(&self, trigger: Trigger) -> bool {
+        self.playing_place().is_some_and(|at| self.perform.is_drawn(trigger, at))
     }
 
     /// Stop; the loop posted ahead is dropped with what played.

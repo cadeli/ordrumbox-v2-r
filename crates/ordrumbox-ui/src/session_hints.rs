@@ -124,6 +124,9 @@ impl Session {
         if self.is_stage_open() {
             return self.stage_hint_at(size, x, y);
         }
+        if self.is_jam_open() {
+            return self.jam_hint_at(size, x, y);
+        }
         if let Some(spot) = self.grid_layout(size).and_then(|layout| layout.bar_at(x, y)) {
             return Some(match spot {
                 BarSpot::Zoom(_) => ZOOM_HINT,

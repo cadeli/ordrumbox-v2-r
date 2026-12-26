@@ -149,6 +149,7 @@ fn view_menu(s: &MenuState) -> Menu {
             check("Synth", C::SynthEditor, true, s.is_synth_open),
             check("Mixer", C::Mixer, true, s.is_mixer_open),
             check("Stage", C::Stage, true, s.is_stage_open),
+            check("Jam", C::Jam, true, s.is_jam_open),
             check("Kit editor", C::KitEditor, true, s.is_kit_editor_open),
             Item::Separator,
             check("Toasts", C::ToggleToasts, true, s.shows_toasts),

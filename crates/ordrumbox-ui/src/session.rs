@@ -86,6 +86,8 @@ mod session_color;
 mod session_commands;
 #[path = "session_confirm.rs"]
 mod session_confirm;
+#[path = "session_control_action.rs"]
+mod session_control_action;
 #[path = "session_controls.rs"]
 mod session_controls;
 #[path = "session_crash.rs"]
@@ -132,6 +134,12 @@ mod session_hints;
 mod session_history;
 #[path = "session_instrument_menu.rs"]
 mod session_instrument_menu;
+#[path = "session_jam.rs"]
+mod session_jam;
+#[path = "session_jam_learn.rs"]
+mod session_jam_learn;
+#[path = "session_jam_level.rs"]
+mod session_jam_level;
 #[path = "session_kit.rs"]
 mod session_kit;
 #[path = "session_kit_list.rs"]
@@ -456,6 +464,8 @@ impl Session {
     /// The program has a MIDI input open (or has not): its notes are
     /// recorded when recording, and play the pattern's tracks.
     pub fn set_midi_open(&mut self, open: bool) {
+        // The pads held are let go elsewhere: their release never comes here.
+        self.release_perform(Holder::Midi, None, std::time::Instant::now());
         self.playback.offers_mut().set_midi_open(open);
     }
 

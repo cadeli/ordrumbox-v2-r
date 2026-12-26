@@ -10,6 +10,8 @@ pub enum Command {
     Grid,
     Orbit,
     Stage,
+    /// Ctrl+J: the stage's side to play live, or back.
+    Jam,
     SongView,
     PianoRoll,
     SynthEditor,
@@ -174,7 +176,7 @@ pub enum Command {
     DownloadPage,
     /// Edit > Preferences: the sound output, the MIDI input and what is shown.
     Preferences,
-    /// Edit > MIDI controls: bind the knobs of a MIDI controller.
+    /// Edit > MIDI controls: bind the knobs and pads of a MIDI controller.
     MidiControls,
     /// Edit > Quantize: the notes onto a grid.
     Quantize,

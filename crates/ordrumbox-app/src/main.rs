@@ -21,6 +21,7 @@ mod window_icon;
 use std::num::NonZeroU32;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender};
 
 use ordrumbox_ui::ui_input::{Button, KeyEvent, PointerShape, ScrollDelta, single_char};
@@ -48,6 +49,8 @@ struct App {
     midi: Option<midi::Input>,
     events: Receiver<midi::Event>,
     events_sender: Sender<midi::Event>,
+    /// The notes of the pads bound to a control, for the MIDI thread.
+    bound_pads: Arc<midi::BoundPads>,
     /// The MIDI output open.
     midi_out: Option<midi_out::Output>,
     /// The settings the MIDI ports were opened with.
@@ -107,6 +110,7 @@ impl App {
         let routes = midi::Routes {
             notes: self.midi_links.notes.clone(),
             clock: self.midi_links.clock.clone(),
+            pads: self.bound_pads.clone(),
             ui: self.events_sender.clone(),
             waker: self.waker.clone(),
         };
@@ -180,12 +184,14 @@ impl App {
                 midi::Event::Control { channel, controller, value } => {
                     self.ui.session.midi_control(channel, controller, value)
                 }
+                midi::Event::Pad { note, velocity } => self.ui.session.midi_pad(note, velocity),
                 midi::Event::Clock(run) => {
                     self.ui.session.set_clock_running(run == midi_sync::ClockRun::Started);
                     true
                 }
             };
         }
+        self.bound_pads.set(&self.ui.session.bound_pads());
         redraw
     }
 
@@ -522,6 +528,7 @@ fn open_window(crash_log: ordrumbox_ui::CrashLog) -> Result<(), Box<dyn std::err
         midi: None,
         events,
         events_sender,
+        bound_pads: Arc::default(),
         midi_out: None,
         midi_chosen: None,
         midi_links,

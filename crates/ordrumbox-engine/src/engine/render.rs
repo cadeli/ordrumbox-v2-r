@@ -48,7 +48,11 @@ impl Engine {
         self.render_quantum_voices(n);
         self.mix_strips(out_left, out_right, at, aux);
         let keep_fx = self.keep.fx;
+        // The surface: the echo takes the mix unfiltered, the filter what the returns add too.
+        self.surface.approach(&self.host.surface, keep_fx);
+        self.returns.throw_into_echo(self.surface.echo, out_left, out_right);
         self.returns.render(out_left, out_right, self.host.echo_feedback, keep_fx, self.idle_quanta);
+        self.mix_filter.process(self.surface.filter, out_left, out_right);
 
         // Master bus.
         let target = MasterSettings { master: self.master_target.master * self.host.gain, ..self.master_target };

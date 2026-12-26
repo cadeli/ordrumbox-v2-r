@@ -6,7 +6,7 @@ use std::time::Instant;
 use ordrumbox_core::Switch;
 
 use super::Ui;
-use super::keys::{is_step, menu_letter, perform_key, shift_hint, shortcut};
+use super::keys::{is_step, jam_pad_key, menu_letter, perform_key, shift_hint, shortcut};
 use super::piano::piano_key;
 use crate::command::Command;
 use crate::edge::Edge;
@@ -84,8 +84,10 @@ impl Ui {
         let is_alt = code == Key::Alt;
         if !event.pressed {
             // A Perform control let go, with Shift or not any more.
-            if let Some(held) = perform_key(code) {
-                return self.session.release_perform(Holder::Key, Some(held), Instant::now());
+            for held in [perform_key(code), jam_pad_key(code)].into_iter().flatten() {
+                if self.session.release_perform(Holder::Key, Some(held), Instant::now()) {
+                    return true;
+                }
             }
             // Alt pressed and released alone opens the menus, as on Windows.
             return is_alt && std::mem::take(&mut self.alt_alone) && self.toggle_menu();
@@ -124,6 +126,9 @@ impl Ui {
             }
             return true;
         }
+        if !(shift || control || alt) && self.jam_row_key(event) {
+            return true;
+        }
         // Space plays or stops, once however long it is held, wherever the
         // focus is (a button, a knob, an open list…), except while writing text: an open entry keeps it (it types a
         // space). Menus and the file picker are modal and take it first.
@@ -151,6 +156,26 @@ impl Ui {
         let size = self.size();
         let pressed = Pressed { code, key, is_row_key: row_key };
         session_key(&mut self.session, event, pressed, self.modifiers, size)
+    }
+
+    /// In JAM, the keys of the rows are the pads', 8 and 9 AUTO and EVOLVE:
+    /// no key of a row mutes or plays a track there. Whether the key was one.
+    fn jam_row_key(&mut self, event: &KeyEvent) -> bool {
+        let code = event.key;
+        let s = &mut self.session;
+        let is_row_key = ROW_DIGITS.contains(&code) || ROW_LETTERS.contains(&code);
+        if !is_row_key || !s.is_jam_open() || s.popup_open() {
+            return false;
+        }
+        if event.repeat {
+            return true;
+        }
+        match (jam_pad_key(code), code) {
+            (Some(pad), _) => s.press_perform(pad, Holder::Key, Instant::now()),
+            (None, Key::Digit(8)) => s.run(Command::PerformAuto),
+            (None, _) => s.run(Command::AutoAll),
+        }
+        true
     }
 
     /// Keys for the editors' widgets: an open list or number entry takes
@@ -327,6 +352,7 @@ fn view_key(s: &mut Session, size: (i32, i32, Scale), key: Key, shift: bool, alt
         MainEditor::Synth => synth_key(s, key),
         MainEditor::Mixer => mixer_key(s, size, key),
         MainEditor::Stage => stage_key(s, key, shift),
+        MainEditor::Jam => jam_key(s, key),
         MainEditor::PianoRoll => piano_roll_key(s, key, shift),
         MainEditor::Song => song_view_key(s, key, alt),
         MainEditor::Orbit if key == Key::Escape => {
@@ -407,6 +433,15 @@ fn stage_key(s: &mut Session, key: Key, shift: bool) -> bool {
         (None, _) => return false,
     }
     true
+}
+
+/// JAM's keys are its pads', held (`jam_pad_key`).
+fn jam_key(s: &mut Session, key: Key) -> bool {
+    let is_back = key == Key::Escape;
+    if is_back {
+        s.toggle_jam();
+    }
+    is_back
 }
 
 fn piano_roll_key(s: &mut Session, key: Key, shift: bool) -> bool {

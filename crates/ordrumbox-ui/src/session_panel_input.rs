@@ -59,12 +59,19 @@ impl Session {
         {
             self.select_track(t);
         }
+        if button == Button::Left && self.learn_press(id) {
+            return true;
+        }
         if button == Button::Right {
             // A knob or a slider: its menu (type a value, its default, copy,
             // paste). The other widgets have no menu of their own.
             if matches!(item.kind, Kind::Value { .. }) {
                 self.control_menu(id, x, y);
             }
+            return true;
+        }
+        if let Id::Jam(panel::JamControl::Track(t)) = id {
+            self.hold_character(t, (x, y));
             return true;
         }
         let now = Instant::now();
@@ -302,6 +309,8 @@ impl Session {
             Some(GridHold::Zone(drag)) => self.zone_release(drag),
             Some(GridHold::Cell(drag)) => self.cell_release(drag),
             Some(GridHold::Chord(drag)) => self.chord_release(drag),
+            Some(GridHold::Character(hold)) => self.character_release(hold),
+            Some(GridHold::Surface(hold)) => self.surface_release(hold),
             _ => {}
         }
         self.roll_release();

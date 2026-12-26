@@ -30,6 +30,7 @@ impl Workspace {
             Self::Mixer => "mixer",
             Self::Orbit => "orbit",
             Self::Stage => "stage",
+            Self::Jam => "jam",
         }
     }
 
@@ -162,6 +163,8 @@ impl Session {
         let Some(value) = place.get("view") else { return };
         match value.as_str().and_then(Workspace::from_setting) {
             Some(Workspace::Grid) => {}
+            // It shares the stage's button, which shows the stage.
+            Some(Workspace::Jam) => self.toggle_jam(),
             Some(workspace) => self.show_view(workspace.view_button()),
             None => wrong.push(format!("view: {} is not a view, the grid shown", value.to_json())),
         }
@@ -277,7 +280,7 @@ mod tests {
         let path = dir.join("settings.json");
         for workspace in Workspace::ALL {
             let mut s = session(&path);
-            s.show_view(workspace.view_button());
+            s.set_workspace(workspace);
             s.toggle_kit_editor();
             s.save_resume();
             let mut again = session(&path);
@@ -338,6 +341,6 @@ mod tests {
     #[test]
     fn each_view_has_its_button() {
         let labels = Workspace::ALL.map(|w| w.view_button().label());
-        assert_eq!(labels, ["GRID", "ORBIT", "ROLL", "SONG", "SYNTH", "MIX", "STAGE"]);
+        assert_eq!(labels, ["GRID", "ORBIT", "ROLL", "SONG", "SYNTH", "MIX", "STAGE", "STAGE"]);
     }
 }

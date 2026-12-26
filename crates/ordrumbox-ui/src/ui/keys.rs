@@ -1,6 +1,7 @@
 //! The keys: shortcuts, shift hints and the view commands.
 
 use crate::command::Command;
+use crate::jam_view::{PAD_COLUMNS, PADS};
 use crate::menu::{STUTTER_F, TRIGGER_F, written};
 use crate::session::PerformControl;
 use crate::ui_input::{Key, MACOS, Modifiers};
@@ -107,6 +108,7 @@ fn control_shortcut(code: Key, shift: bool) -> Option<Command> {
         // F8 is tap tempo.
         Key::Digit(8) => C::Orbit,
         Key::Digit(9) => C::Stage,
+        Key::Letter('J') => C::Jam,
         Key::Letter('B') if shift => C::NewGeneratedPattern,
         Key::Letter('Q') | Key::Letter('W') => C::Quit,
         _ => return None,
@@ -121,6 +123,19 @@ pub(super) fn perform_key(code: Key) -> Option<PerformControl> {
     let index = |first: u8| n.checked_sub(first).map(usize::from);
     let stutter = index(STUTTER_F).and_then(|i| Stutter::ALL.get(i)).copied().map(PerformControl::Stutter);
     stutter.or_else(|| index(TRIGGER_F).and_then(|i| Trigger::KEYED.get(i)).copied().map(PerformControl::Trigger))
+}
+
+/// The pad of JAM a key holds: 1 to 7 and Q to Y the triggers', U to P the
+/// stutters', by their place on the keyboard as the pads are on the screen.
+pub(super) fn jam_pad_key(code: Key) -> Option<PerformControl> {
+    const SECOND_ROW: &str = "QWERTYUIOP";
+    let place = match code {
+        Key::Digit(n) if (1..=PAD_COLUMNS).contains(&usize::from(n)) => usize::from(n) - 1,
+        Key::Letter(c) => PAD_COLUMNS + SECOND_ROW.find(c)?,
+        _ => return None,
+    };
+    let trigger = PADS.get(place).copied().map(PerformControl::Trigger);
+    trigger.or_else(|| Stutter::ALL.get(place - PADS.len()).copied().map(PerformControl::Stutter))
 }
 
 /// The command a key alone (or with Shift) runs.

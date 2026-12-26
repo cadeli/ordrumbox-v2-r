@@ -1,7 +1,7 @@
 //! What a widget of the editors is: its [`Id`], by which the session finds
 //! what a click or a key goes to, and the small choices an `Id` carries.
 
-use super::{BreedControl, EditorTab, GenerationTab, MapControl, OrbitControl, SynthButton, ViewButton};
+use super::{BreedControl, EditorTab, GenerationTab, JamControl, MapControl, OrbitControl, SynthButton, ViewButton};
 use crate::command::Command;
 use crate::play_mode::PlayMode;
 use crate::song_button::SongButton;
@@ -200,6 +200,8 @@ pub enum Id {
     /// the pattern as it is among them.
     Try(usize),
     KeepTry,
+    /// A control of JAM.
+    Jam(JamControl),
     /// A control of Orbit, and the loop length of a track there.
     Orbit(OrbitControl),
     OrbitLoop(usize),

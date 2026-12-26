@@ -87,6 +87,11 @@ impl Session {
     pub(super) fn panel_layout(&self, width: i32, height: i32, scale: Scale) -> PanelLayout {
         let mut layout = PanelLayout::default();
         self.header_items(&mut layout, width, scale);
+        // JAM takes all that is under the header.
+        if self.is_jam_open() {
+            self.jam_items(&mut layout, (width, height, scale));
+            return layout;
+        }
         self.live_bar_items(&mut layout, width, height, scale);
         // The window split: the main editor top-left, the track editor down the right.
         let right = self.track_editor_width(width, scale);
@@ -110,6 +115,8 @@ impl Session {
             MainEditor::Mixer => self.mixer_items(&mut layout, (width, height, scale)),
             MainEditor::Orbit => self.orbit_items(&mut layout, (width, height, scale)),
             MainEditor::Stage => self.stage_items(&mut layout, (width, height, scale)),
+            // Laid out above.
+            MainEditor::Jam => {}
             MainEditor::Grid => {
                 if let Some(pattern) = self.pattern() {
                     self.grid_items(&mut layout, pattern, &body, scale);
@@ -211,9 +218,9 @@ impl Session {
     }
 
     /// The track editor is not folded in the view shown (the song panel folds
-    /// its own, closed at first).
+    /// its own, closed at first; JAM has none).
     pub(super) fn is_track_editor_shown(&self) -> bool {
-        self.chrome.panes.is_shown(self.track_editor_pane())
+        !self.is_jam_open() && self.chrome.panes.is_shown(self.track_editor_pane())
     }
 
     /// The track editor of the view shown: the song panel's, or the grid's.

@@ -95,6 +95,10 @@ impl Session {
         if let Some((lines, rect)) = self.held_control_tip(scale, (canvas.width(), canvas.height())) {
             return view::draw_tooltip_lines(canvas, &lines, rect, scale);
         }
+        if matches!(self.chrome.grid_hold, Some(GridHold::Character(_))) {
+            // It would hide the characters beside the one dragged.
+            return;
+        }
         if let Some((id, rect)) = self.chrome.control_hover.filter(|_| !self.chrome.is_covered())
             && let Some(lines) = self.control_tip(id)
         {

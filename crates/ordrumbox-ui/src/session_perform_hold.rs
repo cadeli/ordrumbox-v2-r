@@ -1,4 +1,5 @@
-//! Perform's controls held, by the mouse on their button or by their key:
+//! Perform's controls held, by the mouse on their button, by their key or
+//! by a pad of a MIDI controller:
 //! a stutter plays while it is held, from the next tick of its grid, stops on
 //! the next one once let go, or plays to the loop's start when clicked; a
 //! trigger held past its first beat heard, and longer than a click, stops on
@@ -37,11 +38,12 @@ impl PerformControl {
     }
 }
 
-/// What holds a control: the mouse, or its key.
+/// What holds a control: the mouse, its key, or a pad of a MIDI controller.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Holder {
     Pointer,
     Key,
+    Midi,
 }
 
 /// A control held, by what, and since when.

@@ -171,10 +171,11 @@ impl Session {
         self.flash.message_until
     }
 
-    /// The message the footer shows now: toasts off, the last one while it
-    /// is news; else none, and the footer shows the help.
+    /// The message the footer shows now: toasts off, or in JAM, which draws
+    /// none, the last one while it is news; else none, and the footer shows the help.
     pub(crate) fn message_shown(&self) -> &str {
-        if self.flash.message_until.is_some() { &self.message } else { "" }
+        let is_toast_untold = self.is_jam_open() && !self.flash.toasts.is_empty();
+        if self.flash.message_until.is_some() || is_toast_untold { &self.message } else { "" }
     }
 
     /// The toasts on screen, the oldest first.
@@ -186,6 +187,9 @@ impl Session {
     /// A press at `(x, y)` on a toast hides it at once; whether there was
     /// one there.
     pub(crate) fn toast_click(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
+        if self.is_jam_open() {
+            return false;
+        }
         let (width, height, scale) = size;
         let under = self.flash.rects(width, height, scale).iter().position(|(rect, _)| rect.contains(x, y));
         if let Some(index) = under {

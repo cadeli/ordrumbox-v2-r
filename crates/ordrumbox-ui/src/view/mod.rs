@@ -78,6 +78,11 @@ const STAGE_HELP: &str = concat!(
     "STAGE   drag: pan, volume   its grips: reverb, echo   double-click: mute   ",
     "Arrows: track   Shift+Arrows: move it   Ctrl+9 or Esc: grid",
 );
+/// The same in JAM.
+const JAM_HELP: &str = concat!(
+    "JAM   pads 1-7, Q-Y: hold or tap   U-P: stutter   8: auto   9: evolve   surface: drag   ",
+    "a character: drag volume, click mute   Esc: mix",
+);
 /// The same in the mixer.
 const MIXER_HELP: &str =
     "MIXER   drag, wheel: knobs and faders   wheel on a strip: scroll   click a name: track editor   F12 or Esc: grid";
@@ -144,6 +149,8 @@ pub enum MainView<'a> {
     Orbit,
     /// The tracks on a stage (the session paints it).
     Stage,
+    /// The stage's side to play live (the session paints it).
+    Jam,
     Grid,
 }
 

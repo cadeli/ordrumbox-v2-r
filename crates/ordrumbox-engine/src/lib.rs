@@ -27,11 +27,13 @@ pub mod wav;
 pub use assign::TrackSound;
 pub use clock_in::ClockFollower;
 pub use controller::{AudioSide, Controller, Mode, PatternLoop, SCOPE_SAMPLE_COUNT, SongLoop, TriedSample};
-pub use controls::{Control, ControlMap, ControlTrack, Knob};
-pub use engine::{Engine, HOST_TRACKS, HostMix, HostTrack, HostTransport, Position, host_muted};
+pub use controls::{
+    Action, Control, ControlMap, ControlSource, ControlTrack, Gesture, Knob, NOTE_WORDS, NoteSet, Turn,
+};
+pub use engine::{Engine, HOST_TRACKS, HostMix, HostTrack, HostTransport, Position, Surface, host_muted};
 pub use kit::{Kit, KitSample, KitsRead, SampleBank, kits_from_json, kits_to_json};
 pub use kit_folders::{KitFolder, kits_from_folders};
-pub use midi::{BlockNote, KeyMap, PATTERN_CHANNEL, pattern_key};
+pub use midi::{BlockNote, KeyMap, MidiNote, PATTERN_CHANNEL, pattern_key};
 pub use midi_clock::{BlockClock, ClockMessage};
 pub use pass::Pass;
 pub use synth_preset::SynthPresets;

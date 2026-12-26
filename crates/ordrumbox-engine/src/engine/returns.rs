@@ -140,6 +140,12 @@ impl Returns {
         self.reverb.send(settings.reverb_send, left, right);
     }
 
+    /// The whole mix `left`, `right` thrown into the echo at `level`.
+    #[inline]
+    pub(super) fn throw_into_echo(&mut self, level: f32, left: &[f32], right: &[f32]) {
+        self.echo.send(level, left, right);
+    }
+
     /// Play `out_left.len()` frames of both returns and add them to the mix;
     /// `feedback` is added to the echo's (a live knob's). The echo feeds the
     /// reverb by its `echo_reverb` share.

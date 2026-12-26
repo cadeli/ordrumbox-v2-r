@@ -5,11 +5,12 @@ use super::body::Body;
 use super::grid::draw_grid;
 use super::kit::{KitLayout, draw_kit};
 use super::{
-    BREED_HELP, HELP, KIT_HELP, MAP_HELP, MIXER_HELP, MainView, ORBIT_HELP, PLAYING, ROLL_HELP, SONG_HELP, STAGE_HELP,
-    SYNTH_HELP, View,
+    BREED_HELP, HELP, JAM_HELP, KIT_HELP, MAP_HELP, MIXER_HELP, MainView, ORBIT_HELP, PLAYING, ROLL_HELP, SONG_HELP,
+    STAGE_HELP, SYNTH_HELP, View,
 };
 use crate::canvas::{Canvas, chars_width, fit};
 use crate::frame::{LINE_HEIGHT, footer_top, info_line, live_bar_top, margin};
+use crate::jam_view::bands_top;
 use crate::panel::Rect;
 use crate::piano_roll::RollLayout;
 use crate::scale::Scale;
@@ -37,8 +38,8 @@ pub fn draw(canvas: &mut Canvas, view: &View, scale: Scale) {
             let layout = KitLayout::new(body.main_w, body.editor_h, scale, view.status.len());
             draw_kit(canvas, kit, &layout);
         }
-        // Painted by the session (`draw_synth`, `draw_mixer`, `draw_orbit`, `draw_stage`).
-        MainView::Synth | MainView::Breed | MainView::Mixer | MainView::Orbit | MainView::Stage => {}
+        // Painted by the session (`draw_synth`, `draw_mixer`, `draw_orbit`, `draw_stage`, `draw_jam`).
+        MainView::Synth | MainView::Breed | MainView::Mixer | MainView::Orbit | MainView::Stage | MainView::Jam => {}
         MainView::PianoRoll(roll, title) => {
             let steps_per_beat = roll.track.steps_per_beat();
             let layout = RollLayout::new(
@@ -70,14 +71,19 @@ const SONG_CHARS: usize = 36;
 /// off, the last message while it is news), and the song at the right.
 fn draw_footer(canvas: &mut Canvas, view: &View, scale: Scale) {
     let margin = margin(scale);
-    let mut footer_y = footer_top(canvas.height(), scale, view.status.len()) + 4 * scale;
+    let is_jam = matches!(view.main, MainView::Jam);
+    let mut footer_y = if is_jam {
+        bands_top(canvas.height(), scale, view.status.len())
+    } else {
+        footer_top(canvas.height(), scale, view.status.len()) + 4 * scale
+    };
     for message in view.status {
         canvas.fill_rect(0, footer_y - scale.px(), canvas.width(), LINE_HEIGHT * scale, theme::ALERT);
         let text = fit(&format!("! {message}"), canvas.width() - 2 * margin, scale);
         canvas.text(margin, footer_y, &text, scale, theme::on_accent(theme::bg()));
         footer_y += LINE_HEIGHT * scale;
     }
-    debug_assert_eq!(footer_y, live_bar_top(canvas.height(), scale));
+    debug_assert!(is_jam || footer_y == live_bar_top(canvas.height(), scale));
     // The live bar (the panel's items) lies between the bands and the line.
     let footer_y = info_line(canvas.height(), scale);
     let song_width = chars_width(SONG_CHARS, scale);
@@ -100,6 +106,7 @@ fn draw_footer(canvas: &mut Canvas, view: &View, scale: Scale) {
             MainView::Mixer => MIXER_HELP,
             MainView::Orbit => ORBIT_HELP,
             MainView::Stage => STAGE_HELP,
+            MainView::Jam => JAM_HELP,
             MainView::Grid => HELP,
         });
         (help, theme::muted())

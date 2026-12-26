@@ -22,6 +22,8 @@ pub enum Workspace {
     Orbit,
     /// The stage (Ctrl+9): the tracks placed by their pan and volume.
     Stage,
+    /// JAM (Ctrl+J), the stage's other side: pads and a surface to play live.
+    Jam,
 }
 
 /// The editor in the main place (top-left): the kit editor when open, over
@@ -36,6 +38,7 @@ pub enum MainEditor {
     Mixer,
     Orbit,
     Stage,
+    Jam,
 }
 
 impl MainEditor {
@@ -53,14 +56,16 @@ impl MainEditor {
             Workspace::Mixer => Self::Mixer,
             Workspace::Orbit => Self::Orbit,
             Workspace::Stage => Self::Stage,
+            Workspace::Jam => Self::Jam,
         }
     }
 }
 
 impl Workspace {
-    /// Every view, in the order of the header's view buttons.
-    pub const ALL: [Self; 7] =
-        [Self::Grid, Self::Orbit, Self::PianoRoll, Self::Song, Self::Synth, Self::Mixer, Self::Stage];
+    /// Every view, in the order of the header's view buttons; JAM, which
+    /// shares the stage's, after it.
+    pub const ALL: [Self; 8] =
+        [Self::Grid, Self::Orbit, Self::PianoRoll, Self::Song, Self::Synth, Self::Mixer, Self::Stage, Self::Jam];
 }
 
 /// A direction (arrow key).

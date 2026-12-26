@@ -7,8 +7,8 @@ use crate::command::Command;
 use crate::editors;
 use crate::menu;
 use crate::panel::{
-    BreedControl, ChordControl, EditorTab, GenerationTab, Id, LfoParam, MapControl, OrbitControl, Step, SynthButton,
-    ViewButton,
+    BreedControl, ChordControl, EditorTab, GenerationTab, Id, JamControl, LfoParam, MapControl, OrbitControl, Step,
+    SynthButton, ViewButton,
 };
 use crate::play_mode::PlayMode;
 use crate::song_button::SongButton;
@@ -101,6 +101,7 @@ pub fn help(id: Id) -> Option<Help> {
         Id::Orbit(OrbitControl::Play) => ["The DJ", "a click plays the pattern or the song, or stops it"],
         Id::Orbit(OrbitControl::Turn(Step::Previous)) => ["Beats before", "the turn before the one shown"],
         Id::Orbit(OrbitControl::Turn(Step::Next)) => ["Beats after", "the turn after the one shown"],
+        Id::Jam(control) => jam_help(control),
         Id::OrbitLoop(_) => setting_help("loopLength")?,
         Id::Chord(control) => chord_help(control)?,
         Id::SoundMap(MapControl::Toggle) => ["Try others", "the sounds of every kit for the track: listen, then pick"],
@@ -237,6 +238,18 @@ const fn song_button_help(button: SongButton) -> Help {
         SongButton::SwapParts => ["Swap two parts", "two different parts, picked at random, trade places"],
         SongButton::Break => ["Surprise break", "a part, picked at random, falls calm just before the next one"],
         SongButton::Finish => ["Build a bigger finish", "the last measures climb to the wildest energy"],
+    }
+}
+
+const fn jam_help(control: JamControl) -> Help {
+    match control {
+        JamControl::Side => ["Mix | Jam", "the tracks placed on the stage, or the pads and the surface to play live"],
+        JamControl::Track(_) => {
+            ["The track", "drag it up or down: its volume; a click mutes it (it sleeps), or wakes it up"]
+        }
+        JamControl::Learn => ["MIDI", "lit: click a control, then hit a pad or turn a knob of your controller"],
+        JamControl::Filter => ["Filter", "the filter of the whole mix: drag across the surface"],
+        JamControl::Echo => ["Echo", "the whole mix thrown into the echo: drag up the surface"],
     }
 }
 

@@ -9,20 +9,19 @@
 //! are never their last reference (the [`crate::Controller`] keeps one), so it
 //! never frees memory either.
 
-use ordrumbox_core::midi_bytes::{CHANNEL_COUNT, KEY_COUNT};
 use std::sync::Arc;
 
 use ordrumbox_core::track::MAX_TRACKS;
 use ordrumbox_dsp::{
-    Binaural, MasterBus, MasterSettings, ReturnSettings, SampleVoice, Strip, StripSettings, SynthPatch, SynthVoice,
-    VoiceStart,
+    Binaural, MasterBus, MasterSettings, MixFilter, ReturnSettings, SampleVoice, Strip, StripSettings, SynthPatch,
+    SynthVoice, VoiceStart,
 };
 
 use ordrumbox_dsp::binaural::{self, Place};
 
 use crate::kit::SampleBank;
 use crate::midi::midi_velocity;
-use crate::midi::{BlockNote, KeyMap, MidiNote, NoteOut};
+use crate::midi::{BlockNote, KeyMap, MidiNote, NOTE_COUNT, NoteOut};
 use crate::midi_clock::BlockClock;
 use crate::pass::{Event, Pass, Sound};
 use crate::strip_settings::StripLock;
@@ -58,12 +57,6 @@ pub const LIVE_NOTES_CAPACITY: usize = 256;
 /// MIDI notes (on and off) one block can send; more are not sent. A block
 /// would need hundreds of notes on one frame range to fill it.
 pub const NOTES_OUT_CAPACITY: usize = 1024;
-
-/// Where a note sent and not ended is kept in [`Engine`]'s held notes; `None` out of the MIDI range.
-fn held_index(note: MidiNote) -> Option<usize> {
-    let (channel, key) = (usize::from(note.channel), usize::from(note.key));
-    (channel < CHANNEL_COUNT && key < KEY_COUNT).then_some(channel * KEY_COUNT + key)
-}
 
 /// Queue a MIDI note on `notes_out`, unless [`NOTES_OUT_CAPACITY`] are waiting already.
 fn push_note_out(notes_out: &mut Vec<NoteOut>, note: NoteOut) {
@@ -233,6 +226,9 @@ pub struct Engine {
     master_target: MasterSettings,
     /// The live mix (the MIDI controls' knobs, the stems' split).
     host: HostMix,
+    /// The live mix's surface in use, moving toward `host`'s, and its filter.
+    surface: Surface,
+    mix_filter: MixFilter,
     /// The cutoff ratio of each track of the live mix.
     cutoff_ratios: [f32; HOST_TRACKS],
     keep: Keep,
@@ -292,6 +288,8 @@ impl Engine {
             master_current: MasterSettings::default(),
             master_target: MasterSettings::default(),
             host: HostMix::default(),
+            surface: Surface::REST,
+            mix_filter: MixFilter::new(sample_rate),
             cutoff_ratios: [1.0; HOST_TRACKS],
             keep: {
                 let keep = |tau: f32| (-quantum_seconds / tau).exp();
@@ -302,7 +300,7 @@ impl Engine {
             live: Vec::with_capacity(LIVE_NOTES_CAPACITY),
             live_next: 0,
             notes_out: Vec::with_capacity(NOTES_OUT_CAPACITY),
-            held: vec![None; CHANNEL_COUNT * KEY_COUNT],
+            held: vec![None; NOTE_COUNT],
             clock_out: ClockSender::new(),
         }
     }
@@ -513,7 +511,7 @@ impl Engine {
         if host_muted(self.host.muted, event.sound.track()) || midi_velocity(velocity).is_none() {
             return;
         }
-        let Some(index) = held_index(note) else { return };
+        let Some(index) = note.index() else { return };
         match self.held[index] {
             Some(Held { on, .. }) if on == now => return,
             Some(Held { off, .. }) => {
@@ -587,6 +585,7 @@ impl Engine {
         self.live.clear();
         self.live_next = 0;
         // The bus's low cut would turn the drop to silence into a thump.
+        self.mix_filter.clear();
         self.master.clear();
     }
 
@@ -663,4 +662,4 @@ mod returns;
 mod tests;
 
 pub use follow::SEEK_TOLERANCE_FRAMES;
-pub use host::{EVERY_TRACK, HOST_TRACKS, HostMix, HostTrack, HostTransport, host_muted};
+pub use host::{EVERY_TRACK, HOST_TRACKS, HostMix, HostTrack, HostTransport, Surface, host_muted};

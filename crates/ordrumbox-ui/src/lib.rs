@@ -28,6 +28,7 @@ mod font;
 mod frame;
 mod gesture;
 mod image;
+mod jam_view;
 mod kits;
 mod loop_marks;
 mod master;

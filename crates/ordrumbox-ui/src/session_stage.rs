@@ -68,7 +68,7 @@ impl Session {
     }
 
     /// Track `t` on the stage, as the song's lanes set it while it plays.
-    fn player(&self, t: usize) -> Option<Player> {
+    pub(super) fn player(&self, t: usize) -> Option<Player> {
         let track = self.track(t)?;
         let shown = |key: &str| TrackKnob::of(key).map_or(0.0, |knob| self.shown_track_knob(t, track, knob));
         let volume = self.automated_now(t, AutomationTarget::Volume).unwrap_or(track.volume);
@@ -77,7 +77,7 @@ impl Session {
     }
 
     /// Every track of the pattern on the stage.
-    fn players(&self) -> Vec<Player> {
+    pub(super) fn players(&self) -> Vec<Player> {
         (0..self.pattern().map_or(0, |pattern| pattern.tracks.len())).filter_map(|t| self.player(t)).collect()
     }
 
@@ -85,6 +85,7 @@ impl Session {
     pub(super) fn stage_items(&self, layout: &mut PanelLayout, size: (i32, i32, Scale)) {
         let Some(stage) = self.stage_layout(size) else { return };
         layout.items.extend(stage.items(&self.players(), &self.every_switch(), self.output_panel.is_binaural()));
+        layout.items.push(self.stage_switch(stage.switch()).on_card());
     }
 
     /// Each track's mute and solo, as shown.
@@ -172,7 +173,7 @@ impl Session {
     /// The settings `grip` of track `t` moves, set as in `player`: one step
     /// of history for a whole drag. Those a lane sets go as the mixer's do.
     /// Whether one of them changed.
-    fn set_player(&mut self, t: usize, grip: Grip, player: Player) -> bool {
+    pub(super) fn set_player(&mut self, t: usize, grip: Grip, player: Player) -> bool {
         let Some(before) = self.player(t) else { return false };
         let is_moved = settings_of(before, grip) != settings_of(player, grip);
         if !is_moved {

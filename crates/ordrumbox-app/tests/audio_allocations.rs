@@ -14,7 +14,7 @@ use std::{fs, thread};
 
 use assert_no_alloc::{AllocDisabler, assert_no_alloc, violation_count};
 use ordrumbox_engine::{AudioSide, HostTransport};
-use ordrumbox_ui::{Command, LibrarySource, Session, handed_output};
+use ordrumbox_ui::{Command, LibrarySource, Scale, Session, handed_output};
 
 #[global_allocator]
 static ALLOCATOR: AllocDisabler = AllocDisabler;
@@ -100,6 +100,13 @@ fn play(path: &Path) {
     ] {
         player.run(command, 100);
     }
+    // JAM's surface held: the filter and the echo of the whole mix.
+    player.session.run(Command::Jam);
+    for at in [(1100, 900), (1300, 700)] {
+        assert!(player.session.jam_press((1500, 1000, Scale::ONE), at), "the surface is at {at:?}");
+        player.render("the surface", 50, None);
+    }
+    player.session.run(Command::Grid);
     player.run(Command::PlayPattern, 20);
     if !library.songs.is_empty() {
         player.run(Command::PlaySong, 600);

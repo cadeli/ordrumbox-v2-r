@@ -188,6 +188,10 @@ pub(super) enum GridHold {
     Stage(session_stage::StageDrag),
     /// A chord of the wheel, dragged from the track editor onto a step.
     Chord(session_chords::ChordDrag),
+    /// A character of JAM.
+    Character(super::session_jam_level::CharacterHold),
+    /// JAM's surface.
+    Surface(super::session_jam::SurfaceHold),
 }
 
 /// A panel the window shows or folds around the main view.
@@ -291,6 +295,8 @@ pub(super) struct Chrome {
     pub(super) grid_hold: Option<GridHold>,
     /// The last press on a track's name and when: a second one soon after opens the piano roll.
     pub(super) last_name_press: LastClick<usize>,
+    /// What JAM keeps between two frames (`session_jam.rs`).
+    pub(super) jam: super::session_jam::Jam,
     /// The last press on the stage and when: a second one mutes the track, or closes its send.
     pub(super) last_stage_press: LastClick<(usize, crate::stage_view::Grip)>,
     /// The lane's height set by dragging its top edge, in scale units;
@@ -331,6 +337,7 @@ impl Default for Chrome {
             grid_hold: None,
             last_name_press: LastClick::default(),
             last_stage_press: LastClick::default(),
+            jam: super::session_jam::Jam::default(),
             lane_height: None,
             panel_size: (0, 0, Scale::ONE),
             beat_window: crate::view::BeatWindow::default(),

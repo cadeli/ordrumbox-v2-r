@@ -150,6 +150,8 @@ impl Session {
             GridHold::Bar(_) => self.grid_bar_held(size, x),
             GridHold::Stage(drag) => self.stage_drag_move(drag, size, (x, y)),
             GridHold::Chord(drag) => self.chord_drag_move(drag, size, (x, y)),
+            GridHold::Character(hold) => self.character_move(hold, size, (x, y)),
+            GridHold::Surface(_) => self.surface_move(size, (x, y)),
         }
     }
 }

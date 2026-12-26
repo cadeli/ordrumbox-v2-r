@@ -41,8 +41,9 @@ impl Session {
     pub fn shown(&self) -> view::Shown {
         view::Shown {
             track_editor: self.is_track_editor_shown(),
-            grid: self.is_grid_shown(),
-            note_editor: self.chrome.panes.is_shown(EditorPane::Note),
+            // JAM is laid out for the smallest window of the grid alone.
+            grid: self.is_grid_shown() || self.is_jam_open(),
+            note_editor: self.chrome.panes.is_shown(EditorPane::Note) && !self.is_jam_open(),
         }
     }
 
@@ -96,7 +97,7 @@ impl Session {
             MainEditor::Mixer => Ground::Mixer,
             MainEditor::Song => Ground::Song,
             MainEditor::Orbit => Ground::Orbit,
-            MainEditor::Stage => Ground::Stage,
+            MainEditor::Stage | MainEditor::Jam => Ground::Stage,
         });
         let size = (canvas.width(), canvas.height(), scale);
         let layout = self.panel_layout(size.0, size.1, scale);
@@ -129,6 +130,7 @@ impl Session {
             MainEditor::Mixer => Some(MainView::Mixer),
             MainEditor::Orbit => Some(MainView::Orbit),
             MainEditor::Stage => Some(MainView::Stage),
+            MainEditor::Jam => Some(MainView::Jam),
             MainEditor::Grid => None,
         };
         let view = View {
@@ -157,7 +159,15 @@ impl Session {
             status: &self.status,
         };
         view::draw(canvas, &view, scale);
-        self.draw_over_view(canvas, scale, &layout.items, &view.levels);
+        if self.is_jam_open() {
+            self.draw_jam(canvas, scale, &view.levels);
+            crate::panel::draw(canvas, &layout.items, self.chrome.widgets.focus, scale);
+            self.draw_header(canvas, scale);
+            self.draw_learn(canvas, &layout, scale);
+        } else {
+            self.draw_editors(canvas, scale, &layout.items, &view.levels);
+        }
+        self.draw_over_view(canvas, scale);
     }
 
     /// The song of `library` playing, if one is.
@@ -200,25 +210,36 @@ impl Session {
         playhead_in_window(played, total_beats, first, shown_beats)
     }
 
-    /// What goes over the view: the synth, the map of sounds, the mixer, Orbit, the stage, the panel's controls,
-    /// the menus, the open list or entry, the toasts and the overlay.
-    fn draw_over_view(&self, canvas: &mut Canvas, scale: Scale, items: &[Item], levels: &[f32]) {
+    /// What goes over the view: the synth, the map of sounds, the mixer, Orbit, the stage, the panel's
+    /// controls, the header's and the live bar's pictures.
+    fn draw_editors(&self, canvas: &mut Canvas, scale: Scale, items: &[Item], levels: &[f32]) {
         self.draw_synth(canvas, scale);
         self.draw_sound_map(canvas, scale);
         self.draw_mixer(canvas, scale, levels);
         self.draw_orbit(canvas, scale, levels);
         self.draw_stage(canvas, scale, levels);
         crate::panel::draw(canvas, items, self.chrome.widgets.focus, scale);
+        self.draw_header(canvas, scale);
+        self.draw_dj(canvas, scale);
+        self.draw_chords(canvas, items, scale);
+        self.draw_tries(canvas, scale);
+    }
+
+    /// The header's pictures: the logo and the spectrum.
+    fn draw_header(&self, canvas: &mut Canvas, scale: Scale) {
         let logo = view::header_controls(canvas.width(), scale).logo;
         let logo_opacity = match theme::look() {
             Look::Flat => view::LOGO_OPACITY,
             Look::Cartoon => u8::MAX,
         };
         canvas.draw_scaled(logo.x, logo.y, &self.scaled_images.image(&image::LOGO, logo.h), logo_opacity);
-        self.draw_dj(canvas, scale);
-        self.draw_chords(canvas, items, scale);
-        self.draw_tries(canvas, scale);
         self.draw_spectrum(canvas, scale);
+    }
+
+    /// What goes over everything: the tooltip, the menus, the open list or
+    /// entry, the toasts and the overlay. JAM has no toast: they would hide
+    /// its scene or its pads, and its footer says the message instead.
+    fn draw_over_view(&self, canvas: &mut Canvas, scale: Scale) {
         self.draw_tooltip(canvas, scale);
         let menus = self.menus();
         menu::draw(canvas, &menus, self.chrome.menu, scale);
@@ -229,8 +250,10 @@ impl Session {
         if let Some(entry) = self.chrome.widgets.entry() {
             entry.draw(canvas, scale);
         }
-        for (rect, toast) in self.flash.rects(canvas.width(), canvas.height(), scale) {
-            view::draw_toast(canvas, &toast.text, rect.bottom(), scale);
+        if !self.is_jam_open() {
+            for (rect, toast) in self.flash.rects(canvas.width(), canvas.height(), scale) {
+                view::draw_toast(canvas, &toast.text, rect.bottom(), scale);
+            }
         }
         self.draw_overlay(canvas, scale);
     }

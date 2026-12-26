@@ -70,14 +70,14 @@ const LIME: Rgb = 0x00B7_E23B;
 /// The transport while stopped, and a colour of the controls.
 pub const GREEN: Rgb = 0x001F_B86A;
 pub const CYAN: Rgb = 0x0012_B5C9;
-const BLUE: Rgb = 0x004A_85FF;
+pub const BLUE: Rgb = 0x004A_85FF;
 pub const VIOLET: Rgb = 0x0094_75FF;
 pub const PURPLE: Rgb = 0x00CE_55E0;
 pub const PINK: Rgb = 0x00FF_6FB5;
 
 /// The colours of the controls: they tell one from another and mark no
 /// state, so none is an accent.
-pub(super) const HUES: [Rgb; 7] = [RED, ORANGE, YELLOW, GREEN, CYAN, BLUE, PINK];
+pub const HUES: [Rgb; 7] = [RED, ORANGE, YELLOW, GREEN, CYAN, BLUE, PINK];
 
 /// The colour of bar `index` of the `count` of a spectrum, unlit bars aside:
 /// `flat`, or a rainbow from the lowest to the highest.

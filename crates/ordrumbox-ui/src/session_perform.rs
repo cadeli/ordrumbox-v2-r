@@ -236,6 +236,15 @@ impl PerformQueue {
         self.armed.contains(&trigger) || self.cues().any(|(n, cue)| cue.trigger == trigger && is_ahead(n, &cue.ticks))
     }
 
+    /// Whether Perform mode plays `trigger` by itself in the pass of
+    /// `playing` or a later one, no press having asked for it.
+    pub(super) fn is_drawn(&self, trigger: Trigger, playing: Place) -> bool {
+        let is_ahead = |n: u64| n >= playing.pass;
+        self.planned.iter().any(|(n, triggers)| {
+            is_ahead(*n) && triggers.contains(&trigger) && !self.posted_with(*n).iter().any(|c| c.trigger == trigger)
+        })
+    }
+
     /// The ticks `trigger` plays over in pass `pass`, posted with it or drawn for it.
     pub(super) fn ticks_in(&self, trigger: Trigger, pass: u64) -> Option<Range<u32>> {
         self.cues().find(|(n, cue)| *n == pass && cue.trigger == trigger).map(|(_, cue)| cue.ticks)
@@ -308,10 +317,18 @@ impl Session {
     /// How `trigger`'s button lights: armed, posted or playing in this
     /// loop; heard while the loop plays the span of its move.
     pub(super) fn trigger_light(&self, trigger: Trigger) -> TriggerLight {
-        // The one heard: a pattern chosen meanwhile waits for its turn.
+        self.playback.trigger_light(trigger, self.loop_ticks())
+    }
+
+    /// What is left of the move of `trigger`, from 1 to 0, while it is heard.
+    pub(super) fn trigger_left(&self, trigger: Trigger) -> f64 {
+        self.playback.trigger_left(trigger, self.loop_ticks())
+    }
+
+    /// The ticks of the pattern heard: one chosen meanwhile waits for its turn.
+    fn loop_ticks(&self) -> u32 {
         let index = self.playback.playing_pattern().unwrap_or(self.pattern_index);
-        let loop_ticks = self.editor.library().patterns.get(index).map_or(0, pattern_pass_ticks);
-        self.playback.trigger_light(trigger, loop_ticks)
+        self.editor.library().patterns.get(index).map_or(0, pattern_pass_ticks)
     }
 }
 

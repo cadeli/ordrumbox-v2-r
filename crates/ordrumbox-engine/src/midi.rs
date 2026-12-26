@@ -55,6 +55,18 @@ pub struct MidiNote {
     pub key: u8,
 }
 
+/// The notes MIDI has: every key of every channel.
+pub const NOTE_COUNT: usize = CHANNEL_COUNT * KEY_COUNT;
+
+impl MidiNote {
+    /// Its place among the [`NOTE_COUNT`] notes; `None` out of the MIDI range.
+    #[must_use]
+    pub fn index(self) -> Option<usize> {
+        let (channel, key) = (usize::from(self.channel), usize::from(self.key));
+        (channel < CHANNEL_COUNT && key < KEY_COUNT).then_some(channel * KEY_COUNT + key)
+    }
+}
+
 impl Target {
     /// Where a note `pitch` semitones above the track's pitch 0 goes: the
     /// nearest key, kept in the MIDI range.
