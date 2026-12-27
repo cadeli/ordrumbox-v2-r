@@ -71,14 +71,20 @@ fn no_pattern(reference: &str) -> String {
     format!("no pattern named \"{}\" in the library", reference.trim())
 }
 
+/// What the user calls the pattern of `clip`: its name, or its id when
+/// `library` lacks it.
+fn clip_name<'a>(library: &'a Library, clip: &'a SongClip) -> &'a str {
+    library.pattern(&clip.pattern_id).map_or(clip.pattern_id.as_str(), |pattern| pattern.display_name())
+}
+
 /// The undo step of `clip` added to a song.
-fn add_description(clip: &SongClip) -> String {
-    format!("Add \"{}\" at measure {}", clip.pattern_id, shown_measure(clip.start_measure))
+fn add_description(library: &Library, clip: &SongClip) -> String {
+    format!("Add \"{}\" at measure {}", clip_name(library, clip), shown_measure(clip.start_measure))
 }
 
 /// The undo step of `clip` moved to measure `start`.
-fn move_description(clip: &SongClip, start: u32) -> String {
-    format!("Move \"{}\" to measure {}", clip.pattern_id, shown_measure(start))
+fn move_description(library: &Library, clip: &SongClip, start: u32) -> String {
+    format!("Move \"{}\" to measure {}", clip_name(library, clip), shown_measure(start))
 }
 
 impl Editor {
@@ -178,7 +184,7 @@ impl Editor {
         let length_measures = if clip.length_measures > 0.0 { clip.length_measures } else { 1.0 };
         check_place(clip.start_measure, length_measures)?;
         let clip = SongClip { length_measures, ..clip };
-        let description = add_description(&clip);
+        let description = add_description(&self.library, &clip);
         self.edit_songs(description, None, |songs| {
             songs[s].clips.push(clip);
             follow_content(&mut songs[s]);
@@ -196,7 +202,7 @@ impl Editor {
         targets.dedup();
         let description = match targets.as_slice() {
             [] => return false,
-            [one] => format!("Delete clip \"{}\"", clips[*one].pattern_id),
+            [one] => format!("Delete clip \"{}\"", clip_name(&self.library, &clips[*one])),
             many => format!("Delete {} clips", many.len()),
         };
         self.edit_songs(description, None, |songs| {
@@ -217,7 +223,7 @@ impl Editor {
             return Ok(false);
         }
         check_place(start, clip.length_measures)?;
-        let description = move_description(clip, start);
+        let description = move_description(&self.library, clip, start);
         self.edit_songs(description, None, |songs| {
             songs[s].clips[index].start_measure = start;
             follow_content(&mut songs[s]);

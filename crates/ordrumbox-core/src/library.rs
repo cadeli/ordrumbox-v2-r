@@ -10,6 +10,7 @@ use crate::pattern::{Pattern, pattern_index};
 use crate::pattern_engine::{MAX_PASS_HITS, is_over_pass_hits};
 use crate::record::{Issue, refusal};
 use crate::song::{DEFAULT_BPM, DroppedClip, Song, bpm_from_json, songs_from_json};
+use crate::wording::count_label;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Library {
@@ -67,12 +68,17 @@ impl LoadReport {
     pub fn summary(&self, file: &str) -> Option<String> {
         let mut parts = Vec::new();
         if let Some(first) = self.issues.first() {
-            parts.push(format!("{} value(s) repaired, first: {}: {}", self.issues.len(), first.at, first.message));
+            parts.push(format!(
+                "{} repaired, first: {}: {}",
+                count_label(self.issues.len(), "value"),
+                first.at,
+                first.message
+            ));
         }
         if let Some(first) = self.dropped_clips.first() {
             parts.push(format!(
-                "{} song clip(s) dropped, first: {}: {}",
-                self.dropped_clips.len(),
+                "{} dropped, first: {}: {}",
+                count_label(self.dropped_clips.len(), "song clip"),
                 first.pattern,
                 first.reason.text()
             ));

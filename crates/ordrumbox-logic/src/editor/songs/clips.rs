@@ -3,8 +3,9 @@
 
 use ordrumbox_core::SongClip;
 use ordrumbox_core::song::energy::ENERGY_MAX;
+use ordrumbox_core::wording::measures_label;
 
-use super::{add_description, check_place, follow_content, move_description};
+use super::{add_description, check_place, clip_name, follow_content, move_description};
 use crate::editor::Editor;
 
 impl Editor {
@@ -15,7 +16,7 @@ impl Editor {
         let Some(s) = self.song_index(song).filter(|_| !clips.is_empty()) else { return Ok(false) };
         clips.iter().try_for_each(|clip| check_place(clip.start_measure, clip.length_measures))?;
         let description = match clips {
-            [one] => add_description(one),
+            [one] => add_description(&self.library, one),
             many => format!("Add {} clips", many.len()),
         };
         self.edit_songs(description, None, |songs| {
@@ -39,7 +40,7 @@ impl Editor {
         moved.iter().try_for_each(|&(i, start)| check_place(start, clips[i].length_measures))?;
         let description = match moved.as_slice() {
             [] => return Ok(false),
-            [(i, start)] => move_description(&clips[*i], *start),
+            [(i, start)] => move_description(&self.library, &clips[*i], *start),
             many => format!("Move {} clips", many.len()),
         };
         self.edit_songs(description, None, |songs| {
@@ -67,7 +68,7 @@ impl Editor {
             return Ok(false);
         };
         check_place(clip.start_measure, length_measures)?;
-        let description = format!("\"{}\" {length_measures} measure(s) long", clip.pattern_id);
+        let description = format!("\"{}\" {} long", clip_name(&self.library, clip), measures_label(length_measures));
         self.edit_songs(description, None, |songs| {
             songs[s].clips[index].length_measures = length_measures;
             follow_content(&mut songs[s]);
@@ -81,7 +82,7 @@ impl Editor {
         let Some(s) = self.song_index(song).filter(|_| energy.is_finite()) else { return false };
         let energy = energy.clamp(-ENERGY_MAX, ENERGY_MAX);
         let Some(clip) = self.library.songs[s].clips.get(index).filter(|c| c.energy != energy) else { return false };
-        let description = format!("Energy of \"{}\" → {energy}", clip.pattern_id);
+        let description = format!("Energy of \"{}\" → {energy}", clip_name(&self.library, clip));
         self.edit_songs(description, None, |songs| songs[s].clips[index].energy = energy);
         true
     }

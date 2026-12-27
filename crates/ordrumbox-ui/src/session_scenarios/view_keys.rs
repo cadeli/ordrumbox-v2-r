@@ -294,3 +294,17 @@ fn a_view_s_button_pressed_again_goes_back_to_the_grid_as_its_key_does() {
         assert_eq!(shown(&ui), grid, "{view:?}: Ctrl+{n} again");
     }
 }
+
+#[test]
+fn the_help_line_leaves_with_the_view_it_was_about() {
+    let (mut ui, _audio, _dir) = ui("hint-follows-view");
+    press_with(&mut ui, Key::F(3), Modifiers::NONE);
+    let (width, height, _) = WINDOW;
+    let on_clip = (0..height).step_by(4).flat_map(|y| (0..width).step_by(4).map(move |x| (x, y))).find(|&(x, y)| {
+        ui.pointer_moved(f64::from(x), f64::from(y));
+        ui.session.hint().is_some_and(|hint| hint.starts_with("CLIP "))
+    });
+    assert!(on_clip.is_some(), "a clip is shown");
+    press_with(&mut ui, Key::F(12), Modifiers::NONE);
+    assert!(ui.session.hint().is_none_or(|hint| !hint.starts_with("CLIP ")), "{:?}", ui.session.hint());
+}

@@ -108,7 +108,7 @@ impl Session {
         let song_tempo = self.tempo_song().map(|_| self.tempo()).filter(|_| !is_pattern_playing);
         self.set_play_mode(mode);
         if let (PlayMode::Pattern, Some(bpm)) = (mode, song_tempo) {
-            self.set_tempo(bpm);
+            self.set_tempo_of(None, bpm);
         }
     }
 
@@ -189,9 +189,23 @@ impl Session {
     pub(super) fn set_shown_pattern(&mut self, index: usize) {
         if index != self.pattern_index {
             self.drop_targets();
+            self.note_pattern_left();
         }
         self.pattern_index = index;
         self.deselect();
         self.chrome.beat_window.rewind();
+    }
+
+    /// The pattern shown is about to be left: kept as the latest of those
+    /// shown before, once.
+    fn note_pattern_left(&mut self) {
+        let Some(id) = self.pattern().map(|p| p.id.clone()) else { return };
+        self.patterns_before.retain(|before| *before != id);
+        self.patterns_before.push(id);
+    }
+
+    /// The latest pattern shown before that the library still holds.
+    pub(super) fn pattern_before(&self) -> Option<usize> {
+        self.patterns_before.iter().rev().find_map(|id| self.editor.library().pattern_index(id))
     }
 }

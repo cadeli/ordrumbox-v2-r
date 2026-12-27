@@ -67,3 +67,18 @@ fn opening_the_song_while_a_pattern_plays_leaves_it_playing() {
     s.toggle_play();
     assert!(!s.is_playing());
 }
+
+#[test]
+fn the_tempo_is_the_one_of_the_song_played_in_pattern_mode() {
+    let (mut s, _audio) = session_scenarios::session(
+        r#"{"bpm":100,"songs":[{"name":"s","bpm":150,"clips":[{"pattern":"a"}]}],"patterns":[{"name":"a"}]}"#,
+    );
+    assert_eq!(s.tempo(), 100.0);
+    s.toggle_play_song();
+    assert!(!s.is_song_mode() && s.is_song_playing());
+    assert_eq!(s.tempo(), 150.0, "the one heard");
+    s.set_tempo(151.0);
+    assert_eq!((s.editor.library().songs[0].bpm, s.editor.library().bpm), (151.0, 100.0));
+    s.toggle_play_song();
+    assert_eq!(s.tempo(), 100.0, "stopped: the pattern Space plays");
+}

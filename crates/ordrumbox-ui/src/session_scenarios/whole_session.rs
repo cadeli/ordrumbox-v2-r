@@ -137,7 +137,7 @@ fn a_session_through_the_menus_draws_every_step() {
     s.piano_octave_step(-10);
     s.piano_octave_step(3);
     s.run(Command::NormalizeKit);
-    assert_eq!(s.message, format!("Normalized {} sample(s)", KIT_KEYS.len()));
+    assert_eq!(s.message, format!("normalized {} samples", KIT_KEYS.len()));
     s.kit_remove();
     assert!(s.notice_confirm_open());
     draw(&mut s);

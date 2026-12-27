@@ -29,7 +29,7 @@ impl Session {
     /// View > Track editor.
     pub fn toggle_track_editor(&mut self) {
         if self.is_jam_open() {
-            return self.say("The pads take the track editor's place: PADS folds them");
+            return self.say("the pads take the track editor's place: PADS folds them");
         }
         self.chrome.panes.toggle(self.track_editor_pane());
         self.chrome.widgets.focus = None;
@@ -39,7 +39,7 @@ impl Session {
     /// View > Note editor.
     pub fn toggle_note_editor(&mut self) {
         if !self.edits_notes() {
-            return self.say("The note editor goes under the grid, Orbit and the piano roll");
+            return self.say("the note editor goes under the grid, Orbit and the piano roll");
         }
         self.chrome.panes.toggle(EditorPane::Note);
         self.chrome.widgets.focus = None;

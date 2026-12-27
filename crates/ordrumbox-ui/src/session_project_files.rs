@@ -448,8 +448,8 @@ mod tests {
         .unwrap();
         s.load_project_file(&path);
         assert!(s.message.starts_with("project \"bad\" opened; bad.odbox: "), "{}", s.message);
-        assert!(s.message.contains("value(s) repaired"), "{}", s.message);
-        assert!(s.message.contains("song clip(s) dropped"), "{}", s.message);
+        assert!(s.message.contains(" repaired"), "{}", s.message);
+        assert!(s.message.contains(" dropped, first"), "{}", s.message);
         assert!(s.status.is_empty(), "an action, not the start: {:?}", s.status);
     }
 }

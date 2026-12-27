@@ -207,16 +207,12 @@ fn the_values_repaired_in_the_library_are_shown() {
     fs::write(&path, r#"{"bpm":"fast","patterns":[{"name":"p"}]}"#).unwrap();
     let s = start(&path);
     assert_eq!(s.status.len(), 1, "{:?}", s.status);
-    assert!(
-        s.status[0].starts_with(&format!("{}: 1 value(s) repaired, first: bpm: ", path.display())),
-        "{:?}",
-        s.status
-    );
+    assert!(s.status[0].starts_with(&format!("{}: 1 value repaired, first: bpm: ", path.display())), "{:?}", s.status);
 
     let mut status = Vec::new();
     let demo = Library::parse(DEMO).unwrap().0;
     Session::open_text_library(r#"{"bpm":"fast"}"#, demo.clone(), &mut status);
-    assert!(status[0].starts_with("library given: 1 value(s) repaired"), "{status:?}");
+    assert!(status[0].starts_with("library given: 1 value repaired"), "{status:?}");
     let mut status = Vec::new();
     let opened = Session::open_text_library("{", demo, &mut status);
     assert_eq!((opened.library.patterns[0].name.as_deref(), opened.file), (Some("demo"), None));

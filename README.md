@@ -59,7 +59,7 @@ checks a download.
 | Key | Action |
 |---|---|
 | **Space**, **Home** | play / stop, back to the start |
-| **F5**, **F4**, **F3** | grid, piano roll, song panel |
+| **F5**, **F4**, **F3** | grid, piano roll, song view |
 | **F6**, **F12**, **Ctrl K** | synth editor, mixer, kit editor |
 | **Ctrl 8**, **Ctrl 9** | Orbit (the pattern on a record), stage (the mix seen from the listener's place) |
 | **F2**, **F7** | track editor, note editor, shown or folded |

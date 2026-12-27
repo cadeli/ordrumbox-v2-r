@@ -505,7 +505,7 @@ fn each_generation_command_is_one_undo_step_and_spares_a_locked_track() {
     assert!(pattern(&e).tracks.iter().all(|t| t.name != "BASS"));
 
     assert_eq!(e.randomize_track(0, 0, &mut rng), Ok(true));
-    assert_eq!(e.history().next_undo(), Some("Randomize KICK"));
+    assert_eq!(e.history().next_undo(), Some("Random notes on KICK"));
     assert!(!pattern(&e).tracks[0].notes.is_empty());
     // A locked track takes no new notes, whatever asks.
     let notes = e.library().patterns[0].tracks[0].notes.clone();
@@ -574,7 +574,7 @@ fn midi_import_is_one_step() {
     track.extend([0x00, 0xff, 0x2f, 0x00]);
     let file = ordrumbox_test_support::smf(0, 1, 96, &[&track]);
     let (index, message) = e.import_midi("groove.mid", &file, &[]).unwrap();
-    assert_eq!((index, message.as_str()), (1, "MIDI imported: 1 track(s)"));
+    assert_eq!((index, message.as_str()), (1, "MIDI imported: 1 track"));
     let pattern = &e.library().patterns[1];
     assert_eq!((pattern.id.as_str(), pattern.name.as_deref(), pattern.beat_count), ("groove", Some("groove"), 32));
     let kick = &pattern.tracks[0];

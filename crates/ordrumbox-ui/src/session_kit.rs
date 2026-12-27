@@ -145,7 +145,9 @@ impl Session {
         self.render = self.render_setup(&bank, kit);
         let told = match (self.write_kits(), errors.first()) {
             (Err(e), _) => Err(e),
-            (Ok(()), Some(first)) => Err(format!("{message} ({} sample(s) not loaded, first: {first})", errors.len())),
+            (Ok(()), Some(first)) => {
+                Err(format!("{message} ({} not loaded, first: {first})", count_label(errors.len(), "sample")))
+            }
             (Ok(()), None) => Ok(message),
         };
         self.kit_index = self.kit_index.min(self.kits.kits().len().saturating_sub(1));

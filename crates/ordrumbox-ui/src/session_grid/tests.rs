@@ -165,7 +165,7 @@ fn the_track_menu_moves_up_and_down() {
     s.pick_labelled("Move down");
     assert_eq!(track_names(&s), ["SNARE", "KICK"]);
     assert_eq!(s.selection.cursor.map(|c| c.track), Some(1), "the cursor follows the track");
-    assert_eq!(s.message, "Move track KICK");
+    assert_eq!(s.message, "moved track KICK");
     s.track_menu(1, 10, 10);
     assert!(!labels(&s).contains(&"Move down".to_owned()), "the last track goes no lower");
     s.pick_labelled("Move up");
@@ -259,7 +259,7 @@ fn the_step_menu_adds_copies_pastes_and_deletes() {
     let mut s = session();
     s.editor.clear_track(s.pattern_index, 0);
     s.step_menu(0, 1, 0, 10, 10);
-    assert_eq!(labels(&s)[..2], ["Copy notes", "Add random note"]);
+    assert_eq!(labels(&s)[..2], ["Add note", "Add random note"]);
     assert_eq!(labels(&s).len(), 2 + Chord::ALL.len());
     s.pick_labelled("Add random note");
     assert_eq!(s.selection.cursor.map(|c| c.track), Some(0));

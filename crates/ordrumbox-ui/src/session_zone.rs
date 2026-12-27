@@ -428,7 +428,7 @@ mod tests {
         // A right-click on HAT's beat 3: the zone's top row goes there.
         point(&mut ui, size, (2, 2, 0));
         assert!(ui.pointer_pressed(Button::Right));
-        assert_eq!(labels(&ui.session)[..3], ["Copy notes", "Paste notes", "Add random note"]);
+        assert_eq!(labels(&ui.session)[..3], ["Add note", "Paste notes", "Add random note"]);
         ui.session.pick_labelled("Paste notes");
         assert_eq!(beats(&ui.session, 2), [2, 3], "KICK's row, past HAT the SNARE row is dropped");
         assert_eq!(beats(&ui.session, 1), [1, 3], "SNARE unchanged");
@@ -457,7 +457,7 @@ mod tests {
         // Outside it, the step's own menu, with the zone to paste.
         point(&mut ui, size, (1, 2, 0));
         assert!(ui.pointer_pressed(Button::Right));
-        assert_eq!(labels(&ui.session)[..3], ["Copy notes", "Paste notes", "Add random note"]);
+        assert_eq!(labels(&ui.session)[..3], ["Add note", "Paste notes", "Add random note"]);
         ui.session.pick_labelled("Paste notes");
         assert_eq!((beats(&ui.session, 1), beats(&ui.session, 2)), (vec![1, 2, 3], vec![3]));
         press(&mut ui, Modifiers::CONTROL, Key::Letter('Z'));

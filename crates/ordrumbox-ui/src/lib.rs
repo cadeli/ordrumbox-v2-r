@@ -20,6 +20,7 @@ mod control;
 mod control_help;
 mod crash_log;
 mod demo_browser;
+mod done_message;
 mod edge;
 mod editors;
 mod face_record;

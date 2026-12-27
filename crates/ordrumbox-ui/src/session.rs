@@ -364,6 +364,9 @@ pub struct Session {
     synths: Synths,
     /// The pattern shown, in the library.
     pattern_index: usize,
+    /// The ids of the patterns shown before, the latest last: where the undo
+    /// of a new pattern goes back to.
+    patterns_before: Vec<String>,
     /// What is shown under the header.
     workspace: Workspace,
     /// What Space plays (`session_workspace.rs`).

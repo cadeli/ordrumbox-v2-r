@@ -7,6 +7,7 @@ use crate::edge::Edge;
 use crate::file_request::{FileTarget, Purpose};
 use crate::scale::Scale;
 use crate::store;
+use ordrumbox_core::wording::count_label;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -138,7 +139,7 @@ impl Picker {
                     }
                 }
                 if let Some(first) = unreadable.first() {
-                    self.error = Some(format!("{} item(s) not listed, first: {first}", unreadable.len()));
+                    self.error = Some(format!("{} not listed, first: {first}", count_label(unreadable.len(), "item")));
                 }
             }
             Err(e) => self.error = Some(store::failed_at(dir, e)),

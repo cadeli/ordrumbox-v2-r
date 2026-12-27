@@ -21,8 +21,10 @@ impl Session {
         let progression = composition::progression(self.roll.progression_index);
         let title = format!("{} - {} {}", track.name, key_name(midi), progression.name);
         let tonic = self.roll_pitch(t, midi - ROLL_LOWEST_KEY);
-        let lines =
-            [(RollAction::Clear, "Clear all".to_owned()), (RollAction::Sequence { tonic }, "Add sequence".to_owned())];
+        let lines = [
+            (RollAction::Clear, "Clear notes".to_owned()),
+            (RollAction::Sequence { tonic }, "Add sequence".to_owned()),
+        ];
         self.chrome.widgets.open_dropdown(Dropdown::menu(Id::RollMenu, x, y, title, lines));
     }
 

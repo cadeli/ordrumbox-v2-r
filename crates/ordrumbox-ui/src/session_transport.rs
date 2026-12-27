@@ -402,14 +402,19 @@ impl Session {
         self.set_tempo(self.tempo() + delta);
     }
 
-    /// The song the header's tempo is: the selected one in song mode
-    /// (what Space plays then), else none (the library's tempo).
+    /// The song the header's tempo is: the one that plays, whatever the
+    /// mode; stopped, the selected one in song mode (what Space plays then).
+    /// None: the library's tempo.
     pub(super) fn tempo_song(&self) -> Option<usize> {
-        (self.is_song_mode() && self.song().is_some()).then(|| self.editor.selected_song())
+        match self.playback.mode().filter(|_| self.is_playing()) {
+            Some(Mode::Song(s)) => Some(s).filter(|&s| s < self.editor.library().songs.len()),
+            Some(Mode::Pattern(_)) => None,
+            None => (self.is_song_mode() && self.song().is_some()).then(|| self.editor.selected_song()),
+        }
     }
 
-    /// The tempo the header shows and turns: the selected song's in song
-    /// mode, else the library's, which every pattern plays at.
+    /// The tempo the header shows and turns: the one heard, a song's
+    /// ([`Self::tempo_song`]) or the library's, which every pattern plays at.
     pub fn tempo(&self) -> f64 {
         self.tempo_song()
             .and_then(|s| self.editor.library().songs.get(s))

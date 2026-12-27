@@ -115,7 +115,7 @@ impl Session {
             (TrackAction::Delete, "Delete track", Some(C::RemoveTrack)),
             (TrackAction::StepsPerBeatMenu, "Steps per beat", None),
             (TrackAction::LoopMenu, "Loop length", None),
-            (TrackAction::Randomize, "Randomize", Some(C::RandomTrack)),
+            (TrackAction::Randomize, "Random notes", Some(C::RandomTrack)),
             (TrackAction::Clear, "Clear notes", None),
             (TrackAction::AddTrack, "Add track", None),
         ]);
@@ -123,7 +123,8 @@ impl Session {
         self.open_grid_menu(title, lines, (x, y));
     }
 
-    /// A step: copy its notes, paste on it, delete them, add a random note.
+    /// A step: copy its notes and delete them, or add one when it has none;
+    /// paste on it, add a random note or a chord.
     /// Inside the zone drawn, copy, cut and delete take the whole zone.
     pub(super) fn step_menu(&mut self, t: usize, beat: i32, step: i32, x: i32, y: i32) {
         let Some(track) = self.track(t) else { return };
@@ -141,7 +142,8 @@ impl Session {
                     (StepAction::DeleteZone, "Delete zone", Some(C::ClearStep)),
                 ]
             }
-            None => vec![(StepAction::CopyNotes, "Copy notes", Some(C::CopyStep))],
+            None if has_notes => vec![(StepAction::CopyNotes, "Copy notes", Some(C::CopyStep))],
+            None => vec![(StepAction::AddNote, "Add note", None)],
         };
         let pasteable = match &self.selection.clipboard {
             Some(Clipboard::Step(notes)) => !notes.is_empty(),
@@ -219,6 +221,7 @@ impl Session {
             GridAction::Step(_, StepAction::CopyNotes) => self.copy(CopyScope::Step),
             GridAction::Step(_, StepAction::PasteNotes) => self.paste(CopyScope::Step),
             GridAction::Step(_, StepAction::DeleteNotes) => self.delete_step(),
+            GridAction::Step(_, StepAction::AddNote) => self.grid_add_note(cursor),
             GridAction::Step(_, StepAction::RandomNote) => self.add_random_note(t, cursor.beat, cursor.step),
             GridAction::Step(_, StepAction::AddChord(chord)) => self.grid_chord(cursor, chord),
             GridAction::Step(_, StepAction::CopyZone | StepAction::CutZone | StepAction::DeleteZone) => {}

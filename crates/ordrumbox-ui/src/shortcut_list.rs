@@ -9,7 +9,7 @@ use crate::menu;
 use std::borrow::Cow;
 
 /// The width of the keys' column.
-const KEYS_WIDTH: usize = 22;
+const KEYS_WIDTH: usize = 26;
 
 /// The keys of a line.
 #[derive(Debug, Clone, Copy)]
@@ -89,7 +89,7 @@ const LINES: &[Line] = &[
     K(Of(&[C::Record]), "record: while the pattern plays, Q-P (or a MIDI keyboard) put notes on the step"),
     K(Written(""), "(Play > Record off the grid: they keep how early or late they were played)"),
     K(Written("[ ] / Shift+[ ]"), "previous / next pattern / song (also PageUp/PageDown)"),
-    K(Written("- = (Shift: x10)"), "tempo (every pattern's; the song's in the song panel), in any view"),
+    K(Written("- = (Shift: x10)"), "tempo (every pattern's; the song's in song mode or while it plays), in any view"),
     K(Written(", ."), "previous / next kit"),
     Heading("FILE AND EDIT", None),
     K(Of(&[C::Save]), "save the library now (it is also saved on its own)"),
@@ -155,7 +155,7 @@ const LINES: &[Line] = &[
     K(Written("8, 9"), "Perform, Evolve"),
     K(Written("the surface"), "drag: the filter of the whole mix (across), its echo (up); let go: back to normal"),
     K(Written("LEARN"), "click a control, then hit a pad or turn a knob      Esc  fold the pads"),
-    Heading("SONG PANEL", Some(C::SongView)),
+    Heading("SONG VIEW", Some(C::SongView)),
     K(Written("click / right-click"), "the ruler: aim the cursor; a pattern, row, clip, the grid: menu"),
     K(Written("double-click"), "an empty cell: add the row's pattern there; a clip: open its pattern (pattern mode)"),
     K(Written("drag a clip"), "move it (with the others selected); its right edge: repeat it longer"),
@@ -194,19 +194,20 @@ impl Keys {
 }
 
 impl Line {
-    /// The line as the table writes it.
-    fn written(self) -> String {
+    /// The line as the platform shows it (Cmd for Ctrl on macOS): the keys
+    /// first, so that the column fits what is read.
+    fn shown(self) -> String {
         match self {
             Heading(title, None) => title.to_owned(),
-            Heading(title, Some(command)) => format!("{title} ({})", menu::written(command)),
-            K(keys, text) => format!("  {:<KEYS_WIDTH$} {text}", keys.written()),
+            Heading(title, Some(command)) => format!("{title} ({})", menu::shown(menu::written(command))),
+            K(keys, text) => format!("  {:<KEYS_WIDTH$} {}", menu::shown(keys.written()), menu::shown(text)),
         }
     }
 }
 
-/// The lines of the list as the platform shows them (Cmd for Ctrl on macOS).
+/// The lines of the list as the platform shows them.
 pub fn lines() -> Vec<String> {
-    LINES.iter().map(|line| menu::shown(line.written()).into_owned()).collect()
+    LINES.iter().map(|line| line.shown()).collect()
 }
 
 #[cfg(test)]
@@ -259,9 +260,12 @@ mod tests {
 
     #[test]
     fn a_line_of_commands_writes_their_keys_in_the_keys_column() {
-        let line = K(Of(&[C::NewPattern, C::DuplicatePattern]), "new pattern, duplicate pattern").written();
-        assert_eq!(line, "  Ctrl+N, Ctrl+D         new pattern, duplicate pattern");
-        assert_eq!(Heading("KIT EDITOR", Some(C::KitEditor)).written(), "KIT EDITOR (Ctrl+K, Ctrl+7)");
+        let command = menu::command_label();
+        let keys = format!("{command}+N, {command}+D");
+        let line = K(Of(&[C::NewPattern, C::DuplicatePattern]), "new pattern, duplicate pattern").shown();
+        assert_eq!(line, format!("  {keys:<KEYS_WIDTH$} new pattern, duplicate pattern"), "aligned as it is read");
+        let heading = Heading("KIT EDITOR", Some(C::KitEditor)).shown();
+        assert_eq!(heading, format!("KIT EDITOR ({command}+K, {command}+7)"));
     }
 
     /// The keys are spelled as the menus spell them.

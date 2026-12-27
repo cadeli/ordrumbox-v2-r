@@ -24,6 +24,7 @@ use crate::editors::EditorState;
 use crate::kits::KitSet;
 use crate::play_mode::PlayMode;
 use crate::{assets, store};
+use ordrumbox_core::wording::count_label;
 use ordrumbox_core::{Library, Scales, issues_line, json};
 use ordrumbox_engine::{SampleBank, SynthPresets};
 use ordrumbox_logic::Editor;
@@ -285,6 +286,7 @@ impl Session {
             piano_octave: 0,
             synths: session_synth_presets::Synths::default(),
             pattern_index: 0,
+            patterns_before: Vec::new(),
             workspace: Workspace::Grid,
             mode: PlayMode::Pattern,
             transport: Transport::default(),
@@ -334,7 +336,7 @@ fn loading_status(assets: &assets::Assets) -> Vec<String> {
         }
     }
     if let Some(first) = assets.sample_errors.first() {
-        status.push(format!("{} sample(s) not loaded, first: {first}", assets.sample_errors.len()));
+        status.push(format!("{} not loaded, first: {first}", count_label(assets.sample_errors.len(), "sample")));
     }
     status
 }

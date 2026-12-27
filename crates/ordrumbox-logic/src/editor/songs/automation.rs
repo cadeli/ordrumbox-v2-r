@@ -2,6 +2,7 @@
 //! off points placed step by step, each edit one undo step.
 
 use ordrumbox_core::automation::{AutomationKind, AutomationLane, AutomationStroke, AutomationTarget, step_label};
+use ordrumbox_core::wording::count_label;
 
 use crate::editor::Editor;
 
@@ -104,7 +105,8 @@ impl Editor {
         let Some(current) = self.library.songs[s].automations.get(lane).filter(|l| l.row_count() != rows) else {
             return false;
         };
-        let description = format!("{} {} lane {rows} row(s) tall", current.instrument(), current.target().label());
+        let description =
+            format!("{} {} lane {} tall", current.instrument(), current.target().label(), count_label(rows, "row"));
         self.edit_songs_coalesced(description, None, Some(coalesce.to_owned()), |songs| {
             songs[s].automations[lane].set_row_count(rows);
         });
@@ -297,7 +299,7 @@ mod tests {
         assert!(e.set_automation_lane_rows(None, 0, 9, "drag"));
         assert!(!e.set_automation_lane_rows(None, 0, 4, "drag"), "already 4, the most");
         assert_eq!(lanes(&e)[0].row_count(), 4);
-        assert_eq!(e.undo().as_deref(), Some("KICK Volume lane 4 row(s) tall"));
+        assert_eq!(e.undo().as_deref(), Some("KICK Volume lane 4 rows tall"));
         assert_eq!(lanes(&e)[0].row_count(), LEVEL_LANE_ROWS, "the drag, one step");
     }
 

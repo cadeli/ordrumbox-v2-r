@@ -79,8 +79,13 @@ impl Session {
     /// Set the tempo shown (the song's, else the library's) to `bpm`, whole
     /// and inside the tempo bounds; a run of changes is one undo step.
     pub(super) fn set_tempo(&mut self, bpm: f64) {
+        self.set_tempo_of(self.tempo_song(), bpm);
+    }
+
+    /// Set the tempo of `song` (`None`: the library's), as [`Self::set_tempo`].
+    pub(super) fn set_tempo_of(&mut self, song: Option<usize>, bpm: f64) {
         let Some(bpm) = clamp_bpm(bpm.round()) else { return };
-        let changed = match self.tempo_song() {
+        let changed = match song {
             Some(s) => self.editor.set_song_bpm(s, bpm, UndoStep::Joined),
             None => self.editor.set_bpm(bpm, UndoStep::Joined),
         };

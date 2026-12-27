@@ -241,6 +241,8 @@ pub enum StepAction {
     CopyNotes,
     PasteNotes,
     DeleteNotes,
+    /// A note at the track's pitch on the step, which has none.
+    AddNote,
     /// A note drawn at random on the step.
     RandomNote,
     /// The notes of the chord added on the step.

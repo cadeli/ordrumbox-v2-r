@@ -76,6 +76,10 @@
 - The lane CHANCE is **PROB**, as the setting it shows; **PERCS** and **GATE** have the same colour in JAM as in the live bar;
   the Edit menu says Copy notes and Cut notes, as the menu of a step.
 - **NOTE** is lit only where the note editor is shown; the views that edit no notes say where it goes.
+- A right-click on an empty step of the grid has **Add note**, as the piano roll; Copy notes is there when the step has notes.
+- One name per thing: the **song view** (it was also the song panel), **Random notes** on a track, **Clear notes** in the
+  piano roll, **Repeat** for a clip (it was Next). The messages all tell an edit as done ("added track KICK"), with their
+  plurals.
 
 ### Fixed
 - **`TRAP_BASS` plays in tune**: it sounded a major third too high, and an octave under the other basses. The bass of the
@@ -90,6 +94,11 @@
 - The tooltips of the track editor's **FX** tab (it holds no send) and of a sample's **Tune** say what is there.
 - A message about the master or the returns names the control and its value as the mixer shows them.
 - The list of keys (F1) says that JAM's pads take 1-9 and Q-P, and that Space plays the song in song mode only.
+- The header's **BPM**, `-` and `=` are the tempo of what plays: a song played with Shift+Space in pattern mode showed, and
+  changed, the patterns' tempo.
+- Undoing a new or duplicated pattern goes back to the pattern it was made from, not to the last one of the list.
+- The help line follows a change of view made with the keyboard, without waiting for the mouse to move.
+- Undoing an edit of a clip names its pattern as the song does; on macOS, the list of keys (F1) is aligned.
 
 ## 0.1.7
 

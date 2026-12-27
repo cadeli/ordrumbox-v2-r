@@ -27,6 +27,7 @@ use ordrumbox_core::instruments::{Catalog, Instrument, catalog};
 use ordrumbox_core::midi_keys::{C3_KEY, DRUM_CHANNEL};
 use ordrumbox_core::names::{first_free, numbered};
 use ordrumbox_core::track::MAX_TRACKS;
+use ordrumbox_core::wording::count_label;
 use ordrumbox_core::{Note, Pattern, Track};
 
 use super::smf::{self, Faults, NoteOn};
@@ -189,7 +190,8 @@ pub fn import(file_name: &str, bytes: &[u8], roots: &[(String, f64)]) -> Result<
     let moved_count = moved_count(&defs, i64::from(division));
     let mut message = import_message(defs.len(), patterns.len(), cut, left_out, midi.faults);
     if moved_count > 0 {
-        message.push_str(&format!(", {moved_count} note(s) off the 1/16 grid moved to the nearest step"));
+        message
+            .push_str(&format!(", {} off the 1/16 grid moved to the nearest step", count_label(moved_count, "note")));
     }
     Ok(Imported { patterns, track_count: defs.len(), message })
 }
@@ -238,9 +240,9 @@ fn channel_notes(notes: &[NoteOn], track_names: &[Option<String>]) -> Vec<(u8, V
 /// instrument left for them), and the events the file did not hold whole (`faults`).
 fn import_message(track_count: usize, pattern_count: usize, cut: bool, unplaced: usize, faults: Faults) -> String {
     let mut message = if pattern_count > 1 {
-        format!("MIDI imported: {track_count} track(s) into {pattern_count} patterns")
+        format!("MIDI imported: {} into {pattern_count} patterns", count_label(track_count, "track"))
     } else {
-        format!("MIDI imported: {track_count} track(s)")
+        format!("MIDI imported: {}", count_label(track_count, "track"))
     };
     if track_count > MAX_TRACKS {
         message.push_str(&format!(", only the first {MAX_TRACKS} play"));
@@ -249,16 +251,20 @@ fn import_message(track_count: usize, pattern_count: usize, cut: bool, unplaced:
         message.push_str(&format!(", notes past beat {} left out", MAX_PATTERNS * i64::from(PATTERN_BEATS)));
     }
     if unplaced > 0 {
-        message.push_str(&format!(", {unplaced} note(s) left out: no instrument left for them"));
+        message.push_str(&format!(", {} left out: no instrument left for them", count_label(unplaced, "note")));
     }
     if faults.truncated_count > 0 {
-        message.push_str(&format!(", {} event(s) cut short by the end of the file", faults.truncated_count));
+        message
+            .push_str(&format!(", {} cut short by the end of the file", count_label(faults.truncated_count, "event")));
     }
     if faults.ignored_count > 0 {
-        message.push_str(&format!(", {} event(s) without a status ignored", faults.ignored_count));
+        message.push_str(&format!(", {} without a status ignored", count_label(faults.ignored_count, "event")));
     }
     if faults.masked_count > 0 {
-        message.push_str(&format!(", {} event(s) with a value over 127 brought under it", faults.masked_count));
+        message.push_str(&format!(
+            ", {} with a value over 127 brought under it",
+            count_label(faults.masked_count, "event")
+        ));
     }
     message
 }

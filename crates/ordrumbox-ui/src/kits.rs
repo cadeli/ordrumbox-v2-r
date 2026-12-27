@@ -8,6 +8,7 @@
 //! folder, which wins over the assets' `kits/`.
 
 use ordrumbox_core::names::first_free;
+use ordrumbox_core::wording::count_label;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -86,8 +87,8 @@ impl Normalized {
     pub fn message(&self) -> String {
         match (&self.failure, self.count) {
             (None, 0) => "no samples to normalize".into(),
-            (None, count) => format!("Normalized {count} sample(s)"),
-            (Some(e), count) => format!("Normalized {count} sample(s) only: {e}"),
+            (None, count) => format!("normalized {}", count_label(count, "sample")),
+            (Some(e), count) => format!("normalized {} only: {e}", count_label(count, "sample")),
         }
     }
 }
@@ -371,7 +372,7 @@ mod tests {
 
         let out = dir.join("out").join("a");
         let message = kits.export_folder(0, &out).unwrap();
-        assert_eq!(message, format!("Exported kit \"a\" with 2 sample(s) to {}", out.display()));
+        assert_eq!(message, format!("exported kit \"a\" with 2 samples to {}", out.display()));
         let mut files: Vec<String> =
             fs::read_dir(&out).unwrap().map(|e| store::shown_file_name(&e.unwrap().path())).collect();
         files.sort();
@@ -386,7 +387,7 @@ mod tests {
         // samples/, its settings kept.
         kits.kits[0].samples.clear();
         let (index, message) = kits.import_folder(&out).unwrap();
-        assert_eq!((index, message.as_str()), (0, "Imported kit \"a\" with 3 sample(s)"));
+        assert_eq!((index, message.as_str()), (0, "imported kit \"a\" with 3 samples"));
         let kit = &kits.kits[0];
         let paths: Vec<&str> = kit.samples.iter().map(|s| s.path.as_str()).collect();
         assert_eq!(paths, ["imported/a/k.wav", "imported/a/2-k.wav", "imported/a/k.wav"]);
@@ -408,10 +409,7 @@ mod tests {
         kit_file(&["../k.wav", "none.wav", "k.wav"]);
         let (_, message) = kits.import_folder(&bad).unwrap();
         // The missing file with the system's own words for it.
-        assert!(
-            message.starts_with("Imported kit \"bad\" with 1 sample(s) (not read: ../k.wav, none.wav: "),
-            "{message}"
-        );
+        assert!(message.starts_with("imported kit \"bad\" with 1 sample (not read: ../k.wav, none.wav: "), "{message}");
         kit_file(&["../k.wav"]);
         assert!(kits.import_folder(&bad).unwrap_err().ends_with("no sample could be read"));
 
@@ -451,7 +449,7 @@ mod tests {
         fs::create_dir_all(dir.join("samples").join("s.wav")).unwrap();
         let done = kits.normalize(0).unwrap();
         assert_eq!(done.count, 1);
-        assert!(done.message().starts_with("Normalized 1 sample(s) only: "), "{}", done.message());
+        assert!(done.message().starts_with("normalized 1 sample only: "), "{}", done.message());
         assert_eq!(kits.buffer("s.wav"), Some(&quiet), "as its file");
     }
 }

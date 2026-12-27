@@ -307,3 +307,29 @@ fn the_song_menu_without_a_song_says_so() {
     s.run(Command::RemoveSong);
     assert_eq!(s.message, "no song to delete");
 }
+
+#[test]
+fn undoing_a_new_pattern_goes_back_to_the_one_shown_before() {
+    let (mut s, _audio) = session(r#"{"patterns":[{"name":"a"},{"name":"b"},{"name":"c"}]}"#);
+    let name = |s: &Session| s.pattern().unwrap().display_name().to_owned();
+    for add in [Command::NewPattern, Command::DuplicatePattern] {
+        s.run(add);
+        assert_ne!(name(&s), "a");
+        s.undo();
+        assert_eq!(name(&s), "a", "{add:?}: where it was made from, not the last pattern");
+    }
+    assert!(s.message.starts_with("undone: duplicate pattern"), "{}", s.message);
+}
+
+#[test]
+fn an_edit_is_told_as_done_and_a_clip_by_its_patterns_name() {
+    let (mut s, _audio) = session(
+        r#"{"patterns":[{"id":"verse-1","name":"Verse"}],
+            "songs":[{"name":"s","clips":[{"pattern":"verse-1","startMeasure":0,"measureCount":1}]}]}"#,
+    );
+    s.run(Command::NewPattern);
+    assert!(s.message.starts_with("added pattern "), "{}", s.message);
+    assert!(s.editor.remove_song_clips(None, &[0]));
+    s.undo();
+    assert_eq!(s.message, "undone: delete clip \"Verse\"");
+}

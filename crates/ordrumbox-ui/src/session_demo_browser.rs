@@ -2,6 +2,7 @@
 //! start), its keys and clicks, and the song, the pattern or all the patterns
 //! chosen copied into the library as one undo step, shown and played.
 
+use ordrumbox_core::wording::count_label;
 use ordrumbox_engine::Mode;
 use ordrumbox_logic::demo_catalog::{CopiedPlace, DemoItem, copy_demo};
 
@@ -55,7 +56,7 @@ impl Session {
     fn load_demo(&mut self, style: usize, item: DemoItem) {
         let Some(demos) = self.demo_styles.get(style) else { return };
         let name = match item {
-            DemoItem::AllPatterns => format!("The patterns of {}", demos.name()),
+            DemoItem::AllPatterns => format!("the patterns of {}", demos.name()),
             DemoItem::Song(_) | DemoItem::Pattern(_) => demos.item_name(item).to_owned(),
         };
         let mut library = self.editor.library().clone();
@@ -72,9 +73,11 @@ impl Session {
         let added = match (item, copied.was_there, copied.added_pattern_count) {
             (DemoItem::AllPatterns, true, _) => format!("{name} are already in your library"),
             (_, true, _) => format!("{name} is already in your library"),
-            (DemoItem::AllPatterns, false, count) => format!("{name}: {count} pattern(s) added to your library"),
+            (DemoItem::AllPatterns, false, count) => {
+                format!("{name}: {} added to your library", count_label(count, "pattern"))
+            }
             (DemoItem::Pattern(_), false, 1) => format!("{name} added to your library"),
-            (_, false, count) => format!("{name} added to your library with {count} pattern(s)"),
+            (_, false, count) => format!("{name} added to your library with {}", count_label(count, "pattern")),
         };
         let played = match copied.place {
             CopiedPlace::Song(s) => self.play_loaded_song(s),
@@ -161,7 +164,7 @@ mod tests {
         assert_eq!((library.songs.len(), library.patterns.len()), (1, 2));
         assert_eq!(s.editor.selected_song(), 0);
         assert!(s.is_song_mode());
-        assert!(s.message.contains("with 1 pattern(s)"), "{}", s.message);
+        assert!(s.message.contains("with 1 pattern"), "{}", s.message);
         s.run(Command::Demos);
         s.overlay_key(OverlayKey::Enter);
         s.overlay_key(OverlayKey::Enter);
@@ -179,7 +182,7 @@ mod tests {
         let ids: Vec<&str> = s.editor.library().patterns.iter().map(|p| p.id.as_str()).collect();
         assert_eq!(ids, ["mine", "a", "b"]);
         assert_eq!(s.pattern_index, 1, "the first of them shown");
-        assert!(s.message.starts_with("The patterns of Funk: 2 pattern(s) added"), "{}", s.message);
+        assert!(s.message.starts_with("the patterns of Funk: 2 patterns added"), "{}", s.message);
         s.undo();
         assert_eq!(s.editor.library().patterns.len(), 1, "one undo step takes them out");
     }

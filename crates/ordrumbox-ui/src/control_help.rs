@@ -167,7 +167,7 @@ pub fn help(id: Id) -> Option<Help> {
         Id::Returns(key) => crate::output::find_return(key)?.help,
         Id::Panic => ["Panic", "every voice cut at once, the notes held let go"],
         Id::PatternList => ["Pattern", "the pattern shown, by style; typing searches every pattern by name"],
-        Id::Bpm => ["Tempo", "beats per minute: every pattern's; in the song panel, the song's"],
+        Id::Bpm => ["Tempo", "beats per minute: every pattern's; the song's in song mode or while it plays"],
         Id::Beats => ["Beats", "the pattern's length, in beats"],
         Id::StyleList => ["Style", "the style ♫ makes the pattern in; picking one changes no note"],
         Id::GeneratePattern => ["Make again", "the pattern made again in its style"],
@@ -336,13 +336,13 @@ const fn command_help(command: Command) -> Option<Help> {
         Command::GenerateChords => ["Chords", "new chords in the style, once"],
         Command::SelectRandomKit => ["Random kit", "a kit picked at random"],
         Command::ConvertToSynth => {
-            ["Synth", "every track on a synth sound (in the song panel: of every pattern of the song)"]
+            ["Synth", "every track on a synth sound (in the song view: of every pattern of the song)"]
         }
         Command::AutoAssignAll => {
-            ["Assign", "every track back on Auto sample: its instrument's kit sample (song panel: in all its patterns)"]
+            ["Assign", "every track back on Auto sample: its instrument's kit sample (song view: in all its patterns)"]
         }
         Command::RandomSamples => {
-            ["Random samples", "a random sample, of any kit, on every track (song panel: of all its patterns)"]
+            ["Random samples", "a random sample, of any kit, on every track (song view: of all its patterns)"]
         }
         Command::TrackEditor => ["Track editor", "the focused track's settings, shown or folded away"],
         Command::NoteEditor => ["Note editor", "the selected note's settings, shown or folded away"],

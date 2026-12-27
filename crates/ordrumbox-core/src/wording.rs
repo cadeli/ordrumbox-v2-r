@@ -4,10 +4,18 @@
 
 use std::fmt::Display;
 
+use crate::num;
+
 /// `count` and `noun`, plural unless there is one: `1 note`, `3 notes`.
 #[must_use]
 pub fn count_label<N: Display + PartialEq + From<u8> + Copy>(count: N, noun: &str) -> String {
     if count == N::from(1) { format!("1 {noun}") } else { format!("{count} {noun}s") }
+}
+
+/// A length in measures, which may be a fraction: `1 measure`, `0.75 measures`.
+#[must_use]
+pub fn measures_label(length_measures: f64) -> String {
+    if length_measures == 1.0 { "1 measure".to_owned() } else { format!("{} measures", num::text(length_measures)) }
 }
 
 /// A list of things that went wrong, `noun` each: `None` when there is

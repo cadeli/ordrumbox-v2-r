@@ -543,7 +543,7 @@ fn notes_past_the_last_pattern_are_announced() {
     let cut = midi::import("cut.mid", &two_kicks(PPQN, 512 * u32::from(PPQN)), &[]).unwrap();
     assert_eq!(cut.patterns.len(), 16);
     assert_eq!(last_beat(&cut), 0, "the kick on beat 512 has no pattern");
-    assert_eq!(cut.message, format!("MIDI imported: 1 track(s) into 16 patterns{CUT_NOTE}"));
+    assert_eq!(cut.message, format!("MIDI imported: 1 track into 16 patterns{CUT_NOTE}"));
 }
 
 #[test]
@@ -677,7 +677,7 @@ fn a_fractional_pitch_goes_to_the_nearest_key() {
 fn an_import_says_how_many_notes_leave_their_place() {
     let triplets = exported(r#"{"name":"KICK","stepsPerBeat":3,"notes":[{},{"step":1},{"step":2},{"beat":1}]}"#);
     let message = midi::import("a.mid", &triplets, &[]).unwrap().message;
-    assert_eq!(message, "MIDI imported: 1 track(s), 2 note(s) off the 1/16 grid moved to the nearest step");
+    assert_eq!(message, "MIDI imported: 1 track, 2 notes off the 1/16 grid moved to the nearest step");
     let straight = exported(r#"{"name":"KICK","notes":[{},{"step":1},{"step":3}]}"#);
-    assert_eq!(midi::import("a.mid", &straight, &[]).unwrap().message, "MIDI imported: 1 track(s)");
+    assert_eq!(midi::import("a.mid", &straight, &[]).unwrap().message, "MIDI imported: 1 track");
 }

@@ -39,7 +39,7 @@ impl Session {
         self.set_workspace(Workspace::Stage);
         self.chrome.stage.has_pads = !is_open;
         if !is_open && self.is_song_mode() {
-            self.say("The pads play a pattern: PATT leaves the song mode");
+            self.say("the pads play a pattern: PATT leaves the song mode");
         }
     }
 

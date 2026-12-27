@@ -345,7 +345,7 @@ impl Editor {
             generate::random_track(track, rng);
         };
         let revision = self.revision;
-        self.trying(p, |e| e.edit_track(p, t, |track| format!("Randomize {}", track.name), None, write));
+        self.trying(p, |e| e.edit_track(p, t, |track| format!("Random notes on {}", track.name), None, write));
         Ok(self.revision != revision)
     }
 

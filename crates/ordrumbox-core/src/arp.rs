@@ -5,6 +5,7 @@ use crate::json::Value;
 use crate::record::JsonField;
 use crate::rng::Rng;
 use crate::scales::{MAJOR, OCTAVE};
+use crate::wording::count_label;
 
 /// Intervals used by the mode keywords (`"up"`, `"random"`…): a major
 /// scale ([`MAJOR`]) and its octave.
@@ -116,7 +117,7 @@ pub fn problem(arp: &Value) -> Option<String> {
 /// How many of `items` are not numbers, said, if any.
 fn unreadable(items: impl Iterator<Item = Value>) -> Option<String> {
     let count = items.filter(|v| v.to_number().is_none_or(|n| !n.is_finite())).count();
-    (count > 0).then(|| format!("{count} interval(s) not a number, left out"))
+    (count > 0).then(|| format!("{} not a number, left out", count_label(count, "interval")))
 }
 
 /// What of an object's `octaves` [`sequence`] does not play as written:
@@ -257,8 +258,8 @@ mod tests {
         let problem = |text: &str| problem(&json::parse(text).unwrap());
         assert_eq!(problem("[0, 4, 7]"), None);
         assert_eq!(problem(r#""up""#), None);
-        assert_eq!(problem(r#"{"intervals":["4","7","x"]}"#).as_deref(), Some("1 interval(s) not a number, left out"));
-        assert_eq!(problem(r#""0,x,7""#).as_deref(), Some("1 interval(s) not a number, left out"));
+        assert_eq!(problem(r#"{"intervals":["4","7","x"]}"#).as_deref(), Some("1 interval not a number, left out"));
+        assert_eq!(problem(r#""0,x,7""#).as_deref(), Some("1 interval not a number, left out"));
         assert_eq!(problem(r#"{"intervals":"0,4"}"#).as_deref(), Some(r#"intervals: not a list ("0,4"), no arpeggio"#));
         assert_eq!(problem(r#""""#), None, "an empty text: no arpeggio");
         assert_eq!(problem(r#"{"intervals":[0,4],"direction":"UpDown","octaves":"2"}"#), None);

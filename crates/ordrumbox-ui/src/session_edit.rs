@@ -457,6 +457,10 @@ impl Session {
             self.selection.clipboard = Some(Clipboard::Track(Box::new(source)));
         } else if let Some(c) = self.selection.cursor {
             let notes: Vec<Note> = source.notes.iter().filter(|n| n.is_at(c.beat, c.step)).cloned().collect();
+            if notes.is_empty() {
+                self.message = format!("no note to copy on {name} at {}", beat_label(c.beat, c.step));
+                return;
+            }
             self.message =
                 format!("copied {} on {name} at {}", count_label(notes.len(), "note"), beat_label(c.beat, c.step));
             self.selection.clipboard = Some(Clipboard::Step(notes));

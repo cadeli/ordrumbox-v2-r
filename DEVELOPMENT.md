@@ -331,6 +331,9 @@ third high (`detune` 400) and an octave under the other basses: a C3 now plays C
 have their 808 in tune. `trap_808/bass.wav` (now root C2, `rootMidi` 36) and `vintage60/bass-c3.wav` are rendered again
 from them. A preset the user edited keeps its own copy. No snapshot changed.
 
+What a MIDI import says counts in words (`1 track`, `8 tracks`, not `8 track(s)`); what it reads is the same.
+`ordrumbox-logic`'s `midi_rust.txt` was rewritten: its `message` lines only.
+
 A track takes six more LFOs (`probabilityLfo`, `decayLfo`, `echoSendLfo`, `reverbSendLfo`, `delayMixLfo`,
 `delayFeedbackLfo`), and an LFO a `sync`, the length of its cycle (`ordrumbox_core::lfo::SYNC_RATES`), over its `freq`. A
 `freq` past 2 still plays at 2: shipped demos have some, up to 10. Each hit draws its chance from the probability LFO at its

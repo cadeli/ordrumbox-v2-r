@@ -1,7 +1,7 @@
 //! The edits' undo steps and the library's saving.
 
 use super::Session;
-use crate::{menu, store};
+use crate::{done_message, menu, store};
 use std::time::Instant;
 
 impl Session {
@@ -28,7 +28,7 @@ impl Session {
         self.refresh_synths();
         self.follow_kit();
         if let Some(description) = self.editor.history().next_undo() {
-            self.message = description.to_owned();
+            self.message = done_message::done(description);
         }
     }
 
@@ -47,7 +47,7 @@ impl Session {
         self.message = match self.editor.undo() {
             Some(description) => {
                 self.forget_project_file(&description);
-                format!("undone: {description}")
+                format!("undone: {}", done_message::lowered(&description))
             }
             None => "nothing to undo".into(),
         };
@@ -62,7 +62,7 @@ impl Session {
         self.message = match self.editor.redo() {
             Some(description) => {
                 self.forget_project_file(&description);
-                format!("redone: {description}")
+                format!("redone: {}", done_message::lowered(&description))
             }
             None => "nothing to redo".into(),
         };
@@ -76,11 +76,14 @@ impl Session {
     }
 
     /// After an undo or a redo: the pattern `shown` before stays shown where
-    /// it moved to (a pattern moved, added or removed); what was held or open
+    /// it moved to (a pattern moved, added or removed), else the one shown
+    /// before it (a new pattern undone); what was held or open
     /// is dropped, and the zones when its tracks are not the same.
     pub(super) fn after_history(&mut self, shown: Option<&(String, usize)>) {
         self.drop_targets();
-        if let Some(index) = shown.and_then(|(id, _)| self.editor.library().pattern_index(id)) {
+        if let Some((id, _)) = shown
+            && let Some(index) = self.editor.library().pattern_index(id).or_else(|| self.pattern_before())
+        {
             self.pattern_index = index;
         }
         self.selection.selected = None;

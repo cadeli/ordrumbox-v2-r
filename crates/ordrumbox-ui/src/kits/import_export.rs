@@ -3,7 +3,7 @@
 //! samples to a folder of its own and imported back, and kit mapping files
 //! (no audio).
 
-use ordrumbox_core::wording::first_of;
+use ordrumbox_core::wording::{count_label, first_of};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Component, Path};
@@ -87,7 +87,7 @@ impl KitSet {
         set_instruments_from_names(&mut samples);
         let count = samples.len();
         let index = put_kit(&mut self.kits, Kit { name: kit_name.clone(), samples, ..Kit::default() });
-        Ok((index, format!("Imported {count} files into kit \"{kit_name}\"{skipped}")))
+        Ok((index, format!("imported {} into kit \"{kit_name}\"{skipped}", count_label(count, "file"))))
     }
 
     /// A kit mapping file, replacing the kit of its name; its index.
@@ -141,7 +141,14 @@ impl KitSet {
         let index = put_kit(&mut self.kits, kit);
         let left_out =
             if left_out.is_empty() { String::new() } else { format!(" (not read: {})", left_out.join(", ")) };
-        Ok((index, format!("Imported kit \"{name}\" with {count} sample(s){left_out}{}", unread_values(&issues))))
+        Ok((
+            index,
+            format!(
+                "imported kit \"{name}\" with {}{left_out}{}",
+                count_label(count, "sample"),
+                unread_values(&issues)
+            ),
+        ))
     }
 
     /// The folder kit `kit` is exported to, with its samples.
@@ -199,7 +206,7 @@ impl KitSet {
             };
             return Err(store::failed_at(dir, format!("{e}{cleaned}")));
         }
-        Ok(format!("Exported kit \"{}\" with {} sample(s) to {}", kit.name, files.len(), dir.display()))
+        Ok(format!("exported kit \"{}\" with {} to {}", kit.name, count_label(files.len(), "sample"), dir.display()))
     }
 
     /// The file kit `kit`'s mapping is exported to.

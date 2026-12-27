@@ -465,11 +465,18 @@ impl Ui {
         })
     }
 
+    /// What the help line says where the pointer rests: a key or a click may
+    /// have changed what is under it. Whether that changed.
+    fn refresh_hint(&mut self) -> bool {
+        let (x, y) = self.hovered_at();
+        self.session.hint_hover(self.size(), x, y)
+    }
+
     /// Run `handle`, an input: a message it gives stands out, even the one
     /// already shown said again (a refusal repeated).
     fn input(&mut self, handle: impl FnOnce(&mut Self) -> bool) -> bool {
         let before = self.session.input_starts();
-        let redraw = handle(self);
+        let redraw = handle(self) | self.refresh_hint();
         let said = !self.session.message().is_empty();
         self.session.input_done(before);
         redraw || said

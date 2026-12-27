@@ -43,9 +43,9 @@ fn library_tools_run_on_the_session() {
     assert_eq!(call(&mut s, "addNotesToPattern", args), Err("notes[0].velocity: 2 is outside 0 to 1".into()));
     let args = r#"{"patternName":"rock","notes":[{"trackName":"snare","step":4},{"trackName":"KICK","step":8}]}"#;
     call(&mut s, "addNotesToPattern", args).unwrap();
-    assert_eq!(s.message, "Add 2 notes to \"rock\"");
+    assert_eq!(s.message, "added 2 notes to \"rock\"");
     let undone = call(&mut s, "undo", "{}").unwrap();
-    assert_eq!(get(&undone, &["message"]).as_str(), Some("undone: Add 2 notes to \"rock\""));
+    assert_eq!(get(&undone, &["message"]).as_str(), Some("undone: add 2 notes to \"rock\""));
     assert_eq!(s.editor.library(), &before);
     call(&mut s, "redo", "{}").unwrap();
     assert_eq!(s.editor.library().patterns[0].tracks.len(), 2);

@@ -102,7 +102,7 @@ mod tests {
         assert_ne!(first, second);
         click_on(&mut s, Id::Try(0));
         assert_eq!(s.pattern().unwrap().tracks, first);
-        assert_eq!(s.message, "Back to try 1 of \"p\"");
+        assert_eq!(s.message, "back to try 1 of \"p\"");
         click_on(&mut s, Id::Try(0));
         assert_eq!(s.message, "the pattern is as try 1 already");
         s.undo();

@@ -1,8 +1,9 @@
 //! The song panel's menus (a clip, a row name, the bare grid) and the song
 //! edits they lead to.
 
+use ordrumbox_core::SongClip;
 use ordrumbox_core::song::shown_measure;
-use ordrumbox_core::{SongClip, num};
+use ordrumbox_core::wording::{count_label, measures_label};
 
 use super::Session;
 use crate::menu_action::SongAction;
@@ -16,7 +17,7 @@ impl Session {
         let Some(clip) = self.song().and_then(|s| s.clips.get(c)).cloned() else { return };
         let title = clip_label(&self.pattern_label(&clip.pattern_id), &clip);
         let mut lines =
-            vec![(SongAction::RepeatClip(c), "Next".to_owned()), (SongAction::RemoveClip(c), "Delete".to_owned())];
+            vec![(SongAction::RepeatClip(c), "Repeat".to_owned()), (SongAction::RemoveClip(c), "Delete".to_owned())];
         if clip.is_split_at(measure) {
             let split = SongAction::SplitClip { clip: c, measure };
             lines.push((split, format!("Split at measure {}", shown_measure(measure))));
@@ -32,7 +33,7 @@ impl Session {
         let row = &rows[r];
         let count = self.song().map_or(0, |s| s.clips.iter().filter(|c| c.pattern_id == row.id).count());
         let measure = self.playhead_measure();
-        let title = format!("{} - {count} clip(s)", row.name);
+        let title = format!("{} - {}", row.name, count_label(count, "clip"));
         let add = SongAction::Add { measure, pattern_id: row.id.clone() };
         let mut lines = vec![(add, format!("Add at measure {}", shown_measure(measure)))];
         if !row.orphan && r > 0 {
@@ -130,9 +131,9 @@ impl Session {
     }
 }
 
-/// A clip's description (its `title`): `PATTERN - measure N, M measure(s)`.
+/// A clip's description (its `title`): `PATTERN - measure N, M measures`.
 pub(super) fn clip_label(label: &str, clip: &SongClip) -> String {
-    format!("{label} - measure {}, {} measure(s)", shown_measure(clip.start_measure), num::text(clip.length_measures))
+    format!("{label} - measure {}, {}", shown_measure(clip.start_measure), measures_label(clip.length_measures))
 }
 
 #[cfg(test)]
@@ -164,7 +165,7 @@ mod tests {
             offset_measures: 0.0,
             energy: 0.0,
         };
-        assert_eq!(clip_label("Rock", &clip), "Rock - measure 3, 0.75 measure(s)");
+        assert_eq!(clip_label("Rock", &clip), "Rock - measure 3, 0.75 measures");
     }
 
     #[test]

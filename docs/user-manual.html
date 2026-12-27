@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>orDrumbox v2 User Manual | Downloadable Version</title>
-<meta name="description" content="orDrumbox v2 user manual, for the downloadable version only, not orDrumbox online (native program): window, menus, header, pattern grid and lane, track and note editors, piano roll, song panel, synth editor, kit editor, mixer, generation, files and backups, keyboard shortcuts, MIDI and AI clients.">
+<meta name="description" content="orDrumbox v2 user manual, for the downloadable version only, not orDrumbox online (native program): window, menus, header, pattern grid and lane, track and note editors, piano roll, song view, synth editor, kit editor, mixer, generation, files and backups, keyboard shortcuts, MIDI and AI clients.">
 <style>
 :root {
   --bg: #f7f6fb; --fg: #1d1b2e; --muted: #5b5873; --line: #d9d6e8;
@@ -66,7 +66,7 @@ and one window. orDrumbox online is a demo of it and does less: files here are s
   <li><strong>New views</strong>: <a href="#orbit">Orbit</a> (<kbd>Ctrl</kbd>+<kbd>2</kbd>), the pattern as a record with a ring per track, and <a href="#stage">the stage</a> (<kbd>Ctrl</kbd>+<kbd>6</kbd>), the mix seen from where you listen, with a <a href="#binaural">binaural</a> mode for headphones.</li>
   <li>The <strong>Cartoon</strong> look, the default of a new installation (<a href="#window">colours</a>): a pastel ground for each view, a character per instrument, notes in the shape of their instrument and a DJ who plays along; Amber, Deep sea, Crimson and Toxic are gone.</li>
   <li><strong>Generation</strong>: <a href="#tries">your tries</a> keep the last seven versions of a pattern, so a good one is never lost, and <strong>DRUMS</strong> writes the drum lines only.</li>
-  <li>The <a href="#song">song panel</a>: energy hills make a part louder or calmer without changing its pattern, <strong>PARTS</strong>, <strong>BREAK</strong> and <strong>FINISH</strong> shake a song up, and a whole song can be exported as one MIDI file.</li>
+  <li>The <a href="#song">song view</a>: energy hills make a part louder or calmer without changing its pattern, <strong>PARTS</strong>, <strong>BREAK</strong> and <strong>FINISH</strong> shake a song up, and a whole song can be exported as one MIDI file.</li>
   <li><strong>Sounds</strong>: <a href="#breed">Breed</a> finds a synth sound by ear among a preset's children, <a href="#try-others">Try others</a> plays the sounds of every kit for a track's instrument, and a Chords tab in the <a href="#track-editor">track editor</a> offers the chords of the pattern's key.</li>
   <li><strong>Easier to use</strong>: <a href="#menus">Search</a> finds any menu command (<kbd>Ctrl</kbd>+<kbd>F</kbd>), the track editor's title chooses the track, the demos are all in sight at once, and a <a href="#crash">crash report</a> is told at the next start.</li>
 </ul>
@@ -85,7 +85,7 @@ and one window. orDrumbox online is a demo of it and does less: files here are s
   <li><a href="#track-editor">Track editor</a></li>
   <li><a href="#note-editor">Note editor</a></li>
   <li><a href="#piano-roll">Piano roll</a></li>
-  <li><a href="#song">Song panel</a></li>
+  <li><a href="#song">Song view</a></li>
   <li><a href="#synth">Synth editor</a></li>
   <li><a href="#kit">Kit editor</a></li>
   <li><a href="#output">Mixer</a></li>
@@ -175,7 +175,7 @@ noted in <code>location.json</code> in the default folder. <strong>Help › Abou
 presets of its own and takes those. To start again from the starter library, use <strong>Help › Factory reset...</strong>
 (<a href="#updates">section 21</a>), or <strong>File › Load the starter library...</strong> for the library alone.</p>
 <p><strong>Where you left off.</strong> The app starts on the pattern and the song you had chosen, in the mode
-(pattern or song) and the view you had open (grid, Orbit, piano roll, song panel, synth, mixer, stage), with the track editor, the note
+(pattern or song) and the view you had open (grid, Orbit, piano roll, song view, synth, mixer, stage), with the track editor, the note
 editor and the kit editor shown or hidden as you left them, and the stage's pads and list. It is written to <code>settings.json</code>
 (<code>resume</code>) when you quit.</p>
 
@@ -205,7 +205,7 @@ editor and the kit editor shown or hidden as you left them, and the stage's pads
 <tr><td>Grid (pattern editor)</td><td><kbd>F5</kbd>, <strong>View › Grid</strong>, header <strong>GRID</strong></td></tr>
 <tr><td><a href="#orbit">Orbit</a> (the pattern on a record)</td><td><kbd>Ctrl</kbd>+<kbd>2</kbd>, <strong>View › Orbit</strong>, header <strong>ORBIT</strong></td></tr>
 <tr><td>Piano roll</td><td><kbd>F4</kbd>, <strong>View › Piano roll</strong>, header <strong>ROLL</strong></td></tr>
-<tr><td>Song panel</td><td><kbd>F3</kbd>, <strong>View › Song</strong>, <strong>Song › Song view</strong>, header <strong>SONG</strong></td></tr>
+<tr><td>Song view</td><td><kbd>F3</kbd>, <strong>View › Song</strong>, <strong>Song › Song view</strong>, header <strong>SONG</strong></td></tr>
 <tr><td>Synth editor</td><td><kbd>F6</kbd>, <strong>View › Synth</strong>, header <strong>SYNTH</strong></td></tr>
 <tr><td>Mixer</td><td><kbd>F12</kbd>, <strong>View › Mixer</strong>, header <strong>MIX</strong></td></tr>
 <tr><td><a href="#stage">Stage</a> (the mix seen from the listener's place)</td><td><kbd>Ctrl</kbd>+<kbd>6</kbd>, <strong>View › Stage</strong>, header <strong>STAGE</strong></td></tr>
@@ -217,7 +217,7 @@ editor and the kit editor shown or hidden as you left them, and the stage's pads
 </table>
 <p><kbd>Ctrl</kbd>+<kbd>1</kbd> to <kbd>Ctrl</kbd>+<kbd>8</kbd> show the views in the order of the header's buttons, for keyboards whose F keys want Fn too; <kbd>Ctrl</kbd>+<kbd>9</kbd> is the track editor.
 A view's key, or its header button, pressed again goes back to the grid.
-In Orbit, the song panel, piano roll, synth editor, mixer and stage, <kbd>Esc</kbd> also goes back to the grid; in JAM, it folds the pads first.
+In Orbit, the song view, piano roll, synth editor, mixer and stage, <kbd>Esc</kbd> also goes back to the grid; in JAM, it folds the pads first.
 Nothing moves when a state changes (a sample replaced by a synth, a value that appears, playback that starts):
 an empty part keeps its place.</p>
 
@@ -241,7 +241,7 @@ playhead, the notes); yellow for what is chosen (a solo, FOLLOW, loop marks); vi
 varies by itself, a note that may not play included; orange for retriggers and euclidean hits, and for a control taken back from its automation lane; red for problems and mutes. Labels are
 grey and values plain white, with their knobs and sliders: a colour marks a state, never a number.
 Each track has its own softer colour (sky, peach, mint, lavender, gold, orchid, then round again),
-used for its stripe in the grid, its ring in Orbit and its player on the stage; a pattern's clips in the song panel take them too. <kbd>Shift</kbd>+<kbd>C</kbd> or <strong>View › Next colour scheme</strong> cycles through four
+used for its stripe in the grid, its ring in Orbit and its player on the stage; a pattern's clips in the song view take them too. <kbd>Shift</kbd>+<kbd>C</kbd> or <strong>View › Next colour scheme</strong> cycles through four
 schemes: <strong>Cartoon</strong> (the default), <strong>Indigo</strong>, <strong>Graphite</strong> (a neutral grey, where the accents stand
 out most) and <strong>High contrast</strong>: white text on black, labels nearly as bright, clear borders and steps,
 for low vision or a bright room (every text at least 7:1 against its ground, WCAG AAA). Cartoon has a pastel ground for each view,
@@ -355,7 +355,7 @@ commands found are listed with their menu and their shortcut, those that cannot 
 <tr><td>Preferences...</td><td><kbd>Ctrl</kbd>+<kbd>,</kbd></td><td>Sound output, MIDI input, MIDI output and clock, metronome, toasts.</td></tr>
 <tr><td>MIDI controls...</td><td></td><td>Bind the <a href="#midi-controls">knobs and pads of a MIDI controller</a> (Learn, then turn the knob or hit the pad).</td></tr>
 </table>
-<p>In the song panel the same lines act on its clips, with the same keys: <strong>Copy clips</strong>, <strong>Cut clips</strong>,
+<p>In the song view the same lines act on its clips, with the same keys: <strong>Copy clips</strong>, <strong>Cut clips</strong>,
 <strong>Paste clips</strong> (at the measure under the pointer, else the cursor's), <strong>Delete clips</strong> and
 <strong>Select all clips</strong>; those of the pattern's notes are greyed out.</p>
 
@@ -368,7 +368,7 @@ commands found are listed with their menu and their shortcut, those that cannot 
 <tr><td>Grid</td><td><kbd>F5</kbd>, <kbd>Ctrl</kbd>+<kbd>1</kbd></td><td>The pattern grid as main editor.</td></tr>
 <tr><td>Orbit</td><td><kbd>Ctrl</kbd>+<kbd>2</kbd></td><td>The pattern on a record as main editor (<a href="#orbit">Orbit</a>).</td></tr>
 <tr><td>Piano roll</td><td><kbd>F4</kbd>, <kbd>Ctrl</kbd>+<kbd>3</kbd></td><td>The piano roll as main editor.</td></tr>
-<tr><td>Song</td><td><kbd>F3</kbd>, <kbd>Ctrl</kbd>+<kbd>8</kbd></td><td>The song panel as main editor.</td></tr>
+<tr><td>Song</td><td><kbd>F3</kbd>, <kbd>Ctrl</kbd>+<kbd>8</kbd></td><td>The song view as main editor.</td></tr>
 <tr><td>Synth</td><td><kbd>F6</kbd>, <kbd>Ctrl</kbd>+<kbd>4</kbd></td><td>The synth editor as main editor.</td></tr>
 <tr><td>Mixer</td><td><kbd>F12</kbd>, <kbd>Ctrl</kbd>+<kbd>5</kbd></td><td>The mixer as main editor.</td></tr>
 <tr><td>Stage</td><td><kbd>Ctrl</kbd>+<kbd>6</kbd></td><td>The tracks placed on a stage as main editor (<a href="#stage">the stage</a>).</td></tr>
@@ -429,7 +429,7 @@ commands found are listed with their menu and their shortcut, those that cannot 
 <tr><td>Play pattern</td><td><kbd>Space</kbd></td><td>Play / stop the current pattern in a loop.</td></tr>
 <tr><td>Play song</td><td><kbd>Shift</kbd>+<kbd>Space</kbd></td><td>Play the selected song from the song cursor.</td></tr>
 <tr><td>Rewind</td><td><kbd>Home</kbd></td><td>Back to the first beat, or the first measure of the song.</td></tr>
-<tr><td>Loop</td><td><kbd>Ctrl</kbd>+<kbd>L</kbd></td><td>Turn the loop of what the mode plays off, or on again: the pattern's in pattern mode, the song's in song mode (<a href="#song-loop">see the song panel</a>).</td></tr>
+<tr><td>Loop</td><td><kbd>Ctrl</kbd>+<kbd>L</kbd></td><td>Turn the loop of what the mode plays off, or on again: the pattern's in pattern mode, the song's in song mode (<a href="#song-loop">see the song view</a>).</td></tr>
 <tr><td>Clear the loop</td><td></td><td>Remove the loop of what the mode plays.</td></tr>
 <tr><td>Record automation</td><td></td><td>While the song plays, the mixer's controls write their automation lanes (same as <strong>REC</strong>; <a href="#automation">see Automation</a>).</td></tr>
 <tr><td>Resume automation</td><td></td><td>Play again the lanes that a control moved by hand took back.</td></tr>
@@ -447,14 +447,14 @@ commands found are listed with their menu and their shortcut, those that cannot 
 <h3>Song</h3>
 <table>
 <tr><th>Command</th><th>Shortcut</th><th>What it does</th></tr>
-<tr><td>Song view</td><td><kbd>F3</kbd></td><td>Show / hide the song panel.</td></tr>
+<tr><td>Song view</td><td><kbd>F3</kbd></td><td>Show / hide the song view.</td></tr>
 <tr><td>New song...</td><td></td><td>Add a song. A song playing stops.</td></tr>
-<tr><td>Duplicate song</td><td></td><td>A copy of the selected song (the song panel's <strong>DUP</strong>).</td></tr>
-<tr><td>Rename song...</td><td></td><td>Edit the selected song's name (the song panel's <strong>REN</strong>).</td></tr>
+<tr><td>Duplicate song</td><td></td><td>A copy of the selected song (the song view's <strong>DUP</strong>).</td></tr>
+<tr><td>Rename song...</td><td></td><td>Edit the selected song's name (the song view's <strong>REN</strong>).</td></tr>
 <tr><td>Song description...</td><td></td><td>Edit the selected song's description (the strip under the song grid).</td></tr>
 <tr><td>Delete song</td><td></td><td>Delete the selected song.</td></tr>
 <tr><td>Previous / Next song</td><td><kbd>Shift</kbd>+<kbd>[</kbd> <kbd>Shift</kbd>+<kbd>]</kbd></td><td>Select another song.</td></tr>
-<tr><td>Swap two parts, Surprise break, Build a bigger finish</td><td></td><td>Shake the song up, one undo step each: the <strong>PARTS</strong>, <strong>BREAK</strong> and <strong>FINISH</strong> buttons of the <a href="#song">song panel</a>.</td></tr>
+<tr><td>Swap two parts, Surprise break, Build a bigger finish</td><td></td><td>Shake the song up, one undo step each: the <strong>PARTS</strong>, <strong>BREAK</strong> and <strong>FINISH</strong> buttons of the <a href="#song">song view</a>.</td></tr>
 </table>
 
 <h3>Kit</h3>
@@ -504,10 +504,10 @@ their place whatever they show: in song mode, or without a pattern, the cards th
 empty.</p>
 <table>
 <tr><th>Card</th><th>Control</th><th>What it does</th></tr>
-<tr><td rowspan="5"><strong>PLAY</strong></td><td><strong>PATT</strong> <strong>SONG</strong></td><td>The mode: what <strong>PLAY</strong> and <kbd>Space</kbd> play, one pattern in a loop or the song, its patterns one after another. The mode shown is lit, and its name ends the PLAY card's title band (<strong>PATT</strong> or <strong>SONG</strong>) in every view. Only the switch chooses the mode: opening the song panel (<kbd>F3</kbd>, the header's <strong>SONG</strong>) shows it without changing the mode, and a pattern playing plays on. The other views and their keys leave it as it is. In song mode the grid, Orbit and the piano roll show the pattern the song is playing, with its playhead (the pattern stays while you hold a note or a control, or have a menu, a text or a window open); back from the song to the pattern, the pattern keeps the song's tempo. In song mode, a change to a track (volume, pan, mute, solo, sound, effects, any setting) is made to the track of the same instrument in every pattern of the song, in one undo step; the notes and the track's lengths stay each pattern's own.</td></tr>
+<tr><td rowspan="5"><strong>PLAY</strong></td><td><strong>PATT</strong> <strong>SONG</strong></td><td>The mode: what <strong>PLAY</strong> and <kbd>Space</kbd> play, one pattern in a loop or the song, its patterns one after another. The mode shown is lit, and its name ends the PLAY card's title band (<strong>PATT</strong> or <strong>SONG</strong>) in every view. Only the switch chooses the mode: opening the song view (<kbd>F3</kbd>, the header's <strong>SONG</strong>) shows it without changing the mode, and a pattern playing plays on. The other views and their keys leave it as it is. In song mode the grid, Orbit and the piano roll show the pattern the song is playing, with its playhead (the pattern stays while you hold a note or a control, or have a menu, a text or a window open); back from the song to the pattern, the pattern keeps the song's tempo. In song mode, a change to a track (volume, pan, mute, solo, sound, effects, any setting) is made to the track of the same instrument in every pattern of the song, in one undo step; the notes and the track's lengths stay each pattern's own.</td></tr>
 <tr><td><strong>PLAY / STOP</strong></td><td>Start / stop the pattern, or the song in song mode (lit while playing).</td></tr>
 <tr><td><strong>REC</strong></td><td>In pattern mode, record notes (<kbd>Ctrl</kbd>+<kbd>R</kbd>). In song mode, record automation: while the song plays, the mixer's controls write their lanes (<a href="#automation">section 11</a>). Same as <strong>Play › Record automation</strong>.</td></tr>
-<tr><td><strong>BPM</strong> knob, 20–300</td><td>The session's tempo, which every pattern plays at; in the song panel, the selected song's.</td></tr>
+<tr><td><strong>BPM</strong> knob, 20–300</td><td>The session's tempo, which every pattern plays at; in song mode, or while a song plays, the song's.</td></tr>
 <tr><td><strong>PANIC</strong> <strong>CLICK</strong> <strong>TAP</strong>, <strong>MASTER</strong> knob</td><td>In the card's title band: <strong>PANIC</strong> cuts every sound at once, <strong>CLICK</strong> the metronome (<kbd>F9</kbd>, lit while on), <strong>TAP</strong> tap tempo (<kbd>F8</kbd>). The <strong>MASTER</strong> knob is the master volume, the mixer's.</td></tr>
 <tr><td rowspan="6"><strong>PATTERN</strong><br>(the <strong>SONG</strong> badge in the song view)</td><td>Pattern list</td><td>Pick a pattern: the list opens on the styles (each with how many patterns it has, the one shown highlighted), and a style opens its patterns beside it; the patterns without a style are under <em>other</em> (<a href="#song-tags">see Tags</a>). Typing in it searches every pattern by name, whatever its style. The pattern playing is marked <strong>►</strong> (green) in the list, on its style and on its line. While playing, the pattern picked waits for the one playing to end its loop: a <strong>NEXT</strong> badge blinks at the right end of the card's title band, and the list is framed until it starts. In the song view the card holds the song, under a <strong>SONG</strong> badge: the song list, with <strong>NEW</strong>, <strong>DUP</strong>, <strong>REN</strong> and <strong>DEL</strong> (<a href="#song">section 11</a>).</td></tr>
 <tr><td>Beats list, 1–16 then every 4th up to 64</td><td>The pattern's length in beats.</td></tr>
@@ -535,7 +535,7 @@ empty.</p>
 <tr><td><strong>SYNTH</strong></td><td>Every track on a synth sound (<kbd>Shift</kbd>+<kbd>H</kbd>).</td></tr>
 <tr><td><strong>ASSIGN</strong></td><td>Every track back on Auto sample: the kit's sample its instrument names (<kbd>Shift</kbd>+<kbd>J</kbd>).</td></tr>
 <tr><td><strong>RANDOM</strong></td><td>A random sample, of any kit, on every track (<kbd>Shift</kbd>+<kbd>K</kbd>).</td></tr>
-<tr><td><strong>VIEW</strong></td><td><strong>GRID</strong> <strong>ORBIT</strong> <strong>ROLL</strong> <strong>SYNTH</strong> <strong>MIX</strong> <strong>STAGE</strong> <strong>KIT</strong> <strong>SONG</strong> <strong>TRACK</strong> <strong>NOTE</strong></td><td>The main editor shown (lit), the song panel included; opening it does not change the mode. <strong>KIT</strong> toggles the kit editor. <strong>TRACK</strong> and <strong>NOTE</strong>, in the last column, show or fold the track editor and the note editor, lit while shown, in every view.</td></tr>
+<tr><td><strong>VIEW</strong></td><td><strong>GRID</strong> <strong>ORBIT</strong> <strong>ROLL</strong> <strong>SYNTH</strong> <strong>MIX</strong> <strong>STAGE</strong> <strong>KIT</strong> <strong>SONG</strong> <strong>TRACK</strong> <strong>NOTE</strong></td><td>The main editor shown (lit), the song view included; opening it does not change the mode. <strong>KIT</strong> toggles the kit editor. <strong>TRACK</strong> and <strong>NOTE</strong>, in the last column, show or fold the track editor and the note editor, lit while shown, in every view.</td></tr>
 <tr><td rowspan="2"><strong>YOUR TRIES</strong> (the live bar, right of PERFORM)</td><td>Seven pictures</td><td>What the pattern was before and after each generation, by its first measure (<a href="#tries">your tries</a>). A click goes back to one; the one shown has a ring.</td></tr>
 <tr><td><strong>KEEP</strong></td><td>Keeps the pattern as it is among them, with a heart; lit, lets it go.</td></tr>
 </table>
@@ -638,8 +638,8 @@ before. An LFO longer than the pattern shows the loop now playing, and the first
 <h3>Right-click menus</h3>
 <table>
 <tr><th>On</th><th>Items</th></tr>
-<tr><td>A track's name, M or S</td><td><strong>Rename track ›</strong>, <strong>Copy track</strong>, <strong>Paste track</strong> (after a copy), <strong>Move up</strong>, <strong>Move down</strong>, <strong>Duplicate track</strong>, <strong>Delete track</strong>, <strong>Steps per beat ›</strong>, <strong>Loop length ›</strong>, <strong>Randomize</strong>, <strong>Clear notes</strong>, <strong>Add track ›</strong></td></tr>
-<tr><td>A step</td><td><strong>Copy notes</strong>, <strong>Paste notes</strong> (after a copy), <strong>Delete notes</strong> (when there are notes), <strong>Add random note</strong> (a note at a random pitch), <strong>Add minor chord</strong> and the other chords, from the track's pitch</td></tr>
+<tr><td>A track's name, M or S</td><td><strong>Rename track ›</strong>, <strong>Copy track</strong>, <strong>Paste track</strong> (after a copy), <strong>Move up</strong>, <strong>Move down</strong>, <strong>Duplicate track</strong>, <strong>Delete track</strong>, <strong>Steps per beat ›</strong>, <strong>Loop length ›</strong>, <strong>Random notes</strong>, <strong>Clear notes</strong>, <strong>Add track ›</strong></td></tr>
+<tr><td>A step</td><td><strong>Add note</strong> (on an empty step) or <strong>Copy notes</strong> and <strong>Delete notes</strong> (when there are notes), <strong>Paste notes</strong> (after a copy), <strong>Add random note</strong> (a note at a random pitch), <strong>Add minor chord</strong> and the other chords, from the track's pitch</td></tr>
 </table>
 
 <h3>Keys</h3>
@@ -952,7 +952,7 @@ The note editor stays under it.</p>
 <h3>Right-click menus</h3>
 <table>
 <tr><th>On</th><th>Items</th></tr>
-<tr><td>A key</td><td><strong>Clear all</strong>; <strong>Add sequence</strong> — the track replaced by a chord progression from that key, one chord per measure, a different progression each time (I-V-vi-IV, I-vi-IV-V…)</td></tr>
+<tr><td>A key</td><td><strong>Clear notes</strong>; <strong>Add sequence</strong> — the track replaced by a chord progression from that key, one chord per measure, a different progression each time (I-V-vi-IV, I-vi-IV-V…)</td></tr>
 <tr><td>A cell</td><td><strong>Add note</strong> or <strong>Delete note</strong>, <strong>Add minor/major chord</strong> and other common chords (diminished, 7ths, suspended…). The chords that fit the key are in the track editor's <a href="#track-editor">Chords tab</a>, to drag here.</td></tr>
 </table>
 <h3>Keys</h3>
@@ -967,13 +967,13 @@ The note editor stays under it.</p>
 </table>
 
 <!-- ───────────────────────────────────────────────────────────── -->
-<h2 id="song">11. Song panel</h2>
+<h2 id="song">11. Song view</h2>
 <p><kbd>F3</kbd>. A <strong>project</strong> is the library: its patterns and one or more <strong>songs</strong>,
 saved under a name as an <code>.odbox</code> file. A song places patterns as <strong>clips</strong>
 on a timeline of measures.</p>
 <figure>
-  <img src="images/screenshots/song-panel.png" alt="The song panel in song mode: the SONG and SPECTRUM cards in the header, ARRANGE in the live bar, the song grid, the automation lanes and the description">
-  <figcaption>The song panel: the song (one row per pattern, one bar per clip), its automation lanes and its description; in the header, the SONG and SPECTRUM cards; in the live bar, ARRANGE.</figcaption>
+  <img src="images/screenshots/song-panel.png" alt="The song view in song mode: the SONG and SPECTRUM cards in the header, ARRANGE in the live bar, the song grid, the automation lanes and the description">
+  <figcaption>The song view: the song (one row per pattern, one bar per clip), its automation lanes and its description; in the header, the SONG and SPECTRUM cards; in the live bar, ARRANGE.</figcaption>
 </figure>
 
 <h3>Layout</h3>
@@ -994,10 +994,11 @@ on a timeline of measures.</p>
   <li><strong>Header</strong>: the <strong>SONG</strong> card has the song list, <strong>NEW</strong>, <strong>DUP</strong>,
       <strong>REN</strong> (rename) and <strong>DEL</strong>; the <strong>ARRANGE</strong> card is in the place of PERFORM.</li>
 </ul>
-<p>Opening the song panel does not change the header's mode switch (<a href="#header">section 5</a>):
-the switch alone decides what <kbd>Space</kbd>, the tempo and <strong>REC</strong> act on, so a pattern
+<p>Opening the song view does not change the header's mode switch (<a href="#header">section 5</a>):
+the switch alone decides what <kbd>Space</kbd> and <strong>REC</strong> act on, and the tempo while nothing plays (playing, it
+is the tempo of what is heard), so a pattern
 playing plays on. Choose <strong>SONG</strong> to play the song (<kbd>Shift</kbd>+<kbd>Space</kbd> plays it
-too). In the song panel the <strong>Edit</strong> menu acts on the clips, and the KIT card's
+too). In the song view the <strong>Edit</strong> menu acts on the clips, and the KIT card's
 <strong>SYNTH</strong>, <strong>ASSIGN</strong> and <strong>RANDOM</strong> change every pattern of the song
 (one undo step).</p>
 
@@ -1050,12 +1051,12 @@ zoom handles. The help line at the bottom of the window says what the mouse does
 <h3>Menus</h3>
 <p>The left button acts; a <strong>right-click</strong> opens the menu of what is under it. An automation lane's name, which
 has no action of its own, opens its menu with either button. Under the pointer, a name that has a menu (a row's, a lane's, and a track's in the grid) is drawn lighter, with a <strong>v</strong> at its end; a clip is drawn lighter.
-A menu line that has a key shows it at its right end (<strong>Next</strong> <kbd>Ctrl</kbd>+<kbd>D</kbd>,
+A menu line that has a key shows it at its right end (<strong>Repeat</strong> <kbd>Ctrl</kbd>+<kbd>D</kbd>,
 <strong>Delete</strong> <kbd>Delete</kbd>…), in the grid's menus too.</p>
 <table>
 <tr><th>On</th><th>Items</th></tr>
 <tr><td>A row's name</td><td><strong>Add at measure n</strong> (the playhead's), <strong>Move up</strong>, <strong>Move down</strong>, <strong>Delete row</strong></td></tr>
-<tr><td>A clip</td><td><strong>Next</strong> (the same clip right after it, as <kbd>Ctrl</kbd>+<kbd>D</kbd>), <strong>Delete</strong>, <strong>Split at measure n</strong> (when the measure clicked is inside it; the second part starts its pattern over); on one of several selected, the first two act on them all</td></tr>
+<tr><td>A clip</td><td><strong>Repeat</strong> (the same clip right after it, as <kbd>Ctrl</kbd>+<kbd>D</kbd>), <strong>Delete</strong>, <strong>Split at measure n</strong> (when the measure clicked is inside it; the second part starts its pattern over); on one of several selected, the first two act on them all</td></tr>
 <tr><td>An empty cell</td><td><strong>Add here</strong> (the row's pattern at that measure)</td></tr>
 <tr><td>A hill</td><td>The energy of its clip: <strong>Wildest</strong>, <strong>Wilder</strong>, <strong>As written</strong>, <strong>Calmer</strong>, <strong>Calmest</strong></td></tr>
 <tr><td>The ruler</td><td><strong>Turn the loop on / off</strong>, <strong>Clear the loop</strong>, <strong>Insert a measure</strong>, <strong>Delete measure</strong>, and for the loop's measures <strong>Repeat</strong> and <strong>Delete</strong>. Clips and automation move together.</td></tr>
@@ -1106,7 +1107,7 @@ styles:</p>
 as fine as the ruler is marked at that zoom. The ruler tints it green, with a mark at each end; drag a mark to move that
 end (on the same lines). Another drag selects a new loop. <kbd>Ctrl</kbd>+<kbd>L</kbd> (<strong>Play › Loop</strong>)
 turns the loop off and on again in song mode: off, it stays on the ruler in grey, its ends still movable. In pattern
-mode, even with the song panel open, <kbd>Ctrl</kbd>+<kbd>L</kbd> is the pattern's loop: the panel's <strong>LOOP</strong> and
+mode, even with the song view open, <kbd>Ctrl</kbd>+<kbd>L</kbd> is the pattern's loop: the panel's <strong>LOOP</strong> and
 <strong>CLEAR</strong> buttons and the ruler's menu are the song's own. A right-click on the ruler
 opens the loop's menu: turn it on or off, or clear it (as <strong>Play › Clear the loop</strong>). <kbd>Shift</kbd>+click on
 the ruler loops the song from the cursor's measure to the one clicked.</p>
@@ -1721,7 +1722,7 @@ two rows that play, read by their place: <kbd>1</kbd>–<kbd>9</kbd> (mute, <kbd
 <tr><td><kbd>F1</kbd></td><td>The list of keys</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>1</kbd>–<kbd>8</kbd></td><td>The views, in the order of the header's buttons: grid, Orbit, piano roll, synth, mixer, stage, kit, song</td></tr>
 <tr><td><kbd>F2</kbd>, <kbd>Ctrl</kbd>+<kbd>9</kbd></td><td>Track editor shown / folded</td></tr>
-<tr><td><kbd>F3</kbd></td><td>Song panel</td></tr>
+<tr><td><kbd>F3</kbd></td><td>Song view</td></tr>
 <tr><td><kbd>F4</kbd></td><td>Piano roll</td></tr>
 <tr><td><kbd>F5</kbd></td><td>Grid</td></tr>
 <tr><td><kbd>F6</kbd></td><td>Synth editor</td></tr>
