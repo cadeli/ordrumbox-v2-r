@@ -33,7 +33,7 @@ use super::smf::encode_vlq;
 /// Ticks per quarter note: the division of the file's header.
 pub const PPQN: u16 = 96;
 /// File ticks per pattern tick.
-pub(super) const MIDI_RATIO: f64 = PPQN as f64 / TICK as f64;
+const MIDI_RATIO: f64 = PPQN as f64 / TICK as f64;
 /// The channels left to melodic instruments: all 16 but the drums'.
 const MELODIC_CHANNELS: [u8; 15] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
 /// Bass Drum 1.
@@ -176,17 +176,20 @@ fn instrument_track(name: &str, target: Target, mut events: Vec<NoteEvent>) -> V
     track_chunk(bytes)
 }
 
-/// The MIDI note `hit` of `track` plays at pattern tick `tick` (`midi_tick`
-/// in the file), keyed for `target`; `None` for a silent one, since a note-on
-/// at velocity 0 is a note-off.
-pub(super) fn note_event(hit: &Hit, track: &Track, target: &Target, tick: u32, midi_tick: f64) -> Option<NoteEvent> {
+/// The MIDI note `hit` of `track` plays at transport tick `tick`, counted from
+/// the start of the file, where its LFOs are read as when it plays; keyed for
+/// `target`. `None` for a silent one, since a note-on at velocity 0 is a
+/// note-off.
+pub(super) fn note_event(hit: &Hit, track: &Track, target: &Target, tick: u64) -> Option<NoteEvent> {
+    // Far under 2^53: the cast is exact.
+    let tick = tick as f64;
     let mut velocity = hit.velocity;
     if let Some(l) = &track.volume_lfo {
-        velocity = clamp(velocity * lfo::value(l, f64::from(tick)), 0.0, 1.0);
+        velocity = clamp(velocity * lfo::value(l, tick), 0.0, 1.0);
     }
     let mut pitch = hit.pitch + track.transpose;
     if let Some(l) = &track.transpose_lfo {
-        pitch += lfo::value(l, f64::from(tick));
+        pitch += lfo::value(l, tick);
     }
     let key = clamp(target.note + pitch, 0.0, 127.0);
     let velocity = (velocity * 127.0).round();
@@ -195,7 +198,7 @@ pub(super) fn note_event(hit: &Hit, track: &Track, target: &Target, tick: u32, m
     }
     let step_ticks = f64::from(PPQN) / f64::from(track.steps_per_beat());
     Some(NoteEvent {
-        tick: midi_tick,
+        tick: tick * MIDI_RATIO,
         length_ticks: hit.length_steps * step_ticks,
         key: data_byte(key),
         velocity: data_byte(velocity),
@@ -261,7 +264,7 @@ pub fn export(
     scales: &Scales,
     mut before_pass: impl FnMut(&mut Pattern, u64),
 ) -> Vec<u8> {
-    let pattern_ticks = f64::from(TICK) * f64::from(pattern.beat_count());
+    let pattern_ticks = u64::from(TICK) * u64::from(pattern.beat_count().unsigned_abs());
     let any_solo = pattern.tracks.iter().any(|t| t.solo);
     let plays = |t: &Track| if any_solo { t.solo } else { !t.mute };
     let names: Vec<&str> = pattern.tracks.iter().filter(|t| plays(t)).map(|t| t.name.as_str()).collect();
@@ -271,21 +274,19 @@ pub fn export(
     for pass in 0..loops {
         before_pass(&mut played, u64::from(pass));
         let flat = expand_hits(&played, pass, rng, scales);
-        let first_tick = f64::from(pass) * pattern_ticks;
-        let offset = first_tick * MIDI_RATIO;
+        let first_tick = u64::from(pass) * pattern_ticks;
         for (&tick, notes) in &flat {
-            let midi_tick = f64::from(tick) * MIDI_RATIO + offset;
+            let tick = first_tick + u64::from(tick);
             // A silent track may share its name with one that plays.
             for note in notes.iter().filter(|note| plays(&played.tracks[note.track])) {
                 let track = &played.tracks[note.track];
-                // Whole ticks: the cast is exact.
-                let plays_now = track.plays_by_lfo(first_tick as u64 + u64::from(tick), rng);
+                let plays_now = track.plays_by_lfo(tick, rng);
                 let Some((_, target, events)) =
                     tracks.iter_mut().find(|(n, _, _)| *n == track.name).filter(|_| plays_now)
                 else {
                     continue;
                 };
-                events.extend(note_event(note, track, target, tick, midi_tick));
+                events.extend(note_event(note, track, target, tick));
             }
         }
     }
@@ -392,6 +393,25 @@ mod tests {
             let bytes = export(&pattern, 120.0, 1, &[], &mut Rng::new(1), &Scales::default(), |_, _| {});
             assert_eq!(signature(&bytes), [numerator, 2, 24, 8], "{beat_count} beats");
         }
+    }
+
+    #[test]
+    fn a_slow_lfo_goes_on_from_loop_to_loop() {
+        // Loops of 2 beats: a square of two measures is up for 2 loops, then down for 2.
+        let square = |min: f64, max: f64| {
+            let json = format!(r#"{{"sync":"2/1","type":"square","phase":0.25,"min":{min},"max":{max}}}"#);
+            ordrumbox_core::json::parse(&json).unwrap().as_object().cloned()
+        };
+        let mut pattern = pattern("KICK", &[1.0]);
+        pattern.tracks[0].volume_lfo = square(0.5, 1.0);
+        pattern.tracks[0].transpose_lfo = square(0.0, 12.0);
+        let bytes = export(&pattern, 120.0, 4, &[], &mut Rng::new(1), &Scales::default(), |_, _| {});
+        let ons: Vec<(u8, u8)> =
+            note_events(&bytes).iter().filter(|(.., on)| *on).map(|&(_, key, velocity, _)| (key, velocity)).collect();
+        let (up, down) = (ons[0], ons[2]);
+        assert_eq!(ons, [up, up, down, down]);
+        assert_eq!(up.0, down.0 + 12, "the octave of the transpose LFO");
+        assert!(up.1 > down.1, "louder while the volume LFO is up");
     }
 
     #[test]

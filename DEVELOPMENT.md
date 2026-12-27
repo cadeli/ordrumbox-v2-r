@@ -325,6 +325,10 @@ A track takes six more LFOs (`probabilityLfo`, `decayLfo`, `echoSendLfo`, `rever
 `freq` past 2 still plays at 2: shipped demos have some, up to 10. Each hit draws its chance from the probability LFO at its
 own tick. A song lane or a move of Perform on a send takes the place of its LFO only where it sets a level. No snapshot changed.
 
+The MIDI exports read a track's volume and transpose LFOs at the tick of the file (`note_event`), as playback does at the
+transport's: they read them at the tick of the loop, or of the clip's repetition, so that a cycle longer than it started
+again each time. A single loop is written as before. No snapshot changed.
+
 A hit's stereo position is the exact mean of the note and track pans (`Hit::playback_pan`): it was floored to the
 hundredth, which put every pan between two hundredths up to 0.01 further left (and, through the rounding of 0.57 × 100 to
 56.999…, a track and a note both at 0.57 at 0.56). No snapshot changed: no render of `pattern_renders.bin` has such a pan.

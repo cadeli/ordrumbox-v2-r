@@ -345,13 +345,14 @@ fn expected_tracks(pattern: &Pattern, loops: u32, roots: &[(String, f64)]) -> Ve
     let mut rng = Rng::new(1);
     let midi_ratio = u64::from(PPQN) / u64::from(TICK);
     for pass in 0..loops {
-        let offset = u64::from(pass) * u64::from(TICK) * u64::try_from(pattern.beat_count).unwrap() * midi_ratio;
+        let first_tick = u64::from(pass) * u64::from(TICK) * u64::try_from(pattern.beat_count).unwrap();
         for (&tick, hits) in &expand_hits(pattern, pass, &mut rng, &Scales::default()) {
             for hit in hits.iter().filter(|h| plays[h.track]) {
                 let track = &pattern.tracks[hit.track];
                 let played = by_name.iter_mut().find(|played| played.name == track.name).unwrap();
+                let tick = first_tick + u64::from(tick);
                 if let Some(((key, velocity), length)) = file_note(track, hit, tick, played.base) {
-                    played.notes.push(((u64::from(tick) * midi_ratio + offset, key, velocity), length));
+                    played.notes.push(((tick * midi_ratio, key, velocity), length));
                 }
             }
         }
@@ -366,18 +367,18 @@ fn expected_tracks(pattern: &Pattern, loops: u32, roots: &[(String, f64)]) -> Ve
         .collect()
 }
 
-/// The key, velocity and length in file ticks of `hit` of `track` at pattern
+/// The key, velocity and length in file ticks of `hit` of `track` at transport
 /// tick `tick`, its key from the track's `base` note, its LFOs applied;
 /// `None` for a silent note, which is not written (a note-on at velocity 0
 /// would be a note-off).
-fn file_note(track: &Track, hit: &Hit, tick: u32, base: f64) -> Option<((u8, u8), u64)> {
+fn file_note(track: &Track, hit: &Hit, tick: u64, base: f64) -> Option<((u8, u8), u64)> {
     let mut velocity = hit.velocity;
     if let Some(l) = &track.volume_lfo {
-        velocity = (velocity * lfo::value(l, f64::from(tick))).clamp(0.0, 1.0);
+        velocity = (velocity * lfo::value(l, tick as f64)).clamp(0.0, 1.0);
     }
     let mut pitch = hit.pitch + track.transpose;
     if let Some(l) = &track.transpose_lfo {
-        pitch += lfo::value(l, f64::from(tick));
+        pitch += lfo::value(l, tick as f64);
     }
     let key = (base + pitch).round().clamp(0.0, 127.0) as u8;
     let velocity = (velocity * 127.0).round() as u8;

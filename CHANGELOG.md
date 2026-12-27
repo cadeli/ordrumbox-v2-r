@@ -63,6 +63,8 @@
 ### Fixed
 - **M** and **S** act on the track shown when no step has the cursor (track editor, piano roll, mixer, stage); they did
   nothing. With no track to act on, they say so.
+- A track's volume and transpose LFOs go on from loop to loop in the MIDI exports, as they do when it plays: a slow one
+  started again at each loop.
 - The tooltips of **RANDOM** (samples of any kit) and of the compressor's
   mix (out of 100 %) say what the controls do.
 - A message about the master or the returns names the control and its value as the mixer shows them.

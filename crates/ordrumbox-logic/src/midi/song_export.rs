@@ -16,7 +16,7 @@ use ordrumbox_core::song::{BEATS_PER_MEASURE, playing_bpm};
 use ordrumbox_core::steps::TICK;
 use ordrumbox_core::{Hit, Hits, Library, Rng, Scales, Song, automation, expand_hits};
 
-use super::export::{MIDI_RATIO, empty_tracks, file, note_event};
+use super::export::{empty_tracks, file, note_event};
 
 /// Song `song` of `library`; `None` when no clip of it has a pattern to
 /// play. `roots` are the samples' root notes (key, MIDI note); `rng` and
@@ -62,7 +62,7 @@ pub fn export_song(
                 let mut hit = hit.clone();
                 hit.pitch += lanes.added_semitones(track);
                 let (_, target, events) = &mut tracks[index];
-                events.extend(note_event(&hit, track, target, local_tick, tick as f64 * MIDI_RATIO));
+                events.extend(note_event(&hit, track, target, tick));
             }
         }
     }
@@ -152,6 +152,17 @@ mod tests {
         moved.songs[0].automations.push(lane);
         let key = |library: &Library| starts(&exported(library), 2)[0].1;
         assert_eq!(key(&moved), key(&written) + 12);
+    }
+
+    #[test]
+    fn a_slow_lfo_goes_on_from_a_clip_s_repetition_to_the_next() {
+        let mut library = library(TWO_CLIPS);
+        // A square of two measures: up for the first repetition, down for the second.
+        let lfo = r#"{"sync":"2/1","type":"square","phase":0.25,"min":0,"max":12}"#;
+        library.patterns[0].tracks[0].transpose_lfo = ordrumbox_core::json::parse(lfo).unwrap().as_object().cloned();
+        let keys: Vec<u8> = starts(&exported(&library), 1).into_iter().map(|(_, key)| key).collect();
+        let own = keys[4];
+        assert_eq!(keys, [own + 12, own + 12, own, own, own]);
     }
 
     #[test]
