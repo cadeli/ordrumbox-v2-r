@@ -1,5 +1,5 @@
 //! The synth editor's preset bar, above the cards: the preset list, its
-//! buttons (delete, new, duplicate, revert, tags, export, import), the
+//! buttons (new, duplicate, delete, revert, tags, export, import), the
 //! list of the cards to fold or unfold, and the family of the preset.
 
 use crate::control::Style;
@@ -9,15 +9,15 @@ use crate::scale::Scale;
 
 /// The bar's buttons: id, label, width (scale units).
 pub const BUTTONS: [(SynthButton, &str, i32); 9] = [
-    (SynthButton::Delete, "x", 20),
-    (SynthButton::New, "+", 20),
-    (SynthButton::Duplicate, "Duplicate", 60),
-    (SynthButton::Revert, "Revert", 56),
-    (SynthButton::Tags, "Tags", 44),
-    (SynthButton::Export, "Export", 56),
-    (SynthButton::Import, "Import", 56),
-    (SynthButton::Cards, "Cards", 50),
-    (SynthButton::Breed, "Breed", 50),
+    (SynthButton::New, "NEW", 32),
+    (SynthButton::Duplicate, "DUP", 32),
+    (SynthButton::Delete, "DEL", 32),
+    (SynthButton::Revert, "REVERT", 56),
+    (SynthButton::Tags, "TAGS", 44),
+    (SynthButton::Export, "EXPORT", 56),
+    (SynthButton::Import, "IMPORT", 56),
+    (SynthButton::Cards, "CARDS", 50),
+    (SynthButton::Breed, "BREED", 50),
 ];
 
 /// The heights of the bar's controls, the width of the preset list, and the

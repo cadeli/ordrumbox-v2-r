@@ -43,6 +43,15 @@ fn the_mixer_and_the_track_editor_show_a_volume_and_a_pan_alike() {
 }
 
 #[test]
+fn an_effect_s_mix_reads_in_percent_as_a_send_does() {
+    let s = open(Command::Mixer);
+    for (id, text) in [("reverbMix", "0 %"), ("saturationBlend", "100 %"), ("delayFeedback", "40 %")] {
+        assert_eq!(shown(&s, Id::Fx(id)).0, text, "{id}");
+    }
+    assert_eq!(shown(&s, Id::Returns("echoFeedback")).0, "55 %");
+}
+
+#[test]
 fn a_pan_and_a_volume_are_typed_out_of_100() {
     let mut s = open(Command::Mixer);
     let (width, height, scale) = s.chrome.panel_size;

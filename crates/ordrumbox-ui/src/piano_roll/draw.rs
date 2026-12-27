@@ -9,10 +9,10 @@ use crate::note_look::{draw_ghost, note_gradient};
 use crate::theme::Look;
 use crate::{editors, font, zone_grips};
 
-/// Draw the piano roll; `title` names the track.
-pub fn draw(canvas: &mut Canvas, view: &RollView, layout: &RollLayout, title: &str) {
+/// Draw the piano roll; the list beside its title names the track.
+pub fn draw(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
     let s = layout.scale;
-    canvas.text(layout.title.x, layout.title.y, title, s, theme::text());
+    canvas.text(layout.title.x, layout.title.y, TITLE, s, theme::text());
     draw_scroll_bar(canvas, view, layout);
 
     let (start, end) = view.page_steps();
@@ -237,12 +237,11 @@ fn draw_lane(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
     crate::note_lane::draw_lane(canvas, &layout.lane_geometry(view), Some(bars));
 }
 
-/// The name of the track the lane shows, under its list, in its colour.
+/// The name of the track the lane shows, above its list, in its colour.
 fn draw_lane_name(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
-    let (list, s) = (layout.lane_select_rect(), layout.scale);
-    if layout.lane.h >= list.h + 12 * s {
-        let name = fit(&view.track.name, list.w, s);
-        canvas.text(list.x, list.bottom() + 4 * s, &name, s, theme::on_ground(view.color));
+    let name = note_lane::name_rect(layout.lane_select_rect(), layout.scale);
+    if name.y >= layout.lane.y {
+        note_lane::draw_name(canvas, name, &view.track.name, view.color, layout.scale);
     }
 }
 

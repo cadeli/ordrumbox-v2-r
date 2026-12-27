@@ -368,7 +368,7 @@ mod tests {
         assert!(!items.iter().any(|item| item.id == Some(Id::Beats)), "not the pattern's controls");
         s.show_mode(PlayMode::Pattern);
         assert_eq!(band_words(&s, c.card(HeaderCard::Pattern)), ["PATTERN"], "the pattern card in pattern mode");
-        assert_eq!(band_words(&s, bar.card), [view::live_title(), view::STUTTER_LABEL, view::EVOLVE_LABEL]);
+        assert_eq!(band_words(&s, bar.card), [view::PERFORM_LABEL, view::STUTTER_LABEL, view::EVOLVE_LABEL]);
         assert_eq!(band_words(&s, bar.generate_card), [view::generate_title()], "generation in pattern mode");
     }
 

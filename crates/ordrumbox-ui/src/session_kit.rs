@@ -369,27 +369,30 @@ impl Session {
             _ => None,
         };
         // Which tracks of the pattern play each sample, and how loud.
-        let paths: Vec<(String, String, f32)> = (0..self.pattern().map_or(0, |p| p.tracks.len()))
+        let paths: Vec<(usize, String, String, f32)> = (0..self.pattern().map_or(0, |p| p.tracks.len()))
             .filter_map(|t| {
                 let level = levels.get(t).copied().unwrap_or(0.0);
-                Some((self.track_sample_path(t)?, self.track(t)?.name.clone(), level))
+                Some((t, self.track_sample_path(t)?, self.track(t)?.name.clone(), level))
             })
             .collect();
         let (users, sample_levels) = kit
             .samples
             .iter()
             .map(|s| {
-                let players = paths.iter().filter(|(path, ..)| *path == s.path);
+                let players = paths.iter().filter(|(_, path, ..)| *path == s.path);
                 let level = players.clone().map(|&(.., level)| level).fold(0.0, f32::max);
-                (players.map(|(_, name, _)| name.clone()).collect::<Vec<_>>(), level)
+                (players.map(|(_, _, name, _)| name.clone()).collect::<Vec<_>>(), level)
             })
             .unzip();
+        let first_player = |s: &KitSample| paths.iter().find(|(_, path, ..)| *path == s.path).map(|&(t, ..)| t);
+        let tracks = kit.samples.iter().map(first_player).collect();
         Some(KitView {
             kit: &kit.name,
             folder: self.kit_editor.files.0.clone(),
             samples,
             instruments,
             users,
+            tracks,
             levels: sample_levels,
             selected: sample,
             first,
@@ -642,6 +645,10 @@ mod tests {
         let mut s = session_with_tracks(library, &[("KICK", "real/kick.wav"), ("WEIRD", "real/x.wav")]);
         s.toggle_kit_editor();
         let view = s.kit_view(0, &[0.25, 0.75, 0.5]).unwrap();
+        for (users, track) in view.users.iter().zip(&view.tracks) {
+            let name = track.and_then(|t| s.track(t)).map(|t| &t.name);
+            assert_eq!(name, users.first(), "the colour of the first track that plays it");
+        }
         // The kit has no snare: the SNARE plays the kick too.
         assert_eq!(view.users, [vec!["KICK".to_owned(), "KICK".to_owned(), "SNARE".to_owned()], vec![]]);
         assert_eq!(view.levels, [0.75, 0.0], "the loudest of the three; x.wav played by none");

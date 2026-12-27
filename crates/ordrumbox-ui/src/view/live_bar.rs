@@ -29,10 +29,9 @@ use ordrumbox_logic::tries::TRY_COUNT;
 const GENERATE_TITLE: &str = "GENERATE";
 /// Its title in the cartoon look, beside the DJ.
 const DJ_TITLE: &str = "ASK THE DJ";
-/// The live card's title over a pattern, right of Perform's LED.
-const LIVE_TITLE: &str = "LIVE";
-/// Its title in the cartoon look.
-const MOVES_TITLE: &str = "MOVES";
+/// What Perform is called on a control: the live card's title over a pattern,
+/// right of its LED, and the musician's bubble in JAM.
+pub const PERFORM_LABEL: &str = "PERFORM";
 /// The label right of Evolve's LED.
 pub const EVOLVE_LABEL: &str = "EVOLVE";
 /// How many buttons [`SongButton::arrange`] lists.
@@ -193,15 +192,6 @@ pub fn generate_title() -> &'static str {
     match theme::look() {
         Look::Flat => GENERATE_TITLE,
         Look::Cartoon => DJ_TITLE,
-    }
-}
-
-/// The live card's title over a pattern in the look in use.
-#[must_use]
-pub fn live_title() -> &'static str {
-    match theme::look() {
-        Look::Flat => LIVE_TITLE,
-        Look::Cartoon => MOVES_TITLE,
     }
 }
 

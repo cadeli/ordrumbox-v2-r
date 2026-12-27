@@ -410,7 +410,7 @@ fn the_perform_led_shows_and_turns_perform_on_and_off() {
     };
     assert_eq!(led(&s), Some(Kind::Led { on: false }));
     let perform = bar.perform;
-    assert!(perform.right() < bar.title_x, "left of LIVE");
+    assert!(perform.right() < bar.title_x, "left of its label");
     click(&mut s, perform.center().0, perform.center().1);
     s.mouse_up();
     assert!(s.is_perform_auto());

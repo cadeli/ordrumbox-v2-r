@@ -125,7 +125,7 @@ impl Session {
                 if preview.is_some() {
                     view.selected = selected.filter(|&(t, _)| Some(t) == self.editor_track()).map(|(_, n)| n);
                 }
-                Some(MainView::PianoRoll(view, self.roll_title()))
+                Some(MainView::PianoRoll(view))
             }),
             MainEditor::Synth if self.synth_editor.breed.is_some() => Some(MainView::Breed),
             MainEditor::Synth => Some(MainView::Synth),

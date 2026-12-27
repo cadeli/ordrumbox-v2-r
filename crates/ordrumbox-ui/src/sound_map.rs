@@ -178,7 +178,7 @@ impl MapLayout {
         x += (ARROW_W + 2 * GAP) * s;
         let more_x = self.strip.right() - (PAD + MORE_W) * s;
         items.push(label(x, more_x - GAP * s - x, &format!("plays {}", map.plays), theme::muted()));
-        let more = format!("More sounds {}/{}", map.page + 1, map.page_count);
+        let more = format!("MORE SOUNDS {}/{}", map.page + 1, map.page_count);
         items.push(button(more_x, MORE_W * s, MapControl::More, &more, map.page_count > 1));
         items
     }

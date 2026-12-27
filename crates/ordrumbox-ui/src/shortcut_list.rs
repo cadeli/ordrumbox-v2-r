@@ -150,7 +150,7 @@ const LINES: &[Line] = &[
     K(Written("Arrows, Shift+Arrows"), "the track before / after; move the track      Esc  the grid"),
     Heading("JAM", Some(C::Jam)),
     K(Written("1-7, Q-Y"), "the pads: held or tapped, from the next beat   U I O P: the stutters"),
-    K(Written("8, 9"), "Perform by itself (AUTO), Evolve"),
+    K(Written("8, 9"), "Perform, Evolve"),
     K(Written("the surface"), "drag: the filter of the whole mix (across), its echo (up); let go: back to normal"),
     K(Written("MIDI"), "click a control, then hit a pad or turn a knob      Esc  fold the pads"),
     Heading("SONG PANEL", Some(C::SongView)),

@@ -87,19 +87,19 @@ pub fn find(key: &str) -> Option<&'static Param> {
 pub const RETURNS: [Param; 9] = [
     param("echoBeats", "Time", Spec::knob(0.25, 4.0, 0.25, 0.75), Format::TwoDecimals, "beat")
         .with_help("Echo time", "the time between echoes, in beats"),
-    param("echoFeedback", "Feedback", Spec::knob(0.0, 0.99, 0.01, 0.55), Format::Fixed2, "")
+    param("echoFeedback", "Feedback", Spec::knob(0.0, 0.99, 0.01, 0.55).percent(), Format::Percent, "")
         .with_help("Echo feedback", "how much of each echo comes back: near the top, the echo builds up"),
-    param("echoTone", "Tone", Spec::knob(0.05, 1.0, 0.01, 0.35), Format::Fixed2, "")
+    param("echoTone", "Tone", Spec::knob(0.05, 1.0, 0.01, 0.35).percent(), Format::Percent, "")
         .with_help("Echo tone", "how bright each repeat stays: lower is darker"),
     param("echoReverb", "To Rev", Spec::knob(0.0, 1.0, 0.01, 0.25).percent(), Format::Percent, "")
         .with_help("Echo to reverb", "how much of the echo goes on into the reverb"),
     param("echoLevel", "Echo", Spec::fader(0.0, 1.0, 0.01, 1.0).percent(), Format::Percent, "")
         .with_help("Echo level", "the shared echo in the mix: what the tracks' echo sends feed"),
-    param("reverbRoom", "Size", Spec::knob(0.0, 1.0, 0.01, 0.8), Format::Fixed2, "")
+    param("reverbRoom", "Size", Spec::knob(0.0, 1.0, 0.01, 0.8).percent(), Format::Percent, "")
         .with_help("Reverb size", "how large the room sounds"),
-    param("reverbDamping", "Damp", Spec::knob(0.0, 1.0, 0.01, 0.4), Format::Fixed2, "")
+    param("reverbDamping", "Damp", Spec::knob(0.0, 1.0, 0.01, 0.4).percent(), Format::Percent, "")
         .with_help("Reverb damping", "how fast the tail loses its high end"),
-    param("reverbSpring", "Spring", Spec::knob(0.0, 0.9, 0.01, 0.6), Format::Fixed2, "")
+    param("reverbSpring", "Spring", Spec::knob(0.0, 0.9, 0.01, 0.6).percent(), Format::Percent, "")
         .with_help("Spring", "how much the spring spreads the sound"),
     param("reverbLevel", "Reverb", Spec::fader(0.0, 1.0, 0.01, 1.0).percent(), Format::Percent, "")
         .with_help("Reverb level", "the shared spring reverb in the mix: what the tracks' reverb sends feed"),

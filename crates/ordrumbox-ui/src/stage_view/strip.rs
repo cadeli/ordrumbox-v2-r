@@ -1,5 +1,5 @@
 //! The strip at the top of the stage: its buttons and, over the pads, what a
-//! set needs: the places of the loop, Evolve, the variation, and AUTO in the
+//! set needs: the places of the loop, Evolve, the variation, and Perform in the
 //! musician's bubble.
 
 use super::{StageLayout, TEXT_LINE};
@@ -7,6 +7,7 @@ use crate::canvas::Canvas;
 use crate::panel::{Rect, fill_rounded, hardware};
 use crate::scale::Scale;
 use crate::theme::{self, Look, WHITE, cartoon};
+use crate::view::PERFORM_LABEL;
 
 // Sizes, at scale 1.
 const GAP: i32 = 6;
@@ -19,8 +20,8 @@ const PLACES_W: i32 = 112;
 const EVOLVE_W: i32 = 58;
 const VARIATION_LABEL_W: i32 = 30;
 const VARIATION_W: i32 = 124;
-/// AUTO, in the musician's bubble.
-const BUBBLE: (i32, i32) = (62, 20);
+/// PERFORM, in the musician's bubble.
+const BUBBLE: (i32, i32) = (76, 20);
 /// How far across the musician's place his bubble starts, beside his head.
 const BUBBLE_ACROSS: f64 = 0.9;
 /// How many places of the loop the strip shows.
@@ -105,7 +106,7 @@ pub(super) fn draw(canvas: &mut Canvas, layout: &StageLayout, state: LiveState) 
     canvas.text(plate.x + 6 * s, plate.text_top(s), "VAR", s, text);
 }
 
-/// What the musician says: AUTO, its light lit while Perform mode plays by itself.
+/// What the musician says: PERFORM, its light lit while Perform mode plays by itself.
 fn draw_bubble(canvas: &mut Canvas, is_auto: bool, r: Rect, s: Scale) {
     let unit = f64::from(s.px());
     let (x, bottom) = (f64::from(r.x), f64::from(r.bottom()));
@@ -117,7 +118,7 @@ fn draw_bubble(canvas: &mut Canvas, is_auto: bool, r: Rect, s: Scale) {
     let center = (x + 13.0 * unit, f64::from(r.y) + f64::from(r.h) / 2.0);
     canvas.fill_disc(center, 6.0 * unit, (theme::ink(), theme::ink()));
     canvas.fill_disc(center, 4.5 * unit, (light, light));
-    canvas.text(r.x + 25 * s, r.text_top(s), "AUTO", s, theme::ink());
+    canvas.text(r.x + 25 * s, r.text_top(s), PERFORM_LABEL, s, theme::ink());
 }
 
 /// The places of the loop, a disc each: those played, the one playing, those to come.

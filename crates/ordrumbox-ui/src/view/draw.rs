@@ -40,7 +40,7 @@ pub fn draw(canvas: &mut Canvas, view: &View, scale: Scale) {
         }
         // Painted by the session (`draw_synth`, `draw_mixer`, `draw_orbit`, `draw_stage`, `draw_jam`).
         MainView::Synth | MainView::Breed | MainView::Mixer | MainView::Orbit | MainView::Stage { .. } => {}
-        MainView::PianoRoll(roll, title) => {
+        MainView::PianoRoll(roll) => {
             let steps_per_beat = roll.track.steps_per_beat();
             let layout = RollLayout::new(
                 body.main_w,
@@ -50,7 +50,7 @@ pub fn draw(canvas: &mut Canvas, view: &View, scale: Scale) {
                 (steps_per_beat, roll.shown_beats),
                 view.grid.lane_height,
             );
-            piano_roll::draw(canvas, roll, &layout, title);
+            piano_roll::draw(canvas, roll, &layout);
         }
         MainView::Grid => {
             if let Some(pattern) = view.pattern {

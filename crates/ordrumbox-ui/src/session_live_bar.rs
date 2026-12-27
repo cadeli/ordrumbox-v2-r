@@ -72,7 +72,7 @@ impl Session {
         let perform =
             Item::new(Some(Id::Command(Command::PerformAuto)), bar.perform, Kind::Led { on: self.is_perform_auto() });
         layout.items.push(perform);
-        layout.items.push(Item::text(bar.title_x, bar.text_y, view::live_title(), theme::text(), s));
+        layout.items.push(Item::text(bar.title_x, bar.text_y, view::PERFORM_LABEL, theme::text(), s));
         let shown =
             view::TRIGGER_GROUPS.as_flattened().iter().copied().zip(bar.triggers.as_flattened().iter().copied());
         for (trigger, rect) in shown.chain([(view::GATE, bar.gate)]) {

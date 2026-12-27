@@ -230,7 +230,7 @@ fn live_menu(s: &MenuState) -> Menu {
         title: "Live",
         items: vec![
             check("Evolve (every track)", C::AutoAll, p, s.is_auto_all),
-            check("Perform auto", C::PerformAuto, p, s.is_perform_auto),
+            check("Perform", C::PerformAuto, p, s.is_perform_auto),
             Item::Separator,
         ],
     };

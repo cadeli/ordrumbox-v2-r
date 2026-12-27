@@ -2,7 +2,7 @@
 //! (`editors::LANES`), a bar per note of each step, side by side when several
 //! notes share a step. Where its steps are, and how they are drawn.
 
-use crate::canvas::Canvas;
+use crate::canvas::{Canvas, fit};
 use crate::editors::{self, Prop};
 use crate::panel::{Rect, fill_rounded, step_under};
 use crate::scale::Scale;
@@ -13,6 +13,8 @@ use ordrumbox_core::{Note, Track};
 /// Height of the lane's list box, per scale unit: the list keeps the foot
 /// of the bars, whatever their height.
 pub const LANE_LIST_HEIGHT: i32 = 14;
+/// Height of the line that names the lane's track, above its list, per scale unit.
+pub const LANE_NAME_HEIGHT: i32 = 12;
 /// The tallest the lane's bars get by themselves, per scale unit: they take
 /// the room the rows leave, up to this, and the rest stays empty under them
 /// (a drag of their bottom edge makes them taller, up to [`MAX_LANE_SET`]).
@@ -24,6 +26,27 @@ pub const MAX_LANE_SET: i32 = 960;
 /// stay tall enough to set a value with the mouse, and the track's name and
 /// the list box fit left of them.
 pub const MIN_LANE: i32 = 62;
+
+/// The list that picks the setting of the lane whose bars are in `bars`: in
+/// the column `(x, w)` left of them, at their foot.
+#[must_use]
+pub fn list_rect(bars: Rect, (x, w): (i32, i32), scale: Scale) -> Rect {
+    let h = (LANE_LIST_HEIGHT * scale).min(bars.h);
+    Rect::new(x, bars.bottom() - h, w, h)
+}
+
+/// The line that names the lane's track, just above its `list`.
+#[must_use]
+pub fn name_rect(list: Rect, scale: Scale) -> Rect {
+    let h = LANE_NAME_HEIGHT * scale;
+    Rect::new(list.x, list.y - h, list.w, h)
+}
+
+/// The name of the lane's track in `r`, in the track's `color`.
+pub fn draw_name(canvas: &mut Canvas, r: Rect, name: &str, color: Rgb, scale: Scale) {
+    let name = fit(&format!("LANE: {name}"), r.w, scale);
+    canvas.text(r.x, r.text_top(scale), &name, scale, theme::on_ground(color));
+}
 
 /// Where the lane's bars are and which step each column is.
 #[derive(Debug, Clone, Copy, PartialEq)]

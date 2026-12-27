@@ -3,12 +3,9 @@
 //! height, in the grid's [`Layout`].
 
 use super::{Layout, VOLUME_WIDTH};
-use crate::note_lane::{LANE_LIST_HEIGHT, LaneGeometry, MIN_LANE};
+use crate::note_lane::{self, LANE_LIST_HEIGHT, LANE_NAME_HEIGHT, LaneGeometry, MIN_LANE};
 use crate::panel::Rect;
 
-/// Height of the line above the lane's list that names the track shown, per
-/// scale unit.
-pub(super) const LANE_NAME_HEIGHT: i32 = 12;
 /// The gap between the add-track button and the lane, and the height of the
 /// strip under the lane that sets its height, per scale unit.
 pub(super) const LANE_GAP: i32 = 8;
@@ -33,16 +30,13 @@ impl Layout {
     /// the add-track button, at their foot.
     #[must_use]
     pub fn lane_list_rect(&self) -> Rect {
-        let h = LANE_LIST_HEIGHT * self.scale;
-        Rect::new(self.left, self.lane_bottom - h, self.list_width(), h)
+        note_lane::list_rect(self.lane_rect(), (self.left, self.list_width()), self.scale)
     }
 
     /// The line that names the track the lane shows, just above its list.
     #[must_use]
     pub fn lane_name_rect(&self) -> Rect {
-        let list = self.lane_list_rect();
-        let h = LANE_NAME_HEIGHT * self.scale;
-        Rect::new(self.left, list.y - h, self.list_width(), h)
+        note_lane::name_rect(self.lane_list_rect(), self.scale)
     }
 
     /// The width of the lane's list and track name: the add-track button's.

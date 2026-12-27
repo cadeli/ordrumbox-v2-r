@@ -158,7 +158,7 @@ fn the_live_bar_sits_between_the_footer_bands_and_the_info_line_and_holds_its_co
             assert!(bar.arrange[i + 1..].iter().all(|b| apart(a, b)), "scale {scale}: {a:?}");
         }
         assert!(bar.triggers.as_flattened().iter().chain([&bar.gate]).all(under_band), "scale {scale}: the triggers");
-        assert!(bar.title_x + text_width(live_title(), scale) < bar.evolve.x, "scale {scale}");
+        assert!(bar.title_x + text_width(PERFORM_LABEL, scale) < bar.evolve.x, "scale {scale}");
         // Only its height moves the bar, and only down.
         let taller = live_bar(width + 100, height + 100, scale);
         assert_eq!((taller.card.x, taller.card.w, taller.card.y), (bar.card.x, bar.card.w, bar.card.y + 100));
@@ -387,6 +387,7 @@ fn kit_editor_draws_and_finds_samples() {
             samples: samples.clone(),
             instruments: vec!["KICK"; samples.len()],
             users: vec![vec!["KICK".into(), "CRASH".into()]],
+            tracks: Vec::new(),
             levels: vec![0.5; 30],
             selected: 39,
             first: 24,
@@ -456,6 +457,7 @@ fn the_kit_name_stays_put_whatever_its_counts_say() {
             samples,
             instruments: vec!["KICK"; sample_count],
             users,
+            tracks: Vec::new(),
             levels: vec![0.0; sample_count],
             selected: 0,
             first: 0,

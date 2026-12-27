@@ -6,9 +6,9 @@ use super::{
     AUTO, CURSOR, LABEL_CHARS, LOOP_MARK, MUTE_ON, MuteSolo, PAGE_STEPS_PER_BEAT, PLAYING, SOLO_ON, View,
     mute_live_color,
 };
-use crate::canvas::{Canvas, char_width, fit, text_width};
+use crate::canvas::{Canvas, char_width, text_width};
 use crate::character::{Character, Mood, outline_width};
-use crate::note_lane::{BarColor, LaneBars};
+use crate::note_lane::{self, BarColor, LaneBars};
 use crate::panel::scroll_thumb;
 use crate::panel::{MENU_MARK, Rect, stroke};
 use crate::scale::Scale;
@@ -312,9 +312,7 @@ fn draw_scroll_bar(canvas: &mut Canvas, layout: &Layout) {
 /// The name of the track the lane shows, above its list, in its colour.
 fn draw_lane_name(canvas: &mut Canvas, pattern: &Pattern, view: &View, layout: &Layout) {
     let Some((t, track)) = view.lane.0.and_then(|t| pattern.tracks.get(t).map(|track| (t, track))) else { return };
-    let r = layout.lane_name_rect();
-    let name = fit(&format!("LANE: {}", track.name), r.w, layout.scale);
-    canvas.text(r.x, r.y + (r.h - 8 * layout.scale) / 2, &name, layout.scale, theme::on_ground(theme::track(t)));
+    note_lane::draw_name(canvas, layout.lane_name_rect(), &track.name, theme::track(t), layout.scale);
 }
 
 /// The step a note dragged would go to, outlined.

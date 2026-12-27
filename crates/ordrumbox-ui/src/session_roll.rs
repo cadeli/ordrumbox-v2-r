@@ -185,20 +185,12 @@ impl Session {
         Some(view)
     }
 
-    /// The title line (`Piano Roll - TRACK`).
-    pub(super) fn roll_title(&self) -> String {
-        match self.editor_track().and_then(|t| self.track(t)) {
-            Some(track) => format!("Piano Roll - {}", track.name),
-            None => "Piano Roll".into(),
-        }
-    }
-
     /// The header's track list (which track the roll shows).
     pub(super) fn roll_items(&self, layout: &mut session_panel::PanelLayout, size: (i32, i32, Scale)) {
         let Some(pattern) = self.pattern().filter(|p| !p.tracks.is_empty()) else { return };
         let roll = self.roll_layout(size);
         let s = size.2;
-        let x = roll.title.x + text_width(&self.roll_title(), s) + 16 * s;
+        let x = roll.title.x + text_width(piano_roll::TITLE, s) + 16 * s;
         let rect = Rect::new(x, roll.title.y - 2 * s, 140 * s, 12 * s);
         let labels = pattern.tracks.iter().map(|t| t.name.clone()).collect();
         let values = (0..pattern.tracks.len()).map(|i| i.to_string()).collect();
@@ -622,7 +614,6 @@ mod tests {
     #[test]
     fn clicks_add_and_select() {
         let mut s = session();
-        assert_eq!(s.roll_title(), "Piano Roll - BASS");
         // BASS's note: beat 1 (step 4), pitch 3 on a track an octave down: MIDI 51, row 39.
         let (x, y) = cell(&s, 4, 39);
         assert!(s.roll_click(SIZE, x, y, Button::Left));

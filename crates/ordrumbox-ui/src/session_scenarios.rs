@@ -507,6 +507,8 @@ mod files;
 mod jam;
 #[path = "session_scenarios/keys_held.rs"]
 mod keys_held;
+#[path = "session_scenarios/lane_head.rs"]
+mod lane_head;
 #[path = "session_scenarios/library_order.rs"]
 mod library_order;
 #[path = "session_scenarios/mcp_files.rs"]

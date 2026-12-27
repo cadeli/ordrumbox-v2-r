@@ -14,9 +14,9 @@ use ordrumbox_core::pattern_engine::played_steps;
 use ordrumbox_core::steps::{absolute_step, beat_ticks};
 use ordrumbox_core::{Note, Track};
 
-use crate::canvas::{Canvas, fit, text_width};
+use crate::canvas::{Canvas, text_width};
 use crate::edge::Edge;
-use crate::note_lane::{LANE_LIST_HEIGHT, LaneGeometry, MAX_LANE_SET, MIN_LANE};
+use crate::note_lane::{self, LaneGeometry, MAX_LANE_SET, MIN_LANE};
 use crate::panel::scroll_thumb;
 use crate::panel::{Rect, stroke};
 use crate::pattern_ruler::{PatternRuler, RulerMarks};
@@ -30,6 +30,8 @@ pub use draw::draw;
 
 /// The margin round the roll, px per scale unit.
 const ROLL_MARGIN: i32 = 16;
+/// The view's title: the list beside it names the track.
+pub const TITLE: &str = "Piano roll";
 /// The height of the title line, px per scale unit.
 const TITLE_HEIGHT: i32 = 12;
 /// From the top of the body to the ruler: the title and a gap, px per scale unit.
@@ -322,11 +324,10 @@ impl RollLayout {
     }
 
     /// The list that picks the lane's setting, left of the bars over the
-    /// keyboard column: as tall as a row, the lane's top.
+    /// keyboard column, at their foot as in the grid.
     #[must_use]
     pub fn lane_select_rect(&self) -> Rect {
-        let h = (LANE_LIST_HEIGHT * self.scale).min(self.lane.h);
-        Rect::new(self.keys.x, self.lane.y, self.keys.w, h)
+        note_lane::list_rect(self.lane, (self.keys.x, self.keys.w), self.scale)
     }
 
     /// Rows that fit.
@@ -628,7 +629,7 @@ mod tests {
             let mut canvas = Canvas::new(&mut pixels, w, h);
             let layout = RollLayout::new(w as i32, h as i32, Scale::ONE, 1, (4, 4), None);
             for first_beat in [0, 4] {
-                draw(&mut canvas, &view(track, first_beat, layout.centered_top(40)), &layout, "Piano Roll - BASS");
+                draw(&mut canvas, &view(track, first_beat, layout.centered_top(40)), &layout);
             }
         }
     }

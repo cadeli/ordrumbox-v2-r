@@ -7,7 +7,7 @@ use crate::canvas::Canvas;
 use crate::character::{Character, Mood, outline_width};
 use crate::panel::{Rect, fill_rounded};
 use crate::scale::Scale;
-use crate::theme;
+use crate::theme::{self, Rgb};
 
 /// The corner radius of a sample's card (at scale 1).
 const CARD_RADIUS: i32 = 4;
@@ -22,6 +22,17 @@ const JUMP: f64 = 0.12;
 const MIN_PORTRAIT: i32 = 24;
 const MAX_PORTRAIT: i32 = 84;
 
+/// The colour of sample `i`: that of the track that plays it, as in every
+/// view, else a neutral one.
+fn color_of(kit: &KitView, i: usize) -> Rgb {
+    kit.tracks.get(i).copied().flatten().map_or_else(theme::line, theme::track)
+}
+
+/// The colour of its character on its row.
+fn face_of(kit: &KitView, i: usize) -> Rgb {
+    kit.tracks.get(i).copied().flatten().map_or(theme::WHITE, |t| theme::row_note(t, theme::track(t)))
+}
+
 /// The mood of sample `i`: awake while a track plays it.
 fn mood(kit: &KitView, i: usize) -> Mood {
     if kit.levels.get(i).is_some_and(|&level| level > HEARD) { Mood::Playing } else { Mood::Idle }
@@ -33,14 +44,14 @@ pub(super) fn draw_row(canvas: &mut Canvas, kit: &KitView, layout: &KitLayout, (
     let (s, t) = (layout.scale, layout.scale.px());
     let right = layout.text_right(kit.samples.len());
     let card = Rect::new(layout.left - 3 * s, y, right - layout.left + 5 * s, layout.row - t);
-    let (radius, color) = (CARD_RADIUS * s, theme::track(i));
+    let (radius, color) = (CARD_RADIUS * s, color_of(kit, i));
     let body = if i == kit.selected { card.inset(t) } else { card };
     fill_rounded(canvas, card, theme::ink(), radius);
     fill_rounded(canvas, body, color, radius);
     let half = f64::from(card.h) / 2.0 - f64::from(t);
     let center = (f64::from(layout.name_x) - f64::from(KIT_ROW * s) / 2.0 - f64::from(2 * t), card.exact_center().1);
     let character = Character::of(kit.instruments.get(i).copied().unwrap_or_default());
-    character.draw_face(canvas, center, half - outline_width(half), theme::row_note(i, color), mood(kit, i));
+    character.draw_face(canvas, center, half - outline_width(half), face_of(kit, i), mood(kit, i));
 }
 
 /// The selected sample's character, as large as the room under its
@@ -58,13 +69,13 @@ pub(super) fn draw_portrait(canvas: &mut Canvas, kit: &KitView, layout: &KitLayo
     let jump = if mood == Mood::Playing { half * 2.0 * JUMP } else { 0.0 };
     let middle = f64::from(top) + f64::from(foot - top + side) / 2.0 - half - jump;
     let center = (screen.exact_center().0, middle);
-    Character::of(instrument).draw_face(canvas, center, half - outline_width(half), theme::track(kit.selected), mood);
+    Character::of(instrument).draw_face(canvas, center, half - outline_width(half), color_of(kit, kit.selected), mood);
 }
 
 /// The waveform of the selected sample in `r`: a rounded bar per few pixels,
 /// in the sample's colour, as high as the loudest slice under it.
 pub(super) fn draw_waveform(canvas: &mut Canvas, kit: &KitView, r: Rect, s: Scale) {
-    let (step, color, count) = ((BAR + BAR_GAP) * s, theme::track(kit.selected), kit.envelope.len());
+    let (step, color, count) = ((BAR + BAR_GAP) * s, color_of(kit, kit.selected), kit.envelope.len());
     let slice = |x: i32| usize::try_from(i64::from(x) * count as i64 / i64::from(r.w.max(1))).unwrap_or(0).min(count);
     for x in (0..r.w - BAR * s).step_by(usize::try_from(step).unwrap_or(1).max(1)) {
         let (from, to) = (slice(x), slice(x + step));

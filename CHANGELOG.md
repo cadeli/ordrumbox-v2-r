@@ -8,7 +8,7 @@
 - **The stage**: click a track's name to mute it; pulled forward or back, a track keeps its pan. **LIST** folds the list,
   and the DJ, the drummer and the guitarist take turns at the back.
 - **Everything in JAM from a MIDI controller**: light **MIDI**, click a control, hit a pad or turn a knob. **Edit > MIDI
-  controls** lists the same controls, and now binds pads as well as knobs: the moves and stutters, AUTO, EVOLVE, the
+  controls** lists the same controls, and now binds pads as well as knobs: the moves and stutters, PERFORM, EVOLVE, the
   variation, the transport, recording, the metronome, the patterns and kits, the tempo, and the filter and echo of the mix.
 - **Rock Parts**, a new style in **File > Demos...**: 19 grooves, 9 breaks and 17 fills to assemble into a rock song, all
   on the same drums, and three songs made from them (Rock Anthem, Rock Shuffle Road, Punk Sprint).
@@ -18,6 +18,11 @@
   roll, a right-click the track's menu.
 - Volumes, sends and pans read the same in every view: `80 %`, and `L 20`, `center`, `R 20`. A pan is typed from -100
   (left) to 100, the master from 0 to 200 %.
+- The effects' amounts (mix, feedback, drive...) and those of the shared echo and reverb read in percent too.
+- **PERFORM** is the one name of the live card, of its light and of JAM's bubble (they were MOVES or LIVE, and Perform auto in the menu).
+- In the kit editor a sample has the colour of the track that plays it, and a neutral one when none does.
+- The piano roll's lane is laid out as the grid's, its track named above its list; the synth editor's buttons are written
+  as the others (NEW, DUP, DEL...).
 - **NOTE** is lit only where the note editor is shown; the views that edit no notes say where it goes.
 
 ### Fixed

@@ -197,7 +197,7 @@ editor and the kit editor shown or hidden as you left them, and the stage's pads
 ├─────────────────────────────────────────────┤                │
 │  Note editor (F7, under the grid and roll)  │                │
 ├─────────────────────────────────────────────┴────────────────┤
-│ Live bar: GENERATE · LIVE (ARRANGE in the song view) · TRIES │
+│ Live bar: GENERATE · PERFORM (ARRANGE in the song view) · TRIES │
 │ Status line: the help of the pointer · song                  │
 └──────────────────────────────────────────────────────────────┘</pre>
 <table>
@@ -250,7 +250,7 @@ notes in the shape of their instrument (a disc for a kick, a triangle for a clos
 character over each track's volume, wide-eyed while the track sounds and asleep when it is muted, outlined knobs, sliders and
 buttons, each coloured by its name, a bold rounded font, and the DJ at the bottom left, who works his
 records on the beat (a hand up and his eyes wide open every other beat) and says the messages. Its frame has the same controls: the views are icons over their names, REC is a red dot, and two
-cards have other titles: <strong>ASK THE DJ</strong> is GENERATE, <strong>MOVES</strong> is LIVE. In the piano roll, each note name has its colour, on its
+cards have other titles: <strong>ASK THE DJ</strong> is GENERATE. In the piano roll, each note name has its colour, on its
 key, its row and its notes, which open their eyes while they sound. In the song, each clip shows its pattern's notes (its
 name when you zoom far out), and the DJ's head is where the song is. In the kit editor, each sample is a card with its
 instrument's character. In the synth editor, pipes show where the sound goes. The choice is saved
@@ -416,7 +416,7 @@ commands found are listed with their menu and their shortcut, those that cannot 
 <table>
 <tr><th>Command</th><th>Shortcut</th><th>What it does</th></tr>
 <tr><td>Evolve (every track)</td><td></td><td>Every unlocked track in Evolve, or out of it: they get new lines as the pattern plays (same as the live bar's EVOLVE LED).</td></tr>
-<tr><td>Perform auto</td><td></td><td>The pattern plays Perform's moves by itself, loop after loop (same as the Perform LED left of LIVE in the live bar).</td></tr>
+<tr><td>Perform</td><td></td><td>The pattern plays Perform's moves by itself, loop after loop (same as the LED of the PERFORM card in the live bar).</td></tr>
 <tr><td><em>Trigger</em></td><td><kbd>Shift</kbd>+<kbd>F5</kbd>–<kbd>F9</kbd></td><td>Fill, Drop, Sweep, Echo, Swap (the live bar's buttons), then Octave, Double, Shuffle, Percs, Repeat, Half, Reverse and Gate: from the next beat to the end of the loop (a fill or an echo pressed during the last beat: the next loop). Held past the first beat it is heard, it stops on the next beat once let go.</td></tr>
 </table>
 
@@ -523,8 +523,8 @@ empty.</p>
 <tr><td><strong>GRV</strong> knob, 0–1</td><td>How much of the pattern's groove plays: its delays, in beats, and its accents. One undo step per drag.</td></tr>
 <tr><td><strong>Energy</strong> knob, 0–100 (50 = unchanged)</td><td>Scales the hits and densities of all lines, ×0.5 to ×1.5.</td></tr>
 <tr><td><strong>Complexity</strong> knob, 0–100 (50 = unchanged)</td><td>Shifts the complexity and syncopation of every drum part, −100 to +100.</td></tr>
-<tr><td rowspan="5"><strong>LIVE</strong> (the live bar, right of GENERATE)</td><td><strong>EVOLVE</strong> LED, at the right end of the card's title band</td><td>Lit while the pattern's tracks are in Evolve; a click puts every unlocked track in Evolve, or out of it. A track in Evolve gets new lines as it plays.</td></tr>
-<tr><td>Perform LED, left of <strong>LIVE</strong></td><td>Lit while the pattern plays Perform's moves by itself; a click turns it on or off.</td></tr>
+<tr><td rowspan="5"><strong>PERFORM</strong> (the live bar, right of GENERATE)</td><td><strong>EVOLVE</strong> LED, at the right end of the card's title band</td><td>Lit while the pattern's tracks are in Evolve; a click puts every unlocked track in Evolve, or out of it. A track in Evolve gets new lines as it plays.</td></tr>
+<tr><td>LED left of <strong>PERFORM</strong></td><td>Lit while the pattern plays Perform's moves by itself; a click turns it on or off.</td></tr>
 <tr><td><strong>VAR</strong> slider, 0–100 (50 = unchanged)</td><td>How much Evolve and Perform change from loop to loop: the variation of the lines, from none to twice, and how often Perform moves (never at 0).</td></tr>
 <tr><td><strong>FILL</strong> <strong>DROP</strong> <strong>SWEEP</strong> <strong>ECHO</strong> <strong>SWAP</strong> <strong>REPEAT</strong> <strong>HALF</strong> <strong>PERCS</strong> <strong>OCTAVE</strong> <strong>DOUBLE</strong> <strong>SHUFFLE</strong> <strong>REVERSE</strong> <strong>GATE</strong></td><td><a href="#perform">Perform's thirteen triggers</a>, from the next beat to the end of the loop; the first five also on <kbd>Shift</kbd>+<kbd>F5</kbd>–<kbd>F9</kbd>, all in the <strong>Live</strong> menu.</td></tr>
 <tr><td><strong>STUTTER</strong> <strong>1</strong> <strong>1/2</strong> <strong>1/4</strong> <strong>1/8</strong> (<kbd>Shift</kbd>+<kbd>F1</kbd>–<kbd>F4</kbd>)</td><td>Held while a pattern plays, every track plays the last beat, or that fraction of one, again and again; let go, the pattern plays on where it would have been; clicked, it goes on to the start of the loop. Not in song mode.</td></tr>
@@ -721,27 +721,27 @@ or an MCP client) stays off, and its LED gives it the type its screen shows (<em
 control of an effect that is off switches it on, and so does choosing its type, on the screen or with ◄ ►.</p>
 <table>
 <tr><th>Effect</th><th>Control</th><th>Values</th><th>Notes</th></tr>
-<tr><td rowspan="2"><strong>Reverb</strong></td><td>Mix</td><td>0–1</td><td>Wet amount.</td></tr>
+<tr><td rowspan="2"><strong>Reverb</strong></td><td>Mix</td><td>0–100 %</td><td>Wet amount.</td></tr>
 <tr><td>Type</td><td>room, hall, plate, spring, gated</td><td><em>hall</em> and <em>plate</em> have a pre-delay, <em>spring</em> a dispersion, <em>gated</em> a large room cut 250 ms after the hit.</td></tr>
-<tr><td rowspan="4"><strong>Delay</strong></td><td>Mix</td><td>0–1</td><td>Wet amount.</td></tr>
-<tr><td>Feedback</td><td>0–0.95 (default 0.4)</td><td>How many repeats. Greyed out for <em>slap</em> (one echo).</td></tr>
+<tr><td rowspan="4"><strong>Delay</strong></td><td>Mix</td><td>0–100 %</td><td>Wet amount.</td></tr>
+<tr><td>Feedback</td><td>0–95 % (default 40 %)</td><td>How many repeats. Greyed out for <em>slap</em> (one echo).</td></tr>
 <tr><td>Beats</td><td>1/16, 1/8, 1/4, 1/2, 1, 2, 4</td><td>Delay time in beats. Longer than 2 s at the tempo, it plays at the longest halving that fits (shown on the choice).</td></tr>
 <tr><td>Type</td><td>slap, tape, pingpong</td><td><em>slap</em>: one clean echo; <em>tape</em>: darker repeats with wow; <em>pingpong</em>: starts left, then alternates.</td></tr>
-<tr><td rowspan="9"><strong>Saturation</strong></td><td>Drive</td><td>0–1</td><td>How hard the sound is pushed into the curve; 0 is off.</td></tr>
-<tr><td>Bias</td><td>0–1 (default 0)</td><td>Drives one side of the wave more: even harmonics, a warmer sound.</td></tr>
+<tr><td rowspan="9"><strong>Saturation</strong></td><td>Drive</td><td>0–100 %</td><td>How hard the sound is pushed into the curve; 0 is off.</td></tr>
+<tr><td>Bias</td><td>0–100 % (default 0 %)</td><td>Drives one side of the wave more: even harmonics, a warmer sound.</td></tr>
 <tr><td>Tone</td><td>−1 to +1 (default 0)</td><td>Tilts the driven sound: darker under 0, brighter over.</td></tr>
 <tr><td>Split</td><td>20 Hz – 1 kHz (default 20 Hz)</td><td>The sound under this frequency stays clean: a kick or a bass keeps its low end. At 20 Hz, everything is driven.</td></tr>
-<tr><td>Mix</td><td>0–1 (default 1)</td><td>Blends the saturated sound with the dry one.</td></tr>
+<tr><td>Mix</td><td>0–100 % (default 100 %)</td><td>Blends the saturated sound with the dry one.</td></tr>
 <tr><td>Output</td><td>−12 to +12 dB (default 0)</td><td>The level after the saturation.</td></tr>
-<tr><td>Crush</td><td>0–1</td><td>Bitcrusher: fewer bits and a lower sample rate as it rises.</td></tr>
-<tr><td>Clip</td><td>0–1</td><td>Hard clipper driven into a −3 dB ceiling: density, not level.</td></tr>
+<tr><td>Crush</td><td>0–100 %</td><td>Bitcrusher: fewer bits and a lower sample rate as it rises.</td></tr>
+<tr><td>Clip</td><td>0–100 %</td><td>Hard clipper driven into a −3 dB ceiling: density, not level.</td></tr>
 <tr><td>Type</td><td>soft, hard, tape, tube, fold</td><td><em>soft</em>: tanh; <em>hard</em>: clip; <em>tape</em>: asymmetric, even harmonics; <em>tube</em>: one side rounds early, the other later; <em>fold</em>: the peaks turn back down, metallic as the drive rises.</td></tr>
-<tr><td rowspan="5"><strong>Compressor</strong></td><td>Mix</td><td>0–1</td><td>Switched on at 1: a plain compressor; lower, it is mixed in parallel with the dry sound.</td></tr>
+<tr><td rowspan="5"><strong>Compressor</strong></td><td>Mix</td><td>0–100 %</td><td>Switched on at 100 %: a plain compressor; lower, it is mixed in parallel with the dry sound.</td></tr>
 <tr><td>Thresh</td><td>−60 to 0 dB (default −18)</td><td>Where compression starts.</td></tr>
 <tr><td>Ratio</td><td>1–20 (default 4)</td><td>How hard it compresses.</td></tr>
 <tr><td>Attack</td><td>0.1–200 ms (default 10)</td><td>How fast it reacts.</td></tr>
 <tr><td>Release</td><td>10–2000 ms (default 100)</td><td>How fast it lets go.</td></tr>
-<tr><td rowspan="3"><strong>Sidechain</strong></td><td>Duck</td><td>0–1</td><td>How much of its volume the track gives up when the key is at full level (0: off). Another track's sound ducks this one and also feeds its compressor.</td></tr>
+<tr><td rowspan="3"><strong>Sidechain</strong></td><td>Duck</td><td>0–100 %</td><td>How much of its volume the track gives up when the key is at full level (0: off). Another track's sound ducks this one and also feeds its compressor.</td></tr>
 <tr><td>Release</td><td>10–2000 ms (default 150)</td><td>How long the volume takes to come back once the key falls. The duck itself closes in 2 ms.</td></tr>
 <tr><td>Key</td><td>none, or a track of the pattern</td><td>The track whose sound keys the sidechain (a KICK pumping a BASS, for instance).</td></tr>
 <tr><td rowspan="4"><strong>Filter</strong></td><td>Type</td><td>lowpass, highpass, bandpass, notch</td><td>On the screen under its LED. Off = bypass: the screen shows the type the LED turns it back on at, and choosing a type turns it on. Switched on from its 20 Hz default, the cutoff goes to 1 kHz.</td></tr>
@@ -1148,15 +1148,15 @@ octaves each way); the status line shows it.</p>
 <table>
 <tr><th>Control</th><th>What it does</th></tr>
 <tr><td>Preset list</td><td>Pick another preset.</td></tr>
-<tr><td><strong>x</strong></td><td>Delete the preset (confirmed).</td></tr>
-<tr><td><strong>+</strong></td><td>Create a new preset.</td></tr>
-<tr><td><strong>Duplicate</strong></td><td>Duplicate the preset.</td></tr>
-<tr><td><strong>Revert</strong></td><td>Back to the preset as it was when opened.</td></tr>
-<tr><td><strong>Export</strong></td><td>Write <code>ordrumbox-synth-sounds.json</code> to a folder you pick.</td></tr>
-<tr><td><strong>Import</strong></td><td>Read presets from a file.</td></tr>
-<tr><td><strong>Tags</strong></td><td>The preset's instrument, then its style, as <code>BASS, dub</code>. The lists that choose a preset open on the instruments, then the styles; a preset without an instrument is under <code>other</code>.</td></tr>
-<tr><td><strong>Cards</strong></td><td>The list of the editor's cards, ▼ shown, ► folded: a pick folds a card down to its power LED and title (the oscillators, the LFOs and the envelopes to their family's name), or unfolds it. A row whose cards are all folded gives its height up. Only you fold a card, whatever the preset; the cards folded are kept for the next start. No undo step.</td></tr>
-<tr><td><strong>Breed</strong></td><td>The preset's children in the place of the cards (<a href="#breed">Breed a sound</a>), or the cards again.</td></tr>
+<tr><td><strong>DEL</strong></td><td>Delete the preset (confirmed).</td></tr>
+<tr><td><strong>NEW</strong></td><td>Create a new preset.</td></tr>
+<tr><td><strong>DUP</strong></td><td>Duplicate the preset.</td></tr>
+<tr><td><strong>REVERT</strong></td><td>Back to the preset as it was when opened.</td></tr>
+<tr><td><strong>EXPORT</strong></td><td>Write <code>ordrumbox-synth-sounds.json</code> to a folder you pick.</td></tr>
+<tr><td><strong>IMPORT</strong></td><td>Read presets from a file.</td></tr>
+<tr><td><strong>TAGS</strong></td><td>The preset's instrument, then its style, as <code>BASS, dub</code>. The lists that choose a preset open on the instruments, then the styles; a preset without an instrument is under <code>other</code>.</td></tr>
+<tr><td><strong>CARDS</strong></td><td>The list of the editor's cards, ▼ shown, ► folded: a pick folds a card down to its power LED and title (the oscillators, the LFOs and the envelopes to their family's name), or unfolds it. A row whose cards are all folded gives its height up. Only you fold a card, whatever the preset; the cards folded are kept for the next start. No undo step.</td></tr>
+<tr><td><strong>BREED</strong></td><td>The preset's children in the place of the cards (<a href="#breed">Breed a sound</a>), or the cards again.</td></tr>
 <tr><td><strong>USE ON &lt;track&gt;</strong></td><td>Shown when the track editor's track plays something else (a sample, another preset): puts the preset shown on it. Beside it, what the track plays.</td></tr>
 </table>
 <p>The built-in presets include one per base sound of the kits: <code>KICK_SYNTH</code>, <code>SNARE_SYNTH</code>,
@@ -1173,8 +1173,8 @@ the family before it back.</p>
 <tr><th>Control</th><th>What it does</th></tr>
 <tr><td><strong>Close cousins / Total strangers</strong></td><td>How far the children go from their parent. The same children change more or less; strangers may also change wave, or wake up noise, FM or a second oscillator.</td></tr>
 <tr><td><strong>Mix with</strong></td><td>A second parent, any preset: each child takes whole parts from one or the other (its oscillators, its filter, its envelope, its pitch envelope, its voice, its modulations). <strong>x</strong>: one parent again.</td></tr>
-<tr><td><strong>Eight new ones</strong></td><td>Eight other children of the same parent.</td></tr>
-<tr><td><strong>Save this sound</strong></td><td>Keeps the sound as a preset of its own (<code>BASS_ACID_RUBBER</code>), which the track edited plays if it played the first one; the first preset is as it was before its first child. One undo step.</td></tr>
+<tr><td><strong>EIGHT NEW ONES</strong></td><td>Eight other children of the same parent.</td></tr>
+<tr><td><strong>SAVE THIS SOUND</strong></td><td>Keeps the sound as a preset of its own (<code>BASS_ACID_RUBBER</code>), which the track edited plays if it played the first one; the first preset is as it was before its first child. One undo step.</td></tr>
 </table>
 <p>The children keep their parent's tuning, and are about as loud as it is. <kbd>Esc</kbd> goes back to the cards.</p>
 <p>On each side of the family, where the window has room, a rasta drummer and a rocker on the guitar, in sunglasses, play
@@ -1313,7 +1313,7 @@ tracks of the same name in the song's patterns take it too.</p>
 <table>
 <tr><th>Control</th><th>What it does</th></tr>
 <tr><td><strong>◄</strong> <strong>►</strong>, <kbd>↑</kbd> <kbd>↓</kbd></td><td>The previous, the next track of the pattern.</td></tr>
-<tr><td><strong>More sounds</strong></td><td>The next twenty-four sounds; after the last, the first again.</td></tr>
+<tr><td><strong>MORE SOUNDS</strong></td><td>The next twenty-four sounds; after the last, the first again.</td></tr>
 <tr><td>Piano keys</td><td>Play the sound under the mouse, or the track's.</td></tr>
 <tr><td><kbd>Esc</kbd></td><td>Back to the kit's table.</td></tr>
 </table>
@@ -1400,13 +1400,13 @@ and what it sent goes on echoing.</p>
 <table>
 <tr><th>Group</th><th>Control</th><th>Range</th><th>Default</th><th>What it does</th></tr>
 <tr><td rowspan="5"><strong>Echo</strong></td><td>Time</td><td>0.25–4 beats</td><td>0.75</td><td>Time between repeats, in beats (0.75: a dotted eighth). Longer than 2 s at the tempo, it plays at the longest halving that fits (shown on the knob). Turning it while it plays bends the repeats, as a tape does.</td></tr>
-<tr><td>Feedback</td><td>0–0.99</td><td>0.55</td><td>How much of each repeat comes back: near the top, the echo builds up, held by its saturation.</td></tr>
-<tr><td>Tone</td><td>0.05–1</td><td>0.35</td><td>Lower makes each repeat darker. The repeats are also cut under 120 Hz.</td></tr>
+<tr><td>Feedback</td><td>0–99 %</td><td>55 %</td><td>How much of each repeat comes back: near the top, the echo builds up, held by its saturation.</td></tr>
+<tr><td>Tone</td><td>5–100 %</td><td>35 %</td><td>Lower makes each repeat darker. The repeats are also cut under 120 Hz.</td></tr>
 <tr><td>To Rev</td><td>0–100 %</td><td>25 %</td><td>How much of the echo goes on to the reverb.</td></tr>
 <tr><td>Fader</td><td>0–100 %</td><td>100 %</td><td>The echo's level in the mix.</td></tr>
-<tr><td rowspan="4"><strong>Reverb</strong></td><td>Size</td><td>0–1</td><td>0.8</td><td>The room's size: how long it rings.</td></tr>
-<tr><td>Damp</td><td>0–1</td><td>0.4</td><td>Higher makes the tail darker.</td></tr>
-<tr><td>Spring</td><td>0–0.9</td><td>0.6</td><td>The spread of a spring: its drip.</td></tr>
+<tr><td rowspan="4"><strong>Reverb</strong></td><td>Size</td><td>0–100 %</td><td>80 %</td><td>The room's size: how long it rings.</td></tr>
+<tr><td>Damp</td><td>0–100 %</td><td>40 %</td><td>Higher makes the tail darker.</td></tr>
+<tr><td>Spring</td><td>0–90 %</td><td>60 %</td><td>The spread of a spring: its drip.</td></tr>
 <tr><td>Fader</td><td>0–100 %</td><td>100 %</td><td>The reverb's level in the mix.</td></tr>
 </table>
 <p>The tape wow of the echo (<code>echoWow</code>, 0–0.005 s, default 0.0015) is set in <code>settings.json</code>
@@ -1465,8 +1465,8 @@ it plays are not tries: KEEP holds the one you hear. The tries last until anothe
 <ul>
   <li><strong>Generate</strong> writes notes once, on a click, one undo step: the GENERATE card (STYLE, ♫, DRUMS, BASS, CHORDS,
   scale, key, the NRG and CPLX knobs) and the <strong>Generate</strong> menu.</li>
-  <li><strong>Evolve</strong> writes new lines loop after loop, on the tracks in Evolve: the EVOLVE LED of the LIVE card.</li>
-  <li><strong>Perform</strong> plays moves over the notes, without changing them: the Perform LED in its title band and the triggers of the LIVE
+  <li><strong>Evolve</strong> writes new lines loop after loop, on the tracks in Evolve: the EVOLVE LED of the PERFORM card.</li>
+  <li><strong>Perform</strong> plays moves over the notes, without changing them: the LED and the triggers of the PERFORM
   card, and the <strong>Live</strong> menu. The VAR knob sets how much Evolve and Perform change.</li>
 </ul>
 <p>Each track is in one of three states: <strong>manual</strong> (generation and Perform may change it, Evolve leaves it),
@@ -1538,7 +1538,7 @@ click on a track selects it without a sound. In the song mode the stage and the 
 <tr><td>The 13 pads</td><td><kbd>1</kbd> to <kbd>7</kbd>, <kbd>Q</kbd> to <kbd>Y</kbd></td><td>The <a href="#perform">triggers</a>, tapped or held as in the live bar. A pad empties as its move goes by.</td></tr>
 <tr><td><strong>STUTTER</strong></td><td><kbd>U</kbd> <kbd>I</kbd> <kbd>O</kbd> <kbd>P</kbd></td><td>The last beat, half, quarter or eighth of a beat again, as long as it is held.</td></tr>
 <tr><td>The surface</td><td></td><td>Drag: across, the filter of the whole mix, from dark to bright; up, its echo. Let go, both are back where they were. Neither is saved nor exported.</td></tr>
-<tr><td><strong>AUTO</strong>, in the musician's bubble</td><td><kbd>8</kbd></td><td>Perform plays the pads by itself, or no more.</td></tr>
+<tr><td><strong>PERFORM</strong>, in the musician's bubble</td><td><kbd>8</kbd></td><td>Perform plays the pads by itself, or no more.</td></tr>
 <tr><td><strong>EVOLVE</strong>, <strong>VAR</strong></td><td><kbd>9</kbd></td><td>Evolve for the pattern, and how much varies.</td></tr>
 <tr><td>The eight discs</td><td></td><td>Where the loop is.</td></tr>
 <tr><td><strong>MIDI</strong></td><td></td><td>Bind a controller: click <strong>MIDI</strong>, then a control, then hit a pad or turn a knob. A control that is bound shows it (<code>N36.10</code>: note 36 on channel 10; <code>CC21.1</code>: controller 21 on channel 1). Click another control to go on, <strong>MIDI</strong> again to play. A track, by its character or its name, takes a pad for its mute and a knob for its volume. It works on the stage without the pads too, the live bar's buttons included.</td></tr>
@@ -1726,7 +1726,7 @@ feedback, the filter and the echo of the whole mix, then the actions below, then
 undo step is made. A volume goes from silence to the one set; a pan or a cutoff is the one set with the knob in the middle; a send
 or the feedback goes from the one set up to its most; a mute is on from the middle of the knob up.</p>
 <p>The actions are those of <a href="#jam">JAM</a>, and work in every view: the 13 triggers and the 4 stutters (held as long as the pad
-is), AUTO, EVOLVE, play, panic, the pattern before and after, tap tempo, record, the metronome, the kit before and after, and JAM itself, for a pad; the variation and the tempo
+is), PERFORM, EVOLVE, play, panic, the pattern before and after, tap tempo, record, the metronome, the kit before and after, and JAM itself, for a pad; the variation and the tempo
 (60 to 187 BPM), for a knob. A pad bound no longer plays a track.</p>
 <h3>In settings.json</h3>
 <p>The Preferences are kept as <code>audioDevice</code> and <code>midiInput</code> (empty: the system's device, the first port;

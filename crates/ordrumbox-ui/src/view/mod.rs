@@ -137,7 +137,7 @@ pub enum MainView<'a> {
     /// The song panel, and where its ground is kept while the song plays.
     Song(SongView<'a>, &'a RefCell<GroundCache>),
     /// The piano roll and its title.
-    PianoRoll(RollView<'a>, String),
+    PianoRoll(RollView<'a>),
     /// The synth editor (the session paints it).
     Synth,
     /// The synth editor, on the family of its preset.
@@ -248,8 +248,8 @@ pub use kit::{KIT_DESC_LINES, KIT_FACTS, KitLayout, KitView};
 pub use layout::TrackBox;
 pub use layout::{Layout, Spot, page_beats};
 pub use live_bar::{
-    ARRANGE_TITLE, EVOLVE_LABEL, GATE, GenerateControls, KEEP_LABEL, LiveBar, STUTTER_LABEL, TRIES_TITLE,
-    TRIGGER_GROUPS, TryControls, generate_title, led_label_x, live_bar, live_title,
+    ARRANGE_TITLE, EVOLVE_LABEL, GATE, GenerateControls, KEEP_LABEL, LiveBar, PERFORM_LABEL, STUTTER_LABEL,
+    TRIES_TITLE, TRIGGER_GROUPS, TryControls, generate_title, led_label_x, live_bar,
 };
 pub use modal::{Hit as ModalHit, Modal, Press};
 pub use note_cells::{lock_marks, note_slice, slice_at, step_notes};

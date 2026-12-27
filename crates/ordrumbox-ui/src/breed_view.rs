@@ -167,13 +167,13 @@ impl FamilyLayout {
             save_x - gap - AGAIN_W * s,
             AGAIN_W * s,
             BreedControl::Again,
-            Kind::button_on_offer("Eight new ones", true),
+            Kind::button_on_offer("EIGHT NEW ONES", true),
         ));
         items.push(control(
             save_x,
             SAVE_W * s,
             BreedControl::Save,
-            Kind::button_on_offer("Save this sound", family.can_save),
+            Kind::button_on_offer("SAVE THIS SOUND", family.can_save),
         ));
     }
 
