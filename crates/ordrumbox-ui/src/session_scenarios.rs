@@ -511,6 +511,8 @@ mod keys_held;
 mod library_order;
 #[path = "session_scenarios/mcp_files.rs"]
 mod mcp_files;
+#[path = "session_scenarios/menu_commands.rs"]
+mod menu_commands;
 #[path = "session_scenarios/midi_in.rs"]
 mod midi_in;
 #[path = "session_scenarios/perform.rs"]
@@ -521,6 +523,8 @@ mod perform_hold;
 mod playing_on;
 #[path = "session_scenarios/reset_values.rs"]
 mod reset_values;
+#[path = "session_scenarios/song_arrange.rs"]
+mod song_arrange;
 #[path = "session_scenarios/song_view.rs"]
 mod song_view;
 #[path = "session_scenarios/targets.rs"]
