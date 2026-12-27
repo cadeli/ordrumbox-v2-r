@@ -539,5 +539,7 @@ mod user_folder;
 mod view_draws;
 #[path = "session_scenarios/view_keys.rs"]
 mod view_keys;
+#[path = "session_scenarios/volume_pan.rs"]
+mod volume_pan;
 #[path = "session_scenarios/whole_session.rs"]
 mod whole_session;

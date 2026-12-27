@@ -40,7 +40,7 @@ impl Param {
 }
 
 /// The master volume, a fader.
-pub const VOLUME: Param = param("volume", "Volume", Spec::fader(0.0, 2.0, 0.01, 1.0), Format::Fixed2, "")
+pub const VOLUME: Param = param("volume", "Volume", Spec::fader(0.0, 2.0, 0.01, 1.0).percent(), Format::Percent, "")
     .with_help("Master volume", "the whole mix's level, the mixer's master (not undoable)");
 /// The pre-gain knob, ahead of the compressor.
 pub const PRE_GAIN: Param = param("preGain", "Pre-Gain", Spec::knob(-20.0, 20.0, 0.5, 0.0), Format::SignedFixed1, "dB")
@@ -91,9 +91,9 @@ pub const RETURNS: [Param; 9] = [
         .with_help("Echo feedback", "how much of each echo comes back: near the top, the echo builds up"),
     param("echoTone", "Tone", Spec::knob(0.05, 1.0, 0.01, 0.35), Format::Fixed2, "")
         .with_help("Echo tone", "how bright each repeat stays: lower is darker"),
-    param("echoReverb", "To Rev", Spec::knob(0.0, 1.0, 0.01, 0.25), Format::Fixed2, "")
+    param("echoReverb", "To Rev", Spec::knob(0.0, 1.0, 0.01, 0.25).percent(), Format::Percent, "")
         .with_help("Echo to reverb", "how much of the echo goes on into the reverb"),
-    param("echoLevel", "Echo", Spec::fader(0.0, 1.0, 0.01, 1.0), Format::Fixed2, "")
+    param("echoLevel", "Echo", Spec::fader(0.0, 1.0, 0.01, 1.0).percent(), Format::Percent, "")
         .with_help("Echo level", "the shared echo in the mix: what the tracks' echo sends feed"),
     param("reverbRoom", "Size", Spec::knob(0.0, 1.0, 0.01, 0.8), Format::Fixed2, "")
         .with_help("Reverb size", "how large the room sounds"),
@@ -101,7 +101,7 @@ pub const RETURNS: [Param; 9] = [
         .with_help("Reverb damping", "how fast the tail loses its high end"),
     param("reverbSpring", "Spring", Spec::knob(0.0, 0.9, 0.01, 0.6), Format::Fixed2, "")
         .with_help("Spring", "how much the spring spreads the sound"),
-    param("reverbLevel", "Reverb", Spec::fader(0.0, 1.0, 0.01, 1.0), Format::Fixed2, "")
+    param("reverbLevel", "Reverb", Spec::fader(0.0, 1.0, 0.01, 1.0).percent(), Format::Percent, "")
         .with_help("Reverb level", "the shared spring reverb in the mix: what the tracks' reverb sends feed"),
 ];
 /// The echo's controls, the first of [`RETURNS`]: its knobs, then its level.

@@ -168,7 +168,7 @@ fn a_track_tooltip_names_its_whole_sound_and_its_settings() {
         [
             "KICK  mute  auto sample",
             "kits/real/a very long kick name.wav",
-            "vol:1  pan:0  transpose:2",
+            "vol:100%  pan:center  transpose:2",
             "notes:2  beats:4  steps/beat:4",
         ]
     );
@@ -192,7 +192,7 @@ fn a_note_tooltip_says_its_pitch_on_the_track_transposed_and_its_settings() {
         pan: -0.333,
         ..Note::default()
     };
-    let busy_text = "prob:0.25  every:2  retrig:3  arp:[0,4,7]  retrigProb:0.5  eucl:5@2  rate:12  pan:-0.33";
+    let busy_text = "prob:0.25  every:2  retrig:3  arp:[0,4,7]  retrigProb:0.5  eucl:5@2  rate:12  pan:L 33";
     let rows: [(Note, [&str; 3]); 9] = [
         (Note::default(), ["C4  MIDI 60", "A#3  MIDI 58", "G4  MIDI 67"]),
         (

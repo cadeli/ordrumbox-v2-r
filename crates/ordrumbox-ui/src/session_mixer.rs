@@ -25,7 +25,7 @@ use ordrumbox_logic::UndoStep;
 use std::time::Duration;
 
 /// A track's fader: its volume.
-const TRACK_FADER: Spec = Spec::fader(0.0, 1.0, 0.01, 1.0);
+const TRACK_FADER: Spec = Spec::fader(0.0, 1.0, 0.01, 1.0).percent();
 /// How far above the compressor's button its name sits (at scale 1).
 const COMP_LABEL_RISE: i32 = 11;
 
@@ -104,7 +104,7 @@ impl Session {
                 items.push(Item::new(Some(Id::MixerFx(t, fx)), rect, Kind::Led { on }).skinned(Skin::Card));
             }
             let (value, lfo) = self.shown_track_volume(t, track.volume, TRACK_FADER);
-            let text = Format::Fixed2.value(value, "");
+            let text = Format::Percent.value(value, "");
             let kind = Kind::Value { spec: TRACK_FADER, value, label: None, text: text.clone(), lfo };
             fader(items, Item::new(Some(Id::TrackVolume(t)), strip.fader, kind), &text, scale);
         }

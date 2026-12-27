@@ -703,7 +703,7 @@ loops, and the level curve (attack, hold, decay). A synth track keeps the place 
 <table>
 <tr><th>Knob</th><th>Range</th><th>What it does</th></tr>
 <tr><td><strong>Volume</strong></td><td>0–100 %</td><td>Track volume (LFO-capable).</td></tr>
-<tr><td><strong>Pan</strong></td><td>−1 to +1</td><td>Stereo position (LFO-capable).</td></tr>
+<tr><td><strong>Pan</strong></td><td>L 100 to R 100</td><td>Stereo position, <em>center</em> in the middle (LFO-capable). Typed, left is below 0: −20 is L 20.</td></tr>
 <tr><td><strong>Transpose</strong></td><td>−24 to +24 st</td><td>Transpose in semitones (LFO-capable).</td></tr>
 <tr><td><strong>Decay</strong></td><td>20–5000 ms (default 500)</td><td>The sample's decay: how long it sounds after the attack.</td></tr>
 </table>
@@ -850,7 +850,7 @@ screen opens the list, a drag up or down on it steps through it, finer with Shif
 <tr><th>Knob</th><th>Range</th><th>What it does</th></tr>
 <tr><td><strong>Velocity</strong></td><td>0–100 %</td><td>How hard the note is hit. From 90 % it counts as an accent (<kbd>L</kbd>).</td></tr>
 <tr><td><strong>Pitch</strong></td><td>−24 to +24 st</td><td>Semitones from the track's pitch.</td></tr>
-<tr><td><strong>Pan</strong></td><td>−1 to +1</td><td>The note's stereo position.</td></tr>
+<tr><td><strong>Pan</strong></td><td>L 100 to R 100</td><td>The note's stereo position.</td></tr>
 <tr><td><strong>Length</strong></td><td>0.25–1024 steps (default 1)</td><td>How long the note is held: a synth note before its release, the MIDI note sent or exported. A sample plays to its own end. The knob turns on a logarithmic scale (the short lengths stay fine); right-click it and type a value for an exact one. The lane sets up to 16 steps, a longer note filling its bar; the piano roll draws a note out too.</td></tr>
 </table>
 
@@ -1354,7 +1354,7 @@ then the <strong>Master</strong> bus. The track editor stays on the right.</p>
   <li><strong>A track's strip</strong>: its name (a click, or <kbd>Left</kbd> / <kbd>Right</kbd>, and the track editor
       edits that track; its strip is lit), its equalizer (<strong>EQ High</strong>, <strong>EQ Mid</strong>,
       <strong>EQ Low</strong>: up to 12 dB up or down; the mid's frequency is in the track editor's <a href="#track-editor">FX tab</a>),
-      its <strong>Echo</strong> and <strong>Reverb</strong> sends (0–1, default 0:
+      its <strong>Echo</strong> and <strong>Reverb</strong> sends (0–100 %, default 0:
       how much of the track goes to the shared returns, after its volume and pan), its <strong>Pan</strong>,
       <strong>M</strong> (mute) and <strong>S</strong> (solo), its fader (the track's volume, the grid's slider too)
       and its level meter. These are track settings, saved with the pattern, each change an undo step.</li>
@@ -1374,7 +1374,7 @@ same height. The spectrum is taller and sits under the strips with a margin on a
 <h3>The master</h3>
 <table>
 <tr><th>Group</th><th>Control</th><th>Range</th><th>Default</th><th>What it does</th></tr>
-<tr><td rowspan="3"><strong>Volume</strong></td><td>Fader</td><td>0–2</td><td>1</td><td>Master volume, with the level meter beside it.</td></tr>
+<tr><td rowspan="3"><strong>Volume</strong></td><td>Fader</td><td>0–200 %</td><td>100 %</td><td>Master volume, with the level meter beside it.</td></tr>
 <tr><td>Spectrum</td><td></td><td></td><td>The spectrum of what plays (−100 to −30 dB), under the transfer curve.</td></tr>
 <tr><td>Comp button</td><td></td><td></td><td>See the compressor.</td></tr>
 <tr><td rowspan="9"><strong>Compressor</strong></td><td>Pre-Gain</td><td>−20 to +20 dB</td><td>0</td><td>Gain before the compressor.</td></tr>
@@ -1402,12 +1402,12 @@ and what it sent goes on echoing.</p>
 <tr><td rowspan="5"><strong>Echo</strong></td><td>Time</td><td>0.25–4 beats</td><td>0.75</td><td>Time between repeats, in beats (0.75: a dotted eighth). Longer than 2 s at the tempo, it plays at the longest halving that fits (shown on the knob). Turning it while it plays bends the repeats, as a tape does.</td></tr>
 <tr><td>Feedback</td><td>0–0.99</td><td>0.55</td><td>How much of each repeat comes back: near the top, the echo builds up, held by its saturation.</td></tr>
 <tr><td>Tone</td><td>0.05–1</td><td>0.35</td><td>Lower makes each repeat darker. The repeats are also cut under 120 Hz.</td></tr>
-<tr><td>To Rev</td><td>0–1</td><td>0.25</td><td>How much of the echo goes on to the reverb.</td></tr>
-<tr><td>Fader</td><td>0–1</td><td>1</td><td>The echo's level in the mix.</td></tr>
+<tr><td>To Rev</td><td>0–100 %</td><td>25 %</td><td>How much of the echo goes on to the reverb.</td></tr>
+<tr><td>Fader</td><td>0–100 %</td><td>100 %</td><td>The echo's level in the mix.</td></tr>
 <tr><td rowspan="4"><strong>Reverb</strong></td><td>Size</td><td>0–1</td><td>0.8</td><td>The room's size: how long it rings.</td></tr>
 <tr><td>Damp</td><td>0–1</td><td>0.4</td><td>Higher makes the tail darker.</td></tr>
 <tr><td>Spring</td><td>0–0.9</td><td>0.6</td><td>The spread of a spring: its drip.</td></tr>
-<tr><td>Fader</td><td>0–1</td><td>1</td><td>The reverb's level in the mix.</td></tr>
+<tr><td>Fader</td><td>0–100 %</td><td>100 %</td><td>The reverb's level in the mix.</td></tr>
 </table>
 <p>The tape wow of the echo (<code>echoWow</code>, 0–0.005 s, default 0.0015) is set in <code>settings.json</code>
 (<code>returns</code>) or by an AI client (<code>setReturns</code>). WAV exports play the returns as set; a stem,

@@ -3,7 +3,7 @@
 use super::Choice;
 use super::tables::{FX_COUNT, FX_DEFS, FxDef, FxSwitch, LfoTarget, fx_of_type, lfo_key, track_select_options};
 use crate::chord_view::ChordSettings;
-use crate::control::two_decimals;
+use crate::control::{Format, two_decimals};
 use crate::panel::{EditorTab, GenerationTab};
 use ordrumbox_core::SoundChoice;
 use ordrumbox_core::arp::{self, ArpDirection, MAX_OCTAVES};
@@ -252,7 +252,7 @@ pub fn note_tooltip(note: &Note, track_pitch: f64) -> String {
         parts.push(format!("fade:{}", two_decimals(note.retrigger_fade)));
     }
     if note.pan != 0.0 {
-        parts.push(format!("pan:{}", two_decimals(note.pan)));
+        parts.push(format!("pan:{}", Format::Pan.text(note.pan)));
     }
     if note.length_steps != Note::default().length_steps {
         parts.push(format!("length:{}", two_decimals(note.length_steps)));
@@ -287,7 +287,8 @@ pub fn track_tooltip(track: &Track, sound: &str) -> Vec<String> {
         title.push_str("  ");
         title.push_str(state);
     }
-    let mut mix = vec![format!("vol:{}", two_decimals(track.volume)), format!("pan:{}", two_decimals(track.pan))];
+    let mut mix =
+        vec![format!("vol:{}%", Format::Percent.text(track.volume)), format!("pan:{}", Format::Pan.text(track.pan))];
     if track.transpose != 0.0 {
         mix.push(format!("transpose:{}", two_decimals(track.transpose)));
     }

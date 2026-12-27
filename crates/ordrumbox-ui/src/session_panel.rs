@@ -180,7 +180,7 @@ impl Session {
     fn grid_items(&self, layout: &mut PanelLayout, pattern: &Pattern, body: &view::Body, scale: Scale) {
         let grid = self.grid_place().layout(body, scale, pattern, self.status.len());
         layout.items.push(Item::new(Some(Id::LaneList), grid.lane_list_rect(), self.lane_kind()));
-        let spec = Spec::slider(0.0, 1.0, 0.01, 1.0);
+        let spec = Spec::slider(0.0, 1.0, 0.01, 1.0).percent();
         for (t, track) in pattern.tracks.iter().enumerate().skip(grid.rows().start).take(grid.tracks()) {
             let (value, lfo) = self.shown_track_volume(t, track.volume, spec);
             let kind = Kind::Value { spec, value, label: None, text: String::new(), lfo };

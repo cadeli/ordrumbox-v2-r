@@ -16,6 +16,8 @@
 ### Changed
 - A track's name answers the same way in the grid, Orbit, the mixer and the stage's list: a double-click opens the piano
   roll, a right-click the track's menu.
+- Volumes, sends and pans read the same in every view: `80 %`, and `L 20`, `center`, `R 20`. A pan is typed from -100
+  (left) to 100, the master from 0 to 200 %.
 - **NOTE** is lit only where the note editor is shown; the views that edit no notes say where it goes.
 
 ### Fixed

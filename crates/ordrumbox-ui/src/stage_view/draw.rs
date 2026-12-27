@@ -2,6 +2,8 @@
 //! DJ at the back, the players with their halos and ghosts, and the lines of
 //! the list.
 
+use ordrumbox_core::automation::pan_label;
+
 use super::{
     FEET, GHOSTS, GRIP, Grip, LiveState, Performer, Place, Player, SENDS, SPEAKER_W, StageLayout, TEXT_LINE, performer,
     plate_name, strip,
@@ -288,18 +290,11 @@ impl Painter<'_> {
     /// What track `t` is set to, in words of a fixed width.
     fn settings(&self, t: usize) -> Option<String> {
         let (name, player) = (self.view.names.get(t)?, self.view.players.get(t)?);
-        let side = if player.pan < 0.0 {
-            "left "
-        } else if player.pan > 0.0 {
-            "right"
-        } else {
-            "     "
-        };
         let percent = |value: f64| (value * 100.0).round();
         Some(format!(
-            "{name}   volume {:3} %   pan {:3} {side}   reverb {:3} %   echo {:3} %",
+            "{name}   volume {:3} %   pan {:6}   reverb {:3} %   echo {:3} %",
             percent(player.volume),
-            percent(player.pan.abs()),
+            pan_label(player.pan),
             percent(player.reverb),
             percent(player.echo)
         ))

@@ -92,7 +92,7 @@ impl TrackKnob {
 
     /// A send.
     const fn send(key: &'static str, label: &'static str, value: fn(&Track) -> f64) -> Self {
-        Self { key, label, spec: Spec::knob(0.0, 1.0, 0.01, 0.0), format: Format::Fixed2, value }
+        Self { key, label, spec: Spec::knob(0.0, 1.0, 0.01, 0.0).percent(), format: Format::Percent, value }
     }
 }
 
@@ -106,8 +106,8 @@ pub const TRACK_KNOBS: [TrackKnob; 6] = [
     TrackKnob {
         key: "pan",
         label: "Pan",
-        spec: Spec::knob(-1.0, 1.0, 0.01, 0.0),
-        format: Format::Fixed2,
+        spec: Spec::knob(-1.0, 1.0, 0.01, 0.0).percent(),
+        format: Format::Pan,
         value: |t| t.pan,
     },
 ];

@@ -299,9 +299,9 @@ pub(super) fn value_spec(p: &Prop, default: f64, knob: bool) -> Spec {
     formatted(spec, p)
 }
 
-/// `spec` shown as `p` is formatted: in percent for a percentage.
+/// `spec` typed as `p` is formatted: out of 100 for a percentage or a pan.
 pub(super) fn formatted(spec: Spec, p: &Prop) -> Spec {
-    if p.format == Format::Percent { spec.percent() } else { spec }
+    if matches!(p.format, Format::Percent | Format::Pan) { spec.percent() } else { spec }
 }
 
 /// Default of a setting, else its minimum.

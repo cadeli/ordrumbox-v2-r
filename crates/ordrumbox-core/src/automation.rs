@@ -23,6 +23,8 @@ mod file;
 mod shift;
 mod target;
 
+pub use target::pan_label;
+
 use crate::num::{db_to_gain, floor_u32, gain_to_db};
 use crate::song::BEATS_PER_MEASURE;
 use crate::steps::TICK;

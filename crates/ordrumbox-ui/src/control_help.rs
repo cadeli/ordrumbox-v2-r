@@ -383,7 +383,7 @@ fn setting_help(key: &str) -> Option<Help> {
     Some(match key {
         // Knob bar.
         "volume" => ["Volume", "the track's level: the slider by its name in the grid too"],
-        "pan" => ["Pan", "left (-1) to right (+1)"],
+        "pan" => ["Pan", "left (-100) to right (100)"],
         "transpose" => ["Transpose", "the track's pitch, in semitones"],
         "decay" => ["Decay", "how long the sample rings, in ms (the sample's, every track)"],
         // Effects.

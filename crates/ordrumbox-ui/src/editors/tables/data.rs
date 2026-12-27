@@ -142,7 +142,7 @@ pub const GAIN_STEP_DB: f64 = 0.5;
 const CUTOFF: Prop = prop("filterCutoff", "Cutoff", MIN_FILTER_FREQ, MAX_FILTER_FREQ, 1.0, Format::Freq);
 const RESONANCE: Prop = prop("filterQ", "Q", MIN_FILTER_Q, MAX_FILTER_Q, 0.01, Format::Fixed2);
 const VOLUME: Prop = prop("volume", "Volume", track::VOLUME_RANGE.0, track::VOLUME_RANGE.1, 0.01, Format::Percent);
-const PAN: Prop = prop("pan", "Pan", track::PAN_RANGE.0, track::PAN_RANGE.1, 0.01, Format::TwoDecimals);
+const PAN: Prop = prop("pan", "Pan", track::PAN_RANGE.0, track::PAN_RANGE.1, 0.01, Format::Pan);
 const TRANSPOSE: Prop =
     prop("transpose", "Transpose", track::TRANSPOSE_RANGE.0, track::TRANSPOSE_RANGE.1, 1.0, Format::SignedPlain);
 
@@ -211,7 +211,7 @@ pub const LOOP_PROPS: [Prop; 3] = [
 pub const NOTE_KNOBS: [(Prop, &str); 4] = [
     (prop("velocity", "Velocity", 0.0, 1.0, 0.01, Format::Percent), "%"),
     (prop("pitch", "Pitch", -24.0, 24.0, 1.0, Format::SignedPlain), "st"),
-    (prop("pan", "Pan", -1.0, 1.0, 0.01, Format::TwoDecimals), ""),
+    (prop("pan", "Pan", -1.0, 1.0, 0.01, Format::Pan), ""),
     // In steps of the track, as far as a note may last: a logarithmic knob (`note.rs`).
     (prop(LENGTH_KEY, "Length", MIN_EDIT_LENGTH_STEPS, MAX_LENGTH_STEPS, 0.25, Format::TwoDecimals), ""),
 ];

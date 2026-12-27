@@ -194,6 +194,7 @@ fn log_slider() {
 fn chances_and_fractions_read_and_type_as_percentages() {
     assert_eq!(Format::Chance.value(35.0, ""), "35 %");
     assert_eq!(Format::Percent.value(0.57, ""), "57 %");
+    assert_eq!([-1.0, -0.2, 0.004, 0.2].map(|pan| Format::Pan.value(pan, "")), ["L 100", "L 20", "center", "R 20"]);
     assert_eq!(Format::Plain.value(0.57, ""), "0.57");
     let spec = Spec::slider(0.0, 1.0, 0.01, 1.0).percent();
     assert_eq!((spec.shown(0.57), spec.shown_unit()), (57.0, Some("%")));

@@ -6,6 +6,7 @@
 //! The mouse wheel steps any control like an arrow key, Shift drags a knob
 //! or a slider finely, and a slider can be logarithmic.
 
+use ordrumbox_core::automation::pan_label;
 use ordrumbox_core::num::{self, round_to};
 
 /// Pixels of vertical drag that cross a knob's whole range (`/ 200`).
@@ -267,6 +268,8 @@ pub enum Format {
     Plain,
     /// A fraction as a percentage: `50 %` for 0.5.
     Percent,
+    /// A pan: `L 20`, `center`, `R 20`.
+    Pan,
     /// A chance out of 100: `50 %`.
     Chance,
     /// Knob bar pitch: `+3`.
@@ -309,6 +312,7 @@ impl Format {
             Self::TwoDecimals => two_decimals(v),
             Self::Plain => num::text(v),
             Self::Percent => num::text((v * PERCENT).round()),
+            Self::Pan => pan_label(v),
             Self::Chance => num::text(v.round()),
             Self::SignedPlain => format!("{}{}", if v >= 0.0 { "+" } else { "" }, num::text(v)),
             Self::Millis => format!("{} ms", num::text(v.round())),

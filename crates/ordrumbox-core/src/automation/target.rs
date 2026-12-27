@@ -145,9 +145,7 @@ impl AutomationTarget {
         match self {
             Self::Mute | Self::Solo => (if is_on(value) { "on" } else { "off" }).to_owned(),
             Self::Volume => volume_db(value).map_or_else(|| "silent".to_owned(), |db| format!("{db:.1} dB")),
-            Self::Pan if control.abs() < 0.005 => "center".to_owned(),
-            Self::Pan if control < 0.0 => format!("left {:.0}%", -control * 100.0),
-            Self::Pan => format!("right {:.0}%", control * 100.0),
+            Self::Pan => pan_label(control),
             Self::Cutoff if control >= 1000.0 => format!("{:.2} kHz", control / 1000.0),
             Self::Cutoff => format!("{control:.0} Hz"),
             Self::Q => format!("{control:.2}"),
@@ -230,6 +228,14 @@ impl AutomationTarget {
     }
 }
 
+/// A pan (-1, left, to 1, right) as every view shows it: its side, then how
+/// far out of 100.
+#[must_use]
+pub fn pan_label(pan: f64) -> String {
+    let amount = (pan.abs() * 100.0).round();
+    if amount == 0.0 { "center".to_owned() } else { format!("{} {amount}", if pan < 0.0 { "L" } else { "R" }) }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -272,10 +278,7 @@ mod tests {
     fn a_level_lane_sets_its_control_in_its_own_unit() {
         use AutomationTarget::{Cutoff, DelayFeedback, EchoSend, Pan, Q, Saturation};
         assert_eq!([0.0, 0.5, 1.0].map(|v| Pan.to_control(v)), [-1.0, 0.0, 1.0]);
-        assert_eq!(
-            [0.0, 0.25, 0.5, 1.0].map(|v| Pan.value_label(v)),
-            ["left 100%", "left 50%", "center", "right 100%"]
-        );
+        assert_eq!([0.0, 0.25, 0.5, 1.0].map(|v| Pan.value_label(v)), ["L 100", "L 50", "center", "R 100"]);
         let hz = [0.0, 0.5, 1.0].map(|v| Cutoff.to_control(v));
         assert!((hz[0] - 20.0).abs() < 1e-9 && (hz[1] - 632.456).abs() < 1e-3 && (hz[2] - 20_000.0).abs() < 1e-6);
         assert_eq!([Cutoff.value_label(0.5), Cutoff.value_label(1.0)], ["632 Hz", "20.00 kHz"]);
