@@ -242,9 +242,9 @@ track's default pan is `drum_taxonomy.rs`'s). It is edited by hand; `ordrumbox-c
 - **A demo's drum tracks follow the kit**: auto-assigned, no `samplePath`, no `useSynth`, so that changing the kit
   while a demo plays changes its drums. Only a melodic track (a bass, a pad, a piano) and a sound no kit holds (a
   dub siren, a `SYNTHEFFECT`) keep a forced sound (`shipped.rs`: `every_drum_track_of_the_demos_follows_the_kit`).
-- **`17-rock_parts.json` is a set of parts to assemble**: every pattern has the same tracks at the same settings, and a
-  fill is one measure (`shipped.rs`: `the_rock_parts_fit_together`). Its breaks and fills are tagged `rock breaks` and
-  `rock fills`, not `rock`, so that they do not teach the rock style its everyday beats.
+- **`10-rock_pop.json` holds a set of parts to assemble**, tagged `rock grooves`, `rock breaks` and `rock fills`: each has
+  the same tracks at the same settings, and a fill is one measure (`shipped.rs`: `the_rock_parts_fit_together`). They
+  are not tagged `rock`, so that their fills and breaks do not teach the rock style its everyday beats.
 
 ## Snapshots
 

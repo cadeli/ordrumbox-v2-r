@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Reggae & Dub",
-    "description": "One drop, dancehall, organ bubble and a dub reggae song."
+    "description": "One drop, dancehall, organ bubble, steppers, nyabinghi and digital riddims, and three dub songs."
   },
   "bpm": 120,
   "songs": [
@@ -3457,6 +3457,578 @@
             },
             {
               "step": 640,
+              "value": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "steppers-dub",
+      "name": "Steppers Dub",
+      "description": "A steppers dub in D minor at 138 BPM: the riddim, then its version with the bass in front, a breakdown, and the riddim once more. The mix is played like an instrument: the bass, the skank and the melodica cut in and out, the snare thrown into the echo at the end of the phrases.",
+      "bpm": 138,
+      "loopMeasures": 56,
+      "clips": [
+        {
+          "patternId": "steppers-dub-intro",
+          "startMeasure": 0,
+          "measureCount": 4
+        },
+        {
+          "patternId": "steppers-dub-riddim",
+          "startMeasure": 4,
+          "measureCount": 8
+        },
+        {
+          "patternId": "steppers-dub-version",
+          "startMeasure": 12,
+          "measureCount": 8
+        },
+        {
+          "patternId": "steppers-dub-riddim",
+          "startMeasure": 20,
+          "measureCount": 8
+        },
+        {
+          "patternId": "steppers-dub-breakdown",
+          "startMeasure": 28,
+          "measureCount": 4
+        },
+        {
+          "patternId": "steppers-dub-version",
+          "startMeasure": 32,
+          "measureCount": 8
+        },
+        {
+          "patternId": "steppers-dub-riddim",
+          "startMeasure": 40,
+          "measureCount": 12
+        },
+        {
+          "patternId": "steppers-dub-outro",
+          "startMeasure": 52,
+          "measureCount": 4
+        }
+      ],
+      "automations": [
+        {
+          "instrument": "SYNTHLEAD",
+          "target": "mute",
+          "points": [
+            {
+              "step": 64,
+              "value": 1.0
+            },
+            {
+              "step": 128,
+              "value": null
+            },
+            {
+              "step": 384,
+              "value": 1.0
+            },
+            {
+              "step": 416,
+              "value": null
+            },
+            {
+              "step": 640,
+              "value": 1.0
+            },
+            {
+              "step": 704,
+              "value": null
+            },
+            {
+              "step": 784,
+              "value": 1.0
+            },
+            {
+              "step": 800,
+              "value": null
+            }
+          ]
+        },
+        {
+          "instrument": "GUITAR",
+          "target": "mute",
+          "points": [
+            {
+              "step": 368,
+              "value": 1.0
+            },
+            {
+              "step": 384,
+              "value": null
+            },
+            {
+              "step": 720,
+              "value": 1.0
+            },
+            {
+              "step": 752,
+              "value": null
+            }
+          ]
+        },
+        {
+          "instrument": "ORGAN",
+          "target": "mute",
+          "points": [
+            {
+              "step": 64,
+              "value": 1.0
+            },
+            {
+              "step": 96,
+              "value": null
+            },
+            {
+              "step": 320,
+              "value": 1.0
+            },
+            {
+              "step": 384,
+              "value": null
+            },
+            {
+              "step": 704,
+              "value": 1.0
+            },
+            {
+              "step": 768,
+              "value": null
+            }
+          ]
+        },
+        {
+          "instrument": "BASS",
+          "target": "mute",
+          "points": [
+            {
+              "step": 240,
+              "value": 1.0
+            },
+            {
+              "step": 256,
+              "value": null
+            },
+            {
+              "step": 432,
+              "value": 1.0
+            },
+            {
+              "step": 448,
+              "value": null
+            },
+            {
+              "step": 632,
+              "value": 1.0
+            },
+            {
+              "step": 640,
+              "value": null
+            },
+            {
+              "step": 760,
+              "value": 1.0
+            },
+            {
+              "step": 768,
+              "value": null
+            }
+          ]
+        },
+        {
+          "instrument": "SNARE",
+          "target": "echoSend",
+          "points": [
+            {
+              "step": 120,
+              "value": 0.8
+            },
+            {
+              "step": 128,
+              "value": null
+            },
+            {
+              "step": 184,
+              "value": 0.8
+            },
+            {
+              "step": 192,
+              "value": null
+            },
+            {
+              "step": 248,
+              "value": 0.9
+            },
+            {
+              "step": 256,
+              "value": null
+            },
+            {
+              "step": 312,
+              "value": 0.9
+            },
+            {
+              "step": 320,
+              "value": null
+            },
+            {
+              "step": 440,
+              "value": 0.8
+            },
+            {
+              "step": 448,
+              "value": null
+            },
+            {
+              "step": 568,
+              "value": 0.9
+            },
+            {
+              "step": 576,
+              "value": null
+            },
+            {
+              "step": 632,
+              "value": 0.9
+            },
+            {
+              "step": 640,
+              "value": null
+            },
+            {
+              "step": 760,
+              "value": 0.9
+            },
+            {
+              "step": 768,
+              "value": null
+            },
+            {
+              "step": 824,
+              "value": 0.8
+            },
+            {
+              "step": 832,
+              "value": null
+            }
+          ]
+        },
+        {
+          "instrument": "CHH",
+          "target": "mute",
+          "points": [
+            {
+              "step": 192,
+              "value": 1.0
+            },
+            {
+              "step": 224,
+              "value": null
+            },
+            {
+              "step": 512,
+              "value": 1.0
+            },
+            {
+              "step": 544,
+              "value": null
+            },
+            {
+              "step": 736,
+              "value": 1.0
+            },
+            {
+              "step": 768,
+              "value": null
+            }
+          ]
+        },
+        {
+          "instrument": "KICK",
+          "target": "mute",
+          "points": [
+            {
+              "step": 248,
+              "value": 1.0
+            },
+            {
+              "step": 256,
+              "value": null
+            },
+            {
+              "step": 632,
+              "value": 1.0
+            },
+            {
+              "step": 640,
+              "value": null
+            },
+            {
+              "step": 752,
+              "value": 1.0
+            },
+            {
+              "step": 768,
+              "value": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rockers-dub",
+      "name": "Rockers Dub",
+      "description": "A melodica dub in G minor at 76 BPM: echo chamber, theme, version, echo chamber, theme again and out. The melodica, the skank and the bass leave and return along the song, the snare thrown into the echo at the end of the phrases.",
+      "bpm": 76,
+      "loopMeasures": 44,
+      "clips": [
+        {
+          "patternId": "rockers-dub-echo",
+          "startMeasure": 0,
+          "measureCount": 4
+        },
+        {
+          "patternId": "rockers-dub-theme",
+          "startMeasure": 4,
+          "measureCount": 8
+        },
+        {
+          "patternId": "rockers-dub-version",
+          "startMeasure": 12,
+          "measureCount": 8
+        },
+        {
+          "patternId": "rockers-dub-echo",
+          "startMeasure": 20,
+          "measureCount": 4
+        },
+        {
+          "patternId": "rockers-dub-theme",
+          "startMeasure": 24,
+          "measureCount": 8
+        },
+        {
+          "patternId": "rockers-dub-version",
+          "startMeasure": 32,
+          "measureCount": 4
+        },
+        {
+          "patternId": "rockers-dub-theme",
+          "startMeasure": 36,
+          "measureCount": 4
+        },
+        {
+          "patternId": "rockers-dub-outro",
+          "startMeasure": 40,
+          "measureCount": 4
+        }
+      ],
+      "automations": [
+        {
+          "instrument": "SYNTHLEAD",
+          "target": "mute",
+          "points": [
+            {
+              "step": 64,
+              "value": 1.0
+            },
+            {
+              "step": 96,
+              "value": null
+            },
+            {
+              "step": 416,
+              "value": 1.0
+            },
+            {
+              "step": 448,
+              "value": null
+            }
+          ]
+        },
+        {
+          "instrument": "GUITAR",
+          "target": "mute",
+          "points": [
+            {
+              "step": 160,
+              "value": 1.0
+            },
+            {
+              "step": 192,
+              "value": null
+            },
+            {
+              "step": 256,
+              "value": 1.0
+            },
+            {
+              "step": 288,
+              "value": null
+            },
+            {
+              "step": 480,
+              "value": 1.0
+            },
+            {
+              "step": 496,
+              "value": null
+            }
+          ]
+        },
+        {
+          "instrument": "BASS",
+          "target": "mute",
+          "points": [
+            {
+              "step": 56,
+              "value": 1.0
+            },
+            {
+              "step": 64,
+              "value": null
+            },
+            {
+              "step": 240,
+              "value": 1.0
+            },
+            {
+              "step": 256,
+              "value": null
+            },
+            {
+              "step": 312,
+              "value": 1.0
+            },
+            {
+              "step": 320,
+              "value": null
+            },
+            {
+              "step": 560,
+              "value": 1.0
+            },
+            {
+              "step": 576,
+              "value": null
+            }
+          ]
+        },
+        {
+          "instrument": "SNARE",
+          "target": "echoSend",
+          "points": [
+            {
+              "step": 124,
+              "value": 0.9
+            },
+            {
+              "step": 128,
+              "value": null
+            },
+            {
+              "step": 188,
+              "value": 0.9
+            },
+            {
+              "step": 192,
+              "value": null
+            },
+            {
+              "step": 252,
+              "value": 0.9
+            },
+            {
+              "step": 256,
+              "value": null
+            },
+            {
+              "step": 316,
+              "value": 0.9
+            },
+            {
+              "step": 320,
+              "value": null
+            },
+            {
+              "step": 444,
+              "value": 0.9
+            },
+            {
+              "step": 448,
+              "value": null
+            },
+            {
+              "step": 508,
+              "value": 0.9
+            },
+            {
+              "step": 512,
+              "value": null
+            },
+            {
+              "step": 572,
+              "value": 0.9
+            },
+            {
+              "step": 576,
+              "value": null
+            },
+            {
+              "step": 636,
+              "value": 0.9
+            },
+            {
+              "step": 640,
+              "value": null
+            }
+          ]
+        },
+        {
+          "instrument": "KICK",
+          "target": "mute",
+          "points": [
+            {
+              "step": 304,
+              "value": 1.0
+            },
+            {
+              "step": 320,
+              "value": null
+            },
+            {
+              "step": 560,
+              "value": 1.0
+            },
+            {
+              "step": 576,
+              "value": null
+            }
+          ]
+        },
+        {
+          "instrument": "CHH",
+          "target": "mute",
+          "points": [
+            {
+              "step": 224,
+              "value": 1.0
+            },
+            {
+              "step": 256,
+              "value": null
+            },
+            {
+              "step": 512,
+              "value": 1.0
+            },
+            {
+              "step": 544,
               "value": null
             }
           ]
@@ -8520,6 +9092,7594 @@
               0,
               7,
               16
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "steppers-dub-intro",
+      "name": "Steppers Dub Intro",
+      "beatCount": 16,
+      "description": "Intro of the Steppers Dub demo, 4 measures in D minor: a siren, a rimshot lost in its echo, then the kick on every beat.",
+      "tags": [
+        "dub",
+        "reggae",
+        "synth"
+      ],
+      "tracks": [
+        {
+          "name": "KICK",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.45,
+          "compMix": 0.4,
+          "saturationType": "tape",
+          "saturationMix": 0.2,
+          "noteKeys": [
+            "velocity",
+            "beat"
+          ],
+          "notes": [
+            [
+              1,
+              8
+            ],
+            [
+              0.8,
+              9
+            ],
+            [
+              0.9,
+              10
+            ],
+            [
+              0.8,
+              11
+            ],
+            [
+              1,
+              12
+            ],
+            [
+              0.8,
+              13
+            ],
+            [
+              0.9,
+              14
+            ],
+            [
+              0.8,
+              15
+            ]
+          ]
+        },
+        {
+          "name": "SNARE",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.55,
+          "pan": 0.1,
+          "reverbType": "spring",
+          "reverbMix": 0.35,
+          "echoSend": 0.1
+        },
+        {
+          "name": "RIMSHOT",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.5,
+          "pan": -0.15,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.1,
+          "delayFeedback": 0.55,
+          "reverbType": "spring",
+          "reverbMix": 0.3,
+          "noteKeys": [
+            "beat",
+            "delayLock"
+          ],
+          "notes": [
+            [
+              2,
+              0.6
+            ],
+            [
+              10,
+              0.6
+            ]
+          ]
+        },
+        {
+          "name": "CHH",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.3,
+          "pan": -0.35,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.5,
+              8,
+              0
+            ],
+            [
+              0.8,
+              8,
+              2
+            ],
+            [
+              0.5,
+              9,
+              0
+            ],
+            [
+              0.8,
+              9,
+              2
+            ],
+            [
+              0.5,
+              10,
+              0
+            ],
+            [
+              0.8,
+              10,
+              2
+            ],
+            [
+              0.5,
+              11,
+              0
+            ],
+            [
+              0.8,
+              11,
+              2
+            ],
+            [
+              0.3,
+              11,
+              3
+            ],
+            [
+              0.5,
+              12,
+              0
+            ],
+            [
+              0.8,
+              12,
+              2
+            ],
+            [
+              0.5,
+              13,
+              0
+            ],
+            [
+              0.8,
+              13,
+              2
+            ],
+            [
+              0.5,
+              14,
+              0
+            ],
+            [
+              0.8,
+              14,
+              2
+            ],
+            [
+              0.5,
+              15,
+              0
+            ],
+            [
+              0.8,
+              15,
+              2
+            ],
+            [
+              0.3,
+              15,
+              3
+            ]
+          ]
+        },
+        {
+          "name": "OHH",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.32,
+          "pan": -0.2,
+          "echoSend": 0.2
+        },
+        {
+          "name": "TOM",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.5,
+          "pan": 0.4,
+          "reverbType": "spring",
+          "reverbMix": 0.4,
+          "echoSend": 0.3,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch"
+          ],
+          "notes": [
+            [
+              0.9,
+              14,
+              0,
+              5
+            ],
+            [
+              0.85,
+              14,
+              3,
+              0
+            ],
+            [
+              0.9,
+              15,
+              0,
+              0
+            ],
+            [
+              0.95,
+              15,
+              2,
+              -4
+            ]
+          ]
+        },
+        {
+          "name": "BASS",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "BASS_SUB",
+          "volume": 0.32,
+          "mono": true,
+          "saturationType": "tape",
+          "saturationMix": 0.35,
+          "compMix": 0.5,
+          "sidechainSource": "KICK",
+          "duckAmount": 0.25
+        },
+        {
+          "name": "GUITAR",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "DUB_SKANK",
+          "volume": 1.0,
+          "pan": 0.35,
+          "filterType": "highpass",
+          "filterCutoff": 380,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.08,
+          "delayFeedback": 0.6,
+          "reverbType": "spring",
+          "reverbMix": 0.3
+        },
+        {
+          "name": "ORGAN",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "ORGAN_PERC",
+          "volume": 0.15,
+          "pan": -0.4,
+          "filterType": "lowpass",
+          "filterCutoff": 2500,
+          "reverbType": "room",
+          "reverbMix": 0.2
+        },
+        {
+          "name": "SYNTHLEAD",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "DUB_MELODICA",
+          "volume": 0.2,
+          "pan": -0.1,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.35,
+          "delayFeedback": 0.5,
+          "reverbType": "plate",
+          "reverbMix": 0.25
+        },
+        {
+          "name": "SYNTHEFFECT",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "DUB_SIREN",
+          "volume": 0.22,
+          "pan": 0.25,
+          "delayType": "pingpong",
+          "delayBeats": 0.5,
+          "delayMix": 0.45,
+          "delayFeedback": 0.6,
+          "reverbType": "hall",
+          "reverbMix": 0.4,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.9,
+              0,
+              14,
+              12
+            ],
+            [
+              0.75,
+              6,
+              9,
+              8
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "steppers-dub-riddim",
+      "name": "Steppers Dub Riddim",
+      "beatCount": 16,
+      "description": "The riddim of the Steppers Dub demo, 4 measures, Dm Dm Gm Am: kick on every beat, snare on 3, skank on 2 and 4, an organ bubble, a walking sub bass and a melodica.",
+      "tags": [
+        "dub",
+        "reggae",
+        "synth"
+      ],
+      "tracks": [
+        {
+          "name": "KICK",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.45,
+          "compMix": 0.4,
+          "saturationType": "tape",
+          "saturationMix": 0.2,
+          "noteKeys": [
+            "velocity",
+            "beat"
+          ],
+          "notes": [
+            [
+              1,
+              0
+            ],
+            [
+              0.8,
+              1
+            ],
+            [
+              0.9,
+              2
+            ],
+            [
+              0.8,
+              3
+            ],
+            [
+              1,
+              4
+            ],
+            [
+              0.8,
+              5
+            ],
+            [
+              0.9,
+              6
+            ],
+            [
+              0.8,
+              7
+            ],
+            [
+              1,
+              8
+            ],
+            [
+              0.8,
+              9
+            ],
+            [
+              0.9,
+              10
+            ],
+            [
+              0.8,
+              11
+            ],
+            [
+              1,
+              12
+            ],
+            [
+              0.8,
+              13
+            ],
+            [
+              0.9,
+              14
+            ],
+            [
+              0.8,
+              15
+            ]
+          ]
+        },
+        {
+          "name": "SNARE",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.55,
+          "pan": 0.1,
+          "reverbType": "spring",
+          "reverbMix": 0.35,
+          "echoSend": 0.1,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              1,
+              2,
+              0
+            ],
+            [
+              1,
+              6,
+              0
+            ],
+            [
+              1,
+              10,
+              0
+            ],
+            [
+              1,
+              14,
+              0
+            ],
+            [
+              0.6,
+              15,
+              3
+            ]
+          ]
+        },
+        {
+          "name": "RIMSHOT",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.5,
+          "pan": -0.15,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.1,
+          "delayFeedback": 0.55,
+          "reverbType": "spring",
+          "reverbMix": 0.3
+        },
+        {
+          "name": "CHH",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.3,
+          "pan": -0.35,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.5,
+              0,
+              0
+            ],
+            [
+              0.8,
+              0,
+              2
+            ],
+            [
+              0.5,
+              1,
+              0
+            ],
+            [
+              0.8,
+              1,
+              2
+            ],
+            [
+              0.5,
+              2,
+              0
+            ],
+            [
+              0.8,
+              2,
+              2
+            ],
+            [
+              0.5,
+              3,
+              0
+            ],
+            [
+              0.8,
+              3,
+              2
+            ],
+            [
+              0.3,
+              3,
+              3
+            ],
+            [
+              0.5,
+              4,
+              0
+            ],
+            [
+              0.8,
+              4,
+              2
+            ],
+            [
+              0.5,
+              5,
+              0
+            ],
+            [
+              0.8,
+              5,
+              2
+            ],
+            [
+              0.5,
+              6,
+              0
+            ],
+            [
+              0.8,
+              6,
+              2
+            ],
+            [
+              0.5,
+              7,
+              0
+            ],
+            [
+              0.8,
+              7,
+              2
+            ],
+            [
+              0.3,
+              7,
+              3
+            ],
+            [
+              0.5,
+              8,
+              0
+            ],
+            [
+              0.8,
+              8,
+              2
+            ],
+            [
+              0.5,
+              9,
+              0
+            ],
+            [
+              0.8,
+              9,
+              2
+            ],
+            [
+              0.5,
+              10,
+              0
+            ],
+            [
+              0.8,
+              10,
+              2
+            ],
+            [
+              0.5,
+              11,
+              0
+            ],
+            [
+              0.8,
+              11,
+              2
+            ],
+            [
+              0.3,
+              11,
+              3
+            ],
+            [
+              0.5,
+              12,
+              0
+            ],
+            [
+              0.8,
+              12,
+              2
+            ],
+            [
+              0.5,
+              13,
+              0
+            ],
+            [
+              0.8,
+              13,
+              2
+            ],
+            [
+              0.5,
+              14,
+              0
+            ],
+            [
+              0.8,
+              14,
+              2
+            ],
+            [
+              0.5,
+              15,
+              0
+            ],
+            [
+              0.8,
+              15,
+              2
+            ],
+            [
+              0.3,
+              15,
+              3
+            ]
+          ]
+        },
+        {
+          "name": "OHH",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.32,
+          "pan": -0.2,
+          "echoSend": 0.2,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.5,
+              4,
+              2
+            ],
+            [
+              0.5,
+              5,
+              2
+            ],
+            [
+              0.5,
+              6,
+              2
+            ],
+            [
+              0.5,
+              7,
+              2
+            ],
+            [
+              0.5,
+              12,
+              2
+            ],
+            [
+              0.5,
+              13,
+              2
+            ],
+            [
+              0.5,
+              14,
+              2
+            ],
+            [
+              0.5,
+              15,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "TOM",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.5,
+          "pan": 0.4,
+          "reverbType": "spring",
+          "reverbMix": 0.4,
+          "echoSend": 0.3
+        },
+        {
+          "name": "BASS",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "BASS_SUB",
+          "volume": 0.32,
+          "mono": true,
+          "saturationType": "tape",
+          "saturationMix": 0.35,
+          "compMix": 0.5,
+          "sidechainSource": "KICK",
+          "duckAmount": 0.25,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.9,
+              0,
+              0,
+              -10,
+              4
+            ],
+            [
+              0.78,
+              1,
+              2,
+              -10,
+              2
+            ],
+            [
+              0.9,
+              2,
+              0,
+              -7,
+              2
+            ],
+            [
+              0.78,
+              2,
+              2,
+              -5,
+              2
+            ],
+            [
+              0.78,
+              3,
+              0,
+              -3,
+              4
+            ],
+            [
+              0.9,
+              4,
+              0,
+              -10,
+              6
+            ],
+            [
+              0.9,
+              6,
+              0,
+              -7,
+              2
+            ],
+            [
+              0.78,
+              6,
+              2,
+              -10,
+              2
+            ],
+            [
+              0.78,
+              7,
+              0,
+              0,
+              2
+            ],
+            [
+              0.78,
+              7,
+              2,
+              -10,
+              2
+            ],
+            [
+              0.9,
+              8,
+              0,
+              -5,
+              4
+            ],
+            [
+              0.78,
+              9,
+              2,
+              -5,
+              2
+            ],
+            [
+              0.9,
+              10,
+              0,
+              -2,
+              4
+            ],
+            [
+              0.78,
+              11,
+              0,
+              -5,
+              2
+            ],
+            [
+              0.78,
+              11,
+              2,
+              -7,
+              2
+            ],
+            [
+              0.9,
+              12,
+              0,
+              -3,
+              4
+            ],
+            [
+              0.78,
+              13,
+              2,
+              -3,
+              2
+            ],
+            [
+              0.9,
+              14,
+              0,
+              0,
+              2
+            ],
+            [
+              0.78,
+              14,
+              2,
+              -3,
+              2
+            ],
+            [
+              0.78,
+              15,
+              0,
+              -5,
+              2
+            ],
+            [
+              0.78,
+              15,
+              2,
+              -8,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "GUITAR",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "DUB_SKANK",
+          "volume": 1.0,
+          "pan": 0.35,
+          "filterType": "highpass",
+          "filterCutoff": 380,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.08,
+          "delayFeedback": 0.6,
+          "reverbType": "spring",
+          "reverbMix": 0.3,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "pitch"
+          ],
+          "notes": [
+            [
+              0.9,
+              1,
+              21
+            ],
+            [
+              0.87,
+              1,
+              26
+            ],
+            [
+              0.84,
+              1,
+              29
+            ],
+            [
+              0.9,
+              3,
+              21
+            ],
+            [
+              0.87,
+              3,
+              26
+            ],
+            [
+              0.84,
+              3,
+              29
+            ],
+            [
+              0.9,
+              5,
+              21
+            ],
+            [
+              0.87,
+              5,
+              26
+            ],
+            [
+              0.84,
+              5,
+              29
+            ],
+            [
+              0.9,
+              7,
+              21
+            ],
+            [
+              0.87,
+              7,
+              26
+            ],
+            [
+              0.84,
+              7,
+              29
+            ],
+            [
+              0.9,
+              9,
+              19
+            ],
+            [
+              0.87,
+              9,
+              22
+            ],
+            [
+              0.84,
+              9,
+              26
+            ],
+            [
+              0.9,
+              11,
+              19
+            ],
+            [
+              0.87,
+              11,
+              22
+            ],
+            [
+              0.84,
+              11,
+              26
+            ],
+            [
+              0.9,
+              13,
+              21
+            ],
+            [
+              0.87,
+              13,
+              24
+            ],
+            [
+              0.84,
+              13,
+              28
+            ],
+            [
+              0.9,
+              15,
+              21
+            ],
+            [
+              0.87,
+              15,
+              24
+            ],
+            [
+              0.84,
+              15,
+              28
+            ]
+          ]
+        },
+        {
+          "name": "ORGAN",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "ORGAN_PERC",
+          "volume": 0.15,
+          "pan": -0.4,
+          "filterType": "lowpass",
+          "filterCutoff": 2500,
+          "reverbType": "room",
+          "reverbMix": 0.2,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch"
+          ],
+          "notes": [
+            [
+              0.7,
+              0,
+              2,
+              9
+            ],
+            [
+              0.7,
+              0,
+              2,
+              14
+            ],
+            [
+              0.4,
+              0,
+              3,
+              17
+            ],
+            [
+              0.7,
+              1,
+              2,
+              9
+            ],
+            [
+              0.7,
+              1,
+              2,
+              14
+            ],
+            [
+              0.4,
+              1,
+              3,
+              17
+            ],
+            [
+              0.7,
+              2,
+              2,
+              9
+            ],
+            [
+              0.7,
+              2,
+              2,
+              14
+            ],
+            [
+              0.4,
+              2,
+              3,
+              17
+            ],
+            [
+              0.7,
+              3,
+              2,
+              9
+            ],
+            [
+              0.7,
+              3,
+              2,
+              14
+            ],
+            [
+              0.4,
+              3,
+              3,
+              17
+            ],
+            [
+              0.7,
+              4,
+              2,
+              9
+            ],
+            [
+              0.7,
+              4,
+              2,
+              14
+            ],
+            [
+              0.4,
+              4,
+              3,
+              17
+            ],
+            [
+              0.7,
+              5,
+              2,
+              9
+            ],
+            [
+              0.7,
+              5,
+              2,
+              14
+            ],
+            [
+              0.4,
+              5,
+              3,
+              17
+            ],
+            [
+              0.7,
+              6,
+              2,
+              9
+            ],
+            [
+              0.7,
+              6,
+              2,
+              14
+            ],
+            [
+              0.4,
+              6,
+              3,
+              17
+            ],
+            [
+              0.7,
+              7,
+              2,
+              9
+            ],
+            [
+              0.7,
+              7,
+              2,
+              14
+            ],
+            [
+              0.4,
+              7,
+              3,
+              17
+            ],
+            [
+              0.7,
+              8,
+              2,
+              7
+            ],
+            [
+              0.7,
+              8,
+              2,
+              10
+            ],
+            [
+              0.4,
+              8,
+              3,
+              14
+            ],
+            [
+              0.7,
+              9,
+              2,
+              7
+            ],
+            [
+              0.7,
+              9,
+              2,
+              10
+            ],
+            [
+              0.4,
+              9,
+              3,
+              14
+            ],
+            [
+              0.7,
+              10,
+              2,
+              7
+            ],
+            [
+              0.7,
+              10,
+              2,
+              10
+            ],
+            [
+              0.4,
+              10,
+              3,
+              14
+            ],
+            [
+              0.7,
+              11,
+              2,
+              7
+            ],
+            [
+              0.7,
+              11,
+              2,
+              10
+            ],
+            [
+              0.4,
+              11,
+              3,
+              14
+            ],
+            [
+              0.7,
+              12,
+              2,
+              9
+            ],
+            [
+              0.7,
+              12,
+              2,
+              12
+            ],
+            [
+              0.4,
+              12,
+              3,
+              16
+            ],
+            [
+              0.7,
+              13,
+              2,
+              9
+            ],
+            [
+              0.7,
+              13,
+              2,
+              12
+            ],
+            [
+              0.4,
+              13,
+              3,
+              16
+            ],
+            [
+              0.7,
+              14,
+              2,
+              9
+            ],
+            [
+              0.7,
+              14,
+              2,
+              12
+            ],
+            [
+              0.4,
+              14,
+              3,
+              16
+            ],
+            [
+              0.7,
+              15,
+              2,
+              9
+            ],
+            [
+              0.7,
+              15,
+              2,
+              12
+            ],
+            [
+              0.4,
+              15,
+              3,
+              16
+            ]
+          ]
+        },
+        {
+          "name": "SYNTHLEAD",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "DUB_MELODICA",
+          "volume": 0.2,
+          "pan": -0.1,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.35,
+          "delayFeedback": 0.5,
+          "reverbType": "plate",
+          "reverbMix": 0.25,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.85,
+              0,
+              0,
+              33,
+              6
+            ],
+            [
+              0.85,
+              2,
+              0,
+              34,
+              2
+            ],
+            [
+              0.73,
+              2,
+              2,
+              33,
+              2
+            ],
+            [
+              0.73,
+              3,
+              0,
+              31,
+              4
+            ],
+            [
+              0.85,
+              4,
+              0,
+              29,
+              8
+            ],
+            [
+              0.73,
+              6,
+              2,
+              28,
+              2
+            ],
+            [
+              0.73,
+              7,
+              0,
+              26,
+              4
+            ],
+            [
+              0.85,
+              8,
+              0,
+              31,
+              6
+            ],
+            [
+              0.85,
+              10,
+              0,
+              29,
+              2
+            ],
+            [
+              0.73,
+              10,
+              2,
+              31,
+              2
+            ],
+            [
+              0.73,
+              11,
+              0,
+              34,
+              4
+            ],
+            [
+              0.85,
+              12,
+              0,
+              33,
+              10
+            ],
+            [
+              0.73,
+              15,
+              0,
+              28,
+              4
+            ]
+          ]
+        },
+        {
+          "name": "SYNTHEFFECT",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "DUB_SIREN",
+          "volume": 0.22,
+          "pan": 0.25,
+          "delayType": "pingpong",
+          "delayBeats": 0.5,
+          "delayMix": 0.45,
+          "delayFeedback": 0.6,
+          "reverbType": "hall",
+          "reverbMix": 0.4
+        }
+      ]
+    },
+    {
+      "id": "steppers-dub-version",
+      "name": "Steppers Dub Version",
+      "beatCount": 16,
+      "description": "The version of the Steppers Dub demo, 4 measures: drums and bass alone, and four skanks thrown into a long tape echo.",
+      "tags": [
+        "dub",
+        "reggae",
+        "synth"
+      ],
+      "tracks": [
+        {
+          "name": "KICK",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.45,
+          "compMix": 0.4,
+          "saturationType": "tape",
+          "saturationMix": 0.2,
+          "noteKeys": [
+            "velocity",
+            "beat"
+          ],
+          "notes": [
+            [
+              1,
+              0
+            ],
+            [
+              0.8,
+              1
+            ],
+            [
+              0.9,
+              2
+            ],
+            [
+              0.8,
+              3
+            ],
+            [
+              1,
+              4
+            ],
+            [
+              0.8,
+              5
+            ],
+            [
+              0.9,
+              6
+            ],
+            [
+              0.8,
+              7
+            ],
+            [
+              1,
+              8
+            ],
+            [
+              0.8,
+              9
+            ],
+            [
+              0.9,
+              10
+            ],
+            [
+              0.8,
+              11
+            ],
+            [
+              1,
+              12
+            ],
+            [
+              0.8,
+              13
+            ],
+            [
+              0.9,
+              14
+            ],
+            [
+              0.8,
+              15
+            ]
+          ]
+        },
+        {
+          "name": "SNARE",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.55,
+          "pan": 0.1,
+          "reverbType": "spring",
+          "reverbMix": 0.35,
+          "echoSend": 0.1,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              1,
+              2,
+              0
+            ],
+            [
+              1,
+              6,
+              0
+            ],
+            [
+              1,
+              10,
+              0
+            ],
+            [
+              1,
+              14,
+              0
+            ],
+            [
+              0.6,
+              15,
+              3
+            ]
+          ]
+        },
+        {
+          "name": "RIMSHOT",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.5,
+          "pan": -0.15,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.1,
+          "delayFeedback": 0.55,
+          "reverbType": "spring",
+          "reverbMix": 0.3,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.7,
+              5,
+              2
+            ],
+            [
+              0.5,
+              6,
+              3
+            ],
+            [
+              0.7,
+              12,
+              2
+            ],
+            [
+              0.7,
+              13,
+              1
+            ]
+          ]
+        },
+        {
+          "name": "CHH",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.3,
+          "pan": -0.35,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.5,
+              0,
+              0
+            ],
+            [
+              0.8,
+              0,
+              2
+            ],
+            [
+              0.5,
+              1,
+              0
+            ],
+            [
+              0.8,
+              1,
+              2
+            ],
+            [
+              0.5,
+              2,
+              0
+            ],
+            [
+              0.8,
+              2,
+              2
+            ],
+            [
+              0.5,
+              3,
+              0
+            ],
+            [
+              0.8,
+              3,
+              2
+            ],
+            [
+              0.3,
+              3,
+              3
+            ],
+            [
+              0.5,
+              4,
+              0
+            ],
+            [
+              0.8,
+              4,
+              2
+            ],
+            [
+              0.5,
+              5,
+              0
+            ],
+            [
+              0.8,
+              5,
+              2
+            ],
+            [
+              0.5,
+              6,
+              0
+            ],
+            [
+              0.8,
+              6,
+              2
+            ],
+            [
+              0.5,
+              7,
+              0
+            ],
+            [
+              0.8,
+              7,
+              2
+            ],
+            [
+              0.3,
+              7,
+              3
+            ],
+            [
+              0.5,
+              8,
+              0
+            ],
+            [
+              0.8,
+              8,
+              2
+            ],
+            [
+              0.5,
+              9,
+              0
+            ],
+            [
+              0.8,
+              9,
+              2
+            ],
+            [
+              0.5,
+              10,
+              0
+            ],
+            [
+              0.8,
+              10,
+              2
+            ],
+            [
+              0.5,
+              11,
+              0
+            ],
+            [
+              0.8,
+              11,
+              2
+            ],
+            [
+              0.3,
+              11,
+              3
+            ],
+            [
+              0.5,
+              12,
+              0
+            ],
+            [
+              0.8,
+              12,
+              2
+            ],
+            [
+              0.5,
+              13,
+              0
+            ],
+            [
+              0.8,
+              13,
+              2
+            ],
+            [
+              0.5,
+              14,
+              0
+            ],
+            [
+              0.8,
+              14,
+              2
+            ],
+            [
+              0.5,
+              15,
+              0
+            ],
+            [
+              0.8,
+              15,
+              2
+            ],
+            [
+              0.3,
+              15,
+              3
+            ]
+          ]
+        },
+        {
+          "name": "OHH",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.32,
+          "pan": -0.2,
+          "echoSend": 0.2,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.5,
+              4,
+              2
+            ],
+            [
+              0.5,
+              5,
+              2
+            ],
+            [
+              0.5,
+              6,
+              2
+            ],
+            [
+              0.5,
+              7,
+              2
+            ],
+            [
+              0.5,
+              12,
+              2
+            ],
+            [
+              0.5,
+              13,
+              2
+            ],
+            [
+              0.5,
+              14,
+              2
+            ],
+            [
+              0.5,
+              15,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "TOM",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.5,
+          "pan": 0.4,
+          "reverbType": "spring",
+          "reverbMix": 0.4,
+          "echoSend": 0.3,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch"
+          ],
+          "notes": [
+            [
+              0.9,
+              14,
+              0,
+              5
+            ],
+            [
+              0.85,
+              14,
+              3,
+              0
+            ],
+            [
+              0.9,
+              15,
+              0,
+              0
+            ],
+            [
+              0.95,
+              15,
+              2,
+              -4
+            ]
+          ]
+        },
+        {
+          "name": "BASS",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "BASS_SUB",
+          "volume": 0.32,
+          "mono": true,
+          "saturationType": "tape",
+          "saturationMix": 0.35,
+          "compMix": 0.5,
+          "sidechainSource": "KICK",
+          "duckAmount": 0.25,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.9,
+              0,
+              0,
+              -10,
+              4
+            ],
+            [
+              0.78,
+              1,
+              2,
+              -10,
+              2
+            ],
+            [
+              0.9,
+              2,
+              0,
+              -7,
+              2
+            ],
+            [
+              0.78,
+              2,
+              2,
+              -5,
+              2
+            ],
+            [
+              0.78,
+              3,
+              0,
+              -3,
+              4
+            ],
+            [
+              0.9,
+              4,
+              0,
+              -10,
+              6
+            ],
+            [
+              0.9,
+              6,
+              0,
+              -7,
+              2
+            ],
+            [
+              0.78,
+              6,
+              2,
+              -10,
+              2
+            ],
+            [
+              0.78,
+              7,
+              0,
+              0,
+              2
+            ],
+            [
+              0.78,
+              7,
+              2,
+              -10,
+              2
+            ],
+            [
+              0.9,
+              8,
+              0,
+              -5,
+              4
+            ],
+            [
+              0.78,
+              9,
+              2,
+              -5,
+              2
+            ],
+            [
+              0.9,
+              10,
+              0,
+              -2,
+              4
+            ],
+            [
+              0.78,
+              11,
+              0,
+              -5,
+              2
+            ],
+            [
+              0.78,
+              11,
+              2,
+              -7,
+              2
+            ],
+            [
+              0.9,
+              12,
+              0,
+              -3,
+              4
+            ],
+            [
+              0.78,
+              13,
+              2,
+              -3,
+              2
+            ],
+            [
+              0.9,
+              14,
+              0,
+              0,
+              2
+            ],
+            [
+              0.78,
+              14,
+              2,
+              -3,
+              2
+            ],
+            [
+              0.78,
+              15,
+              0,
+              -5,
+              2
+            ],
+            [
+              0.78,
+              15,
+              2,
+              -8,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "GUITAR",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "DUB_SKANK",
+          "volume": 1.0,
+          "pan": 0.35,
+          "filterType": "highpass",
+          "filterCutoff": 380,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.08,
+          "delayFeedback": 0.6,
+          "reverbType": "spring",
+          "reverbMix": 0.3,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "pitch",
+            "delayLock"
+          ],
+          "notes": [
+            [
+              0.9,
+              1,
+              21,
+              0.7
+            ],
+            [
+              0.87,
+              1,
+              26,
+              0.7
+            ],
+            [
+              0.84,
+              1,
+              29,
+              0.7
+            ],
+            [
+              0.9,
+              5,
+              21,
+              0.7
+            ],
+            [
+              0.87,
+              5,
+              26,
+              0.7
+            ],
+            [
+              0.84,
+              5,
+              29,
+              0.7
+            ],
+            [
+              0.9,
+              9,
+              19,
+              0.7
+            ],
+            [
+              0.87,
+              9,
+              22,
+              0.7
+            ],
+            [
+              0.84,
+              9,
+              26,
+              0.7
+            ],
+            [
+              0.9,
+              13,
+              21,
+              0.7
+            ],
+            [
+              0.87,
+              13,
+              24,
+              0.7
+            ],
+            [
+              0.84,
+              13,
+              28,
+              0.7
+            ]
+          ]
+        },
+        {
+          "name": "ORGAN",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "ORGAN_PERC",
+          "volume": 0.15,
+          "pan": -0.4,
+          "filterType": "lowpass",
+          "filterCutoff": 2500,
+          "reverbType": "room",
+          "reverbMix": 0.2
+        },
+        {
+          "name": "SYNTHLEAD",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "DUB_MELODICA",
+          "volume": 0.2,
+          "pan": -0.1,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.35,
+          "delayFeedback": 0.5,
+          "reverbType": "plate",
+          "reverbMix": 0.25
+        },
+        {
+          "name": "SYNTHEFFECT",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "DUB_SIREN",
+          "volume": 0.22,
+          "pan": 0.25,
+          "delayType": "pingpong",
+          "delayBeats": 0.5,
+          "delayMix": 0.45,
+          "delayFeedback": 0.6,
+          "reverbType": "hall",
+          "reverbMix": 0.4
+        }
+      ]
+    },
+    {
+      "id": "steppers-dub-breakdown",
+      "name": "Steppers Dub Breakdown",
+      "beatCount": 16,
+      "description": "The breakdown of the Steppers Dub demo, 4 measures: the kick and the snare drop out, a held bass, a rimshot in threes against its echo, the melodica from far away, then the toms call the beat back.",
+      "tags": [
+        "dub",
+        "reggae",
+        "synth"
+      ],
+      "tracks": [
+        {
+          "name": "KICK",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.45,
+          "compMix": 0.4,
+          "saturationType": "tape",
+          "saturationMix": 0.2
+        },
+        {
+          "name": "SNARE",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.55,
+          "pan": 0.1,
+          "reverbType": "spring",
+          "reverbMix": 0.35,
+          "echoSend": 0.1
+        },
+        {
+          "name": "RIMSHOT",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.5,
+          "pan": -0.15,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.1,
+          "delayFeedback": 0.55,
+          "reverbType": "spring",
+          "reverbMix": 0.3,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "delayLock"
+          ],
+          "notes": [
+            [
+              0.8,
+              0,
+              0,
+              0.4
+            ],
+            [
+              0.55,
+              1,
+              2,
+              0.4
+            ],
+            [
+              0.55,
+              3,
+              0,
+              0.4
+            ],
+            [
+              0.55,
+              4,
+              2,
+              0.4
+            ],
+            [
+              0.8,
+              6,
+              0,
+              0.4
+            ],
+            [
+              0.55,
+              7,
+              2,
+              0.4
+            ],
+            [
+              0.55,
+              9,
+              0,
+              0.4
+            ],
+            [
+              0.55,
+              10,
+              2,
+              0.4
+            ]
+          ]
+        },
+        {
+          "name": "CHH",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.3,
+          "pan": -0.35,
+          "noteKeys": [
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              4,
+              2
+            ],
+            [
+              5,
+              2
+            ],
+            [
+              6,
+              2
+            ],
+            [
+              7,
+              2
+            ],
+            [
+              8,
+              2
+            ],
+            [
+              9,
+              2
+            ],
+            [
+              10,
+              2
+            ],
+            [
+              11,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "OHH",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.32,
+          "pan": -0.2,
+          "echoSend": 0.2
+        },
+        {
+          "name": "TOM",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.5,
+          "pan": 0.4,
+          "reverbType": "spring",
+          "reverbMix": 0.4,
+          "echoSend": 0.3,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch"
+          ],
+          "notes": [
+            [
+              0.9,
+              14,
+              0,
+              5
+            ],
+            [
+              0.85,
+              14,
+              3,
+              0
+            ],
+            [
+              0.9,
+              15,
+              0,
+              0
+            ],
+            [
+              0.95,
+              15,
+              2,
+              -4
+            ]
+          ]
+        },
+        {
+          "name": "BASS",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "BASS_SUB",
+          "volume": 0.32,
+          "mono": true,
+          "saturationType": "tape",
+          "saturationMix": 0.35,
+          "compMix": 0.5,
+          "sidechainSource": "KICK",
+          "duckAmount": 0.25,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.95,
+              0,
+              -10,
+              14
+            ],
+            [
+              0.9,
+              4,
+              -10,
+              14
+            ],
+            [
+              0.95,
+              8,
+              -5,
+              14
+            ],
+            [
+              0.95,
+              12,
+              -3,
+              8
+            ]
+          ]
+        },
+        {
+          "name": "GUITAR",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "DUB_SKANK",
+          "volume": 1.0,
+          "pan": 0.35,
+          "filterType": "highpass",
+          "filterCutoff": 380,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.08,
+          "delayFeedback": 0.6,
+          "reverbType": "spring",
+          "reverbMix": 0.3,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "pitch",
+            "delayLock"
+          ],
+          "notes": [
+            [
+              0.9,
+              1,
+              21,
+              0.7
+            ],
+            [
+              0.87,
+              1,
+              26,
+              0.7
+            ],
+            [
+              0.84,
+              1,
+              29,
+              0.7
+            ]
+          ]
+        },
+        {
+          "name": "ORGAN",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "ORGAN_PERC",
+          "volume": 0.15,
+          "pan": -0.4,
+          "filterType": "lowpass",
+          "filterCutoff": 2500,
+          "reverbType": "room",
+          "reverbMix": 0.2
+        },
+        {
+          "name": "SYNTHLEAD",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "DUB_MELODICA",
+          "volume": 0.2,
+          "pan": -0.1,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.35,
+          "delayFeedback": 0.5,
+          "reverbType": "plate",
+          "reverbMix": 0.25,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.7,
+              2,
+              33,
+              8
+            ],
+            [
+              0.7,
+              10,
+              34,
+              6
+            ]
+          ]
+        },
+        {
+          "name": "SYNTHEFFECT",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "DUB_SIREN",
+          "volume": 0.22,
+          "pan": 0.25,
+          "delayType": "pingpong",
+          "delayBeats": 0.5,
+          "delayMix": 0.45,
+          "delayFeedback": 0.6,
+          "reverbType": "hall",
+          "reverbMix": 0.4
+        }
+      ]
+    },
+    {
+      "id": "steppers-dub-outro",
+      "name": "Steppers Dub Outro",
+      "beatCount": 16,
+      "description": "The outro of the Steppers Dub demo, 4 measures: the riddim for a measure, a last chord and a last hit thrown into the echo, and the siren going down.",
+      "tags": [
+        "dub",
+        "reggae",
+        "synth"
+      ],
+      "tracks": [
+        {
+          "name": "KICK",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.45,
+          "compMix": 0.4,
+          "saturationType": "tape",
+          "saturationMix": 0.2,
+          "noteKeys": [
+            "velocity",
+            "beat"
+          ],
+          "notes": [
+            [
+              1,
+              0
+            ],
+            [
+              0.8,
+              1
+            ],
+            [
+              0.9,
+              2
+            ],
+            [
+              0.8,
+              3
+            ],
+            [
+              1,
+              4
+            ]
+          ]
+        },
+        {
+          "name": "SNARE",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.55,
+          "pan": 0.1,
+          "reverbType": "spring",
+          "reverbMix": 0.35,
+          "echoSend": 0.1,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "reverbLock"
+          ],
+          "notes": [
+            [
+              1,
+              2,
+              0.35
+            ],
+            [
+              1,
+              4,
+              0.8
+            ]
+          ]
+        },
+        {
+          "name": "RIMSHOT",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.5,
+          "pan": -0.15,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.1,
+          "delayFeedback": 0.55,
+          "reverbType": "spring",
+          "reverbMix": 0.3
+        },
+        {
+          "name": "CHH",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.3,
+          "pan": -0.35,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.5,
+              0,
+              0
+            ],
+            [
+              0.8,
+              0,
+              2
+            ],
+            [
+              0.5,
+              1,
+              0
+            ],
+            [
+              0.8,
+              1,
+              2
+            ],
+            [
+              0.5,
+              2,
+              0
+            ],
+            [
+              0.8,
+              2,
+              2
+            ],
+            [
+              0.5,
+              3,
+              0
+            ],
+            [
+              0.8,
+              3,
+              2
+            ],
+            [
+              0.3,
+              3,
+              3
+            ]
+          ]
+        },
+        {
+          "name": "OHH",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.32,
+          "pan": -0.2,
+          "echoSend": 0.2
+        },
+        {
+          "name": "TOM",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.5,
+          "pan": 0.4,
+          "reverbType": "spring",
+          "reverbMix": 0.4,
+          "echoSend": 0.3
+        },
+        {
+          "name": "BASS",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "BASS_SUB",
+          "volume": 0.32,
+          "mono": true,
+          "saturationType": "tape",
+          "saturationMix": 0.35,
+          "compMix": 0.5,
+          "sidechainSource": "KICK",
+          "duckAmount": 0.25,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.9,
+              0,
+              0,
+              -10,
+              4
+            ],
+            [
+              0.78,
+              1,
+              2,
+              -10,
+              2
+            ],
+            [
+              0.9,
+              2,
+              0,
+              -7,
+              2
+            ],
+            [
+              0.78,
+              2,
+              2,
+              -5,
+              2
+            ],
+            [
+              0.78,
+              3,
+              0,
+              -3,
+              4
+            ],
+            [
+              1,
+              4,
+              0,
+              -10,
+              16
+            ]
+          ]
+        },
+        {
+          "name": "GUITAR",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "DUB_SKANK",
+          "volume": 1.0,
+          "pan": 0.35,
+          "filterType": "highpass",
+          "filterCutoff": 380,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.08,
+          "delayFeedback": 0.6,
+          "reverbType": "spring",
+          "reverbMix": 0.3,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "pitch",
+            "delayLock"
+          ],
+          "notes": [
+            [
+              0.9,
+              1,
+              21,
+              0.08
+            ],
+            [
+              0.87,
+              1,
+              26,
+              0.08
+            ],
+            [
+              0.84,
+              1,
+              29,
+              0.08
+            ],
+            [
+              0.9,
+              3,
+              21,
+              0.08
+            ],
+            [
+              0.87,
+              3,
+              26,
+              0.08
+            ],
+            [
+              0.84,
+              3,
+              29,
+              0.08
+            ],
+            [
+              0.9,
+              4,
+              21,
+              0.8
+            ],
+            [
+              0.9,
+              4,
+              26,
+              0.8
+            ],
+            [
+              0.9,
+              4,
+              29,
+              0.8
+            ]
+          ]
+        },
+        {
+          "name": "ORGAN",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "ORGAN_PERC",
+          "volume": 0.15,
+          "pan": -0.4,
+          "filterType": "lowpass",
+          "filterCutoff": 2500,
+          "reverbType": "room",
+          "reverbMix": 0.2
+        },
+        {
+          "name": "SYNTHLEAD",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "DUB_MELODICA",
+          "volume": 0.2,
+          "pan": -0.1,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.35,
+          "delayFeedback": 0.5,
+          "reverbType": "plate",
+          "reverbMix": 0.25
+        },
+        {
+          "name": "SYNTHEFFECT",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "DUB_SIREN",
+          "volume": 0.22,
+          "pan": 0.25,
+          "delayType": "pingpong",
+          "delayBeats": 0.5,
+          "delayMix": 0.45,
+          "delayFeedback": 0.6,
+          "reverbType": "hall",
+          "reverbMix": 0.4,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.8,
+              6,
+              14,
+              10
+            ],
+            [
+              0.65,
+              9,
+              7,
+              14
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rockers-dub-theme",
+      "name": "Rockers Dub Theme",
+      "beatCount": 16,
+      "description": "The theme of the Rockers Dub demo, 4 measures, Gm Gm Eb F: snare on 2 and 4, a skank on every &, a rolling bass and a minor melodica with a raised 7th.",
+      "tags": [
+        "dub",
+        "reggae",
+        "synth"
+      ],
+      "tracks": [
+        {
+          "name": "KICK",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.45,
+          "compMix": 0.4,
+          "saturationType": "tape",
+          "saturationMix": 0.2,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0.7,
+              1,
+              2
+            ],
+            [
+              1,
+              2,
+              0
+            ],
+            [
+              0.7,
+              3,
+              2
+            ],
+            [
+              0.6,
+              3,
+              3
+            ],
+            [
+              1,
+              4,
+              0
+            ],
+            [
+              0.7,
+              5,
+              2
+            ],
+            [
+              1,
+              6,
+              0
+            ],
+            [
+              0.7,
+              7,
+              2
+            ],
+            [
+              0.6,
+              7,
+              3
+            ],
+            [
+              1,
+              8,
+              0
+            ],
+            [
+              0.7,
+              9,
+              2
+            ],
+            [
+              1,
+              10,
+              0
+            ],
+            [
+              0.7,
+              11,
+              2
+            ],
+            [
+              0.6,
+              11,
+              3
+            ],
+            [
+              1,
+              12,
+              0
+            ],
+            [
+              0.7,
+              13,
+              2
+            ],
+            [
+              1,
+              14,
+              0
+            ],
+            [
+              0.7,
+              15,
+              2
+            ],
+            [
+              0.6,
+              15,
+              3
+            ]
+          ]
+        },
+        {
+          "name": "SNARE",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.55,
+          "pan": 0.1,
+          "reverbType": "spring",
+          "reverbMix": 0.35,
+          "echoSend": 0.1,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              1,
+              1,
+              0
+            ],
+            [
+              1,
+              3,
+              0
+            ],
+            [
+              1,
+              5,
+              0
+            ],
+            [
+              1,
+              7,
+              0
+            ],
+            [
+              1,
+              9,
+              0
+            ],
+            [
+              1,
+              11,
+              0
+            ],
+            [
+              1,
+              13,
+              0
+            ],
+            [
+              1,
+              15,
+              0
+            ],
+            [
+              0.5,
+              15,
+              2
+            ],
+            [
+              0.6,
+              15,
+              3
+            ]
+          ]
+        },
+        {
+          "name": "RIMSHOT",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.5,
+          "pan": -0.15,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.1,
+          "delayFeedback": 0.55,
+          "reverbType": "spring",
+          "reverbMix": 0.3
+        },
+        {
+          "name": "CHH",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.3,
+          "pan": -0.35,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.6,
+              0,
+              0
+            ],
+            [
+              0.8,
+              0,
+              2
+            ],
+            [
+              0.3,
+              0,
+              3
+            ],
+            [
+              0.6,
+              1,
+              0
+            ],
+            [
+              0.8,
+              1,
+              2
+            ],
+            [
+              0.6,
+              2,
+              0
+            ],
+            [
+              0.8,
+              2,
+              2
+            ],
+            [
+              0.3,
+              2,
+              3
+            ],
+            [
+              0.6,
+              3,
+              0
+            ],
+            [
+              0.8,
+              3,
+              2
+            ],
+            [
+              0.6,
+              4,
+              0
+            ],
+            [
+              0.8,
+              4,
+              2
+            ],
+            [
+              0.3,
+              4,
+              3
+            ],
+            [
+              0.6,
+              5,
+              0
+            ],
+            [
+              0.8,
+              5,
+              2
+            ],
+            [
+              0.6,
+              6,
+              0
+            ],
+            [
+              0.8,
+              6,
+              2
+            ],
+            [
+              0.3,
+              6,
+              3
+            ],
+            [
+              0.6,
+              7,
+              0
+            ],
+            [
+              0.8,
+              7,
+              2
+            ],
+            [
+              0.6,
+              8,
+              0
+            ],
+            [
+              0.8,
+              8,
+              2
+            ],
+            [
+              0.3,
+              8,
+              3
+            ],
+            [
+              0.6,
+              9,
+              0
+            ],
+            [
+              0.8,
+              9,
+              2
+            ],
+            [
+              0.6,
+              10,
+              0
+            ],
+            [
+              0.8,
+              10,
+              2
+            ],
+            [
+              0.3,
+              10,
+              3
+            ],
+            [
+              0.6,
+              11,
+              0
+            ],
+            [
+              0.8,
+              11,
+              2
+            ],
+            [
+              0.6,
+              12,
+              0
+            ],
+            [
+              0.8,
+              12,
+              2
+            ],
+            [
+              0.3,
+              12,
+              3
+            ],
+            [
+              0.6,
+              13,
+              0
+            ],
+            [
+              0.8,
+              13,
+              2
+            ],
+            [
+              0.6,
+              14,
+              0
+            ],
+            [
+              0.8,
+              14,
+              2
+            ],
+            [
+              0.3,
+              14,
+              3
+            ],
+            [
+              0.6,
+              15,
+              0
+            ],
+            [
+              0.8,
+              15,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "OHH",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.32,
+          "pan": -0.2,
+          "echoSend": 0.2,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.6,
+              7,
+              2
+            ],
+            [
+              0.6,
+              15,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "TOM",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.5,
+          "pan": 0.4,
+          "reverbType": "spring",
+          "reverbMix": 0.4,
+          "echoSend": 0.3
+        },
+        {
+          "name": "BASS",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "BASS_SUB",
+          "volume": 0.32,
+          "mono": true,
+          "saturationType": "tape",
+          "saturationMix": 0.35,
+          "compMix": 0.5,
+          "sidechainSource": "KICK",
+          "duckAmount": 0.25,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.9,
+              0,
+              0,
+              -5,
+              3
+            ],
+            [
+              0.78,
+              0,
+              3,
+              -5,
+              1
+            ],
+            [
+              0.78,
+              1,
+              2,
+              -2,
+              2
+            ],
+            [
+              0.9,
+              2,
+              0,
+              0,
+              3
+            ],
+            [
+              0.78,
+              3,
+              0,
+              -2,
+              2
+            ],
+            [
+              0.78,
+              3,
+              2,
+              -5,
+              2
+            ],
+            [
+              0.78,
+              4,
+              2,
+              -5,
+              2
+            ],
+            [
+              0.78,
+              5,
+              0,
+              -5,
+              2
+            ],
+            [
+              0.9,
+              6,
+              0,
+              -7,
+              2
+            ],
+            [
+              0.78,
+              6,
+              2,
+              -5,
+              6
+            ],
+            [
+              0.9,
+              8,
+              0,
+              -9,
+              4
+            ],
+            [
+              0.78,
+              9,
+              2,
+              -5,
+              2
+            ],
+            [
+              0.9,
+              10,
+              0,
+              -2,
+              4
+            ],
+            [
+              0.78,
+              11,
+              2,
+              -5,
+              2
+            ],
+            [
+              0.9,
+              12,
+              0,
+              -7,
+              4
+            ],
+            [
+              0.78,
+              13,
+              2,
+              -3,
+              2
+            ],
+            [
+              0.9,
+              14,
+              0,
+              0,
+              2
+            ],
+            [
+              0.78,
+              14,
+              2,
+              -3,
+              2
+            ],
+            [
+              0.78,
+              15,
+              0,
+              -7,
+              2
+            ],
+            [
+              0.78,
+              15,
+              2,
+              -6,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "GUITAR",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "DUB_SKANK",
+          "volume": 1.0,
+          "pan": 0.35,
+          "filterType": "highpass",
+          "filterCutoff": 380,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.08,
+          "delayFeedback": 0.6,
+          "reverbType": "spring",
+          "reverbMix": 0.3,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch"
+          ],
+          "notes": [
+            [
+              0.85,
+              0,
+              2,
+              19
+            ],
+            [
+              0.82,
+              0,
+              2,
+              22
+            ],
+            [
+              0.79,
+              0,
+              2,
+              26
+            ],
+            [
+              0.85,
+              1,
+              2,
+              19
+            ],
+            [
+              0.82,
+              1,
+              2,
+              22
+            ],
+            [
+              0.79,
+              1,
+              2,
+              26
+            ],
+            [
+              0.85,
+              2,
+              2,
+              19
+            ],
+            [
+              0.82,
+              2,
+              2,
+              22
+            ],
+            [
+              0.79,
+              2,
+              2,
+              26
+            ],
+            [
+              0.85,
+              3,
+              2,
+              19
+            ],
+            [
+              0.82,
+              3,
+              2,
+              22
+            ],
+            [
+              0.79,
+              3,
+              2,
+              26
+            ],
+            [
+              0.85,
+              4,
+              2,
+              19
+            ],
+            [
+              0.82,
+              4,
+              2,
+              22
+            ],
+            [
+              0.79,
+              4,
+              2,
+              26
+            ],
+            [
+              0.85,
+              5,
+              2,
+              19
+            ],
+            [
+              0.82,
+              5,
+              2,
+              22
+            ],
+            [
+              0.79,
+              5,
+              2,
+              26
+            ],
+            [
+              0.85,
+              6,
+              2,
+              19
+            ],
+            [
+              0.82,
+              6,
+              2,
+              22
+            ],
+            [
+              0.79,
+              6,
+              2,
+              26
+            ],
+            [
+              0.85,
+              7,
+              2,
+              19
+            ],
+            [
+              0.82,
+              7,
+              2,
+              22
+            ],
+            [
+              0.79,
+              7,
+              2,
+              26
+            ],
+            [
+              0.85,
+              8,
+              2,
+              19
+            ],
+            [
+              0.82,
+              8,
+              2,
+              22
+            ],
+            [
+              0.79,
+              8,
+              2,
+              27
+            ],
+            [
+              0.85,
+              9,
+              2,
+              19
+            ],
+            [
+              0.82,
+              9,
+              2,
+              22
+            ],
+            [
+              0.79,
+              9,
+              2,
+              27
+            ],
+            [
+              0.85,
+              10,
+              2,
+              19
+            ],
+            [
+              0.82,
+              10,
+              2,
+              22
+            ],
+            [
+              0.79,
+              10,
+              2,
+              27
+            ],
+            [
+              0.85,
+              11,
+              2,
+              19
+            ],
+            [
+              0.82,
+              11,
+              2,
+              22
+            ],
+            [
+              0.79,
+              11,
+              2,
+              27
+            ],
+            [
+              0.85,
+              12,
+              2,
+              21
+            ],
+            [
+              0.82,
+              12,
+              2,
+              24
+            ],
+            [
+              0.79,
+              12,
+              2,
+              29
+            ],
+            [
+              0.85,
+              13,
+              2,
+              21
+            ],
+            [
+              0.82,
+              13,
+              2,
+              24
+            ],
+            [
+              0.79,
+              13,
+              2,
+              29
+            ],
+            [
+              0.85,
+              14,
+              2,
+              21
+            ],
+            [
+              0.82,
+              14,
+              2,
+              24
+            ],
+            [
+              0.79,
+              14,
+              2,
+              29
+            ],
+            [
+              0.85,
+              15,
+              2,
+              21
+            ],
+            [
+              0.82,
+              15,
+              2,
+              24
+            ],
+            [
+              0.79,
+              15,
+              2,
+              29
+            ]
+          ]
+        },
+        {
+          "name": "ORGAN",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "ORGAN_PERC",
+          "volume": 0.15,
+          "pan": -0.4,
+          "filterType": "lowpass",
+          "filterCutoff": 2500,
+          "reverbType": "room",
+          "reverbMix": 0.2
+        },
+        {
+          "name": "SYNTHLEAD",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "DUB_MELODICA",
+          "volume": 0.2,
+          "pan": -0.1,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.35,
+          "delayFeedback": 0.5,
+          "reverbType": "plate",
+          "reverbMix": 0.25,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.73,
+              0,
+              2,
+              31,
+              2
+            ],
+            [
+              0.73,
+              1,
+              0,
+              34,
+              2
+            ],
+            [
+              0.73,
+              1,
+              2,
+              36,
+              6
+            ],
+            [
+              0.73,
+              3,
+              0,
+              34,
+              2
+            ],
+            [
+              0.73,
+              3,
+              2,
+              33,
+              2
+            ],
+            [
+              0.85,
+              4,
+              0,
+              31,
+              10
+            ],
+            [
+              0.73,
+              8,
+              2,
+              31,
+              2
+            ],
+            [
+              0.73,
+              9,
+              0,
+              34,
+              2
+            ],
+            [
+              0.73,
+              9,
+              2,
+              39,
+              4
+            ],
+            [
+              0.73,
+              10,
+              2,
+              38,
+              2
+            ],
+            [
+              0.73,
+              11,
+              0,
+              34,
+              4
+            ],
+            [
+              0.85,
+              12,
+              0,
+              33,
+              6
+            ],
+            [
+              0.73,
+              13,
+              2,
+              30,
+              2
+            ],
+            [
+              0.85,
+              14,
+              0,
+              31,
+              8
+            ]
+          ]
+        },
+        {
+          "name": "SYNTHEFFECT",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "DUB_SIREN",
+          "volume": 0.22,
+          "pan": 0.25,
+          "delayType": "pingpong",
+          "delayBeats": 0.5,
+          "delayMix": 0.45,
+          "delayFeedback": 0.6,
+          "reverbType": "hall",
+          "reverbMix": 0.4
+        }
+      ]
+    },
+    {
+      "id": "rockers-dub-version",
+      "name": "Rockers Dub Version",
+      "beatCount": 16,
+      "description": "The version of the Rockers Dub demo, 4 measures: drums and bass, the skank there for two hits a measure, the second left to its echo.",
+      "tags": [
+        "dub",
+        "reggae",
+        "synth"
+      ],
+      "tracks": [
+        {
+          "name": "KICK",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.45,
+          "compMix": 0.4,
+          "saturationType": "tape",
+          "saturationMix": 0.2,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0.7,
+              1,
+              2
+            ],
+            [
+              1,
+              2,
+              0
+            ],
+            [
+              0.7,
+              3,
+              2
+            ],
+            [
+              0.6,
+              3,
+              3
+            ],
+            [
+              1,
+              4,
+              0
+            ],
+            [
+              0.7,
+              5,
+              2
+            ],
+            [
+              1,
+              6,
+              0
+            ],
+            [
+              0.7,
+              7,
+              2
+            ],
+            [
+              0.6,
+              7,
+              3
+            ],
+            [
+              1,
+              8,
+              0
+            ],
+            [
+              0.7,
+              9,
+              2
+            ],
+            [
+              1,
+              10,
+              0
+            ],
+            [
+              0.7,
+              11,
+              2
+            ],
+            [
+              0.6,
+              11,
+              3
+            ],
+            [
+              1,
+              12,
+              0
+            ],
+            [
+              0.7,
+              13,
+              2
+            ],
+            [
+              1,
+              14,
+              0
+            ],
+            [
+              0.7,
+              15,
+              2
+            ],
+            [
+              0.6,
+              15,
+              3
+            ]
+          ]
+        },
+        {
+          "name": "SNARE",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.55,
+          "pan": 0.1,
+          "reverbType": "spring",
+          "reverbMix": 0.35,
+          "echoSend": 0.1,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              1,
+              1,
+              0
+            ],
+            [
+              1,
+              3,
+              0
+            ],
+            [
+              1,
+              5,
+              0
+            ],
+            [
+              1,
+              7,
+              0
+            ],
+            [
+              1,
+              9,
+              0
+            ],
+            [
+              1,
+              11,
+              0
+            ],
+            [
+              1,
+              13,
+              0
+            ],
+            [
+              1,
+              15,
+              0
+            ],
+            [
+              0.5,
+              15,
+              2
+            ],
+            [
+              0.6,
+              15,
+              3
+            ]
+          ]
+        },
+        {
+          "name": "RIMSHOT",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.5,
+          "pan": -0.15,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.1,
+          "delayFeedback": 0.55,
+          "reverbType": "spring",
+          "reverbMix": 0.3,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.7,
+              4,
+              3
+            ],
+            [
+              0.7,
+              5,
+              2
+            ],
+            [
+              0.5,
+              6,
+              1
+            ],
+            [
+              0.7,
+              12,
+              3
+            ],
+            [
+              0.7,
+              13,
+              2
+            ],
+            [
+              0.5,
+              14,
+              1
+            ]
+          ]
+        },
+        {
+          "name": "CHH",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.3,
+          "pan": -0.35,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.6,
+              0,
+              0
+            ],
+            [
+              0.8,
+              0,
+              2
+            ],
+            [
+              0.3,
+              0,
+              3
+            ],
+            [
+              0.6,
+              1,
+              0
+            ],
+            [
+              0.8,
+              1,
+              2
+            ],
+            [
+              0.6,
+              2,
+              0
+            ],
+            [
+              0.8,
+              2,
+              2
+            ],
+            [
+              0.3,
+              2,
+              3
+            ],
+            [
+              0.6,
+              3,
+              0
+            ],
+            [
+              0.8,
+              3,
+              2
+            ],
+            [
+              0.6,
+              4,
+              0
+            ],
+            [
+              0.8,
+              4,
+              2
+            ],
+            [
+              0.3,
+              4,
+              3
+            ],
+            [
+              0.6,
+              5,
+              0
+            ],
+            [
+              0.8,
+              5,
+              2
+            ],
+            [
+              0.6,
+              6,
+              0
+            ],
+            [
+              0.8,
+              6,
+              2
+            ],
+            [
+              0.3,
+              6,
+              3
+            ],
+            [
+              0.6,
+              7,
+              0
+            ],
+            [
+              0.8,
+              7,
+              2
+            ],
+            [
+              0.6,
+              8,
+              0
+            ],
+            [
+              0.8,
+              8,
+              2
+            ],
+            [
+              0.3,
+              8,
+              3
+            ],
+            [
+              0.6,
+              9,
+              0
+            ],
+            [
+              0.8,
+              9,
+              2
+            ],
+            [
+              0.6,
+              10,
+              0
+            ],
+            [
+              0.8,
+              10,
+              2
+            ],
+            [
+              0.3,
+              10,
+              3
+            ],
+            [
+              0.6,
+              11,
+              0
+            ],
+            [
+              0.8,
+              11,
+              2
+            ],
+            [
+              0.6,
+              12,
+              0
+            ],
+            [
+              0.8,
+              12,
+              2
+            ],
+            [
+              0.3,
+              12,
+              3
+            ],
+            [
+              0.6,
+              13,
+              0
+            ],
+            [
+              0.8,
+              13,
+              2
+            ],
+            [
+              0.6,
+              14,
+              0
+            ],
+            [
+              0.8,
+              14,
+              2
+            ],
+            [
+              0.3,
+              14,
+              3
+            ],
+            [
+              0.6,
+              15,
+              0
+            ],
+            [
+              0.8,
+              15,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "OHH",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.32,
+          "pan": -0.2,
+          "echoSend": 0.2,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.6,
+              7,
+              2
+            ],
+            [
+              0.6,
+              15,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "TOM",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.5,
+          "pan": 0.4,
+          "reverbType": "spring",
+          "reverbMix": 0.4,
+          "echoSend": 0.3
+        },
+        {
+          "name": "BASS",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "BASS_SUB",
+          "volume": 0.32,
+          "mono": true,
+          "saturationType": "tape",
+          "saturationMix": 0.35,
+          "compMix": 0.5,
+          "sidechainSource": "KICK",
+          "duckAmount": 0.25,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.9,
+              0,
+              0,
+              -5,
+              3
+            ],
+            [
+              0.78,
+              0,
+              3,
+              -5,
+              1
+            ],
+            [
+              0.78,
+              1,
+              2,
+              -2,
+              2
+            ],
+            [
+              0.9,
+              2,
+              0,
+              0,
+              3
+            ],
+            [
+              0.78,
+              3,
+              0,
+              -2,
+              2
+            ],
+            [
+              0.78,
+              3,
+              2,
+              -5,
+              2
+            ],
+            [
+              0.78,
+              4,
+              2,
+              -5,
+              2
+            ],
+            [
+              0.78,
+              5,
+              0,
+              -5,
+              2
+            ],
+            [
+              0.9,
+              6,
+              0,
+              -7,
+              2
+            ],
+            [
+              0.78,
+              6,
+              2,
+              -5,
+              6
+            ],
+            [
+              0.9,
+              8,
+              0,
+              -9,
+              4
+            ],
+            [
+              0.78,
+              9,
+              2,
+              -5,
+              2
+            ],
+            [
+              0.9,
+              10,
+              0,
+              -2,
+              4
+            ],
+            [
+              0.78,
+              11,
+              2,
+              -5,
+              2
+            ],
+            [
+              0.9,
+              12,
+              0,
+              -7,
+              4
+            ],
+            [
+              0.78,
+              13,
+              2,
+              -3,
+              2
+            ],
+            [
+              0.9,
+              14,
+              0,
+              0,
+              2
+            ],
+            [
+              0.78,
+              14,
+              2,
+              -3,
+              2
+            ],
+            [
+              0.78,
+              15,
+              0,
+              -7,
+              2
+            ],
+            [
+              0.78,
+              15,
+              2,
+              -6,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "GUITAR",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "DUB_SKANK",
+          "volume": 1.0,
+          "pan": 0.35,
+          "filterType": "highpass",
+          "filterCutoff": 380,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.08,
+          "delayFeedback": 0.6,
+          "reverbType": "spring",
+          "reverbMix": 0.3,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "delayLock"
+          ],
+          "notes": [
+            [
+              0.85,
+              0,
+              2,
+              19,
+              0.08
+            ],
+            [
+              0.82,
+              0,
+              2,
+              22,
+              0.08
+            ],
+            [
+              0.79,
+              0,
+              2,
+              26,
+              0.08
+            ],
+            [
+              0.85,
+              1,
+              2,
+              19,
+              0.7
+            ],
+            [
+              0.82,
+              1,
+              2,
+              22,
+              0.7
+            ],
+            [
+              0.79,
+              1,
+              2,
+              26,
+              0.7
+            ],
+            [
+              0.85,
+              4,
+              2,
+              19,
+              0.08
+            ],
+            [
+              0.82,
+              4,
+              2,
+              22,
+              0.08
+            ],
+            [
+              0.79,
+              4,
+              2,
+              26,
+              0.08
+            ],
+            [
+              0.85,
+              5,
+              2,
+              19,
+              0.7
+            ],
+            [
+              0.82,
+              5,
+              2,
+              22,
+              0.7
+            ],
+            [
+              0.79,
+              5,
+              2,
+              26,
+              0.7
+            ],
+            [
+              0.85,
+              8,
+              2,
+              19,
+              0.08
+            ],
+            [
+              0.82,
+              8,
+              2,
+              22,
+              0.08
+            ],
+            [
+              0.79,
+              8,
+              2,
+              27,
+              0.08
+            ],
+            [
+              0.85,
+              9,
+              2,
+              19,
+              0.7
+            ],
+            [
+              0.82,
+              9,
+              2,
+              22,
+              0.7
+            ],
+            [
+              0.79,
+              9,
+              2,
+              27,
+              0.7
+            ],
+            [
+              0.85,
+              12,
+              2,
+              21,
+              0.08
+            ],
+            [
+              0.82,
+              12,
+              2,
+              24,
+              0.08
+            ],
+            [
+              0.79,
+              12,
+              2,
+              29,
+              0.08
+            ],
+            [
+              0.85,
+              13,
+              2,
+              21,
+              0.7
+            ],
+            [
+              0.82,
+              13,
+              2,
+              24,
+              0.7
+            ],
+            [
+              0.79,
+              13,
+              2,
+              29,
+              0.7
+            ]
+          ]
+        },
+        {
+          "name": "ORGAN",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "ORGAN_PERC",
+          "volume": 0.15,
+          "pan": -0.4,
+          "filterType": "lowpass",
+          "filterCutoff": 2500,
+          "reverbType": "room",
+          "reverbMix": 0.2
+        },
+        {
+          "name": "SYNTHLEAD",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "DUB_MELODICA",
+          "volume": 0.2,
+          "pan": -0.1,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.35,
+          "delayFeedback": 0.5,
+          "reverbType": "plate",
+          "reverbMix": 0.25
+        },
+        {
+          "name": "SYNTHEFFECT",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "DUB_SIREN",
+          "volume": 0.22,
+          "pan": 0.25,
+          "delayType": "pingpong",
+          "delayBeats": 0.5,
+          "delayMix": 0.45,
+          "delayFeedback": 0.6,
+          "reverbType": "hall",
+          "reverbMix": 0.4
+        }
+      ]
+    },
+    {
+      "id": "rockers-dub-echo",
+      "name": "Rockers Dub Echo",
+      "beatCount": 16,
+      "description": "Drums in the echo chamber, 4 measures of the Rockers Dub demo: no chord, the snare and the rimshot answered by their own repeats, two notes of bass, the siren.",
+      "tags": [
+        "dub",
+        "reggae",
+        "synth"
+      ],
+      "tracks": [
+        {
+          "name": "KICK",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.45,
+          "compMix": 0.4,
+          "saturationType": "tape",
+          "saturationMix": 0.2,
+          "noteKeys": [
+            "velocity",
+            "beat"
+          ],
+          "notes": [
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              1,
+              8
+            ],
+            [
+              1,
+              10
+            ]
+          ]
+        },
+        {
+          "name": "SNARE",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.55,
+          "pan": 0.1,
+          "reverbType": "spring",
+          "reverbMix": 0.35,
+          "echoSend": 0.1,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "reverbLock"
+          ],
+          "notes": [
+            [
+              1,
+              1,
+              0,
+              0.7
+            ],
+            [
+              1,
+              9,
+              0,
+              0.7
+            ],
+            [
+              0.8,
+              15,
+              0,
+              0.35
+            ],
+            [
+              0.6,
+              15,
+              2,
+              0.35
+            ],
+            [
+              0.8,
+              15,
+              3,
+              0.35
+            ]
+          ]
+        },
+        {
+          "name": "RIMSHOT",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.5,
+          "pan": -0.15,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.1,
+          "delayFeedback": 0.55,
+          "reverbType": "spring",
+          "reverbMix": 0.3,
+          "noteKeys": [
+            "beat",
+            "step",
+            "delayLock"
+          ],
+          "notes": [
+            [
+              3,
+              0,
+              0.65
+            ],
+            [
+              5,
+              2,
+              0.65
+            ],
+            [
+              11,
+              0,
+              0.65
+            ],
+            [
+              12,
+              3,
+              0.65
+            ]
+          ]
+        },
+        {
+          "name": "CHH",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.3,
+          "pan": -0.35,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.6,
+              0,
+              0
+            ],
+            [
+              0.8,
+              0,
+              2
+            ],
+            [
+              0.3,
+              0,
+              3
+            ],
+            [
+              0.6,
+              1,
+              0
+            ],
+            [
+              0.8,
+              1,
+              2
+            ],
+            [
+              0.6,
+              2,
+              0
+            ],
+            [
+              0.8,
+              2,
+              2
+            ],
+            [
+              0.3,
+              2,
+              3
+            ],
+            [
+              0.6,
+              3,
+              0
+            ],
+            [
+              0.8,
+              3,
+              2
+            ],
+            [
+              0.6,
+              8,
+              0
+            ],
+            [
+              0.8,
+              8,
+              2
+            ],
+            [
+              0.3,
+              8,
+              3
+            ],
+            [
+              0.6,
+              9,
+              0
+            ],
+            [
+              0.8,
+              9,
+              2
+            ],
+            [
+              0.6,
+              10,
+              0
+            ],
+            [
+              0.8,
+              10,
+              2
+            ],
+            [
+              0.3,
+              10,
+              3
+            ],
+            [
+              0.6,
+              11,
+              0
+            ],
+            [
+              0.8,
+              11,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "OHH",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.32,
+          "pan": -0.2,
+          "echoSend": 0.2
+        },
+        {
+          "name": "TOM",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.5,
+          "pan": 0.4,
+          "reverbType": "spring",
+          "reverbMix": 0.4,
+          "echoSend": 0.3,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch"
+          ],
+          "notes": [
+            [
+              0.8,
+              6,
+              2,
+              5
+            ],
+            [
+              0.9,
+              7,
+              0,
+              0
+            ],
+            [
+              0.95,
+              7,
+              2,
+              -5
+            ]
+          ]
+        },
+        {
+          "name": "BASS",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "BASS_SUB",
+          "volume": 0.32,
+          "mono": true,
+          "saturationType": "tape",
+          "saturationMix": 0.35,
+          "compMix": 0.5,
+          "sidechainSource": "KICK",
+          "duckAmount": 0.25,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              1,
+              0,
+              0,
+              -5,
+              6
+            ],
+            [
+              0.85,
+              2,
+              2,
+              -7,
+              4
+            ],
+            [
+              1,
+              8,
+              0,
+              -9,
+              6
+            ],
+            [
+              0.85,
+              10,
+              2,
+              -7,
+              4
+            ]
+          ]
+        },
+        {
+          "name": "GUITAR",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "DUB_SKANK",
+          "volume": 1.0,
+          "pan": 0.35,
+          "filterType": "highpass",
+          "filterCutoff": 380,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.08,
+          "delayFeedback": 0.6,
+          "reverbType": "spring",
+          "reverbMix": 0.3
+        },
+        {
+          "name": "ORGAN",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "ORGAN_PERC",
+          "volume": 0.15,
+          "pan": -0.4,
+          "filterType": "lowpass",
+          "filterCutoff": 2500,
+          "reverbType": "room",
+          "reverbMix": 0.2
+        },
+        {
+          "name": "SYNTHLEAD",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "DUB_MELODICA",
+          "volume": 0.2,
+          "pan": -0.1,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.35,
+          "delayFeedback": 0.5,
+          "reverbType": "plate",
+          "reverbMix": 0.25
+        },
+        {
+          "name": "SYNTHEFFECT",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "DUB_SIREN",
+          "volume": 0.22,
+          "pan": 0.25,
+          "delayType": "pingpong",
+          "delayBeats": 0.5,
+          "delayMix": 0.45,
+          "delayFeedback": 0.6,
+          "reverbType": "hall",
+          "reverbMix": 0.4,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.8,
+              4,
+              12,
+              10
+            ],
+            [
+              0.7,
+              12,
+              7,
+              8
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rockers-dub-outro",
+      "name": "Rockers Dub Outro",
+      "beatCount": 16,
+      "description": "The outro of the Rockers Dub demo, 4 measures: the melodica over the bass alone, then one chord and its echo.",
+      "tags": [
+        "dub",
+        "reggae",
+        "synth"
+      ],
+      "tracks": [
+        {
+          "name": "KICK",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.45,
+          "compMix": 0.4,
+          "saturationType": "tape",
+          "saturationMix": 0.2,
+          "noteKeys": [
+            "velocity",
+            "beat"
+          ],
+          "notes": [
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              8
+            ]
+          ]
+        },
+        {
+          "name": "SNARE",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.55,
+          "pan": 0.1,
+          "reverbType": "spring",
+          "reverbMix": 0.35,
+          "echoSend": 0.1,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "reverbLock"
+          ],
+          "notes": [
+            [
+              0.95,
+              8,
+              0.8
+            ]
+          ]
+        },
+        {
+          "name": "RIMSHOT",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.5,
+          "pan": -0.15,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.1,
+          "delayFeedback": 0.55,
+          "reverbType": "spring",
+          "reverbMix": 0.3
+        },
+        {
+          "name": "CHH",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.3,
+          "pan": -0.35
+        },
+        {
+          "name": "OHH",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.32,
+          "pan": -0.2,
+          "echoSend": 0.2
+        },
+        {
+          "name": "TOM",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.5,
+          "pan": 0.4,
+          "reverbType": "spring",
+          "reverbMix": 0.4,
+          "echoSend": 0.3
+        },
+        {
+          "name": "BASS",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "BASS_SUB",
+          "volume": 0.32,
+          "mono": true,
+          "saturationType": "tape",
+          "saturationMix": 0.35,
+          "compMix": 0.5,
+          "sidechainSource": "KICK",
+          "duckAmount": 0.25,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.9,
+              0,
+              0,
+              -5,
+              3
+            ],
+            [
+              0.78,
+              0,
+              3,
+              -5,
+              1
+            ],
+            [
+              0.78,
+              1,
+              2,
+              -2,
+              2
+            ],
+            [
+              0.9,
+              2,
+              0,
+              0,
+              3
+            ],
+            [
+              0.78,
+              3,
+              0,
+              -2,
+              2
+            ],
+            [
+              0.78,
+              3,
+              2,
+              -5,
+              2
+            ],
+            [
+              0.78,
+              4,
+              2,
+              -5,
+              2
+            ],
+            [
+              0.78,
+              5,
+              0,
+              -5,
+              2
+            ],
+            [
+              0.9,
+              6,
+              0,
+              -7,
+              2
+            ],
+            [
+              1,
+              8,
+              0,
+              -5,
+              20
+            ]
+          ]
+        },
+        {
+          "name": "GUITAR",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "DUB_SKANK",
+          "volume": 1.0,
+          "pan": 0.35,
+          "filterType": "highpass",
+          "filterCutoff": 380,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.08,
+          "delayFeedback": 0.6,
+          "reverbType": "spring",
+          "reverbMix": 0.3,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "pitch",
+            "delayLock"
+          ],
+          "notes": [
+            [
+              0.9,
+              8,
+              19,
+              0.8
+            ],
+            [
+              0.9,
+              8,
+              22,
+              0.8
+            ],
+            [
+              0.9,
+              8,
+              26,
+              0.8
+            ]
+          ]
+        },
+        {
+          "name": "ORGAN",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "ORGAN_PERC",
+          "volume": 0.15,
+          "pan": -0.4,
+          "filterType": "lowpass",
+          "filterCutoff": 2500,
+          "reverbType": "room",
+          "reverbMix": 0.2
+        },
+        {
+          "name": "SYNTHLEAD",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "DUB_MELODICA",
+          "volume": 0.2,
+          "pan": -0.1,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.35,
+          "delayFeedback": 0.5,
+          "reverbType": "plate",
+          "reverbMix": 0.25,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.73,
+              0,
+              2,
+              31,
+              2
+            ],
+            [
+              0.73,
+              1,
+              0,
+              34,
+              2
+            ],
+            [
+              0.73,
+              1,
+              2,
+              36,
+              6
+            ],
+            [
+              0.73,
+              3,
+              0,
+              34,
+              2
+            ],
+            [
+              0.73,
+              3,
+              2,
+              33,
+              2
+            ],
+            [
+              0.85,
+              4,
+              0,
+              31,
+              10
+            ],
+            [
+              0.75,
+              8,
+              0,
+              31,
+              14
+            ]
+          ]
+        },
+        {
+          "name": "SYNTHEFFECT",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "DUB_SIREN",
+          "volume": 0.22,
+          "pan": 0.25,
+          "delayType": "pingpong",
+          "delayBeats": 0.5,
+          "delayMix": 0.45,
+          "delayFeedback": 0.6,
+          "reverbType": "hall",
+          "reverbMix": 0.4
+        }
+      ]
+    },
+    {
+      "id": "dub-nyabinghi",
+      "name": "Dub Nyabinghi",
+      "beatCount": 8,
+      "description": "Hand drums in the nyabinghi way, 2 measures, 3 steps to a beat: a heartbeat on the low drums, a steady middle drum, a high drum that talks into the echo, a few notes of sub bass. Around 70 to 80 BPM.",
+      "tags": [
+        "dub",
+        "nyabinghi",
+        "bass"
+      ],
+      "tracks": [
+        {
+          "name": "KICK",
+          "beatCount": 8,
+          "stepsPerBeat": 3,
+          "loopLength": 24,
+          "volume": 0.45,
+          "compMix": 0.4,
+          "saturationType": "tape",
+          "saturationMix": 0.2,
+          "noteKeys": [
+            "velocity",
+            "beat"
+          ],
+          "notes": [
+            [
+              1,
+              0
+            ],
+            [
+              0.8,
+              2
+            ],
+            [
+              1,
+              4
+            ],
+            [
+              0.8,
+              6
+            ]
+          ]
+        },
+        {
+          "name": "LO_CONGAS",
+          "beatCount": 8,
+          "stepsPerBeat": 3,
+          "loopLength": 24,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.9,
+              0,
+              0
+            ],
+            [
+              0.7,
+              0,
+              2
+            ],
+            [
+              0.9,
+              2,
+              0
+            ],
+            [
+              0.7,
+              2,
+              2
+            ],
+            [
+              0.9,
+              4,
+              0
+            ],
+            [
+              0.7,
+              4,
+              2
+            ],
+            [
+              0.9,
+              6,
+              0
+            ],
+            [
+              0.7,
+              6,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "HI_CONGAS",
+          "beatCount": 8,
+          "stepsPerBeat": 3,
+          "loopLength": 24,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.8,
+              1,
+              0
+            ],
+            [
+              0.7,
+              1,
+              2
+            ],
+            [
+              0.8,
+              3,
+              0
+            ],
+            [
+              0.7,
+              3,
+              2
+            ],
+            [
+              0.8,
+              5,
+              0
+            ],
+            [
+              0.7,
+              5,
+              2
+            ],
+            [
+              0.8,
+              7,
+              0
+            ],
+            [
+              0.7,
+              7,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "HI_BONGOS",
+          "beatCount": 8,
+          "stepsPerBeat": 3,
+          "loopLength": 24,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.6,
+              1,
+              2
+            ],
+            [
+              0.8,
+              2,
+              1
+            ],
+            [
+              0.9,
+              3,
+              0
+            ],
+            [
+              0.6,
+              4,
+              1
+            ],
+            [
+              0.7,
+              4,
+              2
+            ],
+            [
+              0.8,
+              5,
+              2
+            ],
+            [
+              0.9,
+              6,
+              0
+            ],
+            [
+              0.5,
+              7,
+              1
+            ]
+          ]
+        },
+        {
+          "name": "SHAKER",
+          "beatCount": 8,
+          "stepsPerBeat": 3,
+          "loopLength": 24,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.5,
+              0,
+              0
+            ],
+            [
+              0.3,
+              0,
+              2
+            ],
+            [
+              0.6,
+              1,
+              0
+            ],
+            [
+              0.3,
+              1,
+              2
+            ],
+            [
+              0.5,
+              2,
+              0
+            ],
+            [
+              0.3,
+              2,
+              2
+            ],
+            [
+              0.6,
+              3,
+              0
+            ],
+            [
+              0.3,
+              3,
+              2
+            ],
+            [
+              0.5,
+              4,
+              0
+            ],
+            [
+              0.3,
+              4,
+              2
+            ],
+            [
+              0.6,
+              5,
+              0
+            ],
+            [
+              0.3,
+              5,
+              2
+            ],
+            [
+              0.5,
+              6,
+              0
+            ],
+            [
+              0.3,
+              6,
+              2
+            ],
+            [
+              0.6,
+              7,
+              0
+            ],
+            [
+              0.3,
+              7,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "BASS",
+          "beatCount": 8,
+          "stepsPerBeat": 3,
+          "loopLength": 24,
+          "useSynth": true,
+          "synthPreset": "BASS_SUB",
+          "volume": 0.32,
+          "mono": true,
+          "saturationType": "tape",
+          "saturationMix": 0.35,
+          "compMix": 0.5,
+          "sidechainSource": "KICK",
+          "duckAmount": 0.25,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.95,
+              0,
+              0,
+              -3,
+              5
+            ],
+            [
+              0.75,
+              3,
+              0,
+              -5,
+              2
+            ],
+            [
+              0.9,
+              4,
+              0,
+              -8,
+              5
+            ],
+            [
+              0.7,
+              6,
+              2,
+              -5,
+              1
+            ],
+            [
+              0.8,
+              7,
+              0,
+              -3,
+              2
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dub-digital-riddim",
+      "name": "Dub Digital Riddim",
+      "beatCount": 8,
+      "description": "A digital riddim in A minor, 2 measures: a drum machine beat in 3-3-2, a buzzing bass that repeats its two-note hook, a dry skank. Around 85 to 95 BPM.",
+      "tags": [
+        "dub",
+        "reggae",
+        "bass",
+        "synth"
+      ],
+      "tracks": [
+        {
+          "name": "KICK",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.45,
+          "compMix": 0.4,
+          "saturationType": "tape",
+          "saturationMix": 0.2,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0.8,
+              1,
+              3
+            ],
+            [
+              1,
+              4,
+              0
+            ],
+            [
+              0.8,
+              5,
+              3
+            ],
+            [
+              0.7,
+              6,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "SNARE",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.55,
+          "pan": 0.1,
+          "reverbType": "spring",
+          "reverbMix": 0.35,
+          "echoSend": 0.1,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.8,
+              0,
+              3
+            ],
+            [
+              1,
+              2,
+              0
+            ],
+            [
+              0.8,
+              2,
+              3
+            ],
+            [
+              0.9,
+              3,
+              2
+            ],
+            [
+              0.8,
+              4,
+              3
+            ],
+            [
+              1,
+              6,
+              0
+            ],
+            [
+              0.8,
+              6,
+              3
+            ],
+            [
+              0.9,
+              7,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "CHH",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.3,
+          "pan": -0.35,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.8,
+              0,
+              0
+            ],
+            [
+              0.6,
+              0,
+              2
+            ],
+            [
+              0.8,
+              1,
+              0
+            ],
+            [
+              0.6,
+              1,
+              2
+            ],
+            [
+              0.8,
+              2,
+              0
+            ],
+            [
+              0.6,
+              2,
+              2
+            ],
+            [
+              0.8,
+              3,
+              0
+            ],
+            [
+              0.6,
+              3,
+              2
+            ],
+            [
+              0.8,
+              4,
+              0
+            ],
+            [
+              0.6,
+              4,
+              2
+            ],
+            [
+              0.8,
+              5,
+              0
+            ],
+            [
+              0.6,
+              5,
+              2
+            ],
+            [
+              0.8,
+              6,
+              0
+            ],
+            [
+              0.6,
+              6,
+              2
+            ],
+            [
+              0.8,
+              7,
+              0
+            ],
+            [
+              0.6,
+              7,
+              2
+            ],
+            [
+              0.6,
+              7,
+              3
+            ]
+          ]
+        },
+        {
+          "name": "BASS",
+          "beatCount": 8,
+          "loopLength": 32,
+          "useSynth": true,
+          "synthPreset": "ELEC_BASS",
+          "volume": 0.35,
+          "mono": true,
+          "saturationType": "tape",
+          "saturationMix": 0.35,
+          "compMix": 0.5,
+          "sidechainSource": "KICK",
+          "duckAmount": 0.25,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.9,
+              0,
+              0,
+              -3,
+              2
+            ],
+            [
+              0.78,
+              0,
+              3,
+              -3,
+              2
+            ],
+            [
+              0.78,
+              1,
+              2,
+              0,
+              2
+            ],
+            [
+              0.9,
+              2,
+              0,
+              -3,
+              2
+            ],
+            [
+              0.78,
+              2,
+              3,
+              -5,
+              2
+            ],
+            [
+              0.78,
+              3,
+              2,
+              -5,
+              2
+            ],
+            [
+              0.9,
+              4,
+              0,
+              -3,
+              2
+            ],
+            [
+              0.78,
+              4,
+              3,
+              -3,
+              2
+            ],
+            [
+              0.78,
+              5,
+              2,
+              0,
+              2
+            ],
+            [
+              0.9,
+              6,
+              0,
+              2,
+              2
+            ],
+            [
+              0.78,
+              6,
+              3,
+              0,
+              2
+            ],
+            [
+              0.78,
+              7,
+              2,
+              -5,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "GUITAR",
+          "beatCount": 8,
+          "loopLength": 32,
+          "useSynth": true,
+          "synthPreset": "DUB_SKANK",
+          "volume": 1.0,
+          "pan": 0.35,
+          "filterType": "highpass",
+          "filterCutoff": 380,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.08,
+          "delayFeedback": 0.6,
+          "reverbType": "spring",
+          "reverbMix": 0.3,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch"
+          ],
+          "notes": [
+            [
+              0.8,
+              0,
+              2,
+              21
+            ],
+            [
+              0.77,
+              0,
+              2,
+              24
+            ],
+            [
+              0.74,
+              0,
+              2,
+              28
+            ],
+            [
+              0.8,
+              1,
+              2,
+              21
+            ],
+            [
+              0.77,
+              1,
+              2,
+              24
+            ],
+            [
+              0.74,
+              1,
+              2,
+              28
+            ],
+            [
+              0.8,
+              2,
+              2,
+              21
+            ],
+            [
+              0.77,
+              2,
+              2,
+              24
+            ],
+            [
+              0.74,
+              2,
+              2,
+              28
+            ],
+            [
+              0.8,
+              3,
+              2,
+              21
+            ],
+            [
+              0.77,
+              3,
+              2,
+              24
+            ],
+            [
+              0.74,
+              3,
+              2,
+              28
+            ],
+            [
+              0.8,
+              4,
+              2,
+              21
+            ],
+            [
+              0.77,
+              4,
+              2,
+              24
+            ],
+            [
+              0.74,
+              4,
+              2,
+              28
+            ],
+            [
+              0.8,
+              5,
+              2,
+              21
+            ],
+            [
+              0.77,
+              5,
+              2,
+              24
+            ],
+            [
+              0.74,
+              5,
+              2,
+              28
+            ],
+            [
+              0.8,
+              6,
+              2,
+              21
+            ],
+            [
+              0.77,
+              6,
+              2,
+              24
+            ],
+            [
+              0.74,
+              6,
+              2,
+              28
+            ],
+            [
+              0.8,
+              7,
+              2,
+              21
+            ],
+            [
+              0.77,
+              7,
+              2,
+              24
+            ],
+            [
+              0.74,
+              7,
+              2,
+              28
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dub-half-step",
+      "name": "Dub Half-Step",
+      "beatCount": 16,
+      "description": "Heavy half-step dub, 4 measures in E minor: one snare on 3, long sub notes, and one skank every two measures left to its echo. Around 140 BPM.",
+      "tags": [
+        "dub",
+        "reggae",
+        "synth"
+      ],
+      "tracks": [
+        {
+          "name": "KICK",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.45,
+          "compMix": 0.4,
+          "saturationType": "tape",
+          "saturationMix": 0.2,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0.8,
+              3,
+              2
+            ],
+            [
+              1,
+              4,
+              0
+            ],
+            [
+              0.7,
+              4,
+              3
+            ],
+            [
+              1,
+              8,
+              0
+            ],
+            [
+              0.8,
+              11,
+              2
+            ],
+            [
+              1,
+              12,
+              0
+            ],
+            [
+              0.7,
+              12,
+              3
+            ],
+            [
+              0.7,
+              15,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "SNARE",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.55,
+          "pan": 0.1,
+          "reverbType": "spring",
+          "reverbMix": 0.35,
+          "echoSend": 0.1,
+          "noteKeys": [
+            "velocity",
+            "beat"
+          ],
+          "notes": [
+            [
+              1,
+              2
+            ],
+            [
+              1,
+              6
+            ],
+            [
+              1,
+              10
+            ],
+            [
+              1,
+              14
+            ]
+          ]
+        },
+        {
+          "name": "RIMSHOT",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.5,
+          "pan": -0.15,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.1,
+          "delayFeedback": 0.55,
+          "reverbType": "spring",
+          "reverbMix": 0.3,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "delayLock"
+          ],
+          "notes": [
+            [
+              0.7,
+              5,
+              2,
+              0.5
+            ],
+            [
+              0.7,
+              13,
+              2,
+              0.5
+            ]
+          ]
+        },
+        {
+          "name": "CHH",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.3,
+          "pan": -0.35,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.6,
+              0,
+              0
+            ],
+            [
+              0.8,
+              0,
+              2
+            ],
+            [
+              0.4,
+              0,
+              3
+            ],
+            [
+              0.6,
+              1,
+              0
+            ],
+            [
+              0.8,
+              1,
+              2
+            ],
+            [
+              0.4,
+              1,
+              3
+            ],
+            [
+              0.6,
+              2,
+              0
+            ],
+            [
+              0.8,
+              2,
+              2
+            ],
+            [
+              0.4,
+              2,
+              3
+            ],
+            [
+              0.6,
+              3,
+              0
+            ],
+            [
+              0.8,
+              3,
+              2
+            ],
+            [
+              0.4,
+              3,
+              3
+            ],
+            [
+              0.6,
+              4,
+              0
+            ],
+            [
+              0.8,
+              4,
+              2
+            ],
+            [
+              0.4,
+              4,
+              3
+            ],
+            [
+              0.6,
+              5,
+              0
+            ],
+            [
+              0.8,
+              5,
+              2
+            ],
+            [
+              0.4,
+              5,
+              3
+            ],
+            [
+              0.6,
+              6,
+              0
+            ],
+            [
+              0.8,
+              6,
+              2
+            ],
+            [
+              0.4,
+              6,
+              3
+            ],
+            [
+              0.6,
+              7,
+              0
+            ],
+            [
+              0.8,
+              7,
+              2
+            ],
+            [
+              0.4,
+              7,
+              3
+            ],
+            [
+              0.6,
+              8,
+              0
+            ],
+            [
+              0.8,
+              8,
+              2
+            ],
+            [
+              0.4,
+              8,
+              3
+            ],
+            [
+              0.6,
+              9,
+              0
+            ],
+            [
+              0.8,
+              9,
+              2
+            ],
+            [
+              0.4,
+              9,
+              3
+            ],
+            [
+              0.6,
+              10,
+              0
+            ],
+            [
+              0.8,
+              10,
+              2
+            ],
+            [
+              0.4,
+              10,
+              3
+            ],
+            [
+              0.6,
+              11,
+              0
+            ],
+            [
+              0.8,
+              11,
+              2
+            ],
+            [
+              0.4,
+              11,
+              3
+            ],
+            [
+              0.6,
+              12,
+              0
+            ],
+            [
+              0.8,
+              12,
+              2
+            ],
+            [
+              0.4,
+              12,
+              3
+            ],
+            [
+              0.6,
+              13,
+              0
+            ],
+            [
+              0.8,
+              13,
+              2
+            ],
+            [
+              0.4,
+              13,
+              3
+            ],
+            [
+              0.6,
+              14,
+              0
+            ],
+            [
+              0.8,
+              14,
+              2
+            ],
+            [
+              0.4,
+              14,
+              3
+            ],
+            [
+              0.6,
+              15,
+              0
+            ],
+            [
+              0.8,
+              15,
+              2
+            ],
+            [
+              0.4,
+              15,
+              3
+            ]
+          ]
+        },
+        {
+          "name": "BASS",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "BASS_SUB",
+          "volume": 0.32,
+          "mono": true,
+          "saturationType": "tape",
+          "saturationMix": 0.35,
+          "compMix": 0.5,
+          "sidechainSource": "KICK",
+          "duckAmount": 0.25,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              1,
+              0,
+              0,
+              -8,
+              10
+            ],
+            [
+              0.8,
+              3,
+              0,
+              -5,
+              3
+            ],
+            [
+              0.95,
+              4,
+              0,
+              -8,
+              8
+            ],
+            [
+              0.8,
+              6,
+              3,
+              -10,
+              4
+            ],
+            [
+              1,
+              8,
+              0,
+              -8,
+              10
+            ],
+            [
+              0.8,
+              11,
+              0,
+              -1,
+              3
+            ],
+            [
+              0.95,
+              12,
+              0,
+              0,
+              6
+            ],
+            [
+              0.85,
+              14,
+              0,
+              -3,
+              3
+            ],
+            [
+              0.85,
+              15,
+              0,
+              -5,
+              3
+            ]
+          ]
+        },
+        {
+          "name": "GUITAR",
+          "beatCount": 16,
+          "loopLength": 64,
+          "useSynth": true,
+          "synthPreset": "DUB_SKANK",
+          "volume": 1.0,
+          "pan": 0.35,
+          "filterType": "highpass",
+          "filterCutoff": 380,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.08,
+          "delayFeedback": 0.6,
+          "reverbType": "spring",
+          "reverbMix": 0.3,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "pitch",
+            "delayLock"
+          ],
+          "notes": [
+            [
+              0.9,
+              3,
+              19,
+              0.65
+            ],
+            [
+              0.9,
+              3,
+              23,
+              0.65
+            ],
+            [
+              0.9,
+              3,
+              28,
+              0.65
+            ],
+            [
+              0.9,
+              11,
+              19,
+              0.65
+            ],
+            [
+              0.9,
+              11,
+              23,
+              0.65
+            ],
+            [
+              0.9,
+              11,
+              28,
+              0.65
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dub-drum-bass-one-drop",
+      "name": "Dub Drum & Bass One Drop",
+      "beatCount": 8,
+      "description": "Drums and bass laid bare, 2 measures in A minor on the one drop, the last cross-stick thrown into the echo: a base for a dub of your own. Around 72 BPM.",
+      "tags": [
+        "dub",
+        "reggae",
+        "bass"
+      ],
+      "tracks": [
+        {
+          "name": "KICK",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.45,
+          "compMix": 0.4,
+          "saturationType": "tape",
+          "saturationMix": 0.2,
+          "noteKeys": [
+            "velocity",
+            "beat"
+          ],
+          "notes": [
+            [
+              1,
+              2
+            ],
+            [
+              1,
+              6
+            ]
+          ]
+        },
+        {
+          "name": "RIMSHOT",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.5,
+          "pan": -0.15,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.1,
+          "delayFeedback": 0.55,
+          "reverbType": "spring",
+          "reverbMix": 0.3,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "delayLock"
+          ],
+          "notes": [
+            [
+              0.95,
+              2,
+              0,
+              0.1
+            ],
+            [
+              0.95,
+              6,
+              0,
+              0.1
+            ],
+            [
+              0.75,
+              7,
+              2,
+              0.7
+            ]
+          ]
+        },
+        {
+          "name": "CHH",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.3,
+          "pan": -0.35,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.6,
+              0,
+              0
+            ],
+            [
+              0.8,
+              0,
+              2
+            ],
+            [
+              0.3,
+              0,
+              3
+            ],
+            [
+              0.6,
+              1,
+              0
+            ],
+            [
+              0.8,
+              1,
+              2
+            ],
+            [
+              0.6,
+              2,
+              0
+            ],
+            [
+              0.8,
+              2,
+              2
+            ],
+            [
+              0.3,
+              2,
+              3
+            ],
+            [
+              0.6,
+              3,
+              0
+            ],
+            [
+              0.8,
+              3,
+              2
+            ],
+            [
+              0.6,
+              4,
+              0
+            ],
+            [
+              0.8,
+              4,
+              2
+            ],
+            [
+              0.3,
+              4,
+              3
+            ],
+            [
+              0.6,
+              5,
+              0
+            ],
+            [
+              0.8,
+              5,
+              2
+            ],
+            [
+              0.6,
+              6,
+              0
+            ],
+            [
+              0.8,
+              6,
+              2
+            ],
+            [
+              0.3,
+              6,
+              3
+            ],
+            [
+              0.6,
+              7,
+              0
+            ],
+            [
+              0.8,
+              7,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "BASS",
+          "beatCount": 8,
+          "loopLength": 32,
+          "useSynth": true,
+          "synthPreset": "BASS_SUB",
+          "volume": 0.32,
+          "mono": true,
+          "saturationType": "tape",
+          "saturationMix": 0.35,
+          "compMix": 0.5,
+          "sidechainSource": "KICK",
+          "duckAmount": 0.25,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.9,
+              0,
+              0,
+              -3,
+              3
+            ],
+            [
+              0.78,
+              1,
+              0,
+              0,
+              2
+            ],
+            [
+              0.78,
+              1,
+              2,
+              2,
+              2
+            ],
+            [
+              0.9,
+              2,
+              0,
+              4,
+              5
+            ],
+            [
+              0.78,
+              4,
+              2,
+              2,
+              2
+            ],
+            [
+              0.78,
+              5,
+              0,
+              0,
+              2
+            ],
+            [
+              0.78,
+              5,
+              2,
+              -3,
+              2
+            ],
+            [
+              0.9,
+              6,
+              0,
+              -8,
+              4
+            ],
+            [
+              0.78,
+              7,
+              2,
+              -5,
+              2
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dub-echo-percussion",
+      "name": "Dub Echo Percussion",
+      "beatCount": 8,
+      "description": "Percussion for the echo, 2 measures with no bass: rimshots five 16ths apart against a dotted echo, toms and an open hat, to lay over any dub riddim.",
+      "tags": [
+        "dub",
+        "polyrhythm"
+      ],
+      "tracks": [
+        {
+          "name": "RIMSHOT",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.5,
+          "pan": -0.15,
+          "delayType": "tape",
+          "delayBeats": 0.75,
+          "delayMix": 0.1,
+          "delayFeedback": 0.55,
+          "reverbType": "spring",
+          "reverbMix": 0.3,
+          "noteKeys": [
+            "beat",
+            "step",
+            "delayLock"
+          ],
+          "notes": [
+            [
+              0,
+              0,
+              0.45
+            ],
+            [
+              1,
+              1,
+              0.45
+            ],
+            [
+              2,
+              2,
+              0.45
+            ],
+            [
+              3,
+              3,
+              0.45
+            ],
+            [
+              5,
+              0,
+              0.45
+            ],
+            [
+              6,
+              1,
+              0.45
+            ],
+            [
+              7,
+              2,
+              0.45
+            ]
+          ]
+        },
+        {
+          "name": "TOM",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.5,
+          "pan": 0.4,
+          "reverbType": "spring",
+          "reverbMix": 0.4,
+          "echoSend": 0.3,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch"
+          ],
+          "notes": [
+            [
+              0.7,
+              2,
+              3,
+              0
+            ],
+            [
+              0.7,
+              6,
+              3,
+              5
+            ],
+            [
+              0.8,
+              7,
+              1,
+              -3
+            ]
+          ]
+        },
+        {
+          "name": "OHH",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.32,
+          "pan": -0.2,
+          "echoSend": 0.2,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.7,
+              3,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "CHH",
+          "beatCount": 8,
+          "loopLength": 32,
+          "volume": 0.3,
+          "pan": -0.35,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.6,
+              0,
+              2
+            ],
+            [
+              0.6,
+              1,
+              2
+            ],
+            [
+              0.6,
+              2,
+              2
+            ],
+            [
+              0.6,
+              3,
+              2
+            ],
+            [
+              0.6,
+              4,
+              2
+            ],
+            [
+              0.6,
+              5,
+              2
+            ],
+            [
+              0.6,
+              6,
+              2
+            ],
+            [
+              0.6,
+              7,
+              2
+            ],
+            [
+              0.4,
+              7,
+              3
             ]
           ]
         }

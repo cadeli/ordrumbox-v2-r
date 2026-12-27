@@ -10,8 +10,12 @@
 - **Everything in JAM from a MIDI controller**: light **LEARN**, click a control, hit a pad or turn a knob. **Edit > MIDI
   controls** lists the same controls, and now binds pads as well as knobs: the moves and stutters, PERFORM, EVOLVE, the
   variation, the transport, recording, the metronome, the patterns and kits, the tempo, and the filter and echo of the mix.
-- **Rock Parts**, a new style in **File > Demos...**: 19 grooves, 9 breaks and 17 fills to assemble into a rock song, all
+- **Rock parts**, in **File > Demos... > Rock & Pop**: 19 grooves, 9 breaks and 17 fills to assemble into a rock song, all
   on the same drums, and three songs made from them (Rock Anthem, Rock Shuffle Road, Punk Sprint).
+- **Altered States Avenue**, a jazz-rock demo song on extended and altered chords, with its six patterns (**Jazz, Blues &
+  Jazz-Rock**).
+- **More dub**, in **Reggae & Dub**: two songs, Steppers Dub and Rockers Dub, and five patterns on their own (nyabinghi,
+  digital, half-step, drums and bass, echo percussion).
 
 ### Changed
 - A track's name answers the same way in the grid, Orbit, the mixer and the stage's list: a double-click opens the piano

@@ -237,16 +237,25 @@ fn every_drum_track_of_the_demos_follows_the_kit() {
 fn the_rock_parts_fit_together() {
     // Any part follows any other in a song: the same drums at the same place and
     // level in each, and a fill as long as the one measure a clip is placed on.
-    let style = library_file("demos/17-rock_parts.json");
+    let style = library_file("demos/10-rock_pop.json");
+    let parts: Vec<(&Pattern, &str)> = style
+        .patterns
+        .iter()
+        .filter_map(|pattern| Some((pattern, pattern.style_tag()?.strip_prefix("rock ")?)))
+        .collect();
     let drums = |pattern: &Pattern| -> Vec<_> {
         let drum = |t: &Track| (t.name.clone(), t.volume, t.pan, t.transpose, t.choke_group, t.reverb_mix);
         pattern.tracks.iter().map(drum).collect()
     };
-    let first = drums(&style.patterns[0]);
-    for pattern in &style.patterns {
+    let first = drums(parts.first().expect("the rock parts").0);
+    for (pattern, kind) in parts {
         assert_eq!(drums(pattern), first, "{}: other drums", pattern.id);
-        let is_fill = pattern.style_tag() == Some("rock fills");
-        assert!(!is_fill || pattern.beat_count() == 4, "{}: a fill of {} beats", pattern.id, pattern.beat_count());
+        assert!(
+            kind != "fills" || pattern.beat_count() == 4,
+            "{}: a fill of {} beats",
+            pattern.id,
+            pattern.beat_count()
+        );
     }
 }
 
