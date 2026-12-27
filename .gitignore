@@ -9,3 +9,12 @@
 
 # UI mockups stay local
 /ui-mockups/
+
+# videos and their scripts stay local
+/docs/video-*.md
+*.mp4
+*.mov
+*.m4v
+*.webm
+*.mkv
+*.avi
