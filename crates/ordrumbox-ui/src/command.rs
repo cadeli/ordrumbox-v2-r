@@ -19,6 +19,7 @@ pub enum Command {
     NewSong,
     RemoveSong,
     DuplicateSong,
+    RenameSong,
     SongDescription,
     /// Shake it up: two parts of the song in each other's place.
     SwapParts,
@@ -58,6 +59,7 @@ pub enum Command {
     Deselect,
     NewPattern,
     DuplicatePattern,
+    RemovePattern,
     RenamePattern,
     PatternDescription,
     PatternTags,

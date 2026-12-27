@@ -259,6 +259,47 @@ fn the_song_menu_steps_through_removes_and_swaps_songs() {
 }
 
 #[test]
+fn the_song_menu_renames_the_song() {
+    let dir = scratch_dir("menu-rename-song");
+    let (mut s, _audio) = demo_session(&dir.join("samples"));
+    let name = s.song().unwrap().name.clone();
+    s.run(Command::RenameSong);
+    for c in "Night".chars() {
+        s.panel_text(c);
+    }
+    s.panel_key(SIZE, PanelKey::Enter, false, false);
+    assert!(name != "Night" && s.song().unwrap().name.ends_with("Night"), "{}", s.song().unwrap().name);
+    s.run(Command::Undo);
+    assert_eq!(s.song().unwrap().name, name);
+}
+
+#[test]
+fn the_pattern_menu_deletes_the_pattern_with_its_clips_in_one_undo_step() {
+    let dir = scratch_dir("menu-delete-pattern");
+    let (mut s, _audio) = demo_session(&dir.join("samples"));
+    let before = s.editor.library().clone();
+    let id = s.song().unwrap().clips[0].pattern_id.clone();
+    s.pattern_index = before.patterns.iter().position(|p| p.id == id).unwrap();
+    s.run(Command::RemovePattern);
+    assert!(s.message.starts_with("deleted the pattern "), "{}", s.message);
+    assert!(s.editor.library().pattern(&id).is_none());
+    assert!(s.editor.library().songs.iter().all(|song| song.clips.iter().all(|clip| clip.pattern_id != id)));
+    assert!(s.pattern().is_some(), "another one is shown");
+    s.run(Command::Undo);
+    assert_eq!(s.editor.library().patterns.len(), before.patterns.len());
+    assert_eq!(s.song().unwrap().clips, before.songs[s.editor.selected_song()].clips);
+}
+
+#[test]
+fn the_last_pattern_is_not_deleted() {
+    let (mut s, _audio) = session(TRACKS);
+    assert!(!s.menu_state().can_remove_pattern, "greyed out");
+    s.run(Command::RemovePattern);
+    assert_eq!(s.message, "The last pattern of the library stays");
+    assert_eq!(track_names(&s), ["KICK", "SNARE"]);
+}
+
+#[test]
 fn the_song_menu_without_a_song_says_so() {
     let (mut s, _audio) = session(TRACKS);
     s.run(Command::NextSong);

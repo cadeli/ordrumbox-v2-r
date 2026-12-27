@@ -81,7 +81,7 @@ const STAGE_HELP: &str = concat!(
 );
 /// The same in JAM.
 const JAM_HELP: &str = concat!(
-    "JAM   pads 1-7, Q-Y: hold or tap   U-P: stutter   8: auto   9: evolve   surface: drag   ",
+    "JAM   pads 1-7, Q-Y: hold or tap   U-P: stutter   8: perform   9: evolve   surface: drag   ",
     "a player: drag   its name: mute   Ctrl+J or Esc: fold the pads",
 );
 /// The same in the mixer.
@@ -94,7 +94,7 @@ const MAP_HELP: &str = concat!(
 /// The same in the kit editor.
 const KIT_HELP: &str = concat!(
     "KIT EDITOR   Up/Down: sample   keyboard: play   Left/Right: octave   Enter: hear   Delete: remove   ",
-    "Shift+N: normalize   Shift+E: export mapping   Ctrl+K or Esc: close",
+    "Shift+N: normalize   Shift+E: export mapping   Ctrl+K or Esc: grid",
 );
 
 /// Characters of a track name shown.

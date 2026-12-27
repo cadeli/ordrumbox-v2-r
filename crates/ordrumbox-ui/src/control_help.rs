@@ -120,7 +120,7 @@ pub fn help(id: Id) -> Option<Help> {
         Id::LoadSample => ["Load sample", "replace the track's sample with a file"],
         Id::KitKnob(field) | Id::SampleKnob(field) | Id::KitToggle(field) | Id::SampleToggle(field) => match field {
             SampleField::Gain => ["Gain", "the sample's level, in dB"],
-            SampleField::Transpose => ["Transpose", "the sample's pitch, in semitones"],
+            SampleField::Transpose => ["Tune", "the sample's pitch, in semitones"],
             SampleField::Decay => ["Decay", "how long the sample rings, in ms"],
             SampleField::Start => ["Start", "where playback starts in the sample, in ms"],
             SampleField::End => ["End", "where playback ends in the sample, in ms"],
@@ -264,7 +264,7 @@ const fn chord_help(control: ChordControl) -> Option<Help> {
 
 const fn tab_help(tab: EditorTab) -> Help {
     match tab {
-        EditorTab::Fx => ["Effects", "reverb, delay, saturation, filter, compressor, ducking, the sends"],
+        EditorTab::Fx => ["Effects", "reverb, delay, saturation, compressor, sidechain, filter and EQ"],
         EditorTab::Sound => ["Sound", "the sample or synth the track plays"],
         EditorTab::Lfo => ["LFO", "a setting moved up and down as it plays"],
         EditorTab::Loop => ["Loop", "steps per beat, loop length, groove"],

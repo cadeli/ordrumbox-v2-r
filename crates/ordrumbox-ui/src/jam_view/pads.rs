@@ -37,20 +37,6 @@ const STUTTER_KEYS: [&str; Stutter::ALL.len()] = ["U", "I", "O", "P"];
 const AUTOMATIC: &str = "DJ";
 const WAITS: &str = "next beat";
 
-/// The colour of a trigger's pad: a colour per kind of move.
-const fn color_of(trigger: Trigger) -> Rgb {
-    match trigger {
-        Trigger::Fill | Trigger::Swap | Trigger::Shuffle => cartoon::YELLOW,
-        Trigger::Drop => cartoon::RED,
-        Trigger::Sweep => cartoon::BLUE,
-        Trigger::Echo | Trigger::Repeat | Trigger::Reverse => cartoon::ORANGE,
-        Trigger::Half | Trigger::Double => cartoon::PINK,
-        Trigger::Octave => cartoon::GREEN,
-        Trigger::Percs => cartoon::VIOLET,
-        Trigger::Gate => cartoon::CYAN,
-    }
-}
-
 const STUTTER_COLORS: [Rgb; Stutter::ALL.len()] = [cartoon::RED, cartoon::YELLOW, cartoon::CYAN, cartoon::ORANGE];
 
 /// How far a pad's face goes towards its colour in the flat look, and its edge.
@@ -94,7 +80,7 @@ pub fn draw(canvas: &mut Canvas, layout: &JamLayout, view: &JamView) {
     let shade = |color: Rgb| if view.is_greyed { theme::mix(theme::muted(), color, GREYED) } else { color };
     for (i, (&trigger, &rect)) in PADS.iter().zip(&layout.pads).enumerate() {
         let state = view.triggers[i];
-        let paint = Paint::new(shade(color_of(trigger)), state.light);
+        let paint = Paint::new(shade(theme::hue(trigger.label())), state.light);
         let face = draw_block(canvas, rect, paint, state.light, s);
         draw_face(canvas, face, trigger, paint, s);
         draw_key(canvas, face, PAD_KEYS[i], s);

@@ -569,7 +569,8 @@ mod tests {
     #[test]
     fn a_value_and_a_step_are_labelled() {
         let label = |v| AutomationTarget::Volume.value_label(v);
-        assert_eq!([label(0.0), label(0.75), label(1.0)], ["silent", "-3.8 dB", "0.0 dB"]);
+        assert_eq!([label(0.0), label(0.75), label(1.0)], ["0 %", "65 %", "100 %"], "as the track's fader");
+        assert_eq!(AutomationTarget::Volume.typed_value("65 %").map(label).as_deref(), Some("65 %"));
         assert_eq!(AutomationTarget::Mute.value_label(0.7), "on");
         assert_eq!(step_label(21), "2.6");
     }

@@ -1,9 +1,9 @@
 //! What each control a lane sets is: its keys, its name, and how a lane's
 //! value (0 to 1) reads in the control's own unit.
 
-use super::{AutomationKind, AutomationTarget, is_on, switch_value, volume_db, volume_gain, volume_level};
+use super::{AutomationKind, AutomationTarget, is_on, switch_value, volume_gain, volume_level};
 use crate::Track;
-use crate::num::{db_to_gain, round_to};
+use crate::num::round_to;
 
 impl AutomationTarget {
     /// Every target.
@@ -137,14 +137,13 @@ impl AutomationTarget {
         Track::value_range(self.track_key()).unwrap_or((0.0, 1.0))
     }
 
-    /// `value` as shown: `on` or `off` for a switch, decibels for a volume,
-    /// a side for a pan, hertz for a cutoff, a share for a send or an amount.
+    /// `value` as shown: `on` or `off` for a switch, a side for a
+    /// pan, hertz for a cutoff, a share for a volume, a send or an amount.
     #[must_use]
     pub fn value_label(self, value: f64) -> String {
         let control = self.to_control(value);
         match self {
             Self::Mute | Self::Solo => (if is_on(value) { "on" } else { "off" }).to_owned(),
-            Self::Volume => volume_db(value).map_or_else(|| "silent".to_owned(), |db| format!("{db:.1} dB")),
             Self::Pan => pan_label(control),
             Self::Cutoff => hertz_label(control),
             Self::Q => format!("{control:.2}"),
@@ -164,7 +163,6 @@ impl AutomationTarget {
     #[must_use]
     pub const fn typed_unit(self) -> &'static str {
         match self {
-            Self::Volume => "dB, or silent",
             Self::Pan => "%, left below 0",
             Self::Cutoff => "Hz",
             Self::Transpose => "semitones",
@@ -179,13 +177,9 @@ impl AutomationTarget {
     #[must_use]
     pub fn typed_value(self, text: &str) -> Option<f64> {
         let text = text.trim();
-        if self == Self::Volume && text.eq_ignore_ascii_case("silent") {
-            return Some(0.0);
-        }
         let number: f64 =
             text.trim_end_matches('%').trim().replace(',', ".").parse().ok().filter(|n: &f64| n.is_finite())?;
         let control = match self {
-            Self::Volume => db_to_gain(number.min(0.0)),
             Self::Mute | Self::Solo | Self::Cutoff | Self::Q | Self::Transpose => number,
             _ => number / 100.0,
         };

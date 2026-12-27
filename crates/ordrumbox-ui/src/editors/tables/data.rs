@@ -249,7 +249,7 @@ pub const NOTE_GROUPS: [&[NoteRow]; NOTE_CARDS.len()] = [
 /// (settings of the note editor) and the labels of their tabs.
 pub const LANES: [(&str, &str); 14] = [
     ("velocity", "VELOCITY"),
-    ("probability", "CHANCE"),
+    ("probability", "PROB"),
     ("retriggerCount", "RETRIG"),
     ("retriggerFade", "ROLL"),
     ("cycle", "CYCLE"),

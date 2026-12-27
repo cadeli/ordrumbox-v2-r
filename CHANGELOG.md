@@ -27,6 +27,8 @@
   ROLL (fade and probability of the repeats), CYCLE (cycle and offset), EUCLID (pulses and rotation) and ARP (range and
   octaves), under the grid and the piano roll.
 - **LFO rates locked to the tempo**, from 16 measures to 1/16, for tremolos and wobbles: they stopped at half a measure.
+- **Pattern > Delete pattern** deletes the pattern and its clips in the songs, in one undo step; **Song > Rename song...** does
+  what the song panel's REN does.
 
 ### Changed
 - A track's name answers the same way in the grid, Orbit, the mixer and the stage's list: a double-click opens the piano
@@ -63,6 +65,9 @@
 - In the kit editor a sample has the colour of the track that plays it, and a neutral one when none does.
 - The piano roll's lane is laid out as the grid's, its track named above its list; the synth editor's buttons are written
   as the others (NEW, DUP, DEL...).
+- A volume lane of a song reads and is typed in percent (it was in dB), on the same curve.
+- The lane CHANCE is **PROB**, as the setting it shows; **PERCS** and **GATE** have the same colour in JAM as in the live bar;
+  the Edit menu says Copy notes and Cut notes, as the menu of a step.
 - **NOTE** is lit only where the note editor is shown; the views that edit no notes say where it goes.
 
 ### Fixed
@@ -73,6 +78,7 @@
   started again at each loop.
 - The tooltips of **RANDOM** (samples of any kit) and of the compressor's
   mix (out of 100 %) say what the controls do.
+- The tooltips of the track editor's **FX** tab (it holds no send) and of a sample's **Tune** say what is there.
 - A message about the master or the returns names the control and its value as the mixer shows them.
 - The list of keys (F1) says that JAM's pads take 1-9 and Q-P, and that Space plays the song in song mode only.
 

@@ -97,8 +97,8 @@ fn note_edit_items(s: &MenuState) -> Vec<Item> {
     let track = s.focus_track.is_some();
     let zone = s.has_zone;
     vec![
-        command(if zone { "Copy zone" } else { "Copy step" }, C::CopyStep, s.has_cursor || zone),
-        command(if zone { "Cut zone" } else { "Cut step" }, C::Cut, s.has_cursor || zone),
+        command(if zone { "Copy zone" } else { "Copy notes" }, C::CopyStep, s.has_cursor || zone),
+        command(if zone { "Cut zone" } else { "Cut notes" }, C::Cut, s.has_cursor || zone),
         command("Copy track", C::CopyTrack, track),
         command("Paste", C::Paste, p && s.copied.is_some()),
         command("Paste track", C::PasteTrack, p && s.copied == Some(Copied::Track)),
@@ -197,6 +197,7 @@ fn pattern_menu(s: &MenuState) -> Menu {
             Item::Separator,
             command("Compact tracks", C::CompactTracks, p),
             command("Clear pattern", C::ClearPattern, p),
+            command("Delete pattern", C::RemovePattern, s.can_remove_pattern),
         ],
     }
 }
@@ -287,6 +288,7 @@ fn song_menu(s: &MenuState) -> Menu {
             Item::Separator,
             command("New song...", C::NewSong, true),
             command("Duplicate song", C::DuplicateSong, s.has_songs),
+            command("Rename song...", C::RenameSong, s.has_songs),
             command("Song description...", C::SongDescription, s.has_songs),
             command("Delete song", C::RemoveSong, s.has_songs),
             command("Previous song", C::PreviousSong, s.has_songs),

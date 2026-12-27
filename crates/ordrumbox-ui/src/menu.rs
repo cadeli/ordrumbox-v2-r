@@ -89,6 +89,8 @@ pub struct MenuState {
     /// The track Mute, Solo and Hear act on: the focused one, else the one the view shows as edited.
     pub switched_track: Option<FocusTrack>,
     pub can_remove_track: bool,
+    /// The pattern shown is not the last of the library, which stays.
+    pub can_remove_pattern: bool,
     /// What Ctrl+C copied, if anything.
     pub copied: Option<Copied>,
     /// A zone drawn over the grid (Shift+drag).

@@ -390,6 +390,22 @@ impl Session {
         }
     }
 
+    /// Pattern > Delete pattern: the pattern shown and its clips, said.
+    pub(super) fn remove_pattern(&mut self) {
+        self.undoable(|s| match s.remove_pattern_with_clips(s.pattern_index) {
+            Ok((name, clips)) => {
+                s.edited();
+                let clips = match clips {
+                    0 => String::new(),
+                    1 => " and its clip in the songs".to_owned(),
+                    n => format!(" and its {n} clips in the songs"),
+                };
+                s.message = format!("deleted the pattern \"{name}\"{clips}");
+            }
+            Err(message) => s.message = message,
+        });
+    }
+
     /// Remove pattern `p` and its clips of every song, in one undo
     /// step; the pattern shown or playing stays the same one when it is
     /// another. Its name and the clips removed.

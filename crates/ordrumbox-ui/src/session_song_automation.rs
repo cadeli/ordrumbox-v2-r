@@ -220,7 +220,7 @@ impl Session {
     }
 
     /// What the lane painted, else the one under the mouse, sets at the
-    /// pointer's step: `KICK Volume -4.5 dB at 2.3`.
+    /// pointer's step: `KICK Volume 60 % at 2.3`.
     pub(super) fn lane_tooltip(&self) -> Option<String> {
         let (lane, step, value) = match self.song_panel.paint() {
             Some(paint) => (&paint.base, paint.to, paint.stroke().value_at(paint.to)),
@@ -528,13 +528,13 @@ mod tests {
         let (top, height) = band(&s);
         assert!(s.song_click(SIZE, from, top + height, Button::Left));
         assert_eq!(points(&s), [(0, OFF), (1, None)], "pressed at the bottom of the band: 0");
-        assert_eq!(s.lane_tooltip().as_deref(), Some("KICK Volume silent at 1.1"));
+        assert_eq!(s.lane_tooltip().as_deref(), Some("KICK Volume 0 % at 1.1"));
         assert!(s.mouse_move(SIZE, to, top - 40, false));
-        assert_eq!(s.lane_tooltip().as_deref(), Some("KICK Volume 0.0 dB at 1.5"), "said as it is drawn");
+        assert_eq!(s.lane_tooltip().as_deref(), Some("KICK Volume 100 % at 1.5"), "said as it is drawn");
         assert!(s.lane_paint_release());
         let (x, _) = step_at(&s, 2);
         assert!(s.song_hover(SIZE, x, top + 1));
-        assert_eq!(s.lane_tooltip().as_deref(), Some("KICK Volume -15.0 dB at 1.3"), "and under the mouse");
+        assert_eq!(s.lane_tooltip().as_deref(), Some("KICK Volume 18 % at 1.3"), "and under the mouse");
         let (x, _) = step_at(&s, 9);
         assert!(s.song_hover(SIZE, x, top + 1));
         assert_eq!(s.lane_tooltip().as_deref(), Some("KICK Volume as the pattern at 1.10"));

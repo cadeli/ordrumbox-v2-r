@@ -341,8 +341,8 @@ commands found are listed with their menu and their shortcut, those that cannot 
 <tr><th>Command</th><th>Shortcut</th><th>What it does</th></tr>
 <tr><td>Undo: &lt;step&gt;</td><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Undo the named step.</td></tr>
 <tr><td>Redo: &lt;step&gt;</td><td><kbd>Ctrl</kbd>+<kbd>Y</kbd></td><td>Redo the named step.</td></tr>
-<tr><td>Copy step / zone</td><td><kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>Copy the notes of the cursor step, or of the zone selected.</td></tr>
-<tr><td>Cut step / zone</td><td><kbd>Ctrl</kbd>+<kbd>X</kbd></td><td>Copy them, then remove them.</td></tr>
+<tr><td>Copy notes / zone</td><td><kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>Copy the notes of the cursor step, or of the zone selected.</td></tr>
+<tr><td>Cut notes / zone</td><td><kbd>Ctrl</kbd>+<kbd>X</kbd></td><td>Copy them, then remove them.</td></tr>
 <tr><td>Copy track</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd></td><td>Copy the focused track (settings and notes).</td></tr>
 <tr><td>Paste</td><td><kbd>Ctrl</kbd>+<kbd>V</kbd></td><td>Paste the copied step at the cursor.</td></tr>
 <tr><td>Paste track</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd></td><td>Paste the copied track into the pattern.</td></tr>
@@ -401,6 +401,7 @@ commands found are listed with their menu and their shortcut, those that cannot 
 <tr><td>Track in Evolve</td><td></td><td>The focused track in Evolve, or back to manual (also the Generate tab's <strong>Evolve</strong>).</td></tr>
 <tr><td>Lock the track</td><td></td><td>Nothing changes the focused track: no generation, Evolve or Perform (also the Generate tab's <strong>Lock</strong>).</td></tr>
 <tr><td>Clear pattern</td><td></td><td>Remove every note of the pattern, keeping its tracks.</td></tr>
+<tr><td>Delete pattern</td><td></td><td>Delete the current pattern, and its clips in every song, in one undo step. The last pattern of the library stays.</td></tr>
 </table>
 
 <h3>Generate</h3>
@@ -447,9 +448,9 @@ commands found are listed with their menu and their shortcut, those that cannot 
 <table>
 <tr><th>Command</th><th>Shortcut</th><th>What it does</th></tr>
 <tr><td>Song view</td><td><kbd>F3</kbd></td><td>Show / hide the song panel.</td></tr>
-<tr><td>Play song</td><td><kbd>Shift</kbd>+<kbd>Space</kbd></td><td>Play the selected song.</td></tr>
 <tr><td>New song...</td><td></td><td>Add a song. A song playing stops.</td></tr>
 <tr><td>Duplicate song</td><td></td><td>A copy of the selected song (the song panel's <strong>DUP</strong>).</td></tr>
+<tr><td>Rename song...</td><td></td><td>Edit the selected song's name (the song panel's <strong>REN</strong>).</td></tr>
 <tr><td>Song description...</td><td></td><td>Edit the selected song's description (the strip under the song grid).</td></tr>
 <tr><td>Delete song</td><td></td><td>Delete the selected song.</td></tr>
 <tr><td>Previous / Next song</td><td><kbd>Shift</kbd>+<kbd>[</kbd> <kbd>Shift</kbd>+<kbd>]</kbd></td><td>Select another song.</td></tr>
@@ -535,7 +536,7 @@ empty.</p>
 <tr><td><strong>ASSIGN</strong></td><td>Every track back on Auto sample: the kit's sample its instrument names (<kbd>Shift</kbd>+<kbd>J</kbd>).</td></tr>
 <tr><td><strong>RANDOM</strong></td><td>A random sample, of any kit, on every track (<kbd>Shift</kbd>+<kbd>K</kbd>).</td></tr>
 <tr><td><strong>VIEW</strong></td><td><strong>GRID</strong> <strong>ORBIT</strong> <strong>ROLL</strong> <strong>SYNTH</strong> <strong>MIX</strong> <strong>STAGE</strong> <strong>KIT</strong> <strong>SONG</strong> <strong>TRACK</strong> <strong>NOTE</strong></td><td>The main editor shown (lit), the song panel included; opening it does not change the mode. <strong>KIT</strong> toggles the kit editor. <strong>TRACK</strong> and <strong>NOTE</strong>, in the last column, show or fold the track editor and the note editor, lit while shown, in every view.</td></tr>
-<tr><td rowspan="2"><strong>YOUR TRIES</strong> (the live bar, right of LIVE)</td><td>Seven pictures</td><td>What the pattern was before and after each generation, by its first measure (<a href="#tries">your tries</a>). A click goes back to one; the one shown has a ring.</td></tr>
+<tr><td rowspan="2"><strong>YOUR TRIES</strong> (the live bar, right of PERFORM)</td><td>Seven pictures</td><td>What the pattern was before and after each generation, by its first measure (<a href="#tries">your tries</a>). A click goes back to one; the one shown has a ring.</td></tr>
 <tr><td><strong>KEEP</strong></td><td>Keeps the pattern as it is among them, with a heart; lit, lets it go.</td></tr>
 </table>
 <p>The style list, the scale, the key, the knobs and the VAR slider change no note: they are kept with the pattern and wait for the next click on <strong>♫</strong>, <strong>DRUMS</strong>, <strong>BASS</strong> or <strong>CHORDS</strong> (VAR for the next loop of Evolve and Perform). Only a button writes notes. In the song view the live bar holds <strong>ARRANGE</strong>, after a <strong>SONG</strong> badge like every card that acts on the song, in the place of LIVE: the loop, the view, the exports and the measures (<a href="#song">section 11</a>). In pattern mode GENERATE stays beside it and acts on the pattern selected in the song: a line is generated again without leaving the song view; in song mode its card stays empty.</p>
@@ -575,7 +576,7 @@ cursor otherwise. Under the rows: the <strong>+ NEW TRACK</strong> button, then 
 
 <h3>The lane</h3>
 <p>Under the rows, the lane shows one setting of the track editor's track, a bar per note:
-<strong>VELOCITY</strong>, <strong>CHANCE</strong> (its probability), <strong>RETRIG</strong>, <strong>ROLL</strong>, <strong>CYCLE</strong>, <strong>EUCLID</strong> and <strong>ARP</strong> (two settings each, see below),
+<strong>VELOCITY</strong>, <strong>PROB</strong> (its probability), <strong>RETRIG</strong>, <strong>ROLL</strong>, <strong>CYCLE</strong>, <strong>EUCLID</strong> and <strong>ARP</strong> (two settings each, see below),
 <strong>PAN</strong>, <strong>PITCH</strong> (whole semitones, the middle is no change), <strong>LENGTH</strong> (how long it is held, up to 16 steps here) or <strong>SHIFT</strong> (how early or
 late it plays, off the grid), picked by the list box at its left. Click a bar to set its value at that height, or drag across
 the bars to draw them; a drag is one undo step. The track's name and the list sit left of the
@@ -607,7 +608,7 @@ to the bottom of the lane to clear it. A lock turns on what the track has off (a
 type none stays off. In the grid, a note with a lock wears a white mark on top of its cell: in the left third for the filter,
 the middle one for the reverb, the right one for the delay.</p>
 <p>Where an <a href="#lfo-popup">LFO</a> moves the same setting of the track, its wave is laid over the bars, a violet line with a light
-veil under it, and its tag sits beside the track's name: the volume's LFO over VELOCITY, the probability's over CHANCE,
+veil under it, and its tag sits beside the track's name: the volume's LFO over VELOCITY, the probability's over PROB,
 the pan's, the transpose's over PITCH, the cutoff's over FILTER and the delay mix's over DELAY. The bars are drawn as
 before. An LFO longer than the pattern shows the loop now playing, and the first one when stopped.</p>
 
@@ -875,7 +876,7 @@ card; a scale that has not seven notes borrows the chords of the minor or the ma
 </table>
 <p><strong>Hit Variation</strong> and <strong>Note Variation</strong> are variation budgets: 100 gives 16 units per pattern; a
 velocity or pitch change costs 1, a silence, fill or ghost 3. The chances say how those units are spent.
-The header's VAR knob scales them.</p>
+The live bar's VAR slider scales them.</p>
 
 <!-- ───────────────────────────────────────────────────────────── -->
 <h2 id="note-editor">9. Note editor</h2>
@@ -991,7 +992,7 @@ on a timeline of measures.</p>
   <li><strong>Description strip</strong> (under the grid): the song's description (click to edit). The project's
       name, description, save, open, export and import are in the <strong>File</strong> menu.</li>
   <li><strong>Header</strong>: the <strong>SONG</strong> card has the song list, <strong>NEW</strong>, <strong>DUP</strong>,
-      <strong>REN</strong> (rename) and <strong>DEL</strong>; the <strong>ARRANGE</strong> card is in the place of LIVE.</li>
+      <strong>REN</strong> (rename) and <strong>DEL</strong>; the <strong>ARRANGE</strong> card is in the place of PERFORM.</li>
 </ul>
 <p>Opening the song panel does not change the header's mode switch (<a href="#header">section 5</a>):
 the switch alone decides what <kbd>Space</kbd>, the tempo and <strong>REC</strong> act on, so a pattern
@@ -1118,7 +1119,7 @@ then the control, and its lane appears under the patterns. The panel opens zoome
 <table>
 <tr><th>Lane</th><th>Bottom → top</th></tr>
 <tr><td><strong>Mute</strong>, <strong>Solo</strong></td><td>Off or on. A solo that is on silences every other instrument of the song.</td></tr>
-<tr><td><strong>Volume</strong></td><td>Silent → 0 dB, as on a fader (the middle about −15 dB).</td></tr>
+<tr><td><strong>Volume</strong></td><td>0 → 100 %, as the track's volume, on a fader's curve (the middle about 18 %, −15 dB).</td></tr>
 <tr><td><strong>Pan</strong></td><td>Left → right, the center in the middle.</td></tr>
 <tr><td><strong>Cutoff</strong></td><td>20 Hz → 20 kHz (the middle about 630 Hz). A track whose filter is off is filtered as a lowpass.</td></tr>
 <tr><td><strong>Q</strong></td><td>0.71 → 18.7.</td></tr>
@@ -1516,7 +1517,7 @@ it plays are not tries: KEEP holds the one you hear. The tries last until anothe
   scale, key, the NRG and CPLX knobs) and the <strong>Generate</strong> menu.</li>
   <li><strong>Evolve</strong> writes new lines loop after loop, on the tracks in Evolve: the EVOLVE LED of the PERFORM card.</li>
   <li><strong>Perform</strong> plays moves over the notes, without changing them: the LED and the triggers of the PERFORM
-  card, and the <strong>Live</strong> menu. The VAR knob sets how much Evolve and Perform change.</li>
+  card, and the <strong>Live</strong> menu. The VAR slider sets how much Evolve and Perform change.</li>
 </ul>
 <p>Each track is in one of three states: <strong>manual</strong> (generation and Perform may change it, Evolve leaves it),
 in <strong>Evolve</strong> (Evolve too: its ↻ box is lit) or <strong>locked</strong> (nothing changes it: its padlock box is lit). The

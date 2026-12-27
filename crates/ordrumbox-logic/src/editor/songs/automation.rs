@@ -269,7 +269,7 @@ mod tests {
         assert_eq!(e.undo().as_deref(), Some("KICK Volume drawn from 1.1 to 1.5"));
         let flat = AutomationStroke::Line((3, 0.8), (3, 0.8));
         e.paint_automation(None, 0, &base, (3, 3), flat, "click").unwrap();
-        assert_eq!(e.undo().as_deref(), Some("KICK Volume -2.4 dB at 1.4"));
+        assert_eq!(e.undo().as_deref(), Some("KICK Volume 76 % at 1.4"));
     }
 
     #[test]
