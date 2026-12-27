@@ -18,14 +18,15 @@ cargo fmt --all                         # rustfmt.toml: max_width 120; CI checks
 cargo xtask audit                       # the rules of this file that a tool checks (DEVELOPMENT.md)
 ```
 
-CI (`.github/workflows/ci.yml`) runs fmt, clippy, `cargo xtask audit
+CI (`.github/workflows/ci.yml`) runs for a `v*` tag or by hand
+(`workflow_dispatch`) only, not on a push to `main` or a pull request: run the
+commands above before each commit. It runs fmt, clippy, `cargo xtask audit
 --no-clippy` and tests on Windows, macOS and Linux, and builds with the oldest
-Rust allowed (`rust-version`). `advisories.yml` checks the dependencies for
-known flaws (`deny.toml`), and `fuzz.yml` fuzzes the file readers each week
-(`fuzz/`, `DEVELOPMENT.md`). For a `v*` tag or a
-manual run (`workflow_dispatch`) only, it then builds the release program of
-each system with `assets/` next to it (`DEVELOPMENT.md`) and its Windows setup
-(`installer/ordrumbox.iss`, Inno Setup).
+Rust allowed (`rust-version`); it then builds the release program of each
+system with `assets/` next to it (`DEVELOPMENT.md`) and its Windows setup
+(`installer/ordrumbox.iss`, Inno Setup). `advisories.yml` checks the
+dependencies for known flaws (`deny.toml`), and `fuzz.yml` fuzzes the file
+readers each week (`fuzz/`, `DEVELOPMENT.md`).
 
 ## Layout
 

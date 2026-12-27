@@ -1,13 +1,12 @@
 name: CI
 
+# For a release only, or by hand: between releases, the checks are run locally (AGENTS.md, "Commands").
 on:
   push:
-    branches: [main]
     # A version tag (`v0.2.0`) also publishes a GitHub release, which the
     # app's update check (Help > Check for updates) reads.
     tags: ["v*"]
-  pull_request:
-  # Run by hand (Actions > CI > Run workflow) to get a Windows or Linux build of any branch.
+  # Run by hand (Actions > CI > Run workflow) before a release, or to get a Windows or Linux build of any branch.
   workflow_dispatch:
 
 # The jobs only read the repository; `release`, which publishes, asks for more.
