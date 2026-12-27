@@ -93,7 +93,12 @@ impl Session {
                     None => self.grid_add_note(at),
                 }
             }
-            Some(spot) => self.click(spot),
+            Some(spot) => {
+                self.click(spot);
+                if let Spot::Name(t) = spot {
+                    self.open_roll_on_second_press(t);
+                }
+            }
             None => return false,
         }
         true

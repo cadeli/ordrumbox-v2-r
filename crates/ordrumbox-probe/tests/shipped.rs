@@ -19,7 +19,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use ordrumbox_core::json::{self, Value};
-use ordrumbox_core::{Library, Rng, Scales, expand_hits};
+use ordrumbox_core::{Library, Pattern, Rng, Scales, Track, expand_hits};
 use ordrumbox_engine::offline::{self, EXPORT_RATE, RenderSetup};
 use ordrumbox_engine::{Kit, SampleBank, SynthPresets, kits_from_json, wav};
 use ordrumbox_probe::balance;
@@ -231,6 +231,23 @@ fn every_drum_track_of_the_demos_follows_the_kit() {
         .map(|(p, t)| format!("{} {}", p.id, t.name))
         .collect();
     assert!(fixed.is_empty(), "{} drum tracks with a fixed sound:\n{}", fixed.len(), fixed.join("\n"));
+}
+
+#[test]
+fn the_rock_parts_fit_together() {
+    // Any part follows any other in a song: the same drums at the same place and
+    // level in each, and a fill as long as the one measure a clip is placed on.
+    let style = library_file("demos/17-rock_parts.json");
+    let drums = |pattern: &Pattern| -> Vec<_> {
+        let drum = |t: &Track| (t.name.clone(), t.volume, t.pan, t.transpose, t.choke_group, t.reverb_mix);
+        pattern.tracks.iter().map(drum).collect()
+    };
+    let first = drums(&style.patterns[0]);
+    for pattern in &style.patterns {
+        assert_eq!(drums(pattern), first, "{}: other drums", pattern.id);
+        let is_fill = pattern.style_tag() == Some("rock fills");
+        assert!(!is_fill || pattern.beat_count() == 4, "{}: a fill of {} beats", pattern.id, pattern.beat_count());
+    }
 }
 
 #[test]

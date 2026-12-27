@@ -29,12 +29,14 @@ impl Session {
         view::Body::new(width, height, scale, right, self.status.len(), self.note_editor_shown())
     }
 
-    /// The note editor is shown, under the grid, Orbit or the piano roll:
-    /// the views that edit notes.
+    /// The view shown edits notes: the grid, Orbit or the piano roll.
+    pub(super) fn edits_notes(&self) -> bool {
+        matches!(self.main_editor(), MainEditor::Grid | MainEditor::Orbit | MainEditor::PianoRoll)
+    }
+
+    /// The note editor is shown, under a view that edits notes.
     pub(crate) fn note_editor_shown(&self) -> bool {
-        self.chrome.panes.is_shown(EditorPane::Note)
-            && !self.kit_editor.is_open()
-            && matches!(self.workspace, Workspace::Grid | Workspace::Orbit | Workspace::PianoRoll)
+        self.chrome.panes.is_shown(EditorPane::Note) && self.edits_notes()
     }
 
     /// What the window shows that sets the room the layout needs.

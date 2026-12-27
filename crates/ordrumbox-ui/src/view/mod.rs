@@ -52,7 +52,7 @@ const HELP: &str = concat!(
 );
 /// The same in the song panel.
 const SONG_HELP: &str = concat!(
-    "SONG   click: act   right-click: menu   Space: play   Arrows: cursor, rows   - =: tempo   ",
+    "SONG   click: act   right-click: menu   Shift+Space: play the song   Arrows: cursor, rows   - =: tempo   ",
     "Delete: the clips selected   F3 or Esc: grid",
 );
 /// The same in the piano roll.
@@ -84,8 +84,7 @@ const JAM_HELP: &str = concat!(
     "a player: drag   its name: mute   Esc: fold the pads",
 );
 /// The same in the mixer.
-const MIXER_HELP: &str =
-    "MIXER   drag, wheel: knobs and faders   wheel on a strip: scroll   click a name: track editor   F12 or Esc: grid";
+const MIXER_HELP: &str = "MIXER   drag, wheel: knobs and faders   wheel on a strip: scroll   a name: click: edit, right-click: menu   F12 or Esc: grid";
 /// The same while the kit editor shows Try others.
 const MAP_HELP: &str = concat!(
     "TRY OTHERS   mouse on a face: hear it   click: the track plays it   Up/Down: track   keyboard: play it   ",

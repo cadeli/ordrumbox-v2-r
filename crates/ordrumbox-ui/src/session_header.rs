@@ -10,7 +10,6 @@ use ordrumbox_core::steps::MAX_BEAT_COUNT;
 use ordrumbox_core::{Pattern, num, song};
 
 use super::Session;
-use super::session_chrome::EditorPane;
 use super::session_panel::PanelLayout;
 use super::session_song_cards::song_card_items;
 use super::session_types::Workspace;
@@ -202,7 +201,7 @@ impl Session {
                 Kind::Nav { label: button.label().into(), active: on },
             ));
         }
-        let shown = [self.is_track_editor_shown(), self.chrome.panes.is_shown(EditorPane::Note)];
+        let shown = [self.is_track_editor_shown(), self.note_editor_shown()];
         let panels = PANEL_BUTTONS.into_iter().zip([c.track_editor, c.note_editor]).zip(shown);
         for (((label, command), rect), on) in panels {
             layout.items.push(Item::new(

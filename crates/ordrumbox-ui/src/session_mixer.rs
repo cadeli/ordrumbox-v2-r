@@ -151,7 +151,10 @@ impl Session {
     /// A mixer's button or name clicked.
     pub(super) fn mixer_activate(&mut self, id: Id) {
         match id {
-            Id::MixerName(t) => self.click(Spot::Name(t)),
+            Id::MixerName(t) => {
+                self.click(Spot::Name(t));
+                self.open_roll_on_second_press(t);
+            }
             Id::MixerToggle(t, switch) => self.switch_track(t, switch),
             Id::MixerFx(t, _) => {
                 self.click(Spot::Name(t));

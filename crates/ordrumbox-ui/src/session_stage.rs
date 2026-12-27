@@ -226,7 +226,8 @@ impl Session {
         }
         let (track, grip) = match spot {
             Some(StageSpot::Line(t)) => {
-                self.click(Spot::Name(t));
+                self.pick_player(t);
+                self.open_roll_on_second_press(t);
                 return true;
             }
             Some(StageSpot::Musician) => {
@@ -394,7 +395,9 @@ impl Session {
             return Some("SURFACE   drag across: the filter of the whole mix   up: its echo   let go: back to normal");
         }
         Some(match self.stage_spot_at(size, x, y)? {
-            StageSpot::Line(_) => "TRACK   click: edit it, hear it   right-click: track menu",
+            StageSpot::Line(_) => {
+                "TRACK   click: edit it, hear it   double-click: piano roll   right-click: track menu"
+            }
             StageSpot::Player(_, Grip::Body) => {
                 "PLAYER   drag: pan and volume   click: edit it, hear it   double-click: mute   right-click: track menu"
             }

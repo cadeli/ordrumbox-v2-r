@@ -263,14 +263,19 @@ impl Session {
     /// it): on the second press soon enough, the piano roll opens on the
     /// track; else the press may become a drag.
     pub fn press_track_name(&mut self, t: usize, x: i32, y: i32) {
-        let now = Instant::now();
-        if self.chrome.last_name_press.is_double(t, now) {
-            if !self.piano_roll_open() {
-                self.toggle_piano_roll();
-            }
-            return;
+        if !self.open_roll_on_second_press(t) {
+            self.press_track_drag(t, x, y);
         }
-        self.press_track_drag(t, x, y);
+    }
+
+    /// The name of track `t` pressed, in any view: the second press soon
+    /// enough opens the piano roll on the track. Whether it was that one.
+    pub(super) fn open_roll_on_second_press(&mut self, t: usize) -> bool {
+        let is_second = self.chrome.last_name_press.is_double(t, Instant::now());
+        if is_second && !self.piano_roll_open() {
+            self.toggle_piano_roll();
+        }
+        is_second
     }
 
     /// A press on the name of track `t`.

@@ -37,8 +37,8 @@ impl Session {
 
     /// View > Note editor.
     pub fn toggle_note_editor(&mut self) {
-        if self.is_jam_open() {
-            return self.say("JAM shows no note editor: the grid does");
+        if !self.edits_notes() {
+            return self.say("The note editor goes under the grid, Orbit and the piano roll");
         }
         self.chrome.panes.toggle(EditorPane::Note);
         self.chrome.widgets.focus = None;

@@ -195,7 +195,9 @@ pub fn help(id: Id) -> Option<Help> {
         }
         Id::TrackVolume(_) => ["Volume", "the track's level: the track editor's Volume knob too"],
         Id::MixerKnob(_, key) => setting_help(key)?,
-        Id::MixerName(_) => ["Track", "a click: the track editor edits it (Left, Right: the track before, after)"],
+        Id::MixerName(_) => {
+            ["Track", "click: edit it   double-click: piano roll   right-click: menu   Left, Right: the other tracks"]
+        }
         Id::MixerToggle(_, Switch::Mute) => ["Mute", "the track plays nothing"],
         Id::MixerToggle(_, Switch::Solo) => ["Solo", "only the soloed tracks play"],
         Id::Decay => setting_help("decay")?,

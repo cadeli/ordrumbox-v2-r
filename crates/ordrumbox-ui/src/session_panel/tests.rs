@@ -268,18 +268,19 @@ fn the_track_and_note_buttons_fold_their_panels_from_every_view() {
     };
     for view in [ViewButton::Grid, ViewButton::PianoRoll, ViewButton::Song] {
         s.show_view(view);
-        let shown = [s.is_track_editor_shown(), s.chrome.panes.is_shown(EditorPane::Note)];
+        let shown = [s.is_track_editor_shown(), s.note_editor_shown()];
         assert_eq!(lit(&s), shown, "view {view:?}");
         for (i, rect) in [c.track_editor, c.note_editor].into_iter().enumerate() {
             click(&mut s, rect.x + 2, rect.y + 2);
             s.mouse_up();
+            if i == 1 && !s.edits_notes() {
+                assert_eq!(lit(&s), shown, "view {view:?}: it has no notes to edit");
+                assert!(s.message.contains("under the grid"), "{}", s.message);
+                continue;
+            }
             let mut toggled = shown;
             toggled[i] = !toggled[i];
-            assert_eq!(
-                [s.is_track_editor_shown(), s.chrome.panes.is_shown(EditorPane::Note)],
-                toggled,
-                "view {view:?}"
-            );
+            assert_eq!([s.is_track_editor_shown(), s.note_editor_shown()], toggled, "view {view:?}");
             assert_eq!(lit(&s), toggled, "view {view:?}: lit as shown, in place");
             click(&mut s, rect.x + 2, rect.y + 2);
             s.mouse_up();

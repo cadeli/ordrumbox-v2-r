@@ -10,6 +10,16 @@
 - **Everything in JAM from a MIDI controller**: light **MIDI**, click a control, hit a pad or turn a knob. **Edit > MIDI
   controls** lists the same controls, and now binds pads as well as knobs: the moves and stutters, AUTO, EVOLVE, the
   variation, the transport, recording, the metronome, the patterns and kits, the tempo, and the filter and echo of the mix.
+- **Rock Parts**, a new style in **File > Demos...**: 19 grooves, 9 breaks and 17 fills to assemble into a rock song, all
+  on the same drums, and three songs made from them (Rock Anthem, Rock Shuffle Road, Punk Sprint).
+
+### Changed
+- A track's name answers the same way in the grid, Orbit, the mixer and the stage's list: a double-click opens the piano
+  roll, a right-click the track's menu.
+- **NOTE** is lit only where the note editor is shown; the views that edit no notes say where it goes.
+
+### Fixed
+- The list of keys (F1) says that JAM's pads take 1-9 and Q-P, and that Space plays the song in song mode only.
 
 ## 0.1.7
 

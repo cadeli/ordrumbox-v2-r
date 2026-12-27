@@ -115,6 +115,8 @@ pub struct MenuState {
     pub is_kit_editor_open: bool,
     pub is_track_editor_shown: bool,
     pub is_note_editor_shown: bool,
+    /// The view shown edits notes: the note editor has its place under it.
+    pub edits_notes: bool,
     pub is_grid_shown: bool,
     /// Messages pop up as toasts (View > Toasts).
     pub shows_toasts: bool,

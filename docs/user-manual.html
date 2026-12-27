@@ -212,7 +212,7 @@ editor and the kit editor shown or hidden as you left them, and the stage's pads
 <tr><td><a href="#jam">JAM</a> (the stage over its pads, to play live)</td><td><kbd>Ctrl</kbd>+<kbd>J</kbd>, <strong>View › Jam</strong>, the stage's <strong>PADS</strong> button</td></tr>
 <tr><td>Kit editor (over the main editor)</td><td><kbd>Ctrl</kbd>+<kbd>K</kbd>, <strong>View › Kit editor</strong>, <strong>Kit › Kit editor</strong>, header <strong>KIT</strong></td></tr>
 <tr><td>Track editor (right edge)</td><td><kbd>F2</kbd>, <strong>View › Track editor</strong> or header <strong>TRACK</strong> shows or folds it</td></tr>
-<tr><td>Note editor (under the grid, Orbit and the piano roll)</td><td><kbd>F7</kbd>, <strong>View › Note editor</strong> or header <strong>NOTE</strong> shows or folds it</td></tr>
+<tr><td>Note editor (under the grid, Orbit and the piano roll)</td><td><kbd>F7</kbd>, <strong>View › Note editor</strong> or header <strong>NOTE</strong> shows or folds it; the other views have no place for it, and say so</td></tr>
 <tr><td>Simple view: the grid alone</td><td><strong>View › Simple view</strong> folds the track editor and the note editor, or shows them both. The program starts so the first time.</td></tr>
 </table>
 <p><kbd>F3</kbd>, <kbd>F4</kbd>, <kbd>F6</kbd>, <kbd>F12</kbd>, <kbd>Ctrl</kbd>+<kbd>8</kbd> and <kbd>Ctrl</kbd>+<kbd>9</kbd> toggle: pressed again, they go back to the grid.
@@ -603,7 +603,7 @@ the middle one for the reverb, the right one for the delay.</p>
 <tr><td>Click the ruler</td><td>Put the play cursor on a step: a pattern playing goes on from it at once, else it plays from it next time (<kbd>Home</kbd>: back to the first beat).</td></tr>
 <tr><td>Drag along the ruler</td><td>Select the steps that loop, on the steps of the cursor's track. <kbd>Ctrl</kbd>+<kbd>L</kbd> turns the loop off and on again; a right-click on the ruler does too, or removes it. The piano roll's ruler works the same way.</td></tr>
 <tr><td>Click a track's name</td><td>Select the track (and hear it); the track editor shows it.</td></tr>
-<tr><td>Double-click a track's name</td><td>Open the piano roll on that track.</td></tr>
+<tr><td>Double-click a track's name</td><td>Open the piano roll on that track. The names in Orbit, in the mixer and in the stage's list do the same; a right-click on them opens the track's menu.</td></tr>
 <tr><td>Drag a track's name up or down</td><td>Move the track to another row (one undo step).</td></tr>
 <tr><td>Hover a note</td><td>A bubble shows its pitch, MIDI number and the settings that differ from the defaults.</td></tr>
 <tr><td>Hover a track's name</td><td>A bubble shows its states, its sound, its mix and length, and its generator settings away from the defaults.</td></tr>
@@ -1042,6 +1042,19 @@ pattern has: <code>bass</code>, <code>chords</code>, <code>lead</code>, <code>pa
 <code>strings</code>, <code>brass</code>, <code>piano</code>, <code>clavinet</code>, <code>arpeggio</code>, <code>polyrhythm</code>,
 <code>polymeter</code>. The first style is the pattern's: it lists the pattern under it in the header's PATTERN list, and is drawn
 brighter than the other tags. Style tags teach the styles (<a href="#generation">Learned styles</a>); features teach nothing.</p>
+
+<h3 id="rock-parts">Rock Parts: a song from ready-made parts</h3>
+<p><strong>File › Demos... › Rock Parts</strong> holds drum parts made to follow one another in any order, on the same
+drums at the same levels. <strong>All patterns</strong> copies them all; the header's PATTERN list then shows them under three
+styles:</p>
+<ul>
+  <li><strong>rock</strong>: the grooves (count-in, intros, verses, pre-chorus, choruses, half-time, punk, shuffle, ballad, ending), mostly two measures;</li>
+  <li><strong>rock breaks</strong>: two measures where the groove stops, thins out or builds up;</li>
+  <li><strong>rock fills</strong>: one measure each. A fill of a beat or two starts with the groove, so it takes the place of
+      a part's last measure: a groove for seven measures, a fill for one, then the next part, whose crash falls on its first beat.</li>
+</ul>
+<p>The Shuffle and Ballad parts, and the Triplets fill, have three steps to a beat. The songs <em>Rock Anthem</em>,
+<em>Rock Shuffle Road</em> and <em>Punk Sprint</em> show the parts assembled.</p>
 
 <h3 id="song-loop">The song's loop</h3>
 <p>A <strong>drag</strong> along the ruler selects the part of the song that plays in a loop: whole measures, beats or steps,
@@ -1605,7 +1618,7 @@ two rows that play, read by their place: <kbd>1</kbd>–<kbd>9</kbd> (mute, <kbd
 <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>Previous / next pattern (<kbd>Shift</kbd>: song; also <kbd>Page Up</kbd> <kbd>Page Down</kbd>)</td></tr>
 <tr><td><kbd>-</kbd> <kbd>=</kbd></td><td>Tempo −1 / +1 (<kbd>Shift</kbd>: ×10), in every view</td></tr>
 <tr><td><kbd>,</kbd> <kbd>.</kbd></td><td>Previous / next kit</td></tr>
-<tr><td><kbd>1</kbd>–<kbd>9</kbd></td><td>Mute track 1–9 (<kbd>Shift</kbd>: solo), in every view but the kit and synth editors, where these keys are the piano</td></tr>
+<tr><td><kbd>1</kbd>–<kbd>9</kbd></td><td>Mute track 1–9 (<kbd>Shift</kbd>: solo), in every view but the kit and synth editors, where these keys are the piano, and <a href="#jam">JAM</a>, where they are the pads</td></tr>
 <tr><td><kbd>Q</kbd>–<kbd>P</kbd></td><td>Hear track 1–10, in every view but those two</td></tr>
 </table>
 

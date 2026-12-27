@@ -139,7 +139,7 @@ fn view_menu(s: &MenuState) -> Menu {
         title: "View",
         items: vec![
             check("Track editor", C::TrackEditor, true, s.is_track_editor_shown),
-            check("Note editor", C::NoteEditor, true, s.is_note_editor_shown),
+            check("Note editor", C::NoteEditor, s.edits_notes, s.is_note_editor_shown),
             check("Simple view", C::SimpleView, true, !s.is_track_editor_shown && !s.is_note_editor_shown),
             Item::Separator,
             check("Grid", C::Grid, true, s.is_grid_shown),

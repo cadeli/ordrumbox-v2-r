@@ -54,7 +54,7 @@ const LINES: &[Line] = &[
     K(Written("wheel"), "scroll the tracks, when they do not all fit"),
     K(Of(&[C::ToggleAccent]), "accent the cursor step's notes, or take the accent off"),
     K(Written("right-click"), "a track's name: track menu   a step: notes menu"),
-    K(Written("double-click a name"), "the piano roll on that track"),
+    K(Written("double-click a name"), "the piano roll on that track (in Orbit, the mixer and the stage's list too)"),
     K(
         Written("bar under the tracks"),
         "drag: scroll the beats; its ends zoom   Ctrl+wheel: zoom   Shift+wheel: scroll",
@@ -68,7 +68,10 @@ const LINES: &[Line] = &[
     Heading("PLAY", None),
     K(Written("M, S"), "mute / solo the track under the cursor"),
     K(Written("1-9 / Shift+1-9"), "mute / solo track 1-9        Q-P  hear track 1-10"),
-    K(Written(""), "(in any view but the kit and synth editors; by their place on the keyboard)"),
+    K(
+        Written(""),
+        "(by their place on the keyboard; in the kit and synth editors they play, in JAM they are the pads)",
+    ),
     K(
         Of(&[C::PlayPattern, C::PlaySong]),
         "play or stop the pattern / the song (a song stops where it is: Space goes on)",
@@ -133,7 +136,10 @@ const LINES: &[Line] = &[
     Heading("MIXER", Some(C::Mixer)),
     K(Written("Left/Right"), "the track before / after (the track editor's)"),
     K(Written("drag, wheel"), "sends, pan, faders; the wheel on a strip scrolls the strips"),
-    K(Written("M, S, a name"), "mute, solo; the track editor edits it      Esc  the grid"),
+    K(
+        Written("M, S, a name"),
+        "mute, solo; the track editor edits it      right-click a name  menu      Esc  the grid",
+    ),
     Heading("STAGE", Some(C::Stage)),
     K(Written("drag a track"), "its pan (left, right) and its volume (quiet at the back, loud at the front)"),
     K(Written("its two grips"), "drag: the reverb (the halo), the echo (the ghosts)   double-click: none"),
@@ -159,7 +165,10 @@ const LINES: &[Line] = &[
         "copy, cut, paste them (at the measure under the pointer, else the cursor)",
     ),
     K(Written("Left/Right, Up/Down"), "the cursor a measure back / on, previous / next pattern"),
-    K(Written("Space, wheel"), "play the song from the cursor; scroll (Shift: the rows), or drag the bars"),
+    K(
+        Written("Shift+Space, wheel"),
+        "play the song from the cursor (Space too, in song mode); scroll (Shift: the rows)",
+    ),
     Heading("KIT EDITOR", Some(C::KitEditor)),
     K(Written("Up/Down"), "sample      Enter  hear      Delete  remove"),
     K(Written("keyboard, Left/Right"), "play the sample, the keyboard's octave"),

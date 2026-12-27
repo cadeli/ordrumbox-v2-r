@@ -71,7 +71,7 @@ impl Session {
             // paste). The other widgets have no menu of their own.
             if matches!(item.kind, Kind::Value { .. }) {
                 self.control_menu(id, x, y);
-            } else if let Id::Jam(panel::JamControl::Track(t)) = id {
+            } else if let Id::Jam(panel::JamControl::Track(t)) | Id::MixerName(t) = id {
                 self.select_track(t);
                 self.track_menu(t, x, y);
             }

@@ -66,6 +66,7 @@ impl Session {
             kit_count: self.kits.kits().len(),
             is_kit_editor_open: self.kit_editor.is_open(),
             is_track_editor_shown: self.is_track_editor_shown(),
+            edits_notes: self.edits_notes(),
             is_note_editor_shown: self.chrome.panes.is_shown(EditorPane::Note),
             is_grid_shown: self.is_grid_shown(),
             shows_toasts: !self.flash.is_hidden,
