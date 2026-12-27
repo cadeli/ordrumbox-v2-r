@@ -10,6 +10,8 @@
 - **Everything in JAM from a MIDI controller**: light **MIDI**, click a control, hit a pad or turn a knob. **Edit > MIDI
   controls** lists the same controls, and now binds pads as well as knobs: the moves and stutters, AUTO, EVOLVE, the
   variation, the transport, recording, the metronome, the patterns and kits, the tempo, and the filter and echo of the mix.
+- **Rock Parts**, a new style in **File > Demos...**: 19 grooves, 9 breaks and 17 fills to assemble into a rock song, all
+  on the same drums, and three songs made from them (Rock Anthem, Rock Shuffle Road, Punk Sprint).
 
 ## 0.1.7
 
