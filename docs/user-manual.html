@@ -575,13 +575,23 @@ cursor otherwise. Under the rows: the <strong>+ NEW TRACK</strong> button, then 
 
 <h3>The lane</h3>
 <p>Under the rows, the lane shows one setting of the track editor's track, a bar per note:
-<strong>VELOCITY</strong>, <strong>CHANCE</strong> (its probability), <strong>RETRIG</strong> (how many times it plays),
+<strong>VELOCITY</strong>, <strong>CHANCE</strong> (its probability), <strong>RETRIG</strong>, <strong>CYCLE</strong> and <strong>EUCLID</strong> (two settings each, see below),
 <strong>PAN</strong>, <strong>PITCH</strong> (whole semitones, the middle is no change), <strong>LENGTH</strong> (how long it is held, up to 16 steps here) or <strong>SHIFT</strong> (how early or
 late it plays, off the grid), picked by the list box at its left. Click a bar to set its value at that height, or drag across
 the bars to draw them; a drag is one undo step. The track's name and the list sit left of the
 bars, so the bars take all the height under <strong>+ NEW TRACK</strong>. By itself the lane takes the room the rows leave, up to 128 px;
 drag its bottom edge to set its height, up to 960 px. A right-click on a bar opens a menu: <strong>Reset this step</strong>,
 <strong>Reset all notes</strong> (back to the setting's default, a lock cleared) and <strong>Automatic height</strong>.</p>
+<p>Three lanes are cut in two bands, one over the other, for two settings that go together:</p>
+<table>
+<tr><th>Lane</th><th>Top band</th><th>Bottom band</th></tr>
+<tr><td><strong>RETRIG</strong></td><td><strong>Hits</strong>: how many times the note plays (1–16).</td><td><strong>Rate</strong>: how far apart, 1–7 eighths of a step, whole steps from 8.</td></tr>
+<tr><td><strong>CYCLE</strong></td><td><strong>Cycle</strong>: the note plays once every so many loops (1–16).</td><td><strong>Offset</strong>: on which loop of the cycle (0–15).</td></tr>
+<tr><td><strong>EUCLID</strong></td><td><strong>Pulses</strong>: hits spread evenly up to the next note (0–16, 0 is off).</td><td><strong>Rotation</strong>: those hits shifted, in steps (0–15).</td></tr>
+</table>
+<p>Each band is painted by itself, and a drag stays in the one it started in; its right-click menu resets that setting only.
+A bar's number is written on it when it has room, and a tall lane marks each unit. A bar of the bottom band is grey while
+its setting changes nothing: the rate of a single hit, the offset of a cycle of 1, the rotation of no pulse.</p>
 <p>The last three settings in the list are <strong>parameter locks</strong>: <strong>FILTER</strong> (the track's filter cutoff, 20 Hz to
 20 kHz), <strong>REVERB</strong> and <strong>DELAY</strong> (the track's reverb and delay mix) while the note plays. A note
 without a bar has no lock and leaves the track's own setting; a lock lasts until the track's next note. Paint a bar down

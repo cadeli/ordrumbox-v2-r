@@ -23,6 +23,8 @@
 - **A knob, slider or fader an LFO moves** is violet, with a small wave tag and the range it plays, and the mixer's follow their LFO while playing.
 - **The lanes show the LFOs**: the wave of the LFO that moves a lane's setting is drawn lightly over it, under the grid and the
   piano roll, and in the song's automation where the lane sets nothing.
+- **Lanes of two settings**: RETRIG shows the hits and their rate, one band over the other, and two new lanes do the same,
+  CYCLE (cycle and offset) and EUCLID (pulses and rotation), under the grid and the piano roll.
 - **LFO rates locked to the tempo**, from 16 measures to 1/16, for tremolos and wobbles: they stopped at half a measure.
 
 ### Changed

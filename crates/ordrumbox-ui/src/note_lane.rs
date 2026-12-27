@@ -1,6 +1,7 @@
 //! The lane under the grid and the piano roll: one note setting of the track
 //! (`editors::LANES`), a bar per note of each step, side by side when several
-//! notes share a step. Where its steps are, and how they are drawn.
+//! notes share a step. Two settings that go together share a lane, one band
+//! over the other (`bands.rs`). Where its steps are, and how they are drawn.
 
 use crate::canvas::{Canvas, fit};
 use crate::editors::{self, LfoView, Prop};
@@ -10,6 +11,9 @@ use crate::scale::Scale;
 use crate::theme::{self, Look, Rgb};
 use ordrumbox_core::steps::{TICK, absolute_step};
 use ordrumbox_core::{Note, Track};
+
+mod bands;
+pub(crate) use bands::{LaneBand, draw_band_names};
 
 /// Height of the lane's list box, per scale unit: the list keeps the foot
 /// of the bars, whatever their height.
@@ -155,7 +159,8 @@ pub(crate) fn notes_at(track: &Track, prop: &Prop, at: i64, steps_per_beat: i32)
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct LaneBars<'a> {
     pub(crate) track: &'a Track,
-    pub(crate) prop: &'a Prop,
+    /// The lane, an index in `editors::LANES`.
+    pub(crate) lane: usize,
     /// The note to ring in white, of the track's notes.
     pub(crate) selected: Option<usize>,
     pub(crate) color: BarColor,
@@ -185,6 +190,19 @@ impl BarColor {
 /// setting's value from the bottom (from the middle for a setting either side
 /// of 0, as pan). Several notes on a step share its cell side by side.
 pub(crate) fn draw_lane(canvas: &mut Canvas, geometry: &LaneGeometry, bars: Option<LaneBars<'_>>) {
+    let Some(bars) = bars else {
+        draw_cells(canvas, geometry);
+        return;
+    };
+    for band in geometry.bands(bars.lane) {
+        draw_cells(canvas, &band.geometry);
+        draw_bars(canvas, &band, &bars);
+    }
+    draw_lfo(canvas, geometry, &bars);
+}
+
+/// The empty cells of the lane, those of the beats darker.
+fn draw_cells(canvas: &mut Canvas, geometry: &LaneGeometry) {
     let gap = geometry.scale.px();
     let r = geometry.bars;
     canvas.fill_rect(r.x - gap, r.y - gap, r.w + gap, r.h + 2 * gap, theme::panel());
@@ -193,42 +211,42 @@ pub(crate) fn draw_lane(canvas: &mut Canvas, geometry: &LaneGeometry, bars: Opti
         let color = if local % i64::from(geometry.steps_per_beat) == 0 { theme::cell_beat() } else { theme::cell() };
         canvas.fill_rect(x, r.y, w, r.h, color);
     }
-    let Some(bars) = bars else { return };
-    let span = bars.prop.max - bars.prop.min;
+}
+
+/// The bars of `band`, a setting of the notes of `bars`.
+fn draw_bars(canvas: &mut Canvas, band: &LaneBand, bars: &LaneBars<'_>) {
+    let &LaneBand { prop, ref geometry } = band;
+    let (r, gap) = (geometry.bars, geometry.scale.px());
+    let foot = editors::lane_foot(prop);
+    let span = prop.max - foot;
     if span <= 0.0 {
         return;
     }
-    let y_of = |v: f64| {
-        r.bottom() - ((v.clamp(bars.prop.min, bars.prop.max) - bars.prop.min) / span * f64::from(r.h)).round() as i32
-    };
-    let base_y = y_of(if bars.prop.min < 0.0 && bars.prop.max > 0.0 { 0.0 } else { bars.prop.min });
+    let y_of = |v: f64| r.bottom() - ((v.clamp(foot, prop.max) - foot) / span * f64::from(r.h)).round() as i32;
+    let base_y = y_of(if foot < 0.0 && prop.max > 0.0 { 0.0 } else { foot });
     if base_y < r.bottom() {
         canvas.fill_rect(r.x, base_y, r.w, gap, theme::muted());
     }
     for local in 0..geometry.steps {
         let at = geometry.first_step + local;
-        let notes = notes_at(bars.track, bars.prop, at, geometry.steps_per_beat);
+        let notes = notes_at(bars.track, prop, at, geometry.steps_per_beat);
         let (x, w) = geometry.cell(local);
         for (i, &(n, value)) in notes.iter().enumerate() {
             let (bx, bw) = bar_span(x, w, i, notes.len(), gap);
             let y = y_of(value);
             let (top, h) = if y < base_y { (y, base_y - y) } else { (base_y, y - base_y) };
             let bar = Rect::new(bx, top.min(r.bottom() - 2 * gap), bw, h.max(2 * gap));
-            let color = bars.color.of(bars.track, n);
+            let color = bands::bar_color(bars, prop, bars.color, n);
             if theme::look() == Look::Cartoon {
                 draw_cartoon_bar(canvas, bar, color, bars.selected == Some(n), gap);
-                continue;
+            } else {
+                draw_flat_bar(canvas, bar, r, color, bars.selected == Some(n), gap);
             }
-            // A selected note's bar is ringed in white, like the note in the grid.
-            if bars.selected == Some(n) {
-                let top = (bar.y - gap).max(r.y);
-                let bottom = (bar.bottom() + gap).min(r.bottom());
-                canvas.fill_rect(bar.x - gap, top, bar.w + 2 * gap, bottom - top, theme::selection());
+            if editors::is_lane_count(prop) {
+                bands::draw_count(canvas, geometry, prop, bar, value);
             }
-            canvas.fill_rect(bar.x, bar.y, bar.w, bar.h, color);
         }
     }
-    draw_lfo(canvas, geometry, &bars);
 }
 
 /// The wave of the LFO that moves the lane's setting, over its bars.
@@ -248,6 +266,17 @@ fn draw_lfo(canvas: &mut Canvas, geometry: &LaneGeometry, bars: &LaneBars<'_>) {
         let column = WaveColumn::new(&lfo, (tick(x), tick(x + 1)), |value| lfo.level(value), geometry.scale);
         column.draw(canvas, x, (r.y, r.h), (r.y, r.bottom()), geometry.scale);
     }
+}
+
+/// A bar of the flat look, in the band `r`: a selected note's is ringed in
+/// white, like the note in the grid.
+fn draw_flat_bar(canvas: &mut Canvas, bar: Rect, r: Rect, color: Rgb, is_selected: bool, gap: i32) {
+    if is_selected {
+        let top = (bar.y - gap).max(r.y);
+        let bottom = (bar.bottom() + gap).min(r.bottom());
+        canvas.fill_rect(bar.x - gap, top, bar.w + 2 * gap, bottom - top, theme::selection());
+    }
+    canvas.fill_rect(bar.x, bar.y, bar.w, bar.h, color);
 }
 
 /// A bar of the cartoon look: its corners round, ringed in ink when selected.

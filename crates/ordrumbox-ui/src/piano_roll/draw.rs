@@ -8,7 +8,7 @@ use crate::note_lane::{BarColor, LaneBars};
 use crate::note_look::{PLAYING_LIGHT, draw_ghost, note_gradient};
 use crate::theme::Look;
 use crate::view::flat_note_color;
-use crate::{editors, font, zone_grips};
+use crate::{font, zone_grips};
 
 /// Draw the piano roll; the list beside its title names the track.
 pub fn draw(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
@@ -230,12 +230,11 @@ fn draw_zone(canvas: &mut Canvas, view: &RollView, layout: &RollLayout, zone: &R
 /// The lane under the grid: one setting of each note of the page, a bar per
 /// note, side by side when several notes share a step.
 fn draw_lane(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
-    let Some(prop) = editors::lane_prop(view.lane) else { return };
     let color = match theme::look() {
         Look::Flat => BarColor::PerNote(|note, _| flat_note_color(note)),
         Look::Cartoon => BarColor::PerNote(super::cartoon::note_color),
     };
-    let bars = LaneBars { track: view.track, prop, selected: view.selected, color, lfo: view.lane_lfo };
+    let bars = LaneBars { track: view.track, lane: view.lane, selected: view.selected, color, lfo: view.lane_lfo };
     crate::note_lane::draw_lane(canvas, &layout.lane_geometry(view), Some(bars));
 }
 
@@ -244,6 +243,7 @@ fn draw_lane_name(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
     let name = note_lane::name_rect(layout.lane_select_rect(), layout.scale);
     if name.y >= layout.lane.y {
         note_lane::draw_name(canvas, name, (&view.track.name, view.color), view.lane_lfo, layout.scale);
+        note_lane::draw_band_names(canvas, layout.lane, name, view.lane, layout.scale);
     }
 }
 

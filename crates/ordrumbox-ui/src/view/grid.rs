@@ -313,6 +313,7 @@ fn draw_scroll_bar(canvas: &mut Canvas, layout: &Layout) {
 fn draw_lane_name(canvas: &mut Canvas, pattern: &Pattern, view: &View, layout: &Layout) {
     let Some((t, track)) = view.lane.0.and_then(|t| pattern.tracks.get(t).map(|track| (t, track))) else { return };
     note_lane::draw_name(canvas, layout.lane_name_rect(), (&track.name, theme::track(t)), view.lane_lfo, layout.scale);
+    note_lane::draw_band_names(canvas, layout.lane_rect(), layout.lane_name_rect(), view.lane.1, layout.scale);
 }
 
 /// The step a note dragged would go to, outlined.
@@ -335,14 +336,13 @@ pub(super) fn draw_lane(canvas: &mut Canvas, pattern: &Pattern, view: &View, lay
     let (lane_track, lane) = view.lane;
     let track = lane_track.and_then(|t| pattern.tracks.get(t).map(|track| (t, track)));
     let steps_per_beat = track.map_or(PAGE_STEPS_PER_BEAT, |(_, track)| track.steps_per_beat());
-    let bars = track.and_then(|(t, track)| {
-        let prop = editors::lane_prop(lane)?;
+    let bars = track.map(|(t, track)| {
         let selected = view.selected.filter(|&(st, _)| st == t).map(|(_, n)| n);
         let color = match theme::look() {
             Look::Flat => BarColor::PerNote(|note, _| flat_note_color(note)),
             Look::Cartoon => BarColor::Track(theme::track(t)),
         };
-        Some(LaneBars { track, prop, selected, color, lfo: view.lane_lfo })
+        LaneBars { track, lane, selected, color, lfo: view.lane_lfo }
     });
     crate::note_lane::draw_lane(canvas, &layout.lane_geometry(steps_per_beat), bars);
 }

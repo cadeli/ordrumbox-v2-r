@@ -121,10 +121,10 @@ pub enum RollAction {
 /// An action of the menu of the grid's lane (a note setting drawn as bars).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LaneAction {
-    /// The notes of this absolute step back to the setting's default.
-    ResetStep(i64),
-    /// Every note of the track back to the default.
-    ResetAll,
+    /// The notes of this absolute step back to the default of the setting of this key.
+    ResetStep(&'static str, i64),
+    /// Every note of the track back to the default of the setting of this key.
+    ResetAll(&'static str),
     /// The lane's height back to automatic.
     AutoHeight,
 }

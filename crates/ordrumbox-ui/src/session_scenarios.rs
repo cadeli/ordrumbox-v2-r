@@ -511,6 +511,8 @@ mod keys_held;
 mod lane_head;
 #[path = "session_scenarios/lane_lfos.rs"]
 mod lane_lfos;
+#[path = "session_scenarios/lane_pairs.rs"]
+mod lane_pairs;
 #[path = "session_scenarios/library_order.rs"]
 mod library_order;
 #[path = "session_scenarios/mcp_files.rs"]

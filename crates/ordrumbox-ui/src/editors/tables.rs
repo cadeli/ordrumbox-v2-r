@@ -13,7 +13,7 @@ mod data;
 
 pub use data::{
     FX_DEFS, FX_KNOBS, GAIN_STEP_DB, GENERATION_COMPOSE, GENERATION_ENGINE, GENERATION_GROOVY, GENERATION_MANUAL,
-    KIT_KNOBS, KNOB_BAR, LANES, LFO_TARGETS, LOCK_PROPS, LOOP_PROPS, NOTE_GROUPS, NOTE_KNOBS, SHAPE_KNOBS,
+    KIT_KNOBS, KNOB_BAR, LANE_PAIRS, LANES, LFO_TARGETS, LOCK_PROPS, LOOP_PROPS, NOTE_GROUPS, NOTE_KNOBS, SHAPE_KNOBS,
     SHAPE_SWITCHES, SWITCH_LABELS,
 };
 
@@ -345,6 +345,40 @@ pub fn note_prop(key: &str) -> Option<&'static Prop> {
 pub fn lane_prop(lane: usize) -> Option<&'static Prop> {
     let (key, _) = LANES.get(lane)?;
     if *key == LENGTH_KEY { Some(&LENGTH_LANE) } else { note_prop(key) }
+}
+
+/// The settings of lane `lane` of [`LANES`], from its top band to its bottom
+/// one: one, or two for a lane of [`LANE_PAIRS`].
+pub fn lane_props(lane: usize) -> impl Iterator<Item = &'static Prop> {
+    let first = lane_prop(lane);
+    let pair = first.and_then(|first| LANE_PAIRS.iter().find(|(top, _)| *top == first.key));
+    first.into_iter().chain(pair.and_then(|(_, bottom)| note_prop(bottom)))
+}
+
+/// Whether the lane of `prop` counts things, its bars drawn in notches.
+#[must_use]
+pub fn is_lane_count(prop: &Prop) -> bool {
+    LANE_PAIRS.iter().any(|&(top, bottom)| prop.key == top || prop.key == bottom)
+}
+
+/// The value at the foot of the bars of `prop`: 0 for a count, whose first
+/// notch is a 1, else the lowest it takes.
+#[must_use]
+pub fn lane_foot(prop: &Prop) -> f64 {
+    if is_lane_count(prop) { 0.0 } else { prop.min }
+}
+
+/// Whether setting `prop` changes nothing on `note` as the setting of its
+/// lane's top band stands: the rate of a note without a repeat, the offset of
+/// a note played on each loop, the rotation of no pulse.
+#[must_use]
+pub fn is_lane_idle(note: &Note, prop: &Prop) -> bool {
+    match prop.key {
+        "retriggerRate" => note.retrigger_count <= 1 && note.arp.is_null(),
+        "cycleOffset" => note.cycle <= 1,
+        "euclideanRotation" => note.euclidean_pulses <= 0,
+        _ => false,
+    }
 }
 
 /// Whether `prop` is a parameter lock, which a note may not have.

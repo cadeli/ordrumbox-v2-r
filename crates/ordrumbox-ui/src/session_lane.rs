@@ -19,7 +19,7 @@ use super::Session;
 use super::session_chrome::GridHold;
 use crate::editors::{self, LANES, Prop};
 use crate::menu_action::LaneAction;
-use crate::note_lane::LaneGeometry;
+use crate::note_lane::{LaneBand, LaneGeometry};
 use crate::panel::{Dropdown, Id, Rect};
 use crate::view;
 
@@ -94,9 +94,16 @@ impl Session {
         changed
     }
 
-    /// The lane's setting (velocity, chance...).
-    pub(super) fn lane_prop(&self) -> Option<&'static Prop> {
-        editors::lane_prop(usize::from(self.editors.lane))
+    /// The band of the lane of `geometry` at `(x, y)`, and the step there.
+    pub(super) fn lane_band_at(&self, geometry: &LaneGeometry, x: i32, y: i32) -> Option<(LaneBand, i64)> {
+        let step = geometry.step_at(x, y)?;
+        Some((geometry.band_at(usize::from(self.editors.lane), y)?, step))
+    }
+
+    /// How high `y` is in the band of `geometry` that shows `prop`.
+    pub(super) fn lane_value_at(&self, geometry: &LaneGeometry, prop: &Prop, y: i32) -> Option<f64> {
+        let band = geometry.band_of(usize::from(self.editors.lane), prop)?;
+        Some(lane_value(prop, band.fraction(y)))
     }
 
     /// Pick the lane's setting from the list's value.
@@ -108,11 +115,10 @@ impl Session {
         }
     }
 
-    /// The lane the track editor shows in a window of `size`: its track,
-    /// the setting it paints, and where it is.
-    fn lane_target(&self, size: (i32, i32, Scale)) -> Option<(usize, &'static Prop, LaneOf)> {
-        let (t, prop) = (self.editor_track()?, self.lane_prop()?);
-        Some((t, prop, self.lane_of(size, t)?))
+    /// The lane the track editor shows in a window of `size`: its track, and where it is.
+    fn lane_target(&self, size: (i32, i32, Scale)) -> Option<(usize, LaneOf)> {
+        let t = self.editor_track()?;
+        Some((t, self.lane_of(size, t)?))
     }
 
     /// The lane of track `t` in a window of `size`, when the grid is shown.
@@ -125,9 +131,9 @@ impl Session {
     /// A press at `(x, y)` on the lane's bars: their notes take the value
     /// pressed, and a drag begins; whether it was the lane's.
     pub fn lane_press(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
-        let Some((t, prop, LaneOf { steps_per_beat, geometry, .. })) = self.lane_target(size) else { return false };
-        let Some(step) = geometry.step_at(x, y) else { return false };
-        let value = lane_value(prop, geometry.fraction(y));
+        let Some((t, LaneOf { steps_per_beat, geometry, .. })) = self.lane_target(size) else { return false };
+        let Some((LaneBand { prop, geometry: band }, step)) = self.lane_band_at(&geometry, x, y) else { return false };
+        let value = lane_value(prop, band.fraction(y));
         self.editor.start_gesture();
         self.chrome.grid_hold = Some(GridHold::Lane(LaneDrag { track: t, prop, step, value }));
         self.lane_paint(t, prop, steps_per_beat, [(step, value), (step, value)]);
@@ -140,7 +146,7 @@ impl Session {
         let Some(GridHold::Lane(drag)) = self.chrome.grid_hold else { return false };
         let Some(LaneOf { steps_per_beat, geometry, .. }) = self.lane_of(size, drag.track) else { return false };
         let step = geometry.step_clamped(x);
-        let value = lane_value(drag.prop, geometry.fraction(y));
+        let Some(value) = self.lane_value_at(&geometry, drag.prop, y) else { return false };
         if (step, value) == (drag.step, drag.value) {
             return false;
         }
@@ -159,16 +165,16 @@ impl Session {
             return self.draw_roll_lane_tooltip(canvas, scale);
         }
         let size = (canvas.width(), canvas.height(), scale);
-        let Some((t, prop, LaneOf { layout, steps_per_beat, geometry })) = self.lane_target(size) else { return false };
+        let Some((t, LaneOf { layout, steps_per_beat, geometry })) = self.lane_target(size) else { return false };
         let Some(track) = self.track(t) else { return false };
         let (x, y) = self.chrome.widgets.pointer;
-        let value = if let Some(GridHold::Lane(drag)) = self.chrome.grid_hold {
-            lane_setting(prop, drag.value)
+        let (prop, value) = if let Some(GridHold::Lane(drag)) = self.chrome.grid_hold {
+            (drag.prop, lane_setting(drag.prop, drag.value))
         } else {
-            let Some(step) = geometry.step_at(x, y) else { return false };
+            let Some((LaneBand { prop, .. }, step)) = self.lane_band_at(&geometry, x, y) else { return false };
             let note = track.notes.iter().find(|n| absolute_step(n.beat, n.step, steps_per_beat) == step);
             let Some(note) = note else { return false };
-            editors::note_lane_value(note, prop)
+            (prop, editors::note_lane_value(note, prop))
         };
         draw_lane_value_tooltip(canvas, x, layout.lane_rect(), scale, prop, value);
         true
@@ -177,8 +183,8 @@ impl Session {
     /// A right press at `(x, y)` on the lane's bars: its menu opens; whether
     /// it was the lane's.
     pub fn grid_lane_menu(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
-        let Some((t, prop, LaneOf { geometry, .. })) = self.lane_target(size) else { return false };
-        let Some(step) = geometry.step_at(x, y) else { return false };
+        let Some((t, LaneOf { geometry, .. })) = self.lane_target(size) else { return false };
+        let Some((LaneBand { prop, .. }, step)) = self.lane_band_at(&geometry, x, y) else { return false };
         self.open_lane_menu(t, prop, step, x, y);
         true
     }
@@ -188,8 +194,8 @@ impl Session {
         let Some(track) = self.track(t) else { return };
         let title = format!("{} - {}", track.name, prop.label);
         let lines = [
-            (LaneAction::ResetStep(at), "Reset this step".to_owned()),
-            (LaneAction::ResetAll, "Reset all notes".to_owned()),
+            (LaneAction::ResetStep(prop.key, at), "Reset this step".to_owned()),
+            (LaneAction::ResetAll(prop.key), "Reset all notes".to_owned()),
             (LaneAction::AutoHeight, "Automatic height".to_owned()),
         ];
         self.chrome.widgets.open_dropdown(Dropdown::menu(Id::LaneMenu, x, y, title, lines));
@@ -198,15 +204,15 @@ impl Session {
     /// An action of the lane's menu: the notes of a step, or every note of
     /// the track, back to the default setting; or the lane's height automatic.
     pub(super) fn lane_menu_pick(&mut self, action: LaneAction) {
-        let only = match action {
+        let (key, only) = match action {
             LaneAction::AutoHeight => {
                 self.chrome.lane_height = None;
                 return;
             }
-            LaneAction::ResetStep(at) => Some(at),
-            LaneAction::ResetAll => None,
+            LaneAction::ResetStep(key, at) => (key, Some(at)),
+            LaneAction::ResetAll(key) => (key, None),
         };
-        let (Some(t), Some(prop)) = (self.editor_track(), self.lane_prop()) else { return };
+        let (Some(t), Some(prop)) = (self.editor_track(), editors::note_prop(key)) else { return };
         let Some(track) = self.track(t) else { return };
         let steps_per_beat = track.steps_per_beat();
         let default = lane_default(prop);
@@ -264,7 +270,8 @@ pub(super) fn lane_setting(prop: &Prop, value: f64) -> Option<f64> {
 
 /// The value of setting `prop` at `fraction` of the lane's height, on its steps.
 pub(super) fn lane_value(prop: &Prop, fraction: f64) -> f64 {
-    snap(prop, prop.min + fraction * (prop.max - prop.min))
+    let foot = editors::lane_foot(prop);
+    snap(prop, foot + fraction * (prop.max - foot))
 }
 
 /// The bubble over the lane's `lane` rect at `x`: `value` of `prop`, or that

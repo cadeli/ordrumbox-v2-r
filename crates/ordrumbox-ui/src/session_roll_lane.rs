@@ -7,7 +7,7 @@
 
 use crate::canvas::Canvas;
 use crate::editors::{self, Prop};
-use crate::note_lane::{LaneGeometry, notes_at};
+use crate::note_lane::{LaneBand, LaneGeometry, notes_at};
 use crate::piano_roll::RollLayout;
 use crate::scale::Scale;
 use ordrumbox_logic::UndoStep;
@@ -56,30 +56,30 @@ impl Session {
         Some(geometry.bar_at(x, notes_at(track, prop, step, track.steps_per_beat()).len()))
     }
 
-    /// The piano roll's lane in a `size` window, its track, the setting it
-    /// shows and the step at `(x, y)` on it.
+    /// The piano roll's lane in a `size` window, its track, the band
+    /// and the step at `(x, y)` on it.
     fn roll_lane_step_at(
         &self,
         size: (i32, i32, Scale),
         x: i32,
         y: i32,
-    ) -> Option<(LaneGeometry, usize, &'static Prop, i64)> {
+    ) -> Option<(LaneGeometry, usize, LaneBand, i64)> {
         let (geometry, t) = self.roll_lane(&self.roll_layout(size))?;
-        let prop = self.lane_prop()?;
-        let step = geometry.step_at(x, y)?;
-        Some((geometry, t, prop, step))
+        let (band, step) = self.lane_band_at(&geometry, x, y)?;
+        Some((geometry, t, band, step))
     }
 
     /// A press at `(x, y)` on the piano roll's lane: the note of the bar
     /// pressed takes the value pressed, and a drag begins; whether it was the
     /// lane's.
     pub(super) fn roll_lane_press(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
-        let Some((geometry, t, prop, step)) = self.roll_lane_step_at(size, x, y) else { return false };
+        let Some((geometry, t, band, step)) = self.roll_lane_step_at(size, x, y) else { return false };
+        let prop = band.prop;
         if self.roll_lane_note(t, prop, step, &geometry, x).is_none() {
             return false;
         }
         let Some(bar) = self.roll_lane_bar(t, prop, step, &geometry, x) else { return false };
-        let value = lane_value(prop, geometry.fraction(y));
+        let value = lane_value(prop, band.geometry.fraction(y));
         self.editor.start_gesture();
         let drag = RollLaneDrag { track: t, prop, step, bar, value };
         self.chrome.grid_hold = Some(GridHold::RollLane(drag));
@@ -97,7 +97,7 @@ impl Session {
             return false;
         }
         let step = geometry.step_clamped(x);
-        let value = lane_value(drag.prop, geometry.fraction(y));
+        let Some(value) = self.lane_value_at(&geometry, drag.prop, y) else { return false };
         let Some(bar) = self.roll_lane_bar(t, drag.prop, step, &geometry, x) else { return false };
         if (step, bar, value) == (drag.step, drag.bar, drag.value) {
             return false;
@@ -134,7 +134,7 @@ impl Session {
     /// A right press at `(x, y)` on the piano roll's lane: the lane's menu
     /// opens; whether it was the lane's.
     pub(super) fn roll_lane_menu(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
-        let Some((_, t, prop, step)) = self.roll_lane_step_at(size, x, y) else { return false };
+        let Some((_, t, LaneBand { prop, .. }, step)) = self.roll_lane_step_at(size, x, y) else { return false };
         self.open_lane_menu(t, prop, step, x, y);
         true
     }
@@ -155,15 +155,14 @@ impl Session {
     pub(super) fn draw_roll_lane_tooltip(&self, canvas: &mut Canvas, scale: Scale) -> bool {
         let layout = self.roll_layout((canvas.width(), canvas.height(), scale));
         let Some((geometry, t)) = self.roll_lane(&layout) else { return false };
-        let Some(prop) = self.lane_prop() else { return false };
         let (x, y) = self.chrome.widgets.pointer;
-        let value = if let Some(GridHold::RollLane(drag)) = self.chrome.grid_hold {
-            lane_setting(prop, drag.value)
+        let (prop, value) = if let Some(GridHold::RollLane(drag)) = self.chrome.grid_hold {
+            (drag.prop, lane_setting(drag.prop, drag.value))
         } else {
-            let Some(step) = geometry.step_at(x, y) else { return false };
+            let Some((LaneBand { prop, .. }, step)) = self.lane_band_at(&geometry, x, y) else { return false };
             let Some(n) = self.roll_lane_note(t, prop, step, &geometry, x) else { return false };
             let Some(note) = self.track(t).and_then(|track| track.notes.get(n)) else { return false };
-            editors::note_lane_value(note, prop)
+            (prop, editors::note_lane_value(note, prop))
         };
         draw_lane_value_tooltip(canvas, x, layout.lane, scale, prop, value);
         true
