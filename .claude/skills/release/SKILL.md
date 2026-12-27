@@ -1,6 +1,6 @@
 ---
 name: release
-description: "Ship a new release of orDrumbox v2, step by step on the user's go-ahead: simplified changelog, user-facing changes of behaviour, docs (user manual, MCP guide, screenshots), version bump (`cargo xtask release`), full checks, a CI dry run and a manual test of the built program, then the tag, the GitHub release, and the update of www.ordrumbox.com (../www-ordrumbox). Started by the user only, with /release [version]."
+description: "Ship a new release of orDrumbox v2, step by step on the user's go-ahead: a report on the interface's consistency, simplified changelog, user-facing changes of behaviour, docs (user manual, MCP guide, screenshots), version bump (`cargo xtask release`), full checks, a CI dry run and a manual test of the built program, then the tag, the GitHub release, and the update of www.ordrumbox.com (../www-ordrumbox). Started by the user only, with /release [version]."
 disable-model-invocation: true
 ---
 
@@ -45,6 +45,40 @@ French; the files stay in English, as everywhere in both repositories.
 
 Report in a few lines: the version, the commit count, the size of the
 section, the open points.
+
+### Consistency report
+
+Before anything is written, tell the user where the app contradicts itself, as
+a user would meet it. Do it at every release, even a small one: the report is
+never skipped, and « rien trouvé » is said with what was looked at.
+
+1. **Look at every view**: `OUT=<work>/check .claude/skills/release/screenshots.sh <work>`
+   (all the views, without touching `docs/`), each full picture `<work>/live-<view>.png`
+   opened; then Try others, Breed and a dark scheme, by hand or by
+   `ORDRUMBOX_VIEW` (`sounds`, `breed`).
+2. **Compare**, first what changed since `<last>`, then the rest:
+
+   | What | Where to read it |
+   |---|---|
+   | A thing has one name: label, tooltip, help line, menu, F1, messages, manual | `control_help.rs`, `view/mod.rs` (`*_HELP`), `menu/build.rs`, `shortcut_list.rs`, `editors/tables/data.rs` |
+   | A value reads and is typed the same way everywhere (%, dB, Hz, pan) | `control.rs`, `ordrumbox-core/src/automation/target.rs`, the pictures |
+   | A control keeps its colour, its lit state and its place from view to view | the pictures |
+   | A gesture or a key does the same thing in each view, and Esc goes where the help line says | `shortcut_list.rs`, `session_scenarios/view_keys.rs` |
+   | What can be made can be renamed, duplicated and deleted, from a menu, not by an MCP tool alone | `menu/build.rs`, the right-click menus, `mcp/catalog.rs` |
+   | The manual names what is on the screen, and nothing that has gone | `docs/user-manual.html`, menu by menu |
+
+   (The paths are those of `crates/ordrumbox-ui/src/` unless they say otherwise.)
+3. **Check each finding in the code** before reporting it, and whether it is
+   meant: the manual, `CHANGELOG.md`, `docs/revue-*.md` and the earlier
+   reports. One the user chose to keep is not raised again.
+4. **Report**, in French, in chat and in `docs/revue-coherence-<version>.md` (not
+   committed: `docs/revue-*.md` is ignored): a numbered list, the most annoying
+   for a user first, each with what is seen, where (`path:line`), and the fix
+   proposed; then what was not looked at.
+5. **Ask which to fix before the release.** Those chosen are fixed, tested and
+   committed on the user's yes, with their line in `## Unreleased`, before step 2.
+   The others are marked « laissé, voulu » or « plus tard » in the report: they do
+   not stop the release, but are said again before the tag (step 6) and at the end.
 
 ## 2. Simplified changelog
 
@@ -191,7 +225,8 @@ figure per section, with a caption and an `alt`). The site copies all three
 
 ## 6. Tag and GitHub release
 
-1. Ask, alone: « Je crée le tag `v<version>` et je le pousse ? C'est public et
+1. Say in a line or two the inconsistencies left open (step 1, "Consistency report"),
+   and check that step 5's fixes added none. Then ask, alone: « Je crée le tag `v<version>` et je le pousse ? C'est public et
    déclenche la release. » On yes: `git tag v<version>` and
    `git push origin v<version>`.
 2. `gh run watch` on the tag's run, until the `GitHub release` job ends.
@@ -265,5 +300,5 @@ promotional, every claim matching the manual, `lastmod` in `sitemap.xml`.
 ## 8. End
 
 Report: the tag, the release's URL, the site's commit, and what was left
-(screenshots not retaken, a doc point open). The next `## Unreleased` section
+(screenshots not retaken, a doc point open, the inconsistencies kept for later). The next `## Unreleased` section
 is created by the first change that needs it, not now.
