@@ -39,7 +39,7 @@ pub fn draw(canvas: &mut Canvas, view: &View, scale: Scale) {
             draw_kit(canvas, kit, &layout);
         }
         // Painted by the session (`draw_synth`, `draw_mixer`, `draw_orbit`, `draw_stage`, `draw_jam`).
-        MainView::Synth | MainView::Breed | MainView::Mixer | MainView::Orbit | MainView::Stage | MainView::Jam => {}
+        MainView::Synth | MainView::Breed | MainView::Mixer | MainView::Orbit | MainView::Stage { .. } => {}
         MainView::PianoRoll(roll, title) => {
             let steps_per_beat = roll.track.steps_per_beat();
             let layout = RollLayout::new(
@@ -71,7 +71,7 @@ const SONG_CHARS: usize = 36;
 /// off, the last message while it is news), and the song at the right.
 fn draw_footer(canvas: &mut Canvas, view: &View, scale: Scale) {
     let margin = margin(scale);
-    let is_jam = matches!(view.main, MainView::Jam);
+    let is_jam = matches!(view.main, MainView::Stage { has_pads: true });
     let mut footer_y = if is_jam {
         bands_top(canvas.height(), scale, view.status.len())
     } else {
@@ -105,8 +105,8 @@ fn draw_footer(canvas: &mut Canvas, view: &View, scale: Scale) {
             MainView::Breed => BREED_HELP,
             MainView::Mixer => MIXER_HELP,
             MainView::Orbit => ORBIT_HELP,
-            MainView::Stage => STAGE_HELP,
-            MainView::Jam => JAM_HELP,
+            MainView::Stage { has_pads: false } => STAGE_HELP,
+            MainView::Stage { has_pads: true } => JAM_HELP,
             MainView::Grid => HELP,
         });
         (help, theme::muted())

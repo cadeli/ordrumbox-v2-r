@@ -75,13 +75,13 @@ const ORBIT_HELP: &str = concat!(
 );
 /// The same on the stage.
 const STAGE_HELP: &str = concat!(
-    "STAGE   drag: pan, volume   its grips: reverb, echo   double-click: mute   ",
-    "Arrows: track   Shift+Arrows: move it   Ctrl+9 or Esc: grid",
+    "STAGE   drag: pan, volume   its grips: reverb, echo   click a name: mute   ",
+    "Arrows: track   Shift+Arrows: move it   Ctrl+J: pads   Esc: grid",
 );
 /// The same in JAM.
 const JAM_HELP: &str = concat!(
     "JAM   pads 1-7, Q-Y: hold or tap   U-P: stutter   8: auto   9: evolve   surface: drag   ",
-    "a character: drag volume, click mute   Esc: mix",
+    "a player: drag   its name: mute   Esc: fold the pads",
 );
 /// The same in the mixer.
 const MIXER_HELP: &str =
@@ -147,10 +147,10 @@ pub enum MainView<'a> {
     Mixer,
     /// The pattern on a record (the session paints it).
     Orbit,
-    /// The tracks on a stage (the session paints it).
-    Stage,
-    /// The stage's side to play live (the session paints it).
-    Jam,
+    /// The tracks on a stage, over its drawer of pads or not (the session paints it).
+    Stage {
+        has_pads: bool,
+    },
     Grid,
 }
 

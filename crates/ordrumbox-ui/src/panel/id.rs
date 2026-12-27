@@ -200,7 +200,7 @@ pub enum Id {
     /// the pattern as it is among them.
     Try(usize),
     KeepTry,
-    /// A control of JAM.
+    /// A control of the stage or of JAM.
     Jam(JamControl),
     /// A control of Orbit, and the loop length of a track there.
     Orbit(OrbitControl),

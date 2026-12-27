@@ -30,7 +30,6 @@ impl Workspace {
             Self::Mixer => "mixer",
             Self::Orbit => "orbit",
             Self::Stage => "stage",
-            Self::Jam => "jam",
         }
     }
 
@@ -54,10 +53,22 @@ enum EditorPanel {
     SongTrack,
     Note,
     Kit,
+    /// Of the stage: its pads, its list, and its list while the pads are open.
+    StagePads,
+    StageList,
+    StageListOverPads,
 }
 
 impl EditorPanel {
-    const ALL: [Self; 4] = [Self::Track, Self::SongTrack, Self::Note, Self::Kit];
+    const ALL: [Self; 7] = [
+        Self::Track,
+        Self::SongTrack,
+        Self::Note,
+        Self::Kit,
+        Self::StagePads,
+        Self::StageList,
+        Self::StageListOverPads,
+    ];
 
     /// Its key in `resume`.
     const fn key(self) -> &'static str {
@@ -66,6 +77,9 @@ impl EditorPanel {
             Self::SongTrack => "songTrackEditor",
             Self::Note => "noteEditor",
             Self::Kit => "kitEditor",
+            Self::StagePads => "stagePads",
+            Self::StageList => "stageList",
+            Self::StageListOverPads => "stageListOverPads",
         }
     }
 }
@@ -144,6 +158,9 @@ impl Session {
                     EditorPanel::SongTrack => self.chrome.panes.toggle(EditorPane::SongTrack),
                     EditorPanel::Note => self.chrome.panes.toggle(EditorPane::Note),
                     EditorPanel::Kit => self.toggle_kit_editor(),
+                    EditorPanel::StagePads => self.chrome.stage.has_pads = shown,
+                    EditorPanel::StageList => self.chrome.stage.has_list = shown,
+                    EditorPanel::StageListOverPads => self.chrome.stage.has_list_over_pads = shown,
                 }
             }
         }
@@ -163,8 +180,6 @@ impl Session {
         let Some(value) = place.get("view") else { return };
         match value.as_str().and_then(Workspace::from_setting) {
             Some(Workspace::Grid) => {}
-            // It shares the stage's button, which shows the stage.
-            Some(Workspace::Jam) => self.toggle_jam(),
             Some(workspace) => self.show_view(workspace.view_button()),
             None => wrong.push(format!("view: {} is not a view, the grid shown", value.to_json())),
         }
@@ -199,6 +214,9 @@ impl Session {
             EditorPanel::SongTrack => self.chrome.panes.is_shown(EditorPane::SongTrack),
             EditorPanel::Note => self.chrome.panes.is_shown(EditorPane::Note),
             EditorPanel::Kit => self.kit_editor.is_open(),
+            EditorPanel::StagePads => self.chrome.stage.has_pads,
+            EditorPanel::StageList => self.chrome.stage.has_list,
+            EditorPanel::StageListOverPads => self.chrome.stage.has_list_over_pads,
         }
     }
 
@@ -271,7 +289,7 @@ mod tests {
         assert_eq!((again.pattern_index, again.editor.selected_song()), (2, 1));
         assert_eq!((again.workspace, again.mode), (Workspace::Grid, PlayMode::Song));
         let panels = EditorPanel::ALL.map(|panel| again.panel_shown(panel));
-        assert_eq!(panels, [true, false, false, false]);
+        assert_eq!(panels, [true, false, false, false, false, true, false]);
     }
 
     #[test]
@@ -341,6 +359,6 @@ mod tests {
     #[test]
     fn each_view_has_its_button() {
         let labels = Workspace::ALL.map(|w| w.view_button().label());
-        assert_eq!(labels, ["GRID", "ORBIT", "ROLL", "SONG", "SYNTH", "MIX", "STAGE", "STAGE"]);
+        assert_eq!(labels, ["GRID", "ORBIT", "ROLL", "SONG", "SYNTH", "MIX", "STAGE"]);
     }
 }

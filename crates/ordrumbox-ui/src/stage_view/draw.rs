@@ -2,16 +2,19 @@
 //! DJ at the back, the players with their halos and ghosts, and the lines of
 //! the list.
 
-use super::{GHOSTS, GRIP, Grip, Place, Player, SENDS, StageLayout, TEXT_LINE};
+use super::{
+    FEET, GHOSTS, GRIP, Grip, LiveState, Performer, Place, Player, SENDS, SPEAKER_W, StageLayout, TEXT_LINE, performer,
+    plate_name, strip,
+};
 use crate::canvas::{Canvas, fit, small_char_width, text_width};
 use crate::character::{Character, Mood};
 use crate::font;
-use crate::image::{self, ScaledCache};
+use crate::image::ScaledCache;
 use crate::mixer::TrackKnob;
 use crate::note_look::note_gradient;
-use crate::panel::{Rect, hardware};
+use crate::panel::{Rect, fill_rounded, hardware};
 use crate::theme::{self, Look, Rgb, WHITE, cartoon};
-use crate::track_list::{LineState, mood};
+use crate::track_list::{LineState, TrackList, mood};
 use crate::view::MuteSolo;
 
 /// What the stage shows.
@@ -24,17 +27,29 @@ pub struct StageView<'a> {
     pub levels: &'a [f32],
     /// The track the track editor edits.
     pub focused: Option<usize>,
-    /// The DJ's pose (`image::dj`).
-    pub dj_pose: usize,
-    /// Where the DJ is made at the height drawn.
+    /// The tracks a MIDI controller mutes, a bit each.
+    pub live_muted: u64,
+    /// Who plays at the back, and its pose while something plays.
+    pub performer: Performer,
+    pub pose: Option<usize>,
+    /// The tick that plays, while a fill or a drop is heard.
+    pub confetti: Option<u64>,
+    pub live: LiveState,
+    /// Where the musician is made at the height drawn.
     pub images: &'a ScaledCache,
 }
 
 impl StageView<'_> {
+    /// Whether track `t` is muted, by itself or by a MIDI controller.
+    fn is_muted(&self, t: usize) -> bool {
+        let is_live_muted = t < u64::BITS as usize && self.live_muted >> t & 1 == 1;
+        is_live_muted || self.switches.get(t).is_some_and(|switches| switches.mute)
+    }
+
     /// Whether track `t` is not to be heard: muted, or not among those soloed.
     fn is_silent(&self, t: usize) -> bool {
         let is_solo_on = self.switches.iter().any(|switches| switches.solo);
-        self.switches.get(t).is_some_and(|switches| switches.mute || (is_solo_on && !switches.solo))
+        self.is_muted(t) || (is_solo_on && self.switches.get(t).is_some_and(|switches| !switches.solo))
     }
 
     fn level(&self, t: usize) -> f32 {
@@ -53,12 +68,15 @@ const JUMP: f64 = 0.35;
 /// How much of its colour a silent player keeps.
 const SILENT: f64 = 0.35;
 
-/// Paint the stage under the controls of its list.
+/// Paint the stage under the controls of its strip and of its list.
 pub fn draw(canvas: &mut Canvas, view: &StageView, layout: &StageLayout) {
     let painter = Painter { view, layout, unit: f64::from(layout.scale.px()) };
     hardware::draw_screen(canvas, layout.stage, layout.scale);
     painter.draw_floor(canvas);
-    painter.draw_dj(canvas);
+    if let Some(tick) = view.confetti {
+        performer::draw_confetti(canvas, layout.stage.inset(2 * layout.scale), tick, layout.scale.px());
+    }
+    painter.draw_musician(canvas);
     let order = StageLayout::from_the_back(view.players, view.focused);
     for &t in &order {
         painter.draw_player(canvas, t);
@@ -72,7 +90,10 @@ pub fn draw(canvas: &mut Canvas, view: &StageView, layout: &StageLayout) {
         painter.draw_grip(canvas, layout.grip(player, Grip::Ghost));
     }
     painter.draw_texts(canvas);
-    painter.draw_list(canvas);
+    strip::draw(canvas, layout, view.live);
+    if let Some(list) = layout.list() {
+        painter.draw_list(canvas, list);
+    }
 }
 
 /// The colour of the floor, `share` of the way from the back to the front.
@@ -85,7 +106,7 @@ fn floor_color(share: f64) -> Rgb {
 
 /// Where the feet of a player are.
 fn foot(place: Place) -> f64 {
-    place.center.1 + place.radius * 1.02
+    place.center.1 + place.radius * FEET
 }
 
 /// The colour of what is written on the floor.
@@ -142,9 +163,10 @@ impl Painter<'_> {
         }
     }
 
-    fn draw_dj(&self, canvas: &mut Canvas) {
-        let dj = self.layout.dj();
-        canvas.draw_scaled(dj.x, dj.y, &self.view.images.image(&image::dj(self.view.dj_pose), dj.h), u8::MAX);
+    fn draw_musician(&self, canvas: &mut Canvas) {
+        let place = self.layout.musician();
+        let image = self.view.images.image(&self.view.performer.image(self.view.pose), place.h);
+        canvas.draw_scaled(place.x, place.y, &image, u8::MAX);
     }
 
     /// The colour of track `t`, faded when it is silent.
@@ -208,23 +230,39 @@ impl Painter<'_> {
         }
     }
 
-    /// The name of player `t` under it, on a plate of the floor's colour, or of the selection's when it is focused.
+    /// The name of player `t` under it, on its plate, beside a speaker: crossed when the track is muted.
     fn draw_name(&self, canvas: &mut Canvas, t: usize) {
         let (Some(name), Some(&player)) = (self.view.names.get(t), self.view.players.get(t)) else { return };
-        let (s, is_focused) = (self.layout.scale, self.view.focused == Some(t));
-        let place = self.layout.place(player);
-        let (x, foot) = (place.center.0, foot(place));
-        let w = text_width(name, s);
-        let (x, y) = (x as i32 - w / 2, foot as i32 + 4 * s);
-        let plate = if is_focused { theme::selection() } else { floor_color(player.volume) };
-        let h = font::SIZE * s + 2 * s;
-        canvas.fill_rounded_gradient(x - 3 * s, y - s.px(), w + 6 * s, h, (plate, plate), 3 * s);
-        let color = match theme::look() {
-            Look::Flat if is_focused => theme::BLACK,
-            Look::Cartoon if is_focused => WHITE,
-            _ => floor_text(),
+        let s = self.layout.scale;
+        let plate = self.layout.plate(player, name);
+        let (is_muted, is_focused) = (self.view.is_muted(t), self.view.focused == Some(t));
+        let (ground, ink) = match (is_muted, is_focused, theme::look()) {
+            (true, ..) => (theme::mix(theme::ink(), theme::track(t), 0.25), WHITE),
+            (false, true, Look::Cartoon) => (theme::selection(), WHITE),
+            (false, true, Look::Flat) => (theme::VALUE, theme::ink()),
+            (false, false, _) => (WHITE, theme::ink()),
         };
-        canvas.text(x, y, name, s, color);
+        fill_rounded(canvas, plate, theme::ink(), 7 * s);
+        fill_rounded(canvas, plate.inset(s.px() * 3 / 2), ground, 6 * s);
+        self.draw_speaker(canvas, (plate.x + 7 * s, plate.y + plate.h / 2), is_muted, ink);
+        canvas.text(plate.x + SPEAKER_W * s, plate.text_top(s), &plate_name(name, s), s, ink);
+    }
+
+    /// A speaker from `(x, middle)` on: its two waves, or a cross in their place.
+    fn draw_speaker(&self, canvas: &mut Canvas, (x, middle): (i32, i32), is_muted: bool, color: Rgb) {
+        let (s, u) = (self.layout.scale, self.unit);
+        let at = |across: f64, down: f64| (f64::from(x) + across * u, f64::from(middle) + down * u);
+        let horn = [at(0.0, -2.0), at(3.0, -2.0), at(7.0, -5.0), at(7.0, 5.0), at(3.0, 2.0), at(0.0, 2.0)];
+        canvas.fill_polygon(&horn, 0.0, color);
+        if is_muted {
+            for side in [-3, 3] {
+                canvas.line((x + 9 * s, middle + side * s), (x + 15 * s, middle - side * s), 2 * s.px(), color);
+            }
+            return;
+        }
+        for (across, half) in [(9, 2), (12, 4)] {
+            canvas.fill_rect(x + across * s, middle - half * s, s.px() * 3 / 2, 2 * half * s, color);
+        }
     }
 
     fn draw_grip(&self, canvas: &mut Canvas, center: (f64, f64)) {
@@ -268,12 +306,12 @@ impl Painter<'_> {
     }
 
     /// The lines of the list, and over them the names of the sends.
-    fn draw_list(&self, canvas: &mut Canvas) {
-        let (list, s) = (self.layout.list(), self.layout.scale);
+    fn draw_list(&self, canvas: &mut Canvas, list: &TrackList) {
+        let s = self.layout.scale;
         for t in list.tracks() {
             let state = LineState {
                 is_focused: self.view.focused == Some(t),
-                is_muted: self.view.switches.get(t).is_some_and(|switches| switches.mute),
+                is_muted: self.view.is_muted(t),
                 level: self.view.level(t),
             };
             let name = self.view.names.get(t).copied().unwrap_or("");
@@ -281,7 +319,7 @@ impl Painter<'_> {
         }
         let head: Rect = list.head();
         for (i, knob) in SENDS.iter().filter_map(|key| TrackKnob::of(key)).enumerate() {
-            let column = self.layout.send(head, i);
+            let column = self.layout.send(list, head, i);
             let w = knob.label.chars().count() as i32 * small_char_width(s);
             canvas.small_text(column.x + (column.w - w) / 2, column.text_top(s), knob.label, s, theme::text());
         }

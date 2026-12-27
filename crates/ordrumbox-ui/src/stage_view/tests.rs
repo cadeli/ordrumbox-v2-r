@@ -1,4 +1,7 @@
 use super::*;
+use crate::frame;
+use crate::jam_view::JamLayout;
+use crate::view::{Body, Shown, min_window_size};
 
 const AREA: Rect = Rect::new(16, 100, 760, 560);
 const GRIPS: [Grip; 3] = [Grip::Body, Grip::Halo, Grip::Ghost];
@@ -8,7 +11,8 @@ fn player(pan: f64, volume: f64) -> Player {
 }
 
 fn layout(count: usize) -> StageLayout {
-    StageLayout::new(AREA, (count, 0), Scale::ONE)
+    let ground = StageGround { area: AREA, has_list: true, has_pads: false };
+    StageLayout::new(ground, (count, 0), Scale::ONE)
 }
 
 fn whole((x, y): (f64, f64)) -> (i32, i32) {
@@ -69,9 +73,9 @@ fn the_focused_player_is_taken_before_those_it_stands_with() {
     let halo = whole(layout.grip(players[0], Grip::Halo));
     assert_eq!(layout.spot_at(&players, Some(0), halo), Some(StageSpot::Player(0, Grip::Halo)));
     assert_ne!(layout.spot_at(&players, None, halo), Some(StageSpot::Player(0, Grip::Halo)), "no grips shown");
-    let dj = layout.dj();
-    assert_eq!(layout.spot_at(&players, None, (dj.x + dj.w / 2, dj.y + dj.h / 4)), Some(StageSpot::Dj));
-    let line = layout.list().row(2).unwrap();
+    let dj = layout.musician();
+    assert_eq!(layout.spot_at(&players, None, (dj.x + dj.w / 2, dj.y + dj.h / 4)), Some(StageSpot::Musician));
+    let line = layout.list().unwrap().row(2).unwrap();
     assert_eq!(layout.spot_at(&players, None, (line.x + 4, line.y + 4)), Some(StageSpot::Line(2)));
 }
 
@@ -79,15 +83,51 @@ fn the_focused_player_is_taken_before_those_it_stands_with() {
 fn the_sends_of_the_list_stay_in_their_line() {
     let layout = layout(8);
     let players = vec![player(0.0, 0.5); 8];
-    let items = layout.items(&players, &[], false);
-    let (binaural, items) = items.split_first().unwrap();
-    assert!(layout.list().head().contains_rect(binaural.rect), "over the lines");
-    // The names of the sends are over their column.
-    assert!(binaural.rect.right() < items[2].rect.x, "clear of the names of the sends");
+    let items = layout.items(&players, &[]);
     assert_eq!(items.len(), 8 * 4, "two switches and two sends each");
     for (i, item) in items.iter().enumerate() {
-        let row = layout.list().row(i / 4).unwrap();
+        let row = layout.list().unwrap().row(i / 4).unwrap();
         assert!(row.contains(item.rect.x, item.rect.y) && item.rect.right() <= row.right(), "{:?}", item.id);
         assert!(items[i + 1..].iter().all(|other| !other.rect.contains(item.rect.x, item.rect.y)));
+    }
+}
+
+/// The stage in the smallest window at `scale`: the editors folded, alone or over the pads.
+fn smallest(scale: Scale, has_pads: bool, has_list: bool) -> StageLayout {
+    let (width, height) = min_window_size(scale, Shown::grid_alone());
+    let (left, top) = (frame::margin(scale), frame::body_top(scale));
+    let body = Body::new(width, height, scale, 0, 1, false);
+    let alone = Rect::new(left, top, body.main_w - 2 * left, body.main_bottom - top);
+    let area = if has_pads { JamLayout::new((width, height), scale, 1).scene } else { alone };
+    StageLayout::new(StageGround { area, has_list, has_pads }, (16, 0), scale)
+}
+
+#[test]
+fn the_strip_overlaps_nothing_in_the_smallest_window() {
+    for scale in (4..=Scale::MAX.quarters()).map(Scale::from_quarters) {
+        for (has_pads, has_list) in [(false, false), (false, true), (true, false), (true, true)] {
+            let layout = smallest(scale, has_pads, has_list);
+            let strip = layout.strip;
+            let mut rects = vec![strip.pads, strip.list, strip.binaural, strip.learn, layout.musician()];
+            if let Some(live) = strip.live {
+                rects.extend([live.places, live.evolve, live.variation_plate]);
+                assert!(rects.iter().skip(5).all(|b| b.right() <= live.bubble.x || live.bubble.right() <= b.x));
+            }
+            for (i, a) in rects.iter().enumerate() {
+                assert!(layout.stage.contains_rect(*a), "{i} {a:?} in {:?}", layout.stage);
+                let is_apart =
+                    |b: &Rect| a.right() <= b.x || b.right() <= a.x || a.bottom() <= b.y || b.bottom() <= a.y;
+                let clash = rects[i + 1..].iter().position(|b| !is_apart(b));
+                assert_eq!(clash, None, "{i} at {scale:?}, pads {has_pads}, list {has_list}: {rects:?}");
+            }
+            for pan in [-1.0, 0.0, 1.0] {
+                let quiet = layout.player_box(player(pan, 0.0));
+                assert!(quiet.y >= strip.pads.bottom(), "the quietest stand under it");
+                for volume in [0.0, 1.0] {
+                    let plate = layout.plate(player(pan, volume), "A LONG INSTRUMENT NAME");
+                    assert!(layout.stage.contains_rect(plate), "{plate:?} in {:?} at {scale:?}", layout.stage);
+                }
+            }
+        }
     }
 }

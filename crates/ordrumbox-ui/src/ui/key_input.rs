@@ -352,7 +352,6 @@ fn view_key(s: &mut Session, size: (i32, i32, Scale), key: Key, shift: bool, alt
         MainEditor::Synth => synth_key(s, key),
         MainEditor::Mixer => mixer_key(s, size, key),
         MainEditor::Stage => stage_key(s, key, shift),
-        MainEditor::Jam => jam_key(s, key),
         MainEditor::PianoRoll => piano_roll_key(s, key, shift),
         MainEditor::Song => song_view_key(s, key, alt),
         MainEditor::Orbit if key == Key::Escape => {
@@ -429,19 +428,11 @@ fn stage_key(s: &mut Session, key: Key, shift: bool) -> bool {
         (Some(Move::Right | Move::Down), false) => {
             s.select_neighbour(1);
         }
+        (None, _) if key == Key::Escape && s.is_jam_open() => s.toggle_jam(),
         (None, _) if key == Key::Escape => s.toggle_stage(),
         (None, _) => return false,
     }
     true
-}
-
-/// JAM's keys are its pads', held (`jam_pad_key`).
-fn jam_key(s: &mut Session, key: Key) -> bool {
-    let is_back = key == Key::Escape;
-    if is_back {
-        s.toggle_jam();
-    }
-    is_back
 }
 
 fn piano_roll_key(s: &mut Session, key: Key, shift: bool) -> bool {

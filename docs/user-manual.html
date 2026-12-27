@@ -176,7 +176,7 @@ presets of its own and takes those. To start again from the starter library, use
 (<a href="#updates">section 21</a>), or <strong>File › Load the starter library...</strong> for the library alone.</p>
 <p><strong>Where you left off.</strong> The app starts on the pattern and the song you had chosen, in the mode
 (pattern or song) and the view you had open (grid, Orbit, piano roll, song panel, synth, mixer, stage), with the track editor, the note
-editor and the kit editor shown or hidden as you left them. It is written to <code>settings.json</code>
+editor and the kit editor shown or hidden as you left them, and the stage's pads and list. It is written to <code>settings.json</code>
 (<code>resume</code>) when you quit.</p>
 
 <!-- ───────────────────────────────────────────────────────────── -->
@@ -209,14 +209,14 @@ editor and the kit editor shown or hidden as you left them. It is written to <co
 <tr><td>Synth editor</td><td><kbd>F6</kbd>, <strong>View › Synth</strong>, header <strong>SYNTH</strong></td></tr>
 <tr><td>Mixer</td><td><kbd>F12</kbd>, <strong>View › Mixer</strong>, header <strong>MIX</strong></td></tr>
 <tr><td><a href="#stage">Stage</a> (the mix seen from the listener's place)</td><td><kbd>Ctrl</kbd>+<kbd>9</kbd>, <strong>View › Stage</strong>, header <strong>STAGE</strong></td></tr>
-<tr><td><a href="#jam">JAM</a> (the stage's side to play live, in the place of the editors)</td><td><kbd>Ctrl</kbd>+<kbd>J</kbd>, <strong>View › Jam</strong>, the stage's <strong>MIX | JAM</strong> switch</td></tr>
+<tr><td><a href="#jam">JAM</a> (the stage over its pads, to play live)</td><td><kbd>Ctrl</kbd>+<kbd>J</kbd>, <strong>View › Jam</strong>, the stage's <strong>PADS</strong> button</td></tr>
 <tr><td>Kit editor (over the main editor)</td><td><kbd>Ctrl</kbd>+<kbd>K</kbd>, <strong>View › Kit editor</strong>, <strong>Kit › Kit editor</strong>, header <strong>KIT</strong></td></tr>
 <tr><td>Track editor (right edge)</td><td><kbd>F2</kbd>, <strong>View › Track editor</strong> or header <strong>TRACK</strong> shows or folds it</td></tr>
 <tr><td>Note editor (under the grid, Orbit and the piano roll)</td><td><kbd>F7</kbd>, <strong>View › Note editor</strong> or header <strong>NOTE</strong> shows or folds it</td></tr>
 <tr><td>Simple view: the grid alone</td><td><strong>View › Simple view</strong> folds the track editor and the note editor, or shows them both. The program starts so the first time.</td></tr>
 </table>
 <p><kbd>F3</kbd>, <kbd>F4</kbd>, <kbd>F6</kbd>, <kbd>F12</kbd>, <kbd>Ctrl</kbd>+<kbd>8</kbd> and <kbd>Ctrl</kbd>+<kbd>9</kbd> toggle: pressed again, they go back to the grid.
-In Orbit, the song panel, piano roll, synth editor, mixer and stage, <kbd>Esc</kbd> also goes back to the grid; in JAM, to the stage.
+In Orbit, the song panel, piano roll, synth editor, mixer and stage, <kbd>Esc</kbd> also goes back to the grid; in JAM, it folds the pads first.
 Nothing moves when a state changes (a sample replaced by a synth, a value that appears, playback that starts):
 an empty part keeps its place.</p>
 
@@ -1411,16 +1411,19 @@ characters in the Cartoon scheme; the line at the top gives the settings of the 
 </figure>
 <table>
 <tr><th>Action</th><th>Result</th></tr>
-<tr><td>Drag a track</td><td>Its pan and its volume, in one undo step.</td></tr>
+<tr><td>Drag a track</td><td>Its pan and its volume, in one undo step. Pulled straight to you or away, it keeps its pan; near the middle, it takes the middle.</td></tr>
 <tr><td>Click a track, or its line in the list</td><td>Select it and hear it. The selected one stands before the others and shows its two grips.</td></tr>
-<tr><td>Double-click a track</td><td>Mute it (it sleeps), or wake it up.</td></tr>
+<tr><td>Click a track's name, or double-click the track</td><td>Mute it (it sleeps, the speaker by its name is crossed), or wake it up.</td></tr>
 <tr><td>Drag the grip on the halo up or down</td><td>The reverb send. A double-click closes it.</td></tr>
 <tr><td>Drag the grip on the ghosts</td><td>The echo send. A double-click closes it.</td></tr>
 <tr><td>Right-click a track</td><td>The grid's menu of the track.</td></tr>
 <tr><td>A track's line: <strong>M</strong>, <strong>S</strong>, <strong>Echo</strong>, <strong>Reverb</strong></td><td>Mute, solo and the two sends of any track. The wheel over the names scrolls the list when it does not all fit.</td></tr>
 <tr><td>Arrows, <kbd>Shift</kbd>+arrows</td><td>The track before or after; move the selected track.</td></tr>
-<tr><td>Click the DJ at the back</td><td>Play, or stop.</td></tr>
-<tr><td><strong>BINAURAL</strong>, over the list</td><td>Hear the tracks from where they stand, on headphones (below).</td></tr>
+<tr><td>Click the musician at the back</td><td>Play, or stop. The DJ, the drummer and the guitarist take turns, sixteen beats each.</td></tr>
+<tr><td><strong>PADS</strong></td><td>Open the pads and the surface under the stage, to play live, or fold them (<a href="#jam">JAM</a>).</td></tr>
+<tr><td><strong>LIST</strong></td><td>Show the list, or fold it. It is folded over the pads until you ask for it there.</td></tr>
+<tr><td><strong>MIDI</strong></td><td>Bind a controller to a control on screen (<a href="#jam">JAM</a>).</td></tr>
+<tr><td><strong>BINAURAL</strong></td><td>Hear the tracks from where they stand, on headphones (below).</td></tr>
 </table>
 <h4 id="binaural">Binaural, for headphones</h4>
 <p>A pan only makes one side louder. With <strong>BINAURAL</strong> on (or Play &gt; Binaural), each track reaches your two ears
@@ -1509,19 +1512,23 @@ loops in between are now and then reworked. <strong>VAR</strong> sets how often 
 saved with the pattern, one undo step, and the WAV and stem exports play it (not the MIDI export).</p>
 
 <h3 id="jam">JAM: play live</h3>
-<p><kbd>Ctrl</kbd>+<kbd>J</kbd>, or <strong>JAM</strong> on the <a href="#stage">stage</a>'s switch. JAM takes all that is under the header, the live bar included: the
-pattern plays, and you play over it with large pads and a surface. It plays a pattern, so it leaves the song mode.
-<kbd>Esc</kbd> goes back to the stage.</p>
+<p><kbd>Ctrl</kbd>+<kbd>J</kbd>, or <strong>PADS</strong> on the <a href="#stage">stage</a>. A drawer opens under the stage, in the place of the live bar and of the track
+editor: the pattern plays, and you play over it with large pads and a surface. The stage works as it does without them, but a
+click on a track selects it without a sound. In the song mode the stage and the surface work, and the pads, greyed out, play nothing.
+<kbd>Esc</kbd> or <strong>PADS</strong> folds the drawer.</p>
+<figure>
+  <img src="images/screenshots/jam.png" alt="JAM: the stage and its strip of buttons over thirteen large pads, four stutters and the surface for the filter and the echo">
+  <figcaption>JAM on <em>Funk Song Intro</em>: the stage, and under it the pads and the surface.</figcaption>
+</figure>
 <table>
 <tr><th>Control</th><th>Keys</th><th>What it does</th></tr>
 <tr><td>The 13 pads</td><td><kbd>1</kbd> to <kbd>7</kbd>, <kbd>Q</kbd> to <kbd>Y</kbd></td><td>The <a href="#perform">triggers</a>, tapped or held as in the live bar. A pad empties as its move goes by.</td></tr>
 <tr><td><strong>STUTTER</strong></td><td><kbd>U</kbd> <kbd>I</kbd> <kbd>O</kbd> <kbd>P</kbd></td><td>The last beat, half, quarter or eighth of a beat again, as long as it is held.</td></tr>
 <tr><td>The surface</td><td></td><td>Drag: across, the filter of the whole mix, from dark to bright; up, its echo. Let go, both are back where they were. Neither is saved nor exported.</td></tr>
-<tr><td>The musician, or <strong>AUTO</strong> in the bubble</td><td><kbd>8</kbd></td><td>Perform plays the pads by itself, or no more. The DJ, the drummer and the guitarist take turns, sixteen beats each.</td></tr>
+<tr><td><strong>AUTO</strong>, in the musician's bubble</td><td><kbd>8</kbd></td><td>Perform plays the pads by itself, or no more.</td></tr>
 <tr><td><strong>EVOLVE</strong>, <strong>VAR</strong></td><td><kbd>9</kbd></td><td>Evolve for the pattern, and how much varies.</td></tr>
-<tr><td>A character</td><td></td><td>Drag it up or down: its track's volume, silent at the foot of its rail, full at the top; one undo step. Click it: its track is muted (it sleeps), or wakes up.</td></tr>
 <tr><td>The eight discs</td><td></td><td>Where the loop is.</td></tr>
-<tr><td><strong>MIDI</strong></td><td></td><td>Bind a controller: click <strong>MIDI</strong>, then a control, then hit a pad or turn a knob. A control that is bound shows it (<code>N36.10</code>: note 36 on channel 10; <code>CC21.1</code>: controller 21 on channel 1). Click another control to go on, <strong>MIDI</strong> again to play. A character takes a pad for its mute and a knob for its volume.</td></tr>
+<tr><td><strong>MIDI</strong></td><td></td><td>Bind a controller: click <strong>MIDI</strong>, then a control, then hit a pad or turn a knob. A control that is bound shows it (<code>N36.10</code>: note 36 on channel 10; <code>CC21.1</code>: controller 21 on channel 1). Click another control to go on, <strong>MIDI</strong> again to play. A track, by its character or its name, takes a pad for its mute and a knob for its volume. It works on the stage without the pads too, the live bar's buttons included.</td></tr>
 </table>
 <p>For the surface, click <strong>FILTER</strong> or <strong>ECHO</strong> above it: each takes a knob of its own. Every control of JAM can
 be bound, and in the header play, REC, CLICK, TAP, PANIC, the tempo, the master volume and the pattern's arrows; the kit before and after are

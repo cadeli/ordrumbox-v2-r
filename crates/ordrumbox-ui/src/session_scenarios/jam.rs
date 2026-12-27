@@ -1,5 +1,6 @@
 //! JAM through the window: its pads by the mouse, the keys and a MIDI
-//! controller bound from the screen, its surface heard, its characters muted.
+//! controller bound from the screen, its surface heard, the players of the
+//! stage over it muted, placed and heard.
 
 use ordrumbox_core::{Macro, Stutter, Trigger};
 use ordrumbox_engine::{Action, AudioSide, Control, ControlSource, MidiNote, Surface};
@@ -8,7 +9,7 @@ use super::{CALLBACK_FRAMES, LOOP_FRAMES, listen, run, session};
 use crate::command::Command;
 use crate::panel::{self, Id, JamControl, TriggerLight};
 use crate::play_mode::PlayMode;
-use crate::session::MainEditor;
+use crate::stage_view::Grip;
 use crate::ui::Ui;
 use crate::ui_input::{Button, Key, KeyEvent};
 use crate::view::{Shown, min_window_size};
@@ -22,11 +23,16 @@ const SCALE: crate::scale::Scale = crate::scale::Scale::ONE;
 fn jam() -> (Ui, AudioSide) {
     let (mut s, audio) = session(LIBRARY);
     s.run(Command::Jam);
-    let (width, height) = min_window_size(SCALE, Shown::grid_alone());
     let mut ui = Ui::new(s);
+    size_to(&mut ui, Shown::grid_alone());
+    (ui, audio)
+}
+
+/// The smallest window with room for `shown`.
+fn size_to(ui: &mut Ui, shown: Shown) {
+    let (width, height) = min_window_size(SCALE, shown);
     ui.set_size(width, height, SCALE);
     ui.session.set_size((width, height, SCALE));
-    (ui, audio)
 }
 
 /// The middle of control `id`.
@@ -37,8 +43,18 @@ fn middle(ui: &Ui, id: Id) -> (f64, f64) {
     (f64::from(rect.x + rect.w / 2), f64::from(rect.y + rect.h / 2))
 }
 
+/// Where the player of track `t` is.
+fn player(ui: &Ui, t: usize) -> (f64, f64) {
+    let layout = ui.session.stage_layout(ui.session.chrome.panel_size).unwrap();
+    layout.grip(ui.session.players()[t], Grip::Body)
+}
+
 fn click(ui: &mut Ui, id: Id) {
-    let (x, y) = middle(ui, id);
+    let at = middle(ui, id);
+    click_at(ui, at);
+}
+
+fn click_at(ui: &mut Ui, (x, y): (f64, f64)) {
     ui.pointer_moved(x, y);
     ui.pointer_pressed(Button::Left);
     ui.pointer_released(Button::Left);
@@ -106,7 +122,7 @@ fn each_button_of_jam_answers_a_controller() {
     hit(s, 4);
     assert_eq!(s.pattern_index, 0);
     hit(s, 5);
-    assert_eq!(s.main_editor(), MainEditor::Stage);
+    assert!(s.is_stage_open() && !s.is_jam_open());
 
     let knob = |controller| ControlSource::Knob(ordrumbox_engine::Knob { channel: 0, controller });
     s.controls.bind(knob(1), Control::Action(Action::Variation));
@@ -163,58 +179,80 @@ fn the_keys_of_the_rows_hold_the_pads_and_mute_no_track() {
     key(&mut ui, Key::Digit(9), true);
     assert!(ui.session.is_perform_auto() && ui.session.is_pattern_auto());
     assert!(ui.session.every_switch().iter().all(|switch| !switch.mute));
-    // Back on the stage, 1 mutes the first track.
+    // The pads folded, 1 mutes the first track.
     key(&mut ui, Key::Escape, true);
     key(&mut ui, Key::Digit(1), true);
-    assert_eq!(ui.session.main_editor(), MainEditor::Stage);
+    assert!(ui.session.is_stage_open() && !ui.session.is_jam_open());
     assert!(ui.session.every_switch()[0].mute);
 }
 
 #[test]
-fn a_character_clicked_sleeps_and_jam_leaves_the_song_mode() {
+fn a_name_clicked_mutes_and_the_bubble_plays_the_pads_by_themselves() {
     let (mut ui, _audio) = jam();
     click(&mut ui, Id::Jam(JamControl::Track(1)));
     assert!(ui.session.every_switch()[1].mute);
     click(&mut ui, Id::Command(Command::PerformAuto));
     assert!(ui.session.is_perform_auto());
-
-    ui.session.run(Command::Jam);
-    ui.session.set_mode(PlayMode::Song);
-    ui.session.run(Command::Jam);
-    assert!(!ui.session.is_song_mode() && ui.session.is_jam_open());
 }
 
 #[test]
-fn a_character_dragged_up_or_down_sets_the_volume_in_one_undo_step() {
+fn in_the_song_mode_the_stage_works_over_pads_that_play_nothing() {
     let (mut ui, _audio) = jam();
-    let volume = |ui: &Ui| ui.session.track(0).unwrap().volume;
-    let kick = Id::Jam(JamControl::Track(0));
-    let (before, (x, y)) = (volume(&ui), middle(&ui, kick));
+    let places = |ui: &Ui| (player(ui, 0), middle(ui, Id::Command(Command::Perform(Trigger::Fill))));
+    let before = places(&ui);
+    ui.session.set_mode(PlayMode::Song);
+    assert!(ui.session.is_song_mode() && ui.session.is_jam_open());
+    assert_eq!(places(&ui), before, "nothing moves");
+    click(&mut ui, Id::Command(Command::Perform(Trigger::Fill)));
+    assert_eq!(ui.session.trigger_light(Trigger::Fill), TriggerLight::Off);
+    assert!(ui.session.message.contains("a pattern playing"), "{}", ui.session.message);
+    click(&mut ui, Id::Jam(JamControl::Track(1)));
+    assert!(ui.session.every_switch()[1].mute);
+}
+
+#[test]
+fn a_player_dragged_over_the_pads_sets_the_volume_in_one_undo_step() {
+    let (mut ui, _audio) = jam();
+    let placed = |ui: &Ui| (ui.session.track(0).unwrap().pan, ui.session.track(0).unwrap().volume);
+    let (before, (x, y)) = (placed(&ui), player(&ui, 0));
     ui.pointer_moved(x, y);
     ui.pointer_pressed(Button::Left);
-    ui.pointer_moved(x, y + 30.0);
-    ui.pointer_moved(x + 5.0, y + 60.0);
+    ui.pointer_moved(x, y - 10.0);
+    ui.pointer_moved(x + 5.0, y - 20.0);
     ui.pointer_released(Button::Left);
-    let climb = f64::from(ui.session.jam_layout(ui.session.chrome.panel_size).unwrap().climb);
-    assert!((volume(&ui) - (before - 60.0 / climb)).abs() < 0.011, "{} from {before}", volume(&ui));
+    assert!(placed(&ui).1 < before.1 && placed(&ui).0 == before.0, "{:?} from {before:?}", placed(&ui));
     assert!(!ui.session.every_switch()[0].mute, "a drag is no click");
-    assert!((middle(&ui, kick).1 - (y + 60.0)).abs() <= 2.0, "it stands where it was let go");
+    assert!((player(&ui, 0).1 - (y - 20.0)).abs() <= 2.0, "it stands where it was let go");
     ui.session.run(Command::Undo);
-    assert_eq!(volume(&ui), before);
+    assert_eq!(placed(&ui), before);
 }
 
 #[test]
-fn a_character_takes_a_pad_for_its_mute_and_a_knob_for_its_volume() {
+fn a_player_takes_a_pad_for_its_mute_and_a_knob_for_its_volume() {
     let (mut ui, _audio) = jam();
-    let kick = Id::Jam(JamControl::Track(0));
-    learn(&mut ui, kick, pad(40));
+    learn(&mut ui, Id::Jam(JamControl::Track(0)), pad(40));
+    // By its character as well as by its name.
     click(&mut ui, Id::Jam(JamControl::Learn));
-    click(&mut ui, kick);
+    let kick = player(&ui, 0);
+    click_at(&mut ui, kick);
     ui.session.midi_control(0, 21, 64);
     click(&mut ui, Id::Jam(JamControl::Learn));
-    let top = middle(&ui, kick).1;
+    let low = player(&ui, 0).1;
     ui.session.midi_control(0, 21, 0);
-    assert!(middle(&ui, kick).1 > top, "the character goes down with the knob");
+    assert!(player(&ui, 0).1 < low, "it goes back with the knob");
     ui.session.midi_pad(pad(40), 100);
     assert_eq!(ui.session.followed.muted, 1);
+}
+
+#[test]
+fn midi_binds_the_live_bar_too_while_the_pads_are_folded() {
+    let (mut ui, mut audio) = jam();
+    ui.session.run(Command::Jam);
+    size_to(&mut ui, Shown::all());
+    ui.session.toggle_play();
+    run(&mut ui.session, &mut audio, CALLBACK_FRAMES);
+    learn(&mut ui, Id::Command(Command::Perform(Trigger::Drop)), pad(36));
+    assert_eq!(ui.session.trigger_light(Trigger::Drop), TriggerLight::Off, "chosen, not played");
+    ui.session.midi_pad(pad(36), 100);
+    assert_ne!(ui.session.trigger_light(Trigger::Drop), TriggerLight::Off);
 }

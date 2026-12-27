@@ -3,7 +3,7 @@
 
 use ordrumbox_core::{Stutter, Trigger};
 
-use super::{JamLayout, PAD_COLUMNS, PADS, icons};
+use super::{JamLayout, JamView, PAD_COLUMNS, PADS, icons};
 use crate::canvas::{Canvas, small_char_width, text_width};
 use crate::font;
 use crate::panel::{Rect, TriggerLight, fill_rounded};
@@ -28,6 +28,8 @@ const RADIUS: i32 = 8;
 const EDGE: i32 = 2;
 /// The bar of the time left, over the pad's foot (at scale 1).
 const LEFT_BAR: i32 = 4;
+/// How much of its colour a pad greyed out keeps.
+const GREYED: f64 = 0.25;
 /// The keys of the pads and of the stutters, as they are written on them.
 const PAD_KEYS: [&str; PADS.len()] = ["1", "2", "3", "4", "5", "6", "7", "Q", "W", "E", "R", "T", "Y"];
 const STUTTER_KEYS: [&str; Stutter::ALL.len()] = ["U", "I", "O", "P"];
@@ -51,18 +53,14 @@ const fn color_of(trigger: Trigger) -> Rgb {
 
 const STUTTER_COLORS: [Rgb; Stutter::ALL.len()] = [cartoon::RED, cartoon::YELLOW, cartoon::CYAN, cartoon::ORANGE];
 
-/// Paint every pad: the triggers' as `triggers` says, then the stutters'.
-pub fn draw(
-    canvas: &mut Canvas,
-    layout: &JamLayout,
-    triggers: &[PadState; PADS.len()],
-    stutters: &[PadState; Stutter::ALL.len()],
-) {
+/// Paint every pad as `view` says: the triggers', then the stutters'.
+pub fn draw(canvas: &mut Canvas, layout: &JamLayout, view: &JamView) {
     let s = layout.scale;
+    let shade = |color: Rgb| if view.is_greyed { theme::mix(theme::muted(), color, GREYED) } else { color };
     for (i, (&trigger, &rect)) in PADS.iter().zip(&layout.pads).enumerate() {
-        let state = triggers[i];
-        let face = draw_block(canvas, rect, color_of(trigger), state.light, s);
-        let ink = if state.light == TriggerLight::Heard { color_of(trigger) } else { theme::ink() };
+        let (state, color) = (view.triggers[i], shade(color_of(trigger)));
+        let face = draw_block(canvas, rect, color, state.light, s);
+        let ink = if state.light == TriggerLight::Heard { color } else { theme::ink() };
         let ink = if ink == cartoon::YELLOW { theme::ink() } else { ink };
         draw_face(canvas, face, trigger, ink, s);
         draw_key(canvas, face, PAD_KEYS[i], s);
@@ -72,7 +70,7 @@ pub fn draw(
     let x = label.x + (label.w - text_width(STUTTER_LABEL, s)) / 2;
     canvas.text(x, label.y, STUTTER_LABEL, s, theme::text());
     for (i, (stutter, &rect)) in Stutter::ALL.iter().zip(&layout.stutters).enumerate() {
-        let face = draw_block(canvas, rect, STUTTER_COLORS[i], stutters[i].light, s);
+        let face = draw_block(canvas, rect, shade(STUTTER_COLORS[i]), view.stutters[i].light, s);
         let text = stutter.label();
         canvas.text(face.x + (face.w - text_width(text, s)) / 2, face.text_top(s), text, s, theme::ink());
         canvas.small_text(face.x + 6 * s, face.y + 5 * s, STUTTER_KEYS[i], s, theme::ink());

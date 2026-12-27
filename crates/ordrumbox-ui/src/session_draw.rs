@@ -97,7 +97,7 @@ impl Session {
             MainEditor::Mixer => Ground::Mixer,
             MainEditor::Song => Ground::Song,
             MainEditor::Orbit => Ground::Orbit,
-            MainEditor::Stage | MainEditor::Jam => Ground::Stage,
+            MainEditor::Stage => Ground::Stage,
         });
         let size = (canvas.width(), canvas.height(), scale);
         let layout = self.panel_layout(size.0, size.1, scale);
@@ -129,8 +129,7 @@ impl Session {
             MainEditor::Synth => Some(MainView::Synth),
             MainEditor::Mixer => Some(MainView::Mixer),
             MainEditor::Orbit => Some(MainView::Orbit),
-            MainEditor::Stage => Some(MainView::Stage),
-            MainEditor::Jam => Some(MainView::Jam),
+            MainEditor::Stage => Some(MainView::Stage { has_pads: self.is_jam_open() }),
             MainEditor::Grid => None,
         };
         let view = View {
@@ -159,14 +158,8 @@ impl Session {
             status: &self.status,
         };
         view::draw(canvas, &view, scale);
-        if self.is_jam_open() {
-            self.draw_jam(canvas, scale, &view.levels);
-            crate::panel::draw(canvas, &layout.items, self.chrome.widgets.focus, scale);
-            self.draw_header(canvas, scale);
-            self.draw_learn(canvas, &layout, scale);
-        } else {
-            self.draw_editors(canvas, scale, &layout.items, &view.levels);
-        }
+        self.draw_editors(canvas, scale, &layout.items, &view.levels);
+        self.draw_learn(canvas, &layout, scale);
         self.draw_over_view(canvas, scale);
     }
 
@@ -210,7 +203,7 @@ impl Session {
         playhead_in_window(played, total_beats, first, shown_beats)
     }
 
-    /// What goes over the view: the synth, the map of sounds, the mixer, Orbit, the stage, the panel's
+    /// What goes over the view: the synth, the map of sounds, the mixer, Orbit, the stage and its pads, the panel's
     /// controls, the header's and the live bar's pictures.
     fn draw_editors(&self, canvas: &mut Canvas, scale: Scale, items: &[Item], levels: &[f32]) {
         self.draw_synth(canvas, scale);
@@ -218,8 +211,13 @@ impl Session {
         self.draw_mixer(canvas, scale, levels);
         self.draw_orbit(canvas, scale, levels);
         self.draw_stage(canvas, scale, levels);
+        self.draw_jam(canvas, scale);
         crate::panel::draw(canvas, items, self.chrome.widgets.focus, scale);
         self.draw_header(canvas, scale);
+        if self.is_jam_open() {
+            // The pads are in the live bar's place.
+            return;
+        }
         self.draw_dj(canvas, scale);
         self.draw_chords(canvas, items, scale);
         self.draw_tries(canvas, scale);
@@ -259,7 +257,7 @@ impl Session {
     }
 
     /// The DJ's pose now (`image::dj`): all of them every `POSE_BEATS` beats played.
-    pub(super) fn dj_pose(&self) -> usize {
+    fn dj_pose(&self) -> usize {
         self.playback.tick().map_or(image::DJ_REST, pose_at)
     }
 

@@ -3,7 +3,7 @@
 //! volume, the filter and the echo of the whole mix, a track's volume, pan,
 //! filter cutoff, mute or sends) or to an action (Perform's moves, Evolve,
 //! the transport...: `session_control_action.rs`): choose the control, press
-//! Learn, then turn the knob or hit the pad. JAM binds them from the screen
+//! Learn, then turn the knob or hit the pad. The stage binds them from the screen
 //! (`session_jam_learn.rs`). A knob turned then moves what it is bound to, on
 //! top of the tracks' settings; a pad bound plays no track. The bindings are a
 //! setting (`midiControls`); the knobs' places are not saved, nor an undo step.
@@ -150,9 +150,9 @@ impl Session {
         if self.control_learning().is_some() { NoteSet::EVERY } else { self.controls.pads() }
     }
 
-    /// The control that waits for a knob or a pad: the one of the modal, or the one clicked in JAM.
+    /// The control that waits for a knob or a pad: the one of the modal, or the one clicked on the stage.
     fn control_learning(&self) -> Option<Control> {
-        match (&self.chrome.overlay, self.chrome.jam.learn) {
+        match (&self.chrome.overlay, self.chrome.stage.learn) {
             (Some(Overlay::Controls(draft)), _) => draft.learning.then(|| draft.selected()),
             (_, Some(Learn::Source(control))) => Some(control),
             _ => None,
@@ -190,7 +190,7 @@ impl Session {
             }
             Some(Turn::Mix) => {
                 self.post_controls();
-                self.followed.muted != muted || self.is_jam_open()
+                self.followed.muted != muted || self.is_stage_open()
             }
         }
     }
@@ -201,7 +201,7 @@ impl Session {
         if let Some(Overlay::Controls(draft)) = &mut self.chrome.overlay {
             draft.learning = false;
         } else {
-            self.chrome.jam.learn = Some(Learn::Control);
+            self.chrome.stage.learn = Some(Learn::Control);
         }
         let control = if is_modal { control } else { control_for(source, control) };
         // A pad held may be the one bound to something else: what it held is let go.

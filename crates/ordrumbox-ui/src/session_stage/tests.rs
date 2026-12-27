@@ -14,6 +14,16 @@ fn session() -> Session {
     s
 }
 
+/// A click on the plate of track `t`.
+fn click_name(s: &mut Session, t: usize) {
+    let (x, y) = rect(s, Id::Jam(JamControl::Track(t))).center();
+    crate::test_support::click(s, x, y);
+}
+
+fn rect(s: &Session, id: Id) -> Rect {
+    panel::find(&s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items, id).unwrap_or_else(|| panic!("{id:?}")).rect
+}
+
 /// Where `grip` of track `t` is.
 fn at(s: &Session, t: usize, grip: Grip) -> (i32, i32) {
     let (x, y) = s.stage_layout(SIZE).expect("the stage").grip(s.player(t).unwrap(), grip);
@@ -133,4 +143,70 @@ fn the_binaural_button_stays_put_and_its_setting_comes_back() {
     wrong.load_master();
     assert!(!button(&wrong).1);
     assert_eq!(wrong.status, ["settings.json: binaural: not true or false, off"]);
+}
+
+#[test]
+fn a_click_on_a_name_mutes_and_moves_nothing() {
+    let mut s = session();
+    for is_muted in [true, false] {
+        click_name(&mut s, 1);
+        assert_eq!((placed(&s, 1), s.track(1).unwrap().mute), ((-0.5, 0.4), is_muted));
+    }
+}
+
+#[test]
+fn a_player_pulled_forward_keeps_its_pan_and_one_near_the_middle_is_centred() {
+    let mut s = session();
+    let half = at(&s, 0, Grip::Body).0 - at(&s, 1, Grip::Body).0;
+    drag(&mut s, 1, Grip::Body, (4, 60));
+    let (pan, volume) = placed(&s, 1);
+    assert!(pan == -0.5 && volume > 0.4, "{pan} {volume}");
+    drag(&mut s, 1, Grip::Body, (half - 4, 0));
+    assert_eq!(placed(&s, 1).0, 0.0);
+}
+
+#[test]
+fn the_list_folds_apart_with_and_without_the_pads_and_all_comes_back_at_the_next_start() {
+    let dir = ordrumbox_test_support::scratch_dir("stage-panels");
+    let path = dir.join("settings.json");
+    let mut s = session();
+    s.open_settings(Some(path.clone()));
+    let has_list = |s: &Session| s.stage_layout(SIZE).unwrap().list().is_some();
+    let press = |s: &mut Session, control| {
+        let (x, y) = rect(s, Id::Jam(control)).center();
+        crate::test_support::click(s, x, y);
+    };
+    assert!(has_list(&s));
+    press(&mut s, JamControl::Pads);
+    assert!(s.is_jam_open() && !has_list(&s), "folded over the pads");
+    press(&mut s, JamControl::List);
+    assert!(has_list(&s));
+    press(&mut s, JamControl::Pads);
+    press(&mut s, JamControl::List);
+    assert!(!s.is_jam_open() && !has_list(&s));
+    press(&mut s, JamControl::Pads);
+    s.save_resume();
+    let mut again = session();
+    again.open_settings(Some(path));
+    again.load_resume();
+    assert!(again.is_jam_open() && has_list(&again), "{:?}", again.status);
+    again.toggle_jam();
+    assert!(again.is_stage_open() && !has_list(&again));
+}
+
+#[test]
+fn a_grip_is_taken_before_the_name_under_it() {
+    let mut s = session();
+    let ghost = at(&s, 0, Grip::Ghost);
+    // SNARE is put where its name is under the echo grip of KICK, the track edited.
+    let name = rect(&s, Id::Jam(JamControl::Track(1))).center();
+    let layout = s.stage_layout(SIZE).unwrap();
+    let (x, y) = layout.grip(s.player(1).unwrap(), Grip::Body);
+    let to = (x + f64::from(ghost.0 - name.0), y + f64::from(ghost.1 - name.1));
+    let moved = layout.moved(s.player(1).unwrap(), Grip::Body, to);
+    s.set_player(1, Grip::Body, moved);
+    let ghost = at(&s, 0, Grip::Ghost);
+    assert!(rect(&s, Id::Jam(JamControl::Track(1))).contains(ghost.0, ghost.1), "over the name");
+    assert!(!s.mouse_down(SIZE, ghost.0, ghost.1, crate::ui_input::Button::Left, false), "the stage's");
+    assert!(!s.track(1).unwrap().mute);
 }

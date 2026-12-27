@@ -1,4 +1,3 @@
-use super::super::session_jam::{JAM, MIX};
 use super::super::session_song::tests::session;
 use super::*;
 use crate::test_support::SIZE;
@@ -27,19 +26,9 @@ fn every_control_of_jam_can_be_bound_to_a_controller() {
     let own = layout.items.iter().filter(|item| item.rect.y >= strip_top).filter_map(|item| item.id);
     let own: Vec<Id> = own.collect();
     assert!(own.len() >= 24, "{own:?}");
+    // What the window shows, and how it is listened to, is no control of a set.
+    let of_the_window = [Id::Jam(JamControl::Learn), Id::Jam(JamControl::List), Id::Command(Command::Binaural)];
     for id in own {
-        assert_eq!(control_of(id).is_none(), id == Id::Jam(JamControl::Learn), "{id:?}");
+        assert_eq!(control_of(id).is_none(), of_the_window.contains(&id), "{id:?}");
     }
-}
-
-#[test]
-fn the_stage_s_switch_goes_to_jam_and_back() {
-    let mut s = session();
-    s.toggle_stage();
-    s.select_stage_side(MIX);
-    assert!(s.is_stage_open());
-    s.select_stage_side(JAM);
-    assert!(s.is_jam_open());
-    s.select_stage_side(MIX);
-    assert!(s.is_stage_open());
 }

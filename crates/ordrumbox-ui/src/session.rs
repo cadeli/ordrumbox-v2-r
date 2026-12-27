@@ -138,8 +138,6 @@ mod session_instrument_menu;
 mod session_jam;
 #[path = "session_jam_learn.rs"]
 mod session_jam_learn;
-#[path = "session_jam_level.rs"]
-mod session_jam_level;
 #[path = "session_kit.rs"]
 mod session_kit;
 #[path = "session_kit_list.rs"]

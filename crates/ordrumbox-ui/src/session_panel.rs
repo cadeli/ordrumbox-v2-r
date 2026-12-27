@@ -87,12 +87,10 @@ impl Session {
     pub(super) fn panel_layout(&self, width: i32, height: i32, scale: Scale) -> PanelLayout {
         let mut layout = PanelLayout::default();
         self.header_items(&mut layout, width, scale);
-        // JAM takes all that is under the header.
-        if self.is_jam_open() {
-            self.jam_items(&mut layout, (width, height, scale));
-            return layout;
+        if !self.is_jam_open() {
+            // The pads are in its place.
+            self.live_bar_items(&mut layout, width, height, scale);
         }
-        self.live_bar_items(&mut layout, width, height, scale);
         // The window split: the main editor top-left, the track editor down the right.
         let right = self.track_editor_width(width, scale);
         let body = self.body((width, height, scale));
@@ -115,8 +113,6 @@ impl Session {
             MainEditor::Mixer => self.mixer_items(&mut layout, (width, height, scale)),
             MainEditor::Orbit => self.orbit_items(&mut layout, (width, height, scale)),
             MainEditor::Stage => self.stage_items(&mut layout, (width, height, scale)),
-            // Laid out above.
-            MainEditor::Jam => {}
             MainEditor::Grid => {
                 if let Some(pattern) = self.pattern() {
                     self.grid_items(&mut layout, pattern, &body, scale);

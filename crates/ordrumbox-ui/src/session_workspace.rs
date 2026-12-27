@@ -19,7 +19,7 @@ impl Workspace {
             Self::Synth => ViewButton::Synth,
             Self::Mixer => ViewButton::Mixer,
             Self::Orbit => ViewButton::Orbit,
-            Self::Stage | Self::Jam => ViewButton::Stage,
+            Self::Stage => ViewButton::Stage,
         }
     }
 }
@@ -46,7 +46,6 @@ impl Session {
             Workspace::Mixer => self.toggle_mixer(),
             Workspace::Orbit => self.toggle_orbit(),
             Workspace::Stage => self.toggle_stage(),
-            Workspace::Jam => self.toggle_jam(),
         }
     }
 
@@ -124,6 +123,7 @@ impl Session {
     /// Show `workspace`. What plays goes on: the view does not change the mode.
     pub(super) fn set_workspace(&mut self, workspace: Workspace) {
         self.workspace = workspace;
+        self.chrome.stage.learn = None;
         if workspace == Workspace::Song {
             self.song_panel.unpin_pattern();
         }

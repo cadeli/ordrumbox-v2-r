@@ -23,7 +23,7 @@ pub(super) enum Learn {
     Source(Control),
 }
 
-/// What a MIDI controller moves in the place of `id`, a control of JAM.
+/// What a MIDI controller moves in the place of `id`, a control of the stage or of JAM.
 fn control_of(id: Id) -> Option<Control> {
     let action = match id {
         Id::Command(Command::Perform(trigger)) => Action::Trigger(trigger),
@@ -33,7 +33,7 @@ fn control_of(id: Id) -> Option<Control> {
         Id::Command(Command::TapTempo) => Action::TapTempo,
         Id::Command(Command::Record) => Action::Record,
         Id::Command(Command::Metronome) => Action::Metronome,
-        Id::Jam(JamControl::Side) => Action::Jam,
+        Id::Jam(JamControl::Pads) => Action::Jam,
         Id::Stutter(stutter) => Action::Stutter(stutter),
         Id::AutoAll => Action::Evolve,
         Id::Macro(Macro::Variation) => Action::Variation,
@@ -69,8 +69,8 @@ fn short(source: ControlSource) -> String {
 impl Session {
     /// The MIDI button: lit, or no more.
     pub(super) fn toggle_learn(&mut self) {
-        let is_on = self.chrome.jam.learn.is_some();
-        self.chrome.jam.learn = (!is_on).then_some(Learn::Control);
+        let is_on = self.chrome.stage.learn.is_some();
+        self.chrome.stage.learn = (!is_on).then_some(Learn::Control);
         self.say(if is_on {
             "MIDI: the controls play again"
         } else {
@@ -82,7 +82,7 @@ impl Session {
     /// did not play (the MIDI button itself, the lists and the header's other
     /// buttons stay what they are).
     pub(super) fn learn_press(&mut self, id: Id) -> bool {
-        if self.chrome.jam.learn.is_none() || !self.is_jam_open() {
+        if self.chrome.stage.learn.is_none() || !self.is_stage_open() {
             return false;
         }
         let Some(control) = control_of(id) else {
@@ -92,7 +92,7 @@ impl Session {
             }
             return false;
         };
-        self.chrome.jam.learn = Some(Learn::Source(control));
+        self.chrome.stage.learn = Some(Learn::Source(control));
         let wanted = match control {
             Control::Action(action) if action.has_value() => "turn a knob",
             Control::MixFilter | Control::MixEcho | Control::Master => "turn a knob, or hit a pad",
@@ -103,11 +103,17 @@ impl Session {
         true
     }
 
-    /// Over JAM, while its MIDI button is lit: what the controls are bound to, and the one chosen.
+    /// Over the stage and JAM, while the MIDI button is lit: what the controls are bound to, and the one chosen.
     pub(super) fn draw_learn(&self, canvas: &mut Canvas, layout: &PanelLayout, s: Scale) {
-        let Some(learn) = self.chrome.jam.learn.filter(|_| self.is_jam_open()) else { return };
+        let Some(learn) = self.chrome.stage.learn.filter(|_| self.is_stage_open()) else { return };
         let controls = layout.items.iter().filter_map(|item| Some((control_of(item.id?)?, item.rect)));
+        let players = self.players();
+        let stage = self.stage_layout((canvas.width(), canvas.height(), s));
         for (control, rect) in controls {
+            // On the character, over its name.
+            let player = if let Control::Mute(t) = control { players.get(t.index()) } else { None };
+            let body = player.zip(stage.as_ref()).map(|(&player, stage)| stage.player_box(player));
+            let rect = body.unwrap_or(rect);
             if let Control::Mute(t) = control
                 && let Some(source) = self.controls.source_of(Control::Volume(t))
             {

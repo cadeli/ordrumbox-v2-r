@@ -1,30 +1,31 @@
 //! The stage: the tracks as players standing in front of the listener, from
 //! left to right by their pan, from the back to the front by their volume,
 //! in a halo as large as their reverb and with ghosts as far as their echo;
-//! beside it, a line per track with its switches and its two sends.
+//! beside it, unless it is folded, a line per track with its switches and its
+//! two sends. Over the drawer of pads (`jam_view.rs`) it is the same stage, lower.
 
-use crate::command::Command;
+use crate::canvas::{fit, text_width};
 use crate::control::Style;
+use crate::image;
 use crate::mixer::TrackKnob;
 use crate::panel::{Id, Item, Kind, Rect, Skin};
 use crate::scale::Scale;
-use crate::track_list::{CONTROL_H, TrackList};
+use crate::track_list::TrackList;
 use crate::view::MuteSolo;
 
 mod draw;
+mod performer;
+mod strip;
 pub use draw::{StageView, draw};
+pub use performer::Performer;
+pub use strip::{LiveState, LiveStrip, Strip};
 
 /// The sends set in the list, left to right: the track's settings.
 pub const SENDS: [&str; 2] = ["echoSend", "reverbSend"];
-/// The width of the binaural button, over the list (at scale 1).
-const BINAURAL_W: i32 = 66;
 /// The space between two controls of the list (at scale 1).
 const GAP: i32 = 4;
 /// The line of text at the top of the stage (at scale 1).
 const TEXT_LINE: i32 = 18;
-/// The MIX | JAM switch, and how far from the stage's side it is (at scale 1).
-const SWITCH: (i32, i32) = (84, 16);
-const SWITCH_INSET: i32 = 5;
 /// The radius of a player at the front: a part of the stage's height and of
 /// its width, whichever is less, for as many players as `CROWD`; less past them.
 const OF_HEIGHT: f64 = 0.095;
@@ -41,7 +42,15 @@ const BOW: f64 = 0.24;
 const HALO: (f64, f64) = (1.2, 1.9);
 const GHOSTS: (f64, f64) = (1.3, 3.2);
 /// The room under a player at the front for its name (at scale 1).
-const NAME_ROOM: i32 = 14;
+const NAME_ROOM: i32 = 22;
+/// The plate of a name: how far under the player's feet, its height, the room
+/// of its speaker, and the longest name it shows (at scale 1).
+const PLATE_GAP: i32 = 3;
+const PLATE_H: i32 = 16;
+const SPEAKER_W: i32 = 24;
+const MOST_NAME: i32 = 66;
+/// Where the feet of a player are under its middle, in its radius.
+const FEET: f64 = 1.02;
 /// The radius of a grip, and how far from it a press still takes it (at scale 1).
 const GRIP: f64 = 4.0;
 const GRIP_REACH: f64 = 8.0;
@@ -76,8 +85,8 @@ pub enum StageSpot {
     /// A track's line in the list.
     Line(usize),
     Player(usize, Grip),
-    /// The DJ, at the back.
-    Dj,
+    /// Who plays at the back.
+    Musician,
 }
 
 /// A player's place: its centre and its radius.
@@ -87,12 +96,23 @@ pub struct Place {
     pub radius: f64,
 }
 
+/// What the stage is laid out in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StageGround {
+    pub area: Rect,
+    /// The list is shown at the left of the stage.
+    pub has_list: bool,
+    /// The drawer of pads is open under it.
+    pub has_pads: bool,
+}
+
 /// Where the stage's parts are.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StageLayout {
     scale: Scale,
-    list: TrackList,
+    list: Option<TrackList>,
     stage: Rect,
+    pub strip: Strip,
     /// The middle, and how far from it a pan goes.
     middle: f64,
     half: f64,
@@ -104,22 +124,25 @@ pub struct StageLayout {
 }
 
 impl StageLayout {
-    /// The stage and its list in `area`, the list on the tracks from `first_track` on.
+    /// The stage and its list in `ground`, the list on the tracks from `first_track` on.
     #[must_use]
-    pub fn new(area: Rect, (track_count, first_track): (usize, usize), scale: Scale) -> Self {
-        let (list, stage) = TrackList::split(area, scale);
+    pub fn new(ground: StageGround, (track_count, first_track): (usize, usize), scale: Scale) -> Self {
+        let split = ground.has_list.then(|| TrackList::split(ground.area, scale));
+        let (list, stage) = split.map_or((None, ground.area), |(list, stage)| (Some(list), stage));
         let px = |units: i32| f64::from(units * scale);
         let (w, h) = (f64::from(stage.w), f64::from(stage.h));
         let crowd = (CROWD / (track_count.max(1) as f64)).sqrt().min(1.0);
         let radius = ((h * OF_HEIGHT).min(w * OF_WIDTH) * crowd).max(px(MIN_RADIUS));
         let reach = radius * HALO.1 + px(GRIP as i32);
-        let back = f64::from(stage.y) + px(TEXT_LINE) + reach * AT_THE_BACK;
+        let back = f64::from(stage.y) + px(TEXT_LINE + strip::STRIP_H) + reach * AT_THE_BACK;
         let front = f64::from(stage.bottom()) - reach.max(radius + px(NAME_ROOM));
+        let middle = f64::from(stage.x) + w / 2.0;
         Self {
             scale,
-            list: TrackList::new(list, (track_count, first_track), track_count, scale),
+            list: list.map(|area| TrackList::new(area, (track_count, first_track), track_count, scale)),
             stage,
-            middle: f64::from(stage.x) + w / 2.0,
+            strip: Strip::new(stage, musician_place(stage, radius, scale), ground.has_pads, scale),
+            middle,
             half: (w / 2.0 - reach).max(1.0),
             back,
             front: front.max(back + 1.0),
@@ -127,9 +150,10 @@ impl StageLayout {
         }
     }
 
+    /// The list, unless it is folded.
     #[must_use]
-    pub const fn list(&self) -> &TrackList {
-        &self.list
+    pub const fn list(&self) -> Option<&TrackList> {
+        self.list.as_ref()
     }
 
     /// How much further down than in the middle the back is at `pan`.
@@ -192,31 +216,33 @@ impl StageLayout {
     }
 
     /// The tracks of `players` from the back to the front, the focused one before them all.
-    fn from_the_back(players: &[Player], focused: Option<usize>) -> Vec<usize> {
+    pub(crate) fn from_the_back(players: &[Player], focused: Option<usize>) -> Vec<usize> {
         let mut order: Vec<usize> = (0..players.len()).collect();
         let key = |t: usize| (focused == Some(t), players[t].volume);
         order.sort_by(|&a, &b| key(a).0.cmp(&key(b).0).then(key(a).1.total_cmp(&key(b).1)));
         order
     }
 
-    /// The DJ's place, at the back of the stage.
-    fn dj(&self) -> Rect {
-        let h = (self.radius * 2.6) as i32;
-        let w = crate::image::dj(crate::image::DJ_REST).width_for(h);
-        Rect::new(self.middle as i32 - w / 2, self.stage.y + TEXT_LINE * self.scale, w, h)
+    /// The musician's place, at the back of the stage.
+    fn musician(&self) -> Rect {
+        musician_place(self.stage, self.radius, self.scale)
     }
 
-    /// The MIX | JAM switch, at the top left of the stage, under its line of text.
+    /// The plate under `player` with its `name`, on the stage whole: a click on it mutes the track.
     #[must_use]
-    pub fn switch(&self) -> Rect {
+    pub fn plate(&self, player: Player, name: &str) -> Rect {
         let s = self.scale;
-        Rect::new(self.stage.x + SWITCH_INSET * s, self.stage.y + TEXT_LINE * s, SWITCH.0 * s, SWITCH.1 * s)
+        let Place { center: (x, y), radius } = self.place(player);
+        let w = text_width(&plate_name(name, s), s) + (SPEAKER_W + 6) * s;
+        let most = (self.stage.right() - w - 2 * s).max(self.stage.x);
+        let x = (x as i32 - w / 2).clamp(self.stage.x + (2 * s).min(most - self.stage.x), most);
+        Rect::new(x, (y + radius * FEET) as i32 + PLATE_GAP * s, w, PLATE_H * s)
     }
 
     /// What is at `(x, y)`: the grips of the focused player first, then what is the furthest in front.
     #[must_use]
     pub fn spot_at(&self, players: &[Player], focused: Option<usize>, (x, y): (i32, i32)) -> Option<StageSpot> {
-        if let Some(t) = self.list.track_at(x, y) {
+        if let Some(t) = self.list().and_then(|list| list.track_at(x, y)) {
             return Some(StageSpot::Line(t));
         }
         let within = |(cx, cy): (f64, f64), reach: f64| (f64::from(x) - cx).hypot(f64::from(y) - cy) <= reach;
@@ -232,8 +258,8 @@ impl StageLayout {
             within(place.center, place.radius)
         };
         let player = Self::from_the_back(players, focused).into_iter().rev().find(is_under);
-        let dj = || self.dj().contains(x, y).then_some(StageSpot::Dj);
-        player.map(|t| StageSpot::Player(t, Grip::Body)).or_else(dj)
+        let musician = || self.musician().contains(x, y).then_some(StageSpot::Musician);
+        player.map(|t| StageSpot::Player(t, Grip::Body)).or_else(musician)
     }
 
     /// The box round `player`, its tooltip's.
@@ -241,39 +267,47 @@ impl StageLayout {
     pub fn player_box(&self, player: Player) -> Rect {
         let Place { center: (x, y), radius } = self.place(player);
         let side = (2.0 * radius) as i32;
-        // The name is under it: the tooltip goes past it.
+        // Its plate is under it: the tooltip goes past it.
         Rect::new((x - radius) as i32, (y - radius) as i32, side, side + NAME_ROOM * self.scale)
     }
 
-    /// The controls of the list: the binaural button over it, then each
-    /// track's switches and sends.
+    /// The controls of the list: each track's switches and sends.
     #[must_use]
-    pub fn items(&self, players: &[Player], switches: &[MuteSolo], is_binaural: bool) -> Vec<Item> {
-        let head = self.list.head();
-        let (w, h) = (BINAURAL_W * self.scale, CONTROL_H * self.scale);
-        let button = Rect::new(head.x, head.y + (head.h - h) / 2, w, h);
-        let kind = Kind::Button { label: "BINAURAL".into(), on: is_binaural };
-        let mut items = vec![Item::new(Some(Id::Command(Command::Binaural)), button, kind).skinned(Skin::Card)];
-        for t in self.list.tracks() {
-            let (Some(row), Some(player)) = (self.list.row(t), players.get(t)) else { continue };
-            self.list.push_switches(&mut items, (t, row), switches.get(t).copied().unwrap_or_default());
+    pub fn items(&self, players: &[Player], switches: &[MuteSolo]) -> Vec<Item> {
+        let mut items = Vec::new();
+        let Some(list) = self.list() else { return items };
+        for t in list.tracks() {
+            let (Some(row), Some(player)) = (list.row(t), players.get(t)) else { continue };
+            list.push_switches(&mut items, (t, row), switches.get(t).copied().unwrap_or_default());
             for (i, (key, value)) in SENDS.into_iter().zip([player.echo, player.reverb]).enumerate() {
                 let Some(knob) = TrackKnob::of(key) else { continue };
                 let spec = knob.spec.styled(Style::Slider);
                 let kind = Kind::Value { spec, value, label: None, text: String::new(), lfo: false };
-                items.push(Item::new(Some(Id::MixerKnob(t, key)), self.send(row, i), kind).skinned(Skin::Card));
+                items.push(Item::new(Some(Id::MixerKnob(t, key)), self.send(list, row, i), kind).skinned(Skin::Card));
             }
         }
         items
     }
 
     /// The slider of send `i` in the line `row` of the list.
-    fn send(&self, row: Rect, i: usize) -> Rect {
-        let room = self.list.controls(row);
+    fn send(&self, list: &TrackList, row: Rect, i: usize) -> Rect {
+        let room = list.controls(row);
         let w = (room.w - GAP * self.scale) / 2;
         let x = if i == 0 { room.x } else { room.right() - w };
         Rect::new(x, room.y, w, room.h)
     }
+}
+
+/// The place of the musician at the back of `stage`, among players of `radius` at the front.
+fn musician_place(stage: Rect, radius: f64, s: Scale) -> Rect {
+    let h = (radius * 2.6) as i32;
+    let w = image::dj(image::DJ_REST).width_for(h);
+    Rect::new(stage.x + (stage.w - w) / 2, stage.y + TEXT_LINE * s, w, h)
+}
+
+/// What the plate of `name` has room for.
+fn plate_name(name: &str, s: Scale) -> String {
+    fit(name, MOST_NAME * s, s)
 }
 
 /// The side the ghosts of `player` go to, the one with the most room: -1 left, 1 right.

@@ -54,6 +54,10 @@ impl Session {
             return layout.right > 0 && x >= width - layout.right;
         };
         let Some(id) = item.id else { return false };
+        if matches!(id, Id::Jam(panel::JamControl::Track(_))) && self.is_on_stage_grip(size, x, y) {
+            // Painted over the name: the stage takes it.
+            return false;
+        }
         if let Id::TrackVolume(t) = id
             && self.is_grid_shown()
         {
@@ -67,11 +71,10 @@ impl Session {
             // paste). The other widgets have no menu of their own.
             if matches!(item.kind, Kind::Value { .. }) {
                 self.control_menu(id, x, y);
+            } else if let Id::Jam(panel::JamControl::Track(t)) = id {
+                self.select_track(t);
+                self.track_menu(t, x, y);
             }
-            return true;
-        }
-        if let Id::Jam(panel::JamControl::Track(t)) = id {
-            self.hold_character(t, (x, y));
             return true;
         }
         let now = Instant::now();
@@ -309,7 +312,6 @@ impl Session {
             Some(GridHold::Zone(drag)) => self.zone_release(drag),
             Some(GridHold::Cell(drag)) => self.cell_release(drag),
             Some(GridHold::Chord(drag)) => self.chord_release(drag),
-            Some(GridHold::Character(hold)) => self.character_release(hold),
             Some(GridHold::Surface(hold)) => self.surface_release(hold),
             _ => {}
         }

@@ -32,12 +32,13 @@ pub enum OrbitControl {
     Turn(Step),
 }
 
-/// A control of JAM that is none of the header's or the live bar's.
+/// A control of the stage or of JAM that is none of the header's or the live bar's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum JamControl {
-    /// The stage's switch: MIX, or JAM.
-    Side,
-    /// The character of a track: muted, or heard again.
+    /// The buttons of the drawer of pads and of the stage's list.
+    Pads,
+    List,
+    /// The name of a track on the stage: muted, or heard again.
     Track(usize),
     /// The MIDI button: a control clicked is bound to a controller.
     Learn,
