@@ -5,7 +5,7 @@ use crate::canvas::{Canvas, Direction, chars_width, fit, fit_end, text_width};
 use crate::frame::{body_top, footer_top, margin, panels_bottom};
 use crate::panel::hardware::{self, CARD_HEAD, LCD_DIM, LCD_TEXT};
 use crate::panel::scroll_thumb;
-use crate::panel::{Rect, row_at};
+use crate::panel::{Rect, row_at, stroke};
 use crate::sample_overlay::Overlay;
 use crate::scale::Scale;
 use crate::theme::{self, Look};
@@ -501,16 +501,12 @@ fn draw_kit_samples(canvas: &mut Canvas, kit: &KitView, layout: &KitLayout) {
                 layout.row,
                 theme::selected_row(),
             );
+            let ring = Rect::new(layout.left - 2 * scale, y, layout.list_width + 4 * scale, layout.row);
+            stroke(canvas, ring, scale.px(), theme::selection());
         }
         mixer::draw_meter(canvas, layout.meter_rect(row), kit.levels.get(i).copied().unwrap_or(0.0));
         canvas.text(layout.number_x, text_y, &(i + 1).to_string(), scale, theme::muted());
-        canvas.text(
-            layout.name_x,
-            text_y,
-            &fit(name, layout.name_w, scale),
-            scale,
-            if selected && !is_colored { theme::ACCENT } else { theme::text() },
-        );
+        canvas.text(layout.name_x, text_y, &fit(name, layout.name_w, scale), scale, theme::text());
         let (users, color) = match kit.users.get(i).filter(|u| !u.is_empty()) {
             Some(users) => (users.join(", "), theme::text()),
             None => ("-".to_owned(), theme::muted()),

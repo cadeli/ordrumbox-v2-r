@@ -591,9 +591,9 @@ fn the_focused_track_stands_out_in_the_list_and_its_steps() {
     let focused_second = draw_at(1);
     let frame_x = (layout.left - 4 * Scale::ONE) as usize;
     let row_y = |i: usize| usize::try_from(layout.row_top(i) + layout.row / 2).unwrap();
-    assert_eq!(focused_first[row_y(0) * width + frame_x], theme::ACCENT, "the focused list framed");
-    assert_ne!(focused_first[row_y(1) * width + frame_x], theme::ACCENT, "the other list not framed");
-    assert_eq!(focused_second[row_y(1) * width + frame_x], theme::ACCENT);
+    assert_eq!(focused_first[row_y(0) * width + frame_x], theme::selection(), "the focused list framed");
+    assert_ne!(focused_first[row_y(1) * width + frame_x], theme::selection(), "the other list not framed");
+    assert_eq!(focused_second[row_y(1) * width + frame_x], theme::selection());
     // An empty step of the focused track is shaded with the selected row.
     let cell = layout.cell_rect(1, 0, 1, &pattern.tracks[1]).unwrap();
     let px = usize::try_from(cell.y + cell.h / 2).unwrap() * width + usize::try_from(cell.x + cell.w / 2).unwrap();

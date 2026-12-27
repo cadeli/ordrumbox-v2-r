@@ -213,7 +213,7 @@ fn draw_clip(canvas: &mut Canvas, view: &SongView, song: &Song, layout: &SongLay
         draw_clip_name(canvas, r, &row.name, color, s);
     }
     if view.selected_clips.contains(&i) {
-        draw_outline(canvas, r, 2 * s.px(), theme::on_ground(theme::ACCENT));
+        draw_outline(canvas, r, 2 * s.px(), theme::selection());
     }
     if is_hovered {
         canvas.fill_rect(r.right() - 3 * s, r.y + 3 * s, s.px(), r.h - 6 * s, clip_ink(color));

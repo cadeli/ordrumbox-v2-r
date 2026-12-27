@@ -56,6 +56,7 @@ impl Session {
         let view = OrbitView {
             pattern: preview.as_ref().map_or(pattern, |preview| &preview.pattern),
             cursor: self.selection.cursor,
+            focused: self.editor_track(),
             selected: preview.as_ref().map_or(self.selection.selected, |preview| preview.selected),
             zone: self.selection.zone,
             played_beats: played.map(|played| played * f64::from(pattern.beat_count())),

@@ -239,7 +239,7 @@ fn a_click_on_the_toast_hides_it_at_once() {
     say(&mut ui, REFUSAL);
     assert!(ui.session.flash_until().is_some());
     let (width, height, scale) = ui.size();
-    let bottom = frame::live_bar_top(height, scale) - frame::margin(scale) / 2;
+    let bottom = ui.session.toast_bottom((width, height, scale));
     let toast = view::toast_rect(width, "select a track first", bottom, scale);
     // Off the toast: it stays.
     assert!(!ui.session.toast_click((width, height, scale), toast.x - 1, toast.y));
@@ -271,10 +271,11 @@ fn toasts_stack_upwards_up_to_five_and_a_click_hides_one() {
 
     // The newest at the bottom, the older ones above it, apart.
     let (width, height, scale) = ui.size();
-    // Above the live bar, whose triggers they never hide.
-    let bottom = frame::live_bar_top(height, scale) - frame::margin(scale) / 2;
+    // Above the note editor and the live bar, whose controls they never hide.
+    let bottom = ui.session.toast_bottom((width, height, scale));
     let newest = view::toast_rect(width, "five", bottom, scale);
     let above = view::toast_rect(width, "six", newest.y - view::toast_gap(scale), scale);
+    assert!(bottom <= ui.session.body((width, height, scale)).note.y && bottom < frame::live_bar_top(height, scale));
     assert_eq!(newest.bottom(), bottom);
     assert!(above.bottom() < newest.y);
 

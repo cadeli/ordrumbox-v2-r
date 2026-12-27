@@ -235,7 +235,7 @@ pub(crate) use body::NOTE_GAP;
 pub use body::TRACK_EDITOR_HEIGHT;
 pub use body::{Body, Shown, TRACK_EDITOR_WIDTH, min_window_size};
 pub use draw::draw;
-pub(crate) use grid::note_color;
+pub(crate) use grid::{flat_note_color, note_color};
 pub use grid_place::GridPlace;
 #[cfg(test)]
 pub use header::SPECTRUM_TITLE;

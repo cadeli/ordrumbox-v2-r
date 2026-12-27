@@ -4,6 +4,7 @@
 use super::cartoon::draw_row as draw_cartoon_row;
 use super::draw::Page;
 use super::*;
+use crate::panel::stroke;
 use crate::theme::Look;
 use ordrumbox_core::Switch;
 
@@ -74,14 +75,11 @@ pub(super) fn draw(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, pa
         let name = fit(&row.name, name_end - layout.grid.x, s);
         let is_current = view.current_pattern == Some(row.id.as_str());
         if is_current {
-            // In the margin left of the names: nothing moves.
-            canvas.fill_rect(layout.grid.x - 6 * s, y + 2 * s, 2 * s, layout.row_height() - 5 * s, theme::ACCENT);
+            // From the margin left of the names: nothing moves.
+            let ring = Rect::new(layout.grid.x - 5 * s, y, layout.label_width() + 3 * s, layout.row_height() - s.px());
+            stroke(canvas, ring, s.px(), theme::selection());
         }
-        let color = match (row.orphan, is_current) {
-            (true, _) => theme::on_ground(ORPHAN),
-            (false, true) => theme::on_ground(theme::ACCENT),
-            (false, false) => theme::text(),
-        };
+        let color = if row.orphan { theme::on_ground(ORPHAN) } else { theme::text() };
         canvas.text(layout.grid.x, text_y, &name, s, color);
         if !row.orphan {
             draw_switches(canvas, view, layout, (k, &row.id), page.first_row);

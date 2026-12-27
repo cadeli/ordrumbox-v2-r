@@ -24,6 +24,8 @@ use crate::view::{MuteSolo, note_color, repeats};
 pub struct OrbitView<'a> {
     pub pattern: &'a Pattern,
     pub cursor: Option<StepAt>,
+    /// The track edited, ringed in the list.
+    pub focused: Option<usize>,
     /// The note selected: its track, and its index in it.
     pub selected: Option<(usize, usize)>,
     /// The zone selected, whose notes are ringed.
@@ -43,7 +45,7 @@ impl OrbitView<'_> {
     }
 
     fn is_focused(&self, t: usize) -> bool {
-        self.cursor.is_some_and(|cursor| cursor.track == t)
+        self.focused == Some(t)
     }
 
     /// Whether note `n` of `track`, the pattern's track `t`, is selected.

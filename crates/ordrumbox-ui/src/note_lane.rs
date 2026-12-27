@@ -160,7 +160,7 @@ pub(crate) struct LaneBars<'a> {
 pub(crate) enum BarColor {
     /// All in their track's colour.
     Track(Rgb),
-    /// Each in its own, as the piano roll's notes in the cartoon look.
+    /// Each in its note's.
     PerNote(fn(&Note, &Track) -> Rgb),
 }
 

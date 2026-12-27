@@ -80,12 +80,10 @@ impl Session {
 
     fn track_strip_items(&self, mixer: &MixerLayout, scale: Scale, items: &mut Vec<Item>) {
         let Some(pattern) = self.pattern() else { return };
-        let edited = self.editor_track();
         for strip in &mixer.tracks {
             let Some(track) = pattern.tracks.get(strip.track) else { continue };
             let t = strip.track;
-            let color = if edited == Some(t) { theme::on_accent(theme::ACCENT) } else { theme::text() };
-            let name = Kind::Text { text: fit(&track.name, strip.name.w, scale), color };
+            let name = Kind::Text { text: fit(&track.name, strip.name.w, scale), color: theme::text() };
             items.push(Item::new(Some(Id::MixerName(t)), strip.name, name));
             for (knob_of, &rect) in TRACK_KNOBS.iter().zip(&strip.knobs) {
                 let (key, label, spec) = (knob_of.key, knob_of.label, knob_of.spec);

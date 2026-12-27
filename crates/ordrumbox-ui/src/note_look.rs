@@ -11,6 +11,8 @@ const NOTE_LIGHT: f64 = 0.18;
 const NOTE_DARK: f64 = 0.12;
 /// A playing note is lighter.
 const NOTE_LIGHT_PLAYING: f64 = 0.35;
+/// How far the colour of a note being played goes towards white.
+pub(crate) const PLAYING_LIGHT: f64 = 0.6;
 
 /// The light-to-dark gradient of a note of `color`, lighter while it plays.
 #[must_use]

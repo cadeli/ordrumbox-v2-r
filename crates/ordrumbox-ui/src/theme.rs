@@ -334,8 +334,9 @@ const RED: Rgb = 0x00FF_5C6C;
 
 // ─── Roles ───────────────────────────────────────────────────────────────────
 
-/// The app itself: the logo, titles, the header's edge, the selected item
-/// of a list, where a dragged item lands.
+/// The app itself: the logo, titles, the header's edge, the view shown,
+/// where a dragged item lands. The track, sample or pattern shown in a list
+/// has a ring instead ([`selection`]).
 pub const ACCENT: Rgb = PINK;
 /// Keyboard focus: the grid cursor, the focused control, a text caret.
 pub const FOCUS: Rgb = CYAN;

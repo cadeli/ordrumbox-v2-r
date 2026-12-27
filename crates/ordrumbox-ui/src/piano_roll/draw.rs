@@ -5,8 +5,9 @@ use ordrumbox_core::scales::OCTAVE;
 
 use super::*;
 use crate::note_lane::{BarColor, LaneBars};
-use crate::note_look::{draw_ghost, note_gradient};
+use crate::note_look::{PLAYING_LIGHT, draw_ghost, note_gradient};
 use crate::theme::Look;
+use crate::view::flat_note_color;
 use crate::{editors, font, zone_grips};
 
 /// Draw the piano roll; the list beside its title names the track.
@@ -182,8 +183,9 @@ fn draw_ghosts(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
 fn draw_note(canvas: &mut Canvas, view: &RollView, n: usize, r: Rect, s: Scale) {
     let note = &view.track.notes[n];
     let lit = view.playhead.is_some_and(|step| view.is_sounding(n, step));
-    let color =
-        theme::mix(theme::bg(), if lit { PLAYING } else { view.color }, note_opacity(note.velocity.clamp(0.0, 1.0)));
+    let base = flat_note_color(note);
+    let base = if lit { theme::mix(base, theme::WHITE, PLAYING_LIGHT) } else { base };
+    let color = theme::mix(theme::bg(), base, note_opacity(note.velocity.clamp(0.0, 1.0)));
     let radius = (2 * s.px()).min(r.w / 2).min(r.h / 2);
     let selected = view.selected == Some(n);
     // A playing note glows in the margin around it.
@@ -230,7 +232,7 @@ fn draw_zone(canvas: &mut Canvas, view: &RollView, layout: &RollLayout, zone: &R
 fn draw_lane(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
     let Some(prop) = editors::lane_prop(view.lane) else { return };
     let color = match theme::look() {
-        Look::Flat => BarColor::Track(view.color),
+        Look::Flat => BarColor::PerNote(|note, _| flat_note_color(note)),
         Look::Cartoon => BarColor::PerNote(super::cartoon::note_color),
     };
     let bars = LaneBars { track: view.track, prop, selected: view.selected, color };

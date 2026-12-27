@@ -164,9 +164,13 @@ impl Session {
         let button = |id: Id, rect, label: &str, on: bool| {
             Item::new(Some(id), rect, Kind::Button { label: label.into(), on }).on_card()
         };
+        // Lit as TRACK and NOTE in the header: a panel that is shown.
+        let panel = |control, rect, label: &str, active: bool| {
+            Item::new(Some(Id::Jam(control)), rect, Kind::Nav { label: label.into(), active }).on_card()
+        };
         [
-            button(Id::Jam(JamControl::Pads), strip.pads, "PADS", panels.has_pads),
-            button(Id::Jam(JamControl::List), strip.list, "LIST", panels.is_list_shown()),
+            panel(JamControl::Pads, strip.pads, "PADS", panels.has_pads),
+            panel(JamControl::List, strip.list, "LIST", panels.is_list_shown()),
             button(Id::Command(Command::Binaural), strip.binaural, "BINAURAL", self.output_panel.is_binaural()),
             button(Id::Jam(JamControl::Learn), strip.learn, "LEARN", panels.learn.is_some()),
         ]

@@ -241,10 +241,10 @@ impl Painter<'_> {
         let (ground, ink) = match (is_muted, is_focused, theme::look()) {
             (true, ..) => (theme::mix(theme::ink(), theme::track(t), 0.25), WHITE),
             (false, true, Look::Cartoon) => (theme::selection(), WHITE),
-            (false, true, Look::Flat) => (theme::VALUE, theme::ink()),
-            (false, false, _) => (WHITE, theme::ink()),
+            _ => hardware::plate_colors(),
         };
-        fill_rounded(canvas, plate, theme::ink(), 7 * s);
+        let edge = if is_focused { theme::selection() } else { theme::ink() };
+        fill_rounded(canvas, plate, edge, 7 * s);
         fill_rounded(canvas, plate.inset(s.px() * 3 / 2), ground, 6 * s);
         self.draw_speaker(canvas, (plate.x + 7 * s, plate.y + plate.h / 2), is_muted, ink);
         canvas.text(plate.x + SPEAKER_W * s, plate.text_top(s), &plate_name(name, s), s, ink);

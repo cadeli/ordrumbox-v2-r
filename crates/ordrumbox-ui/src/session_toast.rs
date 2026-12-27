@@ -10,12 +10,6 @@ use crate::panel::Rect;
 use crate::scale::Scale;
 use crate::view;
 
-/// The lower edge of the toast in a window `height` high: above the live
-/// bar, whose triggers it never hides.
-pub(super) fn toast_bottom(height: i32, scale: Scale) -> i32 {
-    frame::live_bar_top(height, scale) - frame::margin(scale) / 2
-}
-
 /// How long a new message is shown as a toast.
 pub(super) const FLASH: Duration = Duration::from_secs(2);
 
@@ -110,10 +104,9 @@ impl Flash {
         self.toasts.push_back(Toast { text, message, until: now + FLASH });
     }
 
-    /// Each toast with its rectangle in a window `width` × `height`: the
-    /// newest at the bottom, the older ones stacked above it.
-    pub(super) fn rects(&self, width: i32, height: i32, scale: Scale) -> Vec<(Rect, &Toast)> {
-        let mut bottom = toast_bottom(height, scale);
+    /// Each toast with its rectangle in a window `width` wide: the newest
+    /// down to `bottom`, the older ones stacked above it.
+    pub(super) fn rects(&self, width: i32, mut bottom: i32, scale: Scale) -> Vec<(Rect, &Toast)> {
         let mut rects: Vec<(Rect, &Toast)> = self
             .toasts
             .iter()
@@ -130,6 +123,14 @@ impl Flash {
 }
 
 impl Session {
+    /// The lower edge of the toasts: above the live bar and the note editor,
+    /// whose controls they never hide.
+    pub(crate) fn toast_bottom(&self, size: (i32, i32, Scale)) -> i32 {
+        let note = self.body(size).note;
+        let top = if note.h > 0 { note.y } else { frame::live_bar_top(size.1, size.2) };
+        top - frame::margin(size.2) / 2
+    }
+
     /// View > Toasts: show or hide the messages that pop up over the window.
     pub fn toggle_toasts(&mut self) {
         self.flash.toggle();
@@ -190,8 +191,8 @@ impl Session {
         if self.is_jam_open() {
             return false;
         }
-        let (width, height, scale) = size;
-        let under = self.flash.rects(width, height, scale).iter().position(|(rect, _)| rect.contains(x, y));
+        let bottom = self.toast_bottom(size);
+        let under = self.flash.rects(size.0, bottom, size.2).iter().position(|(rect, _)| rect.contains(x, y));
         if let Some(index) = under {
             self.flash.toasts.remove(index);
         }

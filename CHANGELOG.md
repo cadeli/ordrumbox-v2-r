@@ -30,6 +30,14 @@
 - A view's header button pressed again goes back to the grid, as its key does; the help line of each view names that key.
 - What a menu, a message or Undo takes away is **deleted** (tracks and songs were removed in one place, deleted in another);
   a kit's sample is removed, as its file stays.
+- In the dark colour schemes, the big pads, the players' names, the PERFORM bubble and the surface's values take the
+  scheme's colours; a pad is filled with its own while it is heard. They kept the cartoon's white and bright grounds.
+- The track, sample, pattern or clip selected has a white ring in every view of the dark schemes (it was pink in the grid,
+  the mixer, the kit and the song, yellow on the stage), and Orbit's list rings the track edited from the start.
+- In the dark schemes a plain note is green in the piano roll and in the lanes too, as in the grid and in Orbit, and one
+  that may not play or repeats has the grid's violet or orange.
+- **PADS** and **LIST** are lit as **TRACK** and **NOTE**, the other panels.
+- A message pops up above the note editor; it hid its controls.
 - **PARTS** (it was SWAP, the name of a move of PERFORM) swaps two parts of a song, **LEARN** (it was MIDI, the name of an
   export) binds a controller, and the tooltip of **RANDOM** no longer calls it Shuffle, a move too.
 - **PERFORM** is the one name of the live card, of its light and of JAM's bubble (they were MOVES or LIVE, and Perform auto in the menu).

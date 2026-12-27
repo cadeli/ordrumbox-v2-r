@@ -164,6 +164,9 @@ fn screen_radius() -> i32 {
     }
 }
 
+/// How far the ground of a label over a screen goes towards white, in the flat look.
+const PLATE_LIGHT: f64 = 0.12;
+
 /// Paint the metal over `r`: the window's ground a step darker, a line on top.
 pub(crate) fn draw_metal(canvas: &mut Canvas, r: Rect) {
     let cards = Cards::current();
@@ -214,6 +217,15 @@ pub(crate) fn shade_strip(canvas: &mut Canvas, r: Rect) {
 /// The ground of the screens.
 pub(crate) fn screen_color() -> Rgb {
     Cards::current().screen
+}
+
+/// The ground of a small label over a screen (a player's name, the surface's
+/// values), and the text on it: the screen's a step lighter, or white in the cartoon look.
+pub(crate) fn plate_colors() -> (Rgb, Rgb) {
+    match theme::look() {
+        Look::Flat => (theme::mix(screen_color(), WHITE, PLATE_LIGHT), LCD_TEXT),
+        Look::Cartoon => (WHITE, theme::ink()),
+    }
 }
 
 /// Paint a screen's ground over `r`.

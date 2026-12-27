@@ -5,7 +5,7 @@
 use super::{TrackSteps, stroke};
 use crate::canvas::Canvas;
 use crate::character::{Character, outline_width};
-use crate::note_look::{draw_ghost, draw_note_shape, note_gradient};
+use crate::note_look::{PLAYING_LIGHT, draw_ghost, draw_note_shape, note_gradient};
 use crate::panel::Rect;
 use crate::theme::{self, Look, Rgb};
 use crate::view::note_slice;
@@ -20,8 +20,6 @@ const GHOST_SHAPE: f64 = 0.4;
 /// The smallest radius, in pixels, a note is drawn as a character at: a
 /// narrower cell shows a block, which reads better.
 const MIN_RADIUS: f64 = 6.0;
-/// How far to white a block goes while its step plays.
-const PLAYING_LIGHT: f64 = 0.6;
 
 /// What the notes of a track look like.
 #[derive(Debug, Clone, Copy)]
@@ -93,21 +91,27 @@ fn middle(cell: Rect) -> (f64, f64) {
     (f64::from(cell.x) + f64::from(cell.w) / 2.0, f64::from(cell.y) + f64::from(cell.h) / 2.0)
 }
 
-/// Base colour of a note in the grid, from its own properties rather than
-/// from its track: one that makes hits of its own (retrigger, euclidean)
-/// is [`theme::GENERATED`], one that may not play (probability, every Nth
-/// loop) [`theme::CHANCE`], a plain one [`theme::LIVE`]
-/// (in the cartoon look, the colour of track `track`, full on its pale steps).
-pub(crate) fn note_color(note: &Note, track: usize) -> Rgb {
-    let generated =
-        note.euclidean_pulses > 0 || note.retrigger_count > 1 || note.retrigger_spacing != RetriggerSpacing::default();
-    if generated {
-        theme::GENERATED
-    } else if note.probability < 1.0 || note.cycle > 1 {
-        theme::CHANCE
+/// The colour of a note that is not plain, from its own properties: one that
+/// makes hits of its own (retrigger, euclidean) is [`theme::GENERATED`], one
+/// that may not play (probability, every Nth loop) [`theme::CHANCE`].
+fn marked_color(note: &Note) -> Option<Rgb> {
+    if note.euclidean_pulses > 0 || note.retrigger_count > 1 || note.retrigger_spacing != RetriggerSpacing::default() {
+        Some(theme::GENERATED)
     } else {
-        theme::row_step_note(track, theme::LIVE)
+        (note.probability < 1.0 || note.cycle > 1).then_some(theme::CHANCE)
     }
+}
+
+/// Base colour of a note in the flat look, the same in every view: a plain
+/// one is [`theme::LIVE`].
+pub(crate) fn flat_note_color(note: &Note) -> Rgb {
+    marked_color(note).unwrap_or(theme::LIVE)
+}
+
+/// Base colour of a note of track `track` in the grid and in Orbit: that of
+/// [`flat_note_color`], but a plain one has its track's in the cartoon look.
+pub(crate) fn note_color(note: &Note, track: usize) -> Rgb {
+    marked_color(note).unwrap_or_else(|| theme::row_step_note(track, theme::LIVE))
 }
 
 /// A ring round note `n`: round its share of the cell when notes are stacked.

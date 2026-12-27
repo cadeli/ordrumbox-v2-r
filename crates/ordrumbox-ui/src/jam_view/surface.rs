@@ -7,7 +7,7 @@ use crate::character::{self, Mood};
 use crate::font;
 use crate::panel::{Rect, fill_rounded, hardware};
 use crate::scale::Scale;
-use crate::theme::{self, Rgb, WHITE, cartoon};
+use crate::theme::{self, Look, Rgb, WHITE, cartoon};
 use ordrumbox_core::automation::hertz_label;
 use ordrumbox_engine::Surface;
 
@@ -46,8 +46,10 @@ pub fn draw(canvas: &mut Canvas, layout: &SurfaceLayout, surface: Surface, is_he
     }
     canvas.fill_disc(point, (FACE + 2.0) * unit, (WHITE, WHITE));
     canvas.fill_disc(point, FACE * unit, (cartoon::YELLOW, cartoon::YELLOW));
-    let mood = if is_held { Mood::Playing } else { Mood::Idle };
-    character::draw_eyes(canvas, (point.0, point.1 - unit), FACE * unit * 0.36, cartoon::YELLOW, mood);
+    if theme::look() == Look::Cartoon {
+        let mood = if is_held { Mood::Playing } else { Mood::Idle };
+        character::draw_eyes(canvas, (point.0, point.1 - unit), FACE * unit * 0.36, cartoon::YELLOW, mood);
+    }
     let percent = (surface.echo * 100.0).round();
     draw_chip(canvas, layout.filter, &filter_text(surface.filter), s);
     draw_chip(canvas, layout.echo, &format!("ECHO {percent} %"), s);
@@ -84,6 +86,7 @@ fn draw_words(canvas: &mut Canvas, layout: &SurfaceLayout, s: Scale) {
 
 fn draw_chip(canvas: &mut Canvas, r: Rect, text: &str, s: Scale) {
     let chip = Rect::new(r.x, r.y, r.w - 3 * s, r.h);
-    fill_rounded(canvas, chip, WHITE, 7 * s);
-    canvas.text(chip.x + 5 * s, chip.text_top(s), text, s, theme::ink());
+    let (ground, ink) = hardware::plate_colors();
+    fill_rounded(canvas, chip, ground, 7 * s);
+    canvas.text(chip.x + 5 * s, chip.text_top(s), text, s, ink);
 }

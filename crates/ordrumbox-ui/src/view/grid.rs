@@ -26,8 +26,8 @@ use ordrumbox_logic::block::Zone;
 
 mod notes;
 pub(super) use notes::NoteLook;
-pub(crate) use notes::note_color;
 use notes::{draw_selected_note, flash_playing};
+pub(crate) use notes::{flat_note_color, note_color};
 
 /// The beat ruler above the rows: each beat's number (the one playing lit),
 /// a tick where it starts, and a dot per step of the focused track.
@@ -155,7 +155,7 @@ fn draw_track_row(canvas: &mut Canvas, track: &Track, i: usize, view: &View, lay
     draw_track_steps(canvas, track, i, view, layout);
     if focused {
         // Framed where the user is.
-        stroke(canvas, list, (2 * scale).max(1), row_colors::name(theme::ACCENT));
+        stroke(canvas, list, (2 * scale).max(1), theme::selection());
     }
 }
 
@@ -338,7 +338,11 @@ pub(super) fn draw_lane(canvas: &mut Canvas, pattern: &Pattern, view: &View, lay
     let bars = track.and_then(|(t, track)| {
         let prop = editors::lane_prop(lane)?;
         let selected = view.selected.filter(|&(st, _)| st == t).map(|(_, n)| n);
-        Some(LaneBars { track, prop, selected, color: BarColor::Track(theme::track(t)) })
+        let color = match theme::look() {
+            Look::Flat => BarColor::PerNote(|note, _| flat_note_color(note)),
+            Look::Cartoon => BarColor::Track(theme::track(t)),
+        };
+        Some(LaneBars { track, prop, selected, color })
     });
     crate::note_lane::draw_lane(canvas, &layout.lane_geometry(steps_per_beat), bars);
 }

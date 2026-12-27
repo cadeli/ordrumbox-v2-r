@@ -251,7 +251,8 @@ impl Session {
             entry.draw(canvas, scale);
         }
         if !self.is_jam_open() {
-            for (rect, toast) in self.flash.rects(canvas.width(), canvas.height(), scale) {
+            let bottom = self.toast_bottom((canvas.width(), canvas.height(), scale));
+            for (rect, toast) in self.flash.rects(canvas.width(), bottom, scale) {
                 view::draw_toast(canvas, &toast.text, rect.bottom(), scale);
             }
         }

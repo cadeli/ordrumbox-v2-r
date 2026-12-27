@@ -6,7 +6,7 @@ use super::{StageLayout, TEXT_LINE};
 use crate::canvas::Canvas;
 use crate::panel::{Rect, fill_rounded, hardware};
 use crate::scale::Scale;
-use crate::theme::{self, Look, WHITE, cartoon};
+use crate::theme::{self, Look, cartoon};
 use crate::view::PERFORM_LABEL;
 
 // Sizes, at scale 1.
@@ -98,10 +98,7 @@ pub(super) fn draw(canvas: &mut Canvas, layout: &StageLayout, state: LiveState) 
     draw_bubble(canvas, state.is_auto, live.bubble, s);
     let plate = live.variation_plate;
     // The slider writes its value in the scheme's own text colour.
-    let (ground, text) = match theme::look() {
-        Look::Flat => (theme::mix(hardware::screen_color(), WHITE, 0.12), hardware::LCD_TEXT),
-        Look::Cartoon => (WHITE, theme::ink()),
-    };
+    let (ground, text) = hardware::plate_colors();
     fill_rounded(canvas, plate, ground, 6 * s);
     canvas.text(plate.x + 6 * s, plate.text_top(s), "VAR", s, text);
 }
@@ -109,35 +106,41 @@ pub(super) fn draw(canvas: &mut Canvas, layout: &StageLayout, state: LiveState) 
 /// What the musician says: PERFORM, its light lit while Perform mode plays by itself.
 fn draw_bubble(canvas: &mut Canvas, is_auto: bool, r: Rect, s: Scale) {
     let unit = f64::from(s.px());
+    let (ground, text) = hardware::plate_colors();
     let (x, bottom) = (f64::from(r.x), f64::from(r.bottom()));
     let tail =
         [(x + 6.0 * unit, bottom - 6.0 * unit), (x + 18.0 * unit, bottom - 2.0 * unit), (x, bottom + 7.0 * unit)];
-    canvas.fill_polygon(&tail, 0.0, WHITE);
-    fill_rounded(canvas, r, WHITE, 8 * s);
-    let light = if is_auto { theme::LIVE } else { theme::mix(WHITE, theme::ink(), 0.25) };
+    canvas.fill_polygon(&tail, 0.0, ground);
+    fill_rounded(canvas, r, ground, 8 * s);
+    let light = if is_auto { theme::LIVE } else { theme::mix(ground, text, 0.25) };
     let center = (x + 13.0 * unit, f64::from(r.y) + f64::from(r.h) / 2.0);
     canvas.fill_disc(center, 6.0 * unit, (theme::ink(), theme::ink()));
     canvas.fill_disc(center, 4.5 * unit, (light, light));
-    canvas.text(r.x + 25 * s, r.text_top(s), PERFORM_LABEL, s, theme::ink());
+    canvas.text(r.x + 25 * s, r.text_top(s), PERFORM_LABEL, s, text);
 }
 
 /// The places of the loop, a disc each: those played, the one playing, those to come.
 fn draw_places(canvas: &mut Canvas, played: Option<f64>, r: Rect, s: Scale) {
     fill_rounded(canvas, r, theme::ink(), 6 * s);
-    fill_rounded(canvas, r.inset(s.px()), WHITE, 5 * s);
+    let (ground, text) = hardware::plate_colors();
+    fill_rounded(canvas, r.inset(s.px()), ground, 5 * s);
+    let (playing, past) = match theme::look() {
+        Look::Flat => (theme::LIVE, theme::control()),
+        Look::Cartoon => (cartoon::RED, cartoon::VIOLET),
+    };
     // Whole places: rounding down is meant.
     let at = played.map(|played| (played * PLACE_COUNT as f64) as usize);
     let each = f64::from(r.w - 8 * s) / PLACE_COUNT as f64;
     for i in 0..PLACE_COUNT {
         let color = match at {
-            Some(at) if i == at => cartoon::RED,
-            Some(at) if i < at => cartoon::VIOLET,
-            _ => WHITE,
+            Some(at) if i == at => playing,
+            Some(at) if i < at => past,
+            _ => ground,
         };
         let x = f64::from(r.x + 4 * s) + each * (i as f64 + 0.5);
         let center = (x, f64::from(r.y) + f64::from(r.h) / 2.0);
         let radius = if at == Some(i) { each * 0.42 } else { each * 0.34 };
-        canvas.fill_disc(center, radius, (theme::ink(), theme::ink()));
+        canvas.fill_disc(center, radius, (text, text));
         canvas.fill_disc(center, radius - 1.5 * f64::from(s.px()), (color, color));
     }
 }

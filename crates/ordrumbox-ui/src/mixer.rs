@@ -16,9 +16,9 @@ use crate::canvas::Canvas;
 use crate::control::{Format, Spec};
 use crate::editors::{FX_COUNT, GAIN_STEP_DB};
 use crate::output;
-use crate::panel::Rect;
 use crate::panel::hardware::{self, CARD_HEAD, card_title_y};
 use crate::panel::scroll_thumb;
+use crate::panel::{Rect, fill_rounded};
 use crate::scale::Scale;
 use crate::theme;
 use crate::theme::Rgb;
@@ -393,7 +393,8 @@ pub struct MasterView<'a> {
     pub spectrum: &'a [u8],
 }
 
-const EDITED_EDGE: Rgb = theme::ACCENT;
+/// The corners of the ring round the strip of the track edited (at scale 1).
+const RING_RADIUS: i32 = 4;
 const METER: Rgb = theme::LIVE;
 const METER_HOT: Rgb = theme::ALERT;
 /// A meter turns hot over this level, dB.
@@ -407,17 +408,13 @@ pub fn draw(canvas: &mut Canvas, view: &MixerView<'_>, layout: &MixerLayout, met
     let card = |canvas: &mut Canvas, r: Rect| hardware::draw_card(canvas, r, Some(CARD_HEAD * s), false, s);
     for strip in &layout.tracks {
         let back = strip.back;
-        hardware::draw_colored_card(canvas, back, theme::track(strip.track), Some(CARD_HEAD * s), false, s);
-        if view.edited == Some(strip.track) {
-            let inset = 4 * s;
-            canvas.fill_rect(
-                back.x + inset,
-                back.y + s.px(),
-                back.w - 2 * inset,
-                2 * s.px(),
-                theme::on_ground(EDITED_EDGE),
-            );
+        let is_edited = view.edited == Some(strip.track);
+        if is_edited {
+            fill_rounded(canvas, back, theme::selection(), RING_RADIUS * s);
         }
+        let ring = if is_edited { 2 * s.px() } else { 0 };
+        let head = Some(CARD_HEAD * s - ring);
+        hardware::draw_colored_card(canvas, back.inset(ring), theme::track(strip.track), head, false, s);
         draw_meter(canvas, strip.meter, view.levels.get(strip.track).copied().unwrap_or(0.0));
     }
     for strip in &layout.returns {
