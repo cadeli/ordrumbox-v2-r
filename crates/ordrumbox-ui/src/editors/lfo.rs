@@ -125,8 +125,8 @@ impl<'a> LfoView<'a> {
         }
     }
 
-    /// Its curve over the range of the setting's knob, with a dot where it is
-    /// at transport tick `tick`.
+    /// Its curve over the range of the setting's knob, with a playhead
+    /// where it is at transport tick `tick`.
     #[must_use]
     pub fn curve(&self, tick: Option<u64>) -> Kind {
         let spec = self.target.spec();
@@ -141,8 +141,8 @@ impl<'a> LfoView<'a> {
         let first = (now / shown).floor() * shown;
         let last = (CURVE_POINTS - 1) as f64;
         let points = (0..CURVE_POINTS).map(|i| height(first + shown * i as f64 / last)).collect();
-        let dot = tick.filter(|_| self.is_on).map(|_| ((now - first) / shown, height(now)));
-        Kind::Curve { points, dot, lit: self.is_on && self.unheard().is_none() }
+        let playhead = tick.filter(|_| self.is_on).map(|_| (now - first) / shown);
+        Kind::Curve { points, playhead, lit: self.is_on && self.unheard().is_none() }
     }
 
     /// Its Min, Max and Phase knobs.

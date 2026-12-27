@@ -129,7 +129,7 @@ impl Session {
                 }
             }
         }
-        self.mark_lfo_swings(&mut layout.items, scale);
+        self.mark_lfos(&mut layout.items, (width, height, scale));
         self.mark_taken_back(&mut layout.items, scale);
         self.lfo_popup_items(&mut layout, (width, height, scale));
         layout

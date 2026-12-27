@@ -181,11 +181,13 @@ pub enum Kind {
         from: f64,
         to: f64,
     },
-    /// An LFO's curve (heights 0–1 across), dimmed when it is off, and a dot
-    /// where it is now.
+    /// The tag of a control an LFO moves.
+    LfoTag,
+    /// An LFO's curve (heights 0–1 across), dimmed when it is off, and
+    /// its playhead, how far across it is now.
     Curve {
         points: Vec<f64>,
-        dot: Option<(f64, f64)>,
+        playhead: Option<f64>,
         lit: bool,
     },
     /// The ground of a popup.
@@ -303,6 +305,7 @@ impl Item {
                     | Kind::Cartridge { .. }
                     | Kind::Mark { .. }
                     | Kind::Swing { .. }
+                    | Kind::LfoTag
                     | Kind::Curve { .. }
                     | Kind::Popup
                     | Kind::Field { .. }
@@ -462,7 +465,7 @@ pub use draw::draw;
 pub use dropdown::{Choices, Dropdown, MENU_MARK, SUBMENU_MARK, group_line};
 pub use entry::{Entry, Field, draw_field};
 pub use id::{ChordControl, Id, LfoParam, Step};
-pub use lfo::SwingPath;
+pub use lfo::{SwingPath, TAG, knob_tag_rect};
 pub use rect::Rect;
 pub use shapes::{draw_label_in, draw_popup_frame};
 pub use tabs::{EditorTab, GenerationTab, ViewButton};

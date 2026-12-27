@@ -274,7 +274,7 @@ instrument's character. In the synth editor, pipes show where the sound goes. Th
   <li><strong>Lists</strong> open on a click (or <kbd>Enter</kbd>; <kbd>Space</kbd> plays, wherever the focus is): arrows to move, the wheel to scroll, <kbd>Enter</kbd> to choose, <kbd>Esc</kbd> to close. Typing filters the list: only the lines that hold what is typed stay (whatever the case), the first one highlighted, and what is typed shows over the list's control; <kbd>Backspace</kbd> takes off a letter, <kbd>Esc</kbd> clears it (a second <kbd>Esc</kbd> closes). In the lists that open on groups (the PATTERN list's styles, the instruments' categories, the synth presets' instruments and styles), typing searches every pattern, instrument or preset at once.</li>
   <li><strong>Focus</strong>: <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> move the keyboard focus through the controls of the editors; <kbd>Esc</kbd> gives the keys back to the grid.</li>
   <li><strong>Power buttons</strong> (named buttons, lit when on) switch an effect or an LFO on and off; <strong>LEDs</strong> (small lights) switch a mode.</li>
-  <li>A setting an LFO moves has a violet mark over the range it plays: round a knob, along a slider or a fader. While playing, it shows
+  <li>A setting an LFO moves turns violet and carries a small wave tag (a grid row too low for the tag has the colour alone), with a mark over the range it plays: round a knob, along a slider or a fader. While playing, it shows
       the value the LFO gives it now; the wheel, a drag and the arrows still turn the setting itself.</li>
   <li>A value outside its range is brought inside it, and the control shows the value actually used.</li>
 </ul>
@@ -774,14 +774,14 @@ control of an effect that is off switches it on, and so does choosing its type, 
 <a href="#output">mixer</a> (volume, pan, echo, reverb), to open its popup beside it:</p>
 <figure>
   <img src="images/screenshots/lfo-popup.png" alt="The popup of a track's volume beside its knob: its value, then its LFO, with the curve, the waves, the rates and the Min, Max and Phase knobs">
-  <figcaption>The popup of a setting: its value at the top, its LFO under it. The violet arc round the knob is the range the LFO plays.</figcaption>
+  <figcaption>The popup of a setting: its value at the top, its LFO under it. The wave tag on a knob says an LFO moves it, the violet arc round it the range the LFO plays.</figcaption>
 </figure>
 <p>The popup stays open while you play, stop (<kbd>Space</kbd>) and undo. <kbd>Esc</kbd>, × or a click elsewhere closes it;
 <kbd>Tab</kbd> goes round its controls.</p>
 <table>
 <tr><th>Control</th><th>Values</th><th>What it does</th></tr>
 <tr><td><strong>Value</strong></td><td>the setting's range</td><td>The setting itself: type a number at once, <kbd>Enter</kbd> sets it and closes. <strong>DEFAULT</strong>, <strong>COPY</strong> and <strong>PASTE</strong> act on it.</td></tr>
-<tr><td><strong>LFO</strong></td><td>LED</td><td>Switches the LFO on or off. While playing, <em>now</em> tells the value it gives the setting, and a dot runs along its curve.</td></tr>
+<tr><td><strong>LFO</strong></td><td>LED</td><td>Switches the LFO on or off. While playing, <em>now</em> tells the value it gives the setting, and a green line runs across its curve.</td></tr>
 <tr><td><strong>Wave</strong></td><td>sin, tri, saw, sqr, rnd</td><td>The waveform: sine, triangle, sawtooth, square or random. Choosing a wave or a rate turns the LFO on.</td></tr>
 <tr><td><strong>Rate</strong></td><td>16, 8, 4, 2, 1 measures; 1/2, 1/4, 1/8, 1/16 of a note</td><td>How long one cycle lasts, at the tempo: <code>1/4</code> is a beat. A project from an earlier version keeps the rate it had, written under <em>Rate</em> (<code>0.3</code>: cycles per measure), until another is chosen.</td></tr>
 <tr><td><strong>Min</strong>, <strong>Max</strong></td><td>the setting's range</td><td>The span the LFO sweeps.</td></tr>

@@ -261,21 +261,36 @@ impl Session {
         LfoView::new(self.track(t)?, index).zip(self.playback.tick()).map(|(lfo, tick)| lfo.value_at(tick))
     }
 
-    /// The range of each LFO on the control of its setting, among `items`.
-    pub(super) fn mark_lfo_swings(&self, items: &mut Vec<Item>, scale: Scale) {
-        let swings: Vec<Item> = items
-            .iter()
-            .filter_map(|item| {
-                let Kind::Value { spec, label, text, .. } = &item.kind else { return None };
-                let (index, t) = self.lfo_place(item.id?)?;
-                let (from, to) = self.swing_of(index, t)?;
-                let (path, rect) = swing_place(item.rect, spec.style, (label.is_some(), !text.is_empty()), scale)?;
-                let kind = Kind::Swing { path, from: spec.fraction(from), to: spec.fraction(to) };
-                Some(Item::new(None, rect, kind))
-            })
-            .collect();
-        items.extend(swings);
+    /// Marks each control among `items` whose setting an LFO moves: in the
+    /// LFO's colour, with its range and its tag, playing or not.
+    pub(super) fn mark_lfos(&self, items: &mut Vec<Item>, size: (i32, i32, Scale)) {
+        let (s, grid) = (size.2, self.grid_layout(size));
+        let mut marks = Vec::new();
+        for item in items.iter_mut() {
+            let Some((index, t)) = item.id.and_then(|id| self.lfo_place(id)) else { continue };
+            let Kind::Value { spec, label, text, lfo, .. } = &mut item.kind else { continue };
+            let Some((from, to)) = self.swing_of(index, t) else { continue };
+            *lfo = true;
+            let bars = (label.is_some(), !text.is_empty());
+            let Some((path, rect)) = swing_place(item.rect, spec.style, bars, s) else { continue };
+            marks.push(Item::new(None, rect, Kind::Swing { path, from: spec.fraction(from), to: spec.fraction(to) }));
+            let tag = match (path, &grid) {
+                (SwingPath::Arc, _) => Some(panel::knob_tag_rect(item.rect, s)),
+                (SwingPath::Up, _) => Some(tag_at(rect.x - 2 * s, rect.y - 4 * s, s)),
+                (SwingPath::Across, Some(grid)) if item.id == Some(Id::TrackVolume(t)) => grid.lfo_tag_rect(t),
+                (SwingPath::Across, _) => {
+                    Some(tag_at(rect.x - (panel::TAG.0 + 4) * s, item.rect.center().1 - panel::TAG.1 * s / 2, s))
+                }
+            };
+            marks.extend(tag.map(|tag| Item::new(None, tag, Kind::LfoTag)));
+        }
+        items.extend(marks);
     }
+}
+
+/// An LFO's tag, its top left corner at (`x`, `y`).
+fn tag_at(x: i32, y: i32, s: Scale) -> Rect {
+    Rect::new(x, y, panel::TAG.0 * s, panel::TAG.1 * s)
 }
 
 /// Where the range of an LFO goes on a control of `style` in `r`: round a

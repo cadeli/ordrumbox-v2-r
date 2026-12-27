@@ -95,7 +95,8 @@ fn draw_item(canvas: &mut Canvas, item: &Item, scale: Scale) {
         Kind::Mark { color } if theme::look() == Look::Cartoon => cartoon::draw_plate(canvas, r, *color, scale),
         Kind::Mark { color } => canvas.fill_rect(r.x, r.y, r.w, r.h, *color),
         Kind::Swing { path, from, to } => lfo::draw_swing(canvas, r, *path, (*from, *to), scale),
-        Kind::Curve { points, dot, lit } => lfo::draw_curve(canvas, r, points, *dot, *lit, scale),
+        Kind::LfoTag => lfo::draw_tag(canvas, r, scale),
+        Kind::Curve { points, playhead, lit } => lfo::draw_curve(canvas, r, points, *playhead, *lit, scale),
         Kind::Popup => super::draw_popup_frame(canvas, r, scale),
         Kind::Field { text, is_typed: true } => super::draw_field(canvas, r, text, true, scale),
         Kind::Field { text, is_typed: false } => {

@@ -4,7 +4,7 @@
 use super::keys_held::event;
 use super::{BEAT_FRAMES, listen, session};
 use crate::command::Command;
-use crate::panel::{self, EditorTab, Id, Kind, LfoControl, Rect};
+use crate::panel::{self, EditorTab, Id, Item, Kind, LfoControl, Rect};
 use crate::session::Session;
 use crate::session::session_panel::PanelKey;
 use crate::test_support::SIZE;
@@ -165,7 +165,9 @@ fn a_knob_shows_the_range_and_the_value_its_lfo_plays() {
         Kind::Value { text, lfo, .. } => (text.clone(), *lfo),
         other => panic!("{other:?}"),
     };
-    assert_eq!(shown(&s, Id::MixerKnob(0, "pan")), ("R 50".into(), false));
+    // Stopped, it shows its own value, in the LFO's colour and tagged.
+    assert_eq!(shown(&s, Id::MixerKnob(0, "pan")), ("R 50".into(), true));
+    assert_eq!(tag_count(&items(&s)), 2);
     s.toggle_play();
     listen(&mut s, &mut audio, BEAT_FRAMES / 2, |_, _| {});
     for id in [Id::MixerKnob(0, "pan"), Id::KnobBar("pan")] {
@@ -176,6 +178,33 @@ fn a_knob_shows_the_range_and_the_value_its_lfo_plays() {
     let (x, y) = rect(&s, Id::KnobBar("pan")).center();
     s.wheel(SIZE, x, y, 1, false, false);
     assert_eq!(s.track(0).unwrap().pan, 0.51);
+}
+
+/// How many LFO tags `items` show.
+fn tag_count(items: &[Item]) -> usize {
+    items.iter().filter(|item| item.kind == Kind::LfoTag).count()
+}
+
+#[test]
+fn the_grid_s_volume_is_tagged_inside_its_row_and_moves_nothing() {
+    for track_count in [1, 32] {
+        let tracks = vec![r#"{"name":"KICK"}"#; track_count].join(",");
+        let (mut s, _audio) = session(&format!(r#"{{"patterns":[{{"name":"p","tracks":[{tracks}]}}]}}"#));
+        s.set_size(SIZE);
+        let items = |s: &Session| s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items;
+        let before = items(&s);
+        assert_eq!(tag_count(&before), 0);
+        s.activate(Id::LfoPower(VOLUME));
+        let after = items(&s);
+        let place = |items: &[Item]| panel::find(items, Id::TrackVolume(0)).unwrap().rect;
+        assert_eq!(place(&before), place(&after));
+        let slider = panel::find(&after, Id::TrackVolume(0)).unwrap();
+        assert!(matches!(slider.kind, Kind::Value { lfo: true, .. }), "{track_count} tracks");
+        // The knob's, and the slider's where its row has the room.
+        let grid = s.grid_layout(SIZE).unwrap();
+        assert_eq!(tag_count(&after), if track_count == 1 { 2 } else { 1 });
+        assert!(grid.lfo_tag_rect(0).is_none_or(|tag| tag.y >= grid.name_rect(0).y));
+    }
 }
 
 #[test]
