@@ -2,7 +2,7 @@
   "BASS_ANALOG": {
     "instrument": "BASS",
     "style": "funk",
-    "masterVolume": 0.43,
+    "masterVolume": 0.47,
     "vco1": {
       "gain": 0.7,
       "octave": -1,
@@ -22,7 +22,14 @@
       "detune": 0,
       "wave": "sine"
     },
-    "subGain": 0.05,
+    "subGain": 0.5,
+    "sub": {
+      "octave": 0,
+      "direct": true
+    },
+    "phase": {
+      "restart": true
+    },
     "noise": {
       "mix": 0,
       "filterType": "highpass",
@@ -43,6 +50,12 @@
       "decay": 0.84,
       "sustain": 0.15,
       "release": 0.08
+    },
+    "filter2": {
+      "type": "highpass",
+      "freq": 130,
+      "Q": 0.7,
+      "routing": "serial"
     },
     "fm": {
       "amount": 0,
@@ -277,7 +290,7 @@
   "BASS_PLUCK": {
     "instrument": "BASS",
     "style": "house",
-    "masterVolume": 0.73,
+    "masterVolume": 0.8,
     "vco1": {
       "gain": 0.7,
       "octave": -1,
@@ -297,7 +310,14 @@
       "detune": 0,
       "wave": "sine"
     },
-    "subGain": 0.05,
+    "subGain": 0.5,
+    "sub": {
+      "octave": 0,
+      "direct": true
+    },
+    "phase": {
+      "restart": true
+    },
     "noise": {
       "mix": 0,
       "filterType": "highpass",
@@ -318,6 +338,12 @@
       "decay": 0.21,
       "sustain": 0,
       "release": 0.06
+    },
+    "filter2": {
+      "type": "highpass",
+      "freq": 130,
+      "Q": 0.7,
+      "routing": "serial"
     },
     "fm": {
       "amount": 0,
@@ -2521,7 +2547,14 @@
       "detune": 0,
       "wave": "sine"
     },
-    "subGain": 0.05,
+    "subGain": 0.5,
+    "sub": {
+      "octave": 0,
+      "direct": true
+    },
+    "phase": {
+      "restart": true
+    },
     "noise": {
       "mix": 0,
       "filterType": "highpass",
@@ -2542,6 +2575,12 @@
       "decay": 0.3,
       "sustain": 0,
       "release": 0.08
+    },
+    "filter2": {
+      "type": "highpass",
+      "freq": 130,
+      "Q": 0.7,
+      "routing": "serial"
     },
     "fm": {
       "amount": 0,
@@ -2584,7 +2623,7 @@
       "amount4": 0.12,
       "source5": "velocity",
       "target5": "filter.open",
-      "amount5": 0.1,
+      "amount5": 0.06,
       "source6": "velocity",
       "target6": "filterEnv.filterEnvelopeAmount",
       "amount6": 0.4
@@ -2602,7 +2641,7 @@
   "BASS_WOBBLE": {
     "instrument": "BASS",
     "style": "dubstep",
-    "masterVolume": 0.71,
+    "masterVolume": 0.68,
     "vco1": {
       "gain": 0.7,
       "octave": -1,
@@ -2624,7 +2663,14 @@
       "semitone": 7,
       "width": 0.1
     },
-    "subGain": 0.1,
+    "subGain": 0.5,
+    "sub": {
+      "octave": 0,
+      "direct": true
+    },
+    "phase": {
+      "restart": true
+    },
     "noise": {
       "mix": 0,
       "filterType": "highpass",
@@ -2645,6 +2691,12 @@
       "decay": 0.7,
       "sustain": 0,
       "release": 0.08
+    },
+    "filter2": {
+      "type": "highpass",
+      "freq": 130,
+      "Q": 0.7,
+      "routing": "serial"
     },
     "fm": {
       "amount": 0,
@@ -16017,7 +16069,7 @@
   "BASS_BITE": {
     "instrument": "BASS",
     "style": "funk",
-    "masterVolume": 0.78,
+    "masterVolume": 0.61,
     "vco1": {
       "gain": 0.8,
       "octave": -1,
@@ -16028,7 +16080,7 @@
     "vco2": {
       "gain": 0.4,
       "octave": -1,
-      "detune": -6,
+      "detune": -3,
       "wave": "square"
     },
     "vco3": {
@@ -16037,7 +16089,14 @@
       "detune": 0,
       "wave": "sine"
     },
-    "subGain": 0.05,
+    "subGain": 0.3,
+    "sub": {
+      "octave": 0,
+      "direct": true
+    },
+    "phase": {
+      "restart": true
+    },
     "noise": {
       "mix": 0,
       "filterType": "highpass",
@@ -16064,7 +16123,7 @@
       "freq": 900,
       "Q": 4.0,
       "routing": "parallel",
-      "balance": 0.3
+      "balance": 0.45
     },
     "fm": {
       "amount": 0,

@@ -528,6 +528,20 @@ mod tests {
     }
 
     #[test]
+    fn a_preset_sets_its_phases_and_its_sub() {
+        let read = |text: &str| {
+            synth_patch(&json::parse(text).unwrap(), SynthNote { ratio: 1.0, velocity: 0.8, pan: 0.0, bpm: 120.0 })
+        };
+        let plain = read("{}");
+        assert_eq!((plain.osc_phase, plain.is_phase_restarted), ([0.0; 3], false));
+        assert_eq!((plain.sub_octave, plain.is_sub_direct), (-1.0, false));
+        let set = read(r#"{"phase":{"vco2":0.5,"vco3":7,"restart":true},"sub":{"octave":0,"direct":true}}"#);
+        assert_eq!((set.osc_phase, set.is_phase_restarted), ([0.0, 0.5, 1.0], true));
+        assert_eq!((set.sub_octave, set.is_sub_direct), (0.0, true));
+        assert_eq!(read(r#"{"sub":{"octave":-9}}"#).sub_octave, -2.0);
+    }
+
+    #[test]
     fn the_accent_opens_the_filter_envelope_and_raises_the_level() {
         let at = |accent: f64, velocity: f64| {
             let text = format!(r#"{{"filterEnv":{{"filterEnvelopeAmount":0.2}},"voice":{{"accent":{accent}}}}}"#);

@@ -31,6 +31,9 @@
   ROLL (fade and probability of the repeats), CYCLE (cycle and offset), EUCLID (pulses and rotation) and ARP (range and
   octaves), under the grid and the piano roll.
 - **LFO rates locked to the tempo**, from 16 measures to 1/16, for tremolos and wobbles: they stopped at half a measure.
+- **A steady low end for the synth's basses**, in two new cards. **Sub**: the sub-oscillator's octave, and **Direct**, which sends it
+  past the filters and the drive. **Phase**: where each oscillator starts its cycle, and **Restart**, for every mono note to
+  start the same way. The sub's level and wave moved there from VCO1's strip.
 - **Pattern > Delete pattern** deletes the pattern and its clips in the songs, in one undo step; **Song > Rename song...** does
   what the song panel's REN does.
 
@@ -38,6 +41,8 @@
 - **The basses of the synth** have more body and a clearer attack, and answer the velocity: the sine ones (`BASS_SUB`,
   `BASS_FM`, `SR601_BASS`) are now heard on small speakers, and `BASS_TOUCH`, `BASS_WOBBLE` and `TRAP_BASS` play about 4 dB
   louder. The demos and your patterns that use them sound different; a preset you edited stays as it is.
+- **`BASS_ANALOG`, `BASS_PLUCK`, `BASS_TOUCH`, `BASS_WOBBLE` and `BASS_BITE`** keep their low end along the note: it came and
+  went with their detuned oscillators, and `BASS_BITE` started almost without it.
 - A track's name answers the same way in the grid, Orbit, the mixer and the stage's list: a double-click opens the piano
   roll, a right-click the track's menu.
 - Volumes, sends and pans read the same in every view: `80 %`, and `L 20`, `center`, `R 20`. A pan is typed from -100

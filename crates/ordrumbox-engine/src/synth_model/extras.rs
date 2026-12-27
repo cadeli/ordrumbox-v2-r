@@ -13,16 +13,16 @@ use crate::synth_preset::{
     FILTER2_Q_DEFAULT, FILTER2_TYPE_DEFAULT, GLIDE_MAX_SECONDS, LFO_DELAY_MAX_SECONDS, NOISE_RATE_RANGE,
     RELEASE_MAX_SECONDS,
 };
-use ordrumbox_dsp::synth::patch::NOISE_RATE_DEFAULT;
-use ordrumbox_dsp::synth::{WIDTH_MAX, WIDTH_MIN};
+use ordrumbox_dsp::synth::patch::{NOISE_RATE_DEFAULT, SUB_OCTAVE_DEFAULT};
+use ordrumbox_dsp::synth::{SUB_OCTAVE_RANGE, WIDTH_MAX, WIDTH_MIN};
 use ordrumbox_dsp::{MAX_FILTER_FREQ, MAX_SYNTH_Q, MIN_FILTER_FREQ, MIN_SYNTH_Q};
 
 /// Fields added since the first presets, shown last in their card and written
 /// only once set (absent, the engine's default applies): kept out of
 /// [`super::DEFAULTS`] so a hydrated preset keeps the keys it was written
-/// with. The groups `filter2` and `voice` are made of them alone: a preset
+/// with. The groups of [`EXTRA_GROUPS`] are made of them alone: a preset
 /// holds them only once one of their controls is set.
-pub(super) const EXTRA_FIELDS: [(&str, &str); 30] = [
+pub(super) const EXTRA_FIELDS: [(&str, &str); 36] = [
     ("filter", "slope"),
     ("vco1", "semitone"),
     ("vco2", "semitone"),
@@ -53,16 +53,26 @@ pub(super) const EXTRA_FIELDS: [(&str, &str); 30] = [
     ("voice", "mode"),
     ("voice", "glide"),
     ("voice", "accent"),
+    ("sub", "octave"),
+    ("sub", "direct"),
+    ("phase", "vco1"),
+    ("phase", "vco2"),
+    ("phase", "vco3"),
+    ("phase", "restart"),
 ];
 
 /// The controls of [`EXTRA_FIELDS`] that are knobs: the width of each
-/// oscillator, how far oscillator 1 ring-modulates oscillator 2, the clock
+/// oscillator, where its cycle starts, the sub-oscillator's octave, how far oscillator 1 ring-modulates oscillator 2, the clock
 /// of the console noise, the filter envelope's stages, the second filter's
 /// cutoff, resonance and balance, the LFOs' fade-in, the glide and the accent.
-pub const EXTRA_METAS: [Meta; 16] = [
+pub const EXTRA_METAS: [Meta; 20] = [
     Meta { label: Some("Width"), ..meta("vco1.width", WIDTH_MIN, WIDTH_MAX, 0.01, FRACTION_UNIT) },
     Meta { label: Some("Width"), ..meta("vco2.width", WIDTH_MIN, WIDTH_MAX, 0.01, FRACTION_UNIT) },
     Meta { label: Some("Width"), ..meta("vco3.width", WIDTH_MIN, WIDTH_MAX, 0.01, FRACTION_UNIT) },
+    Meta { label: Some("VCO1"), ..meta("phase.vco1", 0.0, 1.0, 0.01, FRACTION_UNIT) },
+    Meta { label: Some("VCO2"), ..meta("phase.vco2", 0.0, 1.0, 0.01, FRACTION_UNIT) },
+    Meta { label: Some("VCO3"), ..meta("phase.vco3", 0.0, 1.0, 0.01, FRACTION_UNIT) },
+    Meta { label: Some("Octave"), ..meta(SUB_OCTAVE, SUB_OCTAVE_RANGE.0, SUB_OCTAVE_RANGE.1, 1.0, "oct") },
     Meta { label: Some("Ring"), ..meta("vco2.ring", 0.0, 1.0, 0.01, FRACTION_UNIT) },
     Meta { log: true, label: Some("Rate"), ..meta("noise.rate", NOISE_RATE_RANGE.0, NOISE_RATE_RANGE.1, 1.0, "Hz") },
     time("filterEnv.attack", ATTACK_MAX_SECONDS),
@@ -79,10 +89,11 @@ pub const EXTRA_METAS: [Meta; 16] = [
 ];
 
 /// The controls of [`EXTRA_METAS`] that do not play at their lowest while a preset does not set them.
-const EXTRA_DEFAULTS: [(&str, f64); 7] = [
+const EXTRA_DEFAULTS: [(&str, f64); 8] = [
     ("vco1.width", 0.5),
     ("vco2.width", 0.5),
     ("vco3.width", 0.5),
+    (SUB_OCTAVE, SUB_OCTAVE_DEFAULT),
     ("noise.rate", NOISE_RATE_DEFAULT),
     ("filter2.freq", FILTER2_FREQ_DEFAULT),
     ("filter2.Q", FILTER2_Q_DEFAULT),
@@ -90,15 +101,20 @@ const EXTRA_DEFAULTS: [(&str, f64); 7] = [
 ];
 
 /// The controls of [`EXTRA_FIELDS`] that are switches, off while absent.
-pub const SWITCHES: [&str; 3] = ["filterEnv.invert", "lfo.retrigger", "lfo2.retrigger"];
+pub const SWITCHES: [&str; 5] = ["filterEnv.invert", "lfo.retrigger", "lfo2.retrigger", SUB_DIRECT, "phase.restart"];
+
+/// The sub-oscillator's octave from oscillator 1: a number offered on a spin.
+pub const SUB_OCTAVE: &str = "sub.octave";
+/// The switch that sends the sub-oscillator past the filters and the drive.
+pub const SUB_DIRECT: &str = "sub.direct";
 
 /// The controls named shorter than their key, for their strips to fit: the
 /// LFOs' restart, the second filter's routing.
 pub const SHORT_LABELS: [(&str, &str); 3] =
     [("lfo.retrigger", "Retrig"), ("lfo2.retrigger", "Retrig"), ("filter2.routing", "Route")];
 
-/// The groups made of extra fields alone (`filter2`, `voice`): absent from a preset until one is set.
-pub(super) const EXTRA_GROUPS: [&str; 2] = ["filter2", "voice"];
+/// The groups made of extra fields alone: absent from a preset until one is set.
+pub(super) const EXTRA_GROUPS: [&str; 4] = ["filter2", "voice", "sub", "phase"];
 
 /// The value of extra control `path` while a preset does not set it, if `path` is one.
 pub fn extra_default(path: &str) -> Option<f64> {

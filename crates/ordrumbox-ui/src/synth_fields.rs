@@ -9,6 +9,7 @@ use crate::synth_control::{field_id, knob_kind};
 use crate::synth_faders;
 use crate::synth_strip;
 use ordrumbox_core::json::{Object, Value};
+use ordrumbox_dsp::synth::SUB_OCTAVE_RANGE;
 use ordrumbox_engine::synth_model as model;
 use ordrumbox_engine::synth_preset::{FILTER_TYPES, WAVES};
 
@@ -33,15 +34,23 @@ enum Field {
 
 /// The values, labels and selected index of list field `path` with `options`.
 fn list_choice(draft: &Object, path: &str, options: Vec<(String, String)>) -> (Vec<String>, Vec<String>, usize) {
-    let selected = model::chosen_index(draft, path, options.iter().map(|(value, _)| value.as_str()));
+    let default = model::extra_default(path).filter(|_| model::get(draft, path).is_none()).map(|n| n.to_string());
+    let selected = match default {
+        // A number unset stands at the one it plays with.
+        Some(default) => options.iter().position(|(value, _)| *value == default).unwrap_or(0),
+        None => model::chosen_index(draft, path, options.iter().map(|(value, _)| value.as_str())),
+    };
     let (values, labels) = options.into_iter().unzip();
     (values, labels, selected)
 }
 
+/// The sub-oscillator's wave, drawn on its spin as an oscillator's.
+const SUB_WAVE: &str = "vco1.subWave";
+
 /// The control of field `path`, by its key, the model's tables, then its value.
 fn field_kind(path: &str, value: Option<&Value>) -> Field {
     let key = path.rsplit('.').next().unwrap_or(path);
-    if key == "wave" {
+    if key == "wave" || path == SUB_WAVE {
         return Field::Wave;
     }
     if model::SWITCHES.contains(&path) {
@@ -65,7 +74,7 @@ fn field_kind(path: &str, value: Option<&Value>) -> Field {
 
 /// The values of list field `path` and their labels, if it is one: a list
 /// of the model ([`model::choices`]), the filter types by their icons, and
-/// two numbers offered on a list: the FM algorithm and the unison's layers.
+/// numbers offered on a list: the FM algorithm, the unison's layers and the sub-oscillator's octave.
 fn list_options(path: &str) -> Option<Vec<(String, String)>> {
     let owned = |(value, label): (&str, &str)| (value.to_owned(), label.to_owned());
     if path == model::FM_ALGORITHM {
@@ -76,6 +85,11 @@ fn list_options(path: &str) -> Option<Vec<(String, String)>> {
         // Whole layers, 1 to the most a preset holds: saturating is meant.
         let most = model::find_meta(path).map_or(1.0, |meta| meta.max).round() as i32;
         return Some((1..=most).map(|n| (n.to_string(), n.to_string())).collect());
+    }
+    if path == model::SUB_OCTAVE {
+        // Whole octaves: saturating is meant.
+        let octaves = SUB_OCTAVE_RANGE.0 as i32..=SUB_OCTAVE_RANGE.1 as i32;
+        return Some(octaves.map(|octave| (octave.to_string(), octave.to_string())).collect());
     }
     let values = model::choices(path)?;
     let labels = if values == FILTER_TYPES {

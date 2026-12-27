@@ -320,13 +320,22 @@ snapshots it rewrote, or "No snapshot changed". A change of the interface alone 
 `CHANGELOG.md`, the code says how it works. An entry says what was true when it was written; when a later change undoes
 part of it, that part is taken out of it, so that no two entries contradict each other.
 
+The synth has where each oscillator's cycle starts (`phase.vco1` to `phase.vco3`), whether each mono note starts them
+again (`phase.restart`), and the sub-oscillator's octave (`sub.octave`) and way past the filters (`sub.direct`). A
+preset without them plays as before (`synth_renders.bin` unchanged); `ordrumbox-engine`'s `mapping_rust.txt` and
+`synth_editor_rust.txt` were rewritten for the new fields and cards alone. Five presets use them. `BASS_ANALOG`,
+`BASS_PLUCK`, `BASS_TOUCH` and `BASS_WOBBLE`: the fundamental comes from a direct sub at oscillator 1's octave, under
+a highpass at 130 Hz on the detuned saws, which made it fall by 11 to 16 dB along a held C3; it now stays within 5 dB
+(7 dB at C4). `BASS_BITE`, whose saw and square cancelled their fundamental at the note's start (−44 dB, 30 under the
+others): a direct sub too, oscillator 2 at −3 cents instead of −6. `BASS_TOUCH` is darker played softly (velocity on
+`filter.open`), to answer the velocity as much as before. All stay at the −24 dB ceiling of `balance.rs`.
+
 Ten bass presets reworked (`BASS_ANALOG`, `BASS_BITE`, `BASS_FM`, `BASS_PLUCK`, `BASS_SQUARE`, `BASS_SUB`,
 `BASS_TOUCH`, `BASS_WOBBLE`, `SR601_BASS`, `TRAP_BASS`), all at the −24 dB ceiling of `balance.rs`: `BASS_TOUCH`,
 `BASS_WOBBLE` and `TRAP_BASS` played 3.5 to 4 dB under it. The sine basses have a body: what they give over 150 Hz, all a
 small speaker plays of them, goes from between −43 and −46 dB to about −35 dB (a kick: −31 to −38 dB), from a folded
 second oscillator, more FM or more drive. Their attack is a short burst of noise (the modulation envelope on
-`noise.mix`) or a fast pitch fall. The velocity opens the filter from lower and further up. The sub-oscillator, two
-octaves under the written note, is lower: it took level under 40 Hz. `TRAP_BASS` was tuned a major
+`noise.mix`) or a fast pitch fall. The velocity opens the filter from lower and further up. `TRAP_BASS` was tuned a major
 third high (`detune` 400) and an octave under the other basses: a C3 now plays C2, as theirs, so Drift Phonk and Footwork
 have their 808 in tune. `trap_808/bass.wav` (now root C2, `rootMidi` 36) and `vintage60/bass-c3.wav` are rendered again
 from them. A preset the user edited keeps its own copy. No snapshot changed.

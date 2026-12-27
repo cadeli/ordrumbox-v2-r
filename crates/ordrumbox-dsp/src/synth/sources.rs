@@ -97,7 +97,7 @@ impl SynthVoice {
     }
 
     /// Move the oscillators on by a sample at `frequencies` and mix them,
-    /// with the sub-oscillator, at `gains`: the left and right samples, the
+    /// with the sub-oscillator unless it goes past the filter, at `gains`: the left and right samples, the
     /// same unless the layers of a unison are spread. Oscillator 2 is
     /// synced to oscillator 1 and ring-modulated by it, if the patch says so.
     #[inline]
@@ -109,7 +109,6 @@ impl SynthVoice {
         frequencies: [f64; 3],
         gains: [f64; 3],
     ) -> [f64; 2] {
-        let sub_gain = if p.bypass.osc[0] { 0.0 } else { within(modulated(mods, p.sub_gain, Slot::SubGain), 0.0, 1.0) };
         let ring_amount = if b.has_ring { within(modulated(mods, p.ring, Slot::Ring), 0.0, 1.0) } else { 0.0 };
         let mut sum = if b.layer_count > 1 {
             self.layered_oscillators(p, b, frequencies, gains, ring_amount)
@@ -117,11 +116,8 @@ impl SynthVoice {
             let mono = self.single_oscillators(p, b, frequencies, gains, ring_amount);
             [mono, mono]
         };
-        // One cycle over two of oscillator 1: an octave below it, at half its step.
-        if sub_gain > SILENT {
-            let phase = (crate::wrap(self.osc_cycle[0][0], 2.0) + self.phase[0][0]) * 0.5;
-            let dt = phase_step(frequencies[0], b.sample_rate).abs() * 0.5;
-            let sub = oscillator(b.tables, p.sub_wave, phase, dt, 0.0, SQUARE_WIDTH) * sub_gain;
+        if !p.is_sub_direct {
+            let sub = self.sub(p, b, mods, frequencies[0]);
             sum = sum.map(|side| side + sub);
         }
         sum

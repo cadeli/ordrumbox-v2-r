@@ -4,12 +4,16 @@
 use ordrumbox_core::json::{Object, Value};
 use ordrumbox_dsp::lfo::{self, Wave};
 use ordrumbox_dsp::synth::SILENT;
-use ordrumbox_dsp::synth::{FM_ALGORITHM_MAX, WIDTH_MAX, WIDTH_MIN, fm_frequencies, ring, saturate};
+use ordrumbox_dsp::synth::patch::SUB_OCTAVE_DEFAULT;
+use ordrumbox_dsp::synth::{FM_ALGORITHM_MAX, SUB_OCTAVE_RANGE, WIDTH_MAX, WIDTH_MIN, fm_frequencies, ring, saturate};
 use ordrumbox_dsp::{CENTS_PER_OCTAVE, SEMITONES_PER_OCTAVE};
 
 use crate::synth_preset::{MASTER_VOLUME_DEFAULT, SUB_WAVES, sync_to_hz};
 
-use super::{LFOS, OSCILLATORS, default_value, is_flagged, is_osc2_synced, lfo_scale, number, routes_of, text};
+use super::{
+    LFOS, OSCILLATORS, SUB_DIRECT, SUB_OCTAVE, default_value, get, is_flagged, is_osc2_synced, lfo_scale, number,
+    routes_of, text,
+};
 
 /// The LFOs playing (not bypassed), each with the matrix source it is.
 pub(super) fn playing_lfos(draft: &Object) -> impl Iterator<Item = (&Object, &'static str)> {
@@ -120,6 +124,18 @@ fn advance(phase: &mut [f64; 3], cycle: &mut [f64; 3], steps: [f64; 3], is_synce
     }
 }
 
+/// The cycles of oscillator 1 one of the sub-oscillator of `draft` lasts.
+fn sub_cycles(draft: &Object) -> f64 {
+    let octave = number(draft, SUB_OCTAVE).unwrap_or(SUB_OCTAVE_DEFAULT).round();
+    (-octave.clamp(SUB_OCTAVE_RANGE.0, SUB_OCTAVE_RANGE.1)).exp2()
+}
+
+/// The wave of the sub-oscillator of `draft`: a sine unless it names one of [`SUB_WAVES`].
+fn sub_wave(draft: &Object) -> Wave {
+    let named = text(draft, "vco1.subWave").filter(|wave| SUB_WAVES.contains(wave)).and_then(Wave::named);
+    named.unwrap_or_default()
+}
+
 /// The points of [`scope`].
 pub const SCOPE_POINTS: usize = 1024;
 
@@ -157,12 +173,14 @@ pub fn scope(draft: &Object, time: f64, bpm: f64) -> Vec<f64> {
     // Rounded to a routing, as the voice does.
     let fm_algorithm = number(draft, super::FM_ALGORITHM).unwrap_or(0.0).round().clamp(0.0, FM_ALGORITHM_MAX);
     let sub_gain = osc1_share * number(draft, "subGain").unwrap_or(0.0);
-    let sub_wave = text(draft, "vco1.subWave").filter(|wave| SUB_WAVES.contains(wave)).and_then(Wave::named);
-    let sub_wave = sub_wave.unwrap_or_default();
+    let sub_wave = sub_wave(draft);
     let drive = (number(draft, "filter.drive").unwrap_or(0.0) + modded("filter.drive")).clamp(0.0, 1.0);
     let base = 4.0 / SCOPE_POINTS as f64;
     let inc: Vec<f64> = ratio.iter().map(|r| base * r).collect();
-    let (mut phase, mut cycle) = ([0.0f64; 3], [0.0f64; 3]);
+    let start = OSCILLATORS.map(|group| vco("phase", group, 0.0).clamp(0.0, 1.0).rem_euclid(1.0));
+    let (mut phase, mut cycle) = (start, [0.0f64; 3]);
+    let sub_cycles = sub_cycles(draft);
+    let is_sub_direct = get(draft, SUB_DIRECT).is_some_and(Value::is_true);
     let mut out = Vec::with_capacity(SCOPE_POINTS);
     for _ in 0..SCOPE_POINTS {
         let wave = |i: usize| if is_off[i] { 0.0 } else { wave_at(waves[i], phase[i], cycle[i], width[i]) };
@@ -174,14 +192,15 @@ pub fn scope(draft: &Object, time: f64, bpm: f64) -> Vec<f64> {
         };
         advance(&mut phase, &mut cycle, increments, is_synced);
         let sub = if sub_gain > 0.0 {
-            wave_at(sub_wave, (cycle[0].rem_euclid(2.0) + phase[0]) * 0.5, 0.0, 0.5) * sub_gain
+            wave_at(sub_wave, (cycle[0] + phase[0] - start[0]).rem_euclid(sub_cycles) / sub_cycles, 0.0, 0.5) * sub_gain
         } else {
             0.0
         };
         let [o1, o2, o3] = [0, 1, 2].map(|i| wave_at(waves[i], phase[i], cycle[i], width[i]));
         let o2 = ring(o2, o1, ring_amount);
-        let sample = o1 * gain[0] + o2 * gain[1] + o3 * gain[2] + sub;
-        out.push(if drive > 0.0 { saturate(sample, drive) } else { sample });
+        let (driven_sub, direct_sub) = if is_sub_direct { (0.0, sub) } else { (sub, 0.0) };
+        let sample = o1 * gain[0] + o2 * gain[1] + o3 * gain[2] + driven_sub;
+        out.push(if drive > 0.0 { saturate(sample, drive) } else { sample } + direct_sub);
     }
     let peak = out.iter().fold(0.0f64, |m, s| m.max(s.abs()));
     let master = number(draft, "masterVolume").unwrap_or(MASTER_VOLUME_DEFAULT);

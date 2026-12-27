@@ -5,8 +5,8 @@ use ordrumbox_core::json::Value;
 use ordrumbox_dsp::synth::FM_ALGORITHM_COUNT;
 
 use super::{
-    FILTER_TYPES, FM_ALGORITHM, MATRIX_SIZE, MATRIX_SOURCES, NOISE_MODES, OSC2_SYNCS, OSCILLATORS, UNISON_COUNT, WAVES,
-    matrix_targets,
+    FILTER_TYPES, FM_ALGORITHM, MATRIX_SIZE, MATRIX_SOURCES, NOISE_MODES, OSC2_SYNCS, OSCILLATORS, SUB_OCTAVE,
+    UNISON_COUNT, WAVES, matrix_targets,
 };
 use crate::synth_preset::{FILTER_ENV_CURVES, FILTER2_ROUTINGS, LFO_WAVES, SUB_WAVES, SYNC_OFF, VOICE_MODES};
 
@@ -132,14 +132,14 @@ pub fn choices(path: &str) -> Option<Vec<&'static str>> {
 }
 
 /// Value `value` of list control `path` as a preset holds it: the slope,
-/// the FM algorithm, the unison's layers and the oscillators' octaves and
+/// the FM algorithm, the unison's layers, the sub-oscillator's octave and the oscillators' octaves and
 /// semitones (numbers, which the editor offers on a list) hold numbers.
 #[must_use]
 pub fn choice_value(path: &str, value: &str) -> Value {
     let is_tuning = path
         .split_once('.')
         .is_some_and(|(group, key)| OSCILLATORS.contains(&group) && matches!(key, "octave" | "semitone"));
-    let is_number = is_tuning || matches!(path, "filter.slope" | FM_ALGORITHM | UNISON_COUNT);
+    let is_number = is_tuning || matches!(path, "filter.slope" | FM_ALGORITHM | UNISON_COUNT | SUB_OCTAVE);
     match value.trim().parse::<f64>() {
         Ok(number) if is_number && number.is_finite() => Value::from(number),
         _ => Value::from(value),

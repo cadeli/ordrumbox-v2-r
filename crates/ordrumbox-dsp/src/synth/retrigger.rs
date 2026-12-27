@@ -20,7 +20,8 @@ pub enum Retrigger {
 impl SynthVoice {
     /// Play a note of `patch` at `time` (seconds, same clock) over the note
     /// this active voice plays, as `how` says; the release set is cleared.
-    /// Phases and filters go on: no click.
+    /// Filters go on, and the cycles of the oscillators too, unless the patch
+    /// starts them again with each note: no click either way.
     pub fn retrigger(&mut self, patch: &SynthPatch, time: f64, serial: u64, how: Retrigger) {
         let offset = if how == Retrigger::Restart { 0.0 } else { self.pitch_offset_to(patch) };
         let sources = SourceValues::drawn_for(patch, serial, self.sources);
@@ -33,6 +34,9 @@ impl SynthVoice {
             self.patch = SynthPatch { peak: self.patch.peak, velocity: self.patch.velocity, ..*patch };
             self.sources.key = sources.key;
             return;
+        }
+        if patch.is_phase_restarted {
+            self.restart_cycles(patch, serial);
         }
         self.patch = *patch;
         self.sources = sources;

@@ -123,6 +123,8 @@ impl MatrixTarget {
 
 /// The clock rate of the console noise a patch starts with, Hz.
 pub const NOISE_RATE_DEFAULT: f64 = 8000.0;
+/// The octave of the sub-oscillator a patch starts with, from oscillator 1's.
+pub const SUB_OCTAVE_DEFAULT: f64 = -1.0;
 /// The decay of the pitch envelope a patch starts with, seconds.
 pub const PITCH_ENV_DECAY_DEFAULT: f64 = 0.05;
 
@@ -365,6 +367,11 @@ pub struct SynthPatch {
     /// and a skew's share rising (0.5: the sine, the triangle), a wavetable's
     /// position (its first frame at the narrowest). Other waves have none.
     pub osc_width: [f64; 3],
+    /// Where in its cycle each oscillator starts, 0–1.
+    pub osc_phase: [f64; 3],
+    /// Whether a note played over another (mono) starts the cycles again, so
+    /// that every note sounds the same; else they go on.
+    pub is_phase_restarted: bool,
     /// How far oscillator 1 ring-modulates oscillator 2, 0–1 (1: oscillator 2
     /// sounds as the product of the two).
     pub ring: f64,
@@ -386,6 +393,10 @@ pub struct SynthPatch {
     pub sub_gain: f64,
     /// The sub-oscillator's wave: [`Wave::Sine`], [`Wave::Triangle`] or [`Wave::Square`].
     pub sub_wave: Wave,
+    /// Octaves from oscillator 1 to the sub-oscillator, whole, within [`super::SUB_OCTAVE_RANGE`].
+    pub sub_octave: f64,
+    /// Whether the sub-oscillator goes past the filters and the drive.
+    pub is_sub_direct: bool,
     pub envelope: Adsr,
     pub volume: f64,
     pub pan: f64,
@@ -432,6 +443,8 @@ impl Default for SynthPatch {
             osc_detune: [0.0; 3],
             osc_wave: [Wave::Sine; 3],
             osc_width: [0.5; 3],
+            osc_phase: [0.0; 3],
+            is_phase_restarted: false,
             ring: 0.0,
             is_osc2_synced: false,
             noise_mix: 0.0,
@@ -448,6 +461,8 @@ impl Default for SynthPatch {
             pitch_env: PitchEnv { amount: 0.0, decay: PITCH_ENV_DECAY_DEFAULT },
             sub_gain: 0.0,
             sub_wave: Wave::Sine,
+            sub_octave: SUB_OCTAVE_DEFAULT,
+            is_sub_direct: false,
             envelope: Adsr { attack: 0.01, decay: 0.1, sustain: 0.7, release: 0.1 },
             volume: 0.8,
             pan: 0.0,

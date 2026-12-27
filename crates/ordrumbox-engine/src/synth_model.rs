@@ -18,7 +18,7 @@ pub use choices::{
     CHOICE_PATHS, FILTER_ENV_CURVE_LABELS, FILTER_SLOPES, FILTER2_ROUTING_LABELS, FM_ALGORITHM_LABELS, LFO_SYNCS,
     NOISE_MODE_LABELS, VOICE_MODE_LABELS, choice_labels, choice_value, choices,
 };
-pub use extras::{EXTRA_METAS, SHORT_LABELS, SWITCHES, extra_default, extra_value};
+pub use extras::{EXTRA_METAS, SHORT_LABELS, SUB_DIRECT, SUB_OCTAVE, SWITCHES, extra_default, extra_value};
 pub use filter_curve::{FilterNow, filter_now, filters_response};
 pub use implicit::{apply_settings, implicit_enable};
 pub use matrix_lines::{first_free_line, is_matrix_line_used, matrix_lines_listed};
@@ -114,7 +114,7 @@ const fn meta(path: &'static str, min: f64, max: f64, step: f64, unit: &'static 
 /// Every numeric control, in the editor's order (the LFO targets follow it).
 pub const METAS: [Meta; 32] = [
     meta("masterVolume", 0.0, 1.0, 0.01, FRACTION_UNIT),
-    Meta { label: Some("Sub"), ..meta("subGain", 0.0, 1.0, 0.01, FRACTION_UNIT) },
+    Meta { label: Some("Level"), ..meta("subGain", 0.0, 1.0, 0.01, FRACTION_UNIT) },
     meta("vco1.gain", 0.0, 1.0, 0.01, FRACTION_UNIT),
     meta("vco1.octave", OCTAVE_RANGE.0, OCTAVE_RANGE.1, 1.0, "oct"),
     meta("vco1.detune", -100.0, 100.0, 1.0, "ct"),
@@ -261,7 +261,7 @@ pub const FILTER2_GROUP: &str = "filter2";
 pub const MATRIX_GROUP: &str = "matrix";
 
 /// The cards in order, and the master card's controls.
-pub const GROUP_ORDER: [&str; 18] = [
+pub const GROUP_ORDER: [&str; 20] = [
     SCOPE_GROUP,
     "vco1",
     "vco2",
@@ -269,12 +269,14 @@ pub const GROUP_ORDER: [&str; 18] = [
     "voice",
     "unison",
     "fm",
+    "sub",
     "noise",
     FILTER_GROUP,
     "filterEnv",
     FILTER2_GROUP,
     "envelope",
     "pitchEnv",
+    "phase",
     "lfo",
     "lfo2",
     "modEnvelope",
@@ -288,10 +290,12 @@ pub const MASTER_KEYS: [&str; 1] = ["masterVolume"];
 const NUMBER_KEYS: [&str; 2] = ["masterVolume", "subGain"];
 
 /// The fields shown last in another card than their group's: the card, the
-/// field. The sub-oscillator, an octave under VCO1, in VCO1's strip; the
+/// field. The sub-oscillator's
+/// level and wave, in the sub's card; the
 /// filter envelope's amount in the filter's card, its stages in a card of
 /// their own.
-pub const BORROWED_FIELDS: [(&str, &str); 2] = [("vco1", "subGain"), ("filter", "filterEnv.filterEnvelopeAmount")];
+pub const BORROWED_FIELDS: [(&str, &str); 3] =
+    [("sub", "subGain"), ("sub", "vco1.subWave"), ("filter", "filterEnv.filterEnvelopeAmount")];
 
 /// The fields of [`BORROWED_FIELDS`] that card `group` shows.
 pub fn borrowed_fields(group: &str) -> impl Iterator<Item = &'static str> + '_ {
@@ -314,6 +318,8 @@ pub fn group_label(group: &str) -> String {
         "filterEnv" => "Filter Env".into(),
         "filter2" => "Filter 2".into(),
         "voice" => "Voice".into(),
+        "sub" => "Sub".into(),
+        "phase" => "Phase".into(),
         "fm" => "FM".into(),
         "unison" => "Unison".into(),
         "lfo" => "LFO1".into(),
@@ -457,6 +463,7 @@ pub fn fields(draft: &Object, group: &str) -> Vec<String> {
         return MASTER_KEYS.iter().map(|k| (*k).to_owned()).collect();
     }
     let extras = || EXTRA_FIELDS.iter().filter(move |(g, _)| *g == group).map(|(g, key)| format!("{g}.{key}"));
+    let extras = || extras().filter(|path| borrowing_card(path).is_none());
     let defaults = default_values();
     match draft.get(group) {
         Some(Value::Object(object)) => object
@@ -471,7 +478,7 @@ pub fn fields(draft: &Object, group: &str) -> Vec<String> {
             .chain(extras())
             .chain(borrowed_fields(group).map(str::to_owned))
             .collect(),
-        None if EXTRA_GROUPS.contains(&group) => extras().collect(),
+        None if EXTRA_GROUPS.contains(&group) => extras().chain(borrowed_fields(group).map(str::to_owned)).collect(),
         _ => vec![group.to_owned()],
     }
 }

@@ -336,19 +336,19 @@ mod tests {
             assert!(item.rect.right() <= layout.area.right() + 1, "{item:?}");
         }
         // Every numeric control but the algorithm, the unison's layers and the
-        // three octaves (spins) is a knob or a fader, greyed out where it does nothing (the
+        // four octaves (spins, the sub's among them) is a knob or a fader, greyed out where it does nothing (the
         // widths of sine waves, the clock of white noise, the balance of the
         // filters in series); the matrix lists its free line only.
         let inert = fields.iter().filter(|path| model::is_inert(&d, path)).count();
         assert_eq!(inert, 5);
         // The bar has no knob.
-        assert_eq!(knobs, model::metas().count() - 5 - inert - (ordrumbox_dsp::synth::patch::MATRIX_SIZE - 1));
+        assert_eq!(knobs, model::metas().count() - 6 - inert - (ordrumbox_dsp::synth::patch::MATRIX_SIZE - 1));
         assert!(matches!(built.items[0].kind, Kind::Select { selected: 1, .. }));
         // The cards in their one order: the oscillators' card, its strips
         // (vco2, vco3 off: gain 0) and the scope, the voice, the unison, FM
-        // (its flag unset), the noise, the filter with the second filter beside
+        // (its flag unset), the sub, the noise, the filter with the second filter beside
         // it (off until the preset has one), the envelopes' card (the three side
-        // by side, the main envelope's curve after its own), the pitch envelope,
+        // by side, the main envelope's curve after its own), the pitch envelope, the phases,
         // the LFOs' card (off: at 0 Hz), the matrix and the master.
         let groups: Vec<_> = built.cards.iter().map(|c| (c.group.as_str(), c.bypassed)).collect();
         assert_eq!(
@@ -362,6 +362,7 @@ mod tests {
                 ("voice", false),
                 ("unison", false),
                 ("fm", false),
+                ("sub", false),
                 ("noise", false),
                 ("filter", false),
                 ("filter2", true),
@@ -372,6 +373,7 @@ mod tests {
                 ("modEnvelope", false),
                 (Family::Envelopes.name(), false),
                 ("pitchEnv", false),
+                ("phase", false),
                 (Family::Lfos.name(), false),
                 ("lfo", true),
                 ("lfo2", true),

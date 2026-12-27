@@ -113,9 +113,10 @@ fn the_sub_and_the_filter_env_amount_show_in_other_cards() {
     assert_eq!(filter_env.first().map(String::as_str), Some("filterEnv.attack"), "{filter_env:?}");
     assert!(!filter_env.iter().any(|f| f == "filterEnv.filterEnvelopeAmount"));
     assert_eq!(fields(&d, "master"), ["masterVolume"]);
-    assert_eq!(fields(&d, "vco1").last().map(String::as_str), Some("subGain"));
+    assert_eq!(fields(&d, "vco1").last().map(String::as_str), Some("vco1.width"));
+    assert_eq!(fields(&d, "sub"), ["sub.octave", "sub.direct", "subGain", "vco1.subWave"]);
     assert_eq!(fields(&d, "filter").last().map(String::as_str), Some("filterEnv.filterEnvelopeAmount"));
-    assert_eq!(borrowing_card("subGain"), Some("vco1"));
+    assert_eq!(borrowing_card("subGain"), Some("sub"));
 }
 
 #[test]
@@ -179,4 +180,26 @@ fn the_scope_and_the_envelopes_plot_what_plays() {
     let filter_env = envelope(&d, "filterEnv").corners;
     let attack = extra_value(&d, "filterEnv.attack").expect("a stage");
     assert_eq!(filter_env[1], (attack, 1.0), "unset, a stage of the filter envelope plays as its default");
+}
+
+#[test]
+fn the_scope_shows_the_phases_and_the_sub() {
+    let mut d = defaults();
+    for (path, value) in [("vco1.wave", "sawtooth"), ("vco2.wave", "sawtooth")] {
+        set(&mut d, path, Value::from(value));
+    }
+    set(&mut d, "vco2.gain", Value::from(1.0));
+    let plain = scope(&d, 0.0, 120.0);
+    set(&mut d, "phase.vco2", Value::from(0.5));
+    let apart = scope(&d, 0.0, 120.0);
+    assert_ne!(apart, plain, "half a cycle apart, two saws are one an octave up");
+    set(&mut d, "subGain", Value::from(1.0));
+    let below = scope(&d, 0.0, 120.0);
+    set(&mut d, "sub.octave", Value::from(0.0));
+    let level = scope(&d, 0.0, 120.0);
+    assert!(apart != below && below != level);
+    set(&mut d, "filter.drive", Value::from(1.0));
+    let driven = scope(&d, 0.0, 120.0);
+    set(&mut d, "sub.direct", Value::from(true));
+    assert_ne!(scope(&d, 0.0, 120.0), driven, "past the drive");
 }

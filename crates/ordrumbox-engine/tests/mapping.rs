@@ -275,6 +275,12 @@ fn patch_fields(p: &SynthPatch) -> Vec<(String, String)> {
     add("osc2Sync", f64::from(u8::from(p.is_osc2_synced)));
     add("noiseRate", p.noise_rate);
     add("subWave", f64::from(p.sub_wave.code()));
+    add("subOctave", p.sub_octave);
+    add("subDirect", f64::from(u8::from(p.is_sub_direct)));
+    for (i, phase) in p.osc_phase.iter().enumerate() {
+        add(&format!("osc{}Phase", i + 1), *phase);
+    }
+    add("phaseRestart", f64::from(u8::from(p.is_phase_restarted)));
     add("glide", p.glide_seconds);
     add("unisonCount", p.unison_count as f64);
     add("unisonDetune", p.unison_detune);

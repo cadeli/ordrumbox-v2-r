@@ -1,5 +1,5 @@
-//! The narrow cards of the synth editor, the voice, the unison, FM and the
-//! noise: their controls in lines of one to three, each centred in its column,
+//! The narrow cards of the synth editor, the voice, the unison, FM, the
+//! sub-oscillator, the phases and the noise: their controls in lines of one to three, each centred in its column,
 //! so that the cards stand beside the oscillators' or the filter's, in their row.
 
 use crate::panel::{Id, Item};
@@ -9,7 +9,8 @@ use crate::synth_cells::{Cell, GAP, Place, QUIET_H, push_head, push_row};
 use crate::synth_fields::field_cells;
 
 /// The narrow cards and the number of columns their controls take.
-pub(crate) const COLUMN_GROUPS: [(&str, usize); 4] = [("voice", 1), ("unison", 1), ("fm", 1), ("noise", 3)];
+pub(crate) const COLUMN_GROUPS: [(&str, usize); 6] =
+    [("voice", 1), ("unison", 1), ("fm", 1), ("sub", 2), ("phase", 2), ("noise", 3)];
 
 /// The fields that open their card's first line, in this order; the others
 /// follow in theirs: the noise's level, then its filter's frequency and resonance.

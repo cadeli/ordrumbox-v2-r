@@ -179,7 +179,7 @@ pub fn synth_card(group: &str) -> Option<Rgb> {
         "filter" => PURPLE,
         "filterEnv" => CYAN,
         "modEnvelope" | "lfo" | "lfo2" => LIME,
-        "voice" | "unison" | "fm" => PINK,
+        "voice" | "unison" | "fm" | "sub" | "phase" => PINK,
         "master" => GREEN,
         _ => return None,
     })

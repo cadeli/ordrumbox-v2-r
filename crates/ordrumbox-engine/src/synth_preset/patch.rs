@@ -4,6 +4,7 @@ use super::*;
 use ordrumbox_core::num::finite_or;
 use ordrumbox_core::song::{SECONDS_PER_MINUTE, beat_seconds};
 use ordrumbox_dsp::SEMITONES_PER_OCTAVE;
+use ordrumbox_dsp::synth::SUB_OCTAVE_RANGE;
 
 /// The note a patch is built for.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -319,6 +320,7 @@ pub fn synth_patch(preset: &Value, note: SynthNote) -> SynthPatch {
         ..base
     };
     set_oscillators(&mut patch, &base, vcos, at("subGain"));
+    set_cycles(&mut patch, &base, at("phase"), at("sub"));
     set_voice(&mut patch, voice, at("unison"));
     set_noise(&mut patch, &base, noise);
     set_filter(&mut patch, &base, filter);
@@ -335,6 +337,16 @@ fn set_oscillators(patch: &mut SynthPatch, base: &SynthPatch, vcos: [Option<&Val
     patch.is_osc2_synced = get(vcos[1], "sync").and_then(Value::as_str) == Some(OSC2_SYNC_VCO1);
     patch.sub_gain = level(sub_gain, 0.0);
     patch.sub_wave = choice(get(vcos[0], "subWave"), &SUB_WAVES, &SUB_WAVE_CHOICES);
+}
+
+/// Where the cycles of `patch` start, from a preset's `phase` group, and
+/// where its sub-oscillator sounds and goes, from its `sub` group.
+fn set_cycles(patch: &mut SynthPatch, base: &SynthPatch, phase: Option<&Value>, sub: Option<&Value>) {
+    patch.osc_phase = OSCILLATORS.map(|vco| level(get(phase, vco), 0.0));
+    patch.is_phase_restarted = get(phase, "restart").is_some_and(Value::is_true);
+    let octave = number_or(get(sub, "octave"), base.sub_octave).round();
+    patch.sub_octave = clamp(octave, SUB_OCTAVE_RANGE.0, SUB_OCTAVE_RANGE.1);
+    patch.is_sub_direct = get(sub, "direct").is_some_and(Value::is_true);
 }
 
 /// How `patch` plays its notes from a preset's `voice` and `unison` groups:

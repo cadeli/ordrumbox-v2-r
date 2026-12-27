@@ -29,7 +29,7 @@ pub struct Breeding<'a> {
 /// one of its two parents: the oscillators tuned together, a filter with its
 /// envelope, the matrix with what it reads.
 const PARTS: [&[&str]; 6] = [
-    &["vco1", "vco2", "vco3", "subGain", "noise", "fm"],
+    &["vco1", "vco2", "vco3", "subGain", "sub", "phase", "noise", "fm"],
     &["filter", "filterEnv", "filter2"],
     &["envelope"],
     &["pitchEnv"],
@@ -48,8 +48,19 @@ const REACHES: [(&str, f64); 6] = [
     ("matrix.", 0.15),
 ];
 const REACH: f64 = 0.45;
-/// The controls that stay the parent's: its level and its tuning.
-const KEPT: [&str; 5] = ["masterVolume", "vco1.octave", "vco2.octave", "vco3.octave", "vco1.detune"];
+/// The controls that stay the parent's: its level, its tuning, and how its
+/// oscillators' cycles stand to each other (moved, they may cancel out).
+const KEPT: [&str; 9] = [
+    "masterVolume",
+    "vco1.octave",
+    "vco2.octave",
+    "vco3.octave",
+    "vco1.detune",
+    "phase.vco1",
+    "phase.vco2",
+    "phase.vco3",
+    super::SUB_OCTAVE,
+];
 /// The controls off in a parent that a stranger may turn on, which add to its sound.
 const WAKING: [&str; 7] = ["vco2.gain", "noise.mix", "fm.amount", "vco2.ring", "filter.drive", "subGain", "lfo.freq"];
 /// The lists a child may choose anew from, and the chance a total stranger does.

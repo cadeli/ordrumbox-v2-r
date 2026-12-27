@@ -11,7 +11,7 @@
 //! legato: it may glide from its pitch) and [`SynthVoice::release_at`]
 //! releases it. Starting, releasing and rendering never allocate.
 //!
-//! The sub-oscillator sounds an octave below oscillator 1, the pitch punch
+//! The sub-oscillator sounds an octave below oscillator 1 unless set to another, the pitch punch
 //! reaches two octaves, FM follows the note and goes through zero, each note
 //! has its own noise, and the filter opens up to 0.45 × the sample rate.
 
@@ -30,9 +30,11 @@ mod filter_path;
 mod modulation;
 mod oscillator;
 pub mod patch;
+mod phase;
 mod pitch_env;
 mod retrigger;
 mod sources;
+mod sub;
 mod unison;
 mod wavetable;
 
@@ -53,15 +55,18 @@ pub use oscillator::{
     FM_ALGORITHM_COUNT, FM_ALGORITHM_MAX, FM_DEVIATION, WIDTH_MAX, WIDTH_MIN, fm_frequencies, fm_modulators,
 };
 use oscillator::{
-    LFSR_SEED, NOISE_SEED, SQUARE_WIDTH, WaveTables, lfsr_sample, lfsr_step, noise_sample, noise_seed, oscillator,
-    phase_step, sine_table, xorshift32,
+    LFSR_SEED, NOISE_SEED, WaveTables, lfsr_sample, lfsr_step, noise_sample, noise_seed, oscillator, phase_step,
+    sine_table, xorshift32,
 };
 use patch::{Adsr, Filter2Routing, FilterEnvCurve, MatrixSource, MatrixTarget, NoiseMode, SynthLfo, SynthPatch};
+use phase::{DECLICK_SECONDS, Declick};
 pub use pitch_env::MAX_PITCH_ENV_SEMITONES;
 use pitch_env::{PitchFall, fall_per_sample};
 pub use retrigger::Retrigger;
+pub use sub::SUB_OCTAVE_RANGE;
+use sub::sub_cycles;
 pub use unison::MAX_UNISON;
-use unison::{Layer, layers, start_phases, unison_oscillator};
+use unison::{Layer, layers, unison_oscillator};
 use wavetable::wavetables;
 pub use wavetable::{SAMPLED_LEVEL_STEP_DB, SampledFrames, SampledLevels, table_value};
 
@@ -145,6 +150,20 @@ struct Block<'a> {
     /// The drive while nothing modulates it, and the DC blocker's pole after it.
     drive: Drive,
     dc_pole: f64,
+    /// The cycles of oscillator 1 one of the sub-oscillator lasts.
+    sub_cycles: f64,
+    /// The share of a cycle of the sub-oscillator one of oscillator 1 is.
+    sub_share: f64,
+    /// The share a sample keeps of the step a restart of the cycles leaves.
+    declick_fall: f64,
+}
+
+/// The wave of each LFO of `p` that `matrix` reads; `None` for one not read, stopped or bypassed.
+fn matrix_lfo_waves(p: &SynthPatch, matrix: &Matrix) -> [Option<Wave>; 2] {
+    let lfo_wave = |lfo: &SynthLfo, is_bypassed: bool, source| {
+        (matrix.reads(source) && !is_bypassed && lfo.freq > 0.0).then_some(lfo.wave)
+    };
+    [lfo_wave(&p.lfo1, p.bypass.lfo1, MatrixSource::Lfo1), lfo_wave(&p.lfo2, p.bypass.lfo2, MatrixSource::Lfo2)]
 }
 
 impl<'a> Block<'a> {
@@ -153,13 +172,8 @@ impl<'a> Block<'a> {
         let q = within(p.filter_q, crate::MIN_SYNTH_Q, crate::MAX_SYNTH_Q);
         let layer_count = p.unison_count.clamp(1, MAX_UNISON);
         let matrix = Matrix::new(&p.matrix);
-        let lfo_wave = |lfo: &SynthLfo, is_bypassed: bool, source| {
-            (matrix.reads(source) && !is_bypassed && lfo.freq > 0.0).then_some(lfo.wave)
-        };
-        let matrix_lfo_waves = [
-            lfo_wave(&p.lfo1, p.bypass.lfo1, MatrixSource::Lfo1),
-            lfo_wave(&p.lfo2, p.bypass.lfo2, MatrixSource::Lfo2),
-        ];
+        let matrix_lfo_waves = matrix_lfo_waves(p, &matrix);
+        let sub_cycles = sub_cycles(p.sub_octave);
         let lfo_delays = [p.lfo1.delay_seconds.max(0.0), p.lfo2.delay_seconds.max(0.0)];
         let at_rest = Mods::default();
         Self {
@@ -208,6 +222,9 @@ impl<'a> Block<'a> {
             is_stereo: layer_count > 1 && p.unison_spread > SILENT,
             drive: Drive::new(p.drive),
             dc_pole: dc_pole(sample_rate),
+            sub_cycles,
+            sub_share: 1.0 / sub_cycles,
+            declick_fall: fall_per_sample(DECLICK_SECONDS, sample_rate),
         }
     }
 }
@@ -265,6 +282,8 @@ pub struct SynthVoice {
     mod_env: Envelope,
     /// After the drive's second stage, left and right.
     dc_blockers: [DcBlocker; 2],
+    /// What a restart of the oscillators' cycles leaves to fade out.
+    declick: Declick,
 }
 
 impl Default for SynthVoice {
@@ -305,6 +324,7 @@ impl Default for SynthVoice {
             filter2_right: Svf::default(),
             mod_env: Envelope::new(Segment::Idle),
             dc_blockers: [DcBlocker::default(); 2],
+            declick: Declick::default(),
         }
     }
 }
@@ -346,13 +366,7 @@ impl SynthVoice {
             mod_env: Envelope::new(Segment::Attack),
             ..Self::default()
         };
-        if patch.unison_count > 1 {
-            // Each oscillator's layers start apart: the saws of a supersaw
-            // do not rise together.
-            for (n, phases) in self.phase.iter_mut().enumerate() {
-                *phases = start_phases(noise_seed(serial).rotate_left(8 * n as u32 + 5));
-            }
-        }
+        self.start_cycles(patch, serial);
     }
 
     /// Release the note at `time` (seconds, same clock), replacing any release
@@ -493,7 +507,19 @@ impl SynthVoice {
         if is_driven {
             filtered = self.drive_post(b, &drive, filtered);
         }
+        if p.is_sub_direct {
+            let sub = self.sub(p, b, mods, frequencies[0]);
+            filtered = filtered.map(|side| side + sub);
+        }
 
+        let gain = self.gain(p, mods, env, time, t);
+        let out = [filtered[0] * gain, filtered[1] * gain];
+        if p.is_phase_restarted { self.declick.apply(out, b.declick_fall) } else { out }
+    }
+
+    /// The gain of this sample: the amplitude envelope, moved on by a sample, and the volume.
+    #[inline]
+    fn gain(&mut self, p: &SynthPatch, mods: &Mods, env: Adsr, time: f64, t: f64) -> f64 {
         if self.is_released(time) {
             self.env.release(t);
         }
@@ -503,8 +529,7 @@ impl SynthVoice {
             self.sources.envelope = level / peak;
         }
         let volume = modulated(mods, p.volume, Slot::Volume).max(0.0);
-        let gain = (if p.bypass.env { 1.0 } else { level }) * volume;
-        [filtered[0] * gain, filtered[1] * gain]
+        (if p.bypass.env { 1.0 } else { level }) * volume
     }
 
     /// Move the modulation envelope on by a sample, when the matrix reads it,

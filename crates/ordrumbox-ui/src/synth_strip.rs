@@ -7,7 +7,7 @@
 
 use ordrumbox_core::json::Object;
 use ordrumbox_engine::synth_model as model;
-use ordrumbox_engine::synth_preset::{SEMITONE_RANGE, SUB_WAVES, WAVES};
+use ordrumbox_engine::synth_preset::{SEMITONE_RANGE, WAVES};
 
 use crate::panel::{Item, Kind};
 use crate::scale::Scale;
@@ -31,9 +31,8 @@ const OCTAVE_RANGE: (f64, f64) = (-4.0, 4.0);
 const WAVE_POINTS: usize = 48;
 
 /// A strip's controls in order: the key of the field, the label under it,
-/// its name in its tooltip. VCO1's sub-oscillator wave comes last, beside
-/// the sub's level it borrows.
-const CELLS: [(&str, &str, &str); 9] = [
+/// its name in its tooltip.
+const CELLS: [(&str, &str, &str); 8] = [
     ("wave", "Wave", "Wave"),
     ("octave", "Oct", "Octave"),
     ("semitone", "Semi", "Semitone"),
@@ -42,7 +41,6 @@ const CELLS: [(&str, &str, &str); 9] = [
     ("gain", "Gain", "Gain"),
     ("sync", "Sync", "Sync"),
     ("ring", "Ring", "Ring"),
-    ("subWave", "SubW", "Sub wave"),
 ];
 
 /// Whether `group` is an oscillator, drawn as a strip of its own controls.
@@ -68,7 +66,6 @@ pub(crate) fn push_strip(
         let id = field_id(fields, &path)?;
         let kind = match *key {
             "wave" => wave_spin(draft, &path, &WAVES),
-            "subWave" => wave_spin(draft, &path, &SUB_WAVES),
             "octave" => {
                 let range = model::find_meta(&path).map_or(OCTAVE_RANGE, |m| (m.min, m.max));
                 whole_spin(draft, &path, range)
@@ -79,13 +76,7 @@ pub(crate) fn push_strip(
         };
         Some(Cell { id, kind, label: (*label).to_owned(), place: Place::Beside })
     });
-    // The fields of other groups the strip shows (VCO1's sub-oscillator), last.
-    let borrowed = model::borrowed_fields(group).filter_map(|path| {
-        let id = field_id(fields, path)?;
-        let label = model::field_label(path);
-        Some(Cell { id, kind: knob_kind(draft, path, lfo), label, place: Place::Beside })
-    });
-    push_row(items, cells.chain(borrowed), (x + TITLE_W * s, top), QUIET_H, s)
+    push_row(items, cells, (x + TITLE_W * s, top), QUIET_H, s)
 }
 
 /// The whole number at `path` (an octave, semitones) on a spin, ▲▼ through
@@ -104,12 +95,8 @@ fn whole_spin(draft: &Object, path: &str, (min, max): (f64, f64)) -> Kind {
 /// tooltip of every control, [`crate::synth_cells::field_tip`]).
 #[must_use]
 pub(crate) fn tip(draft: &Object, path: &str) -> Option<[String; 2]> {
-    if let Some(card) = model::borrowing_card(path) {
-        let name = model::find_meta(path).and_then(|m| m.label)?;
-        return is_strip(card).then(|| value_tip(draft, (card, path), name)).flatten();
-    }
     let (group, key) = path.split_once('.')?;
-    if !is_strip(group) || matches!(key, "wave" | "subWave" | "sync") {
+    if !is_strip(group) || matches!(key, "wave" | "sync") {
         return None;
     }
     let (.., name) = CELLS.iter().find(|(k, ..)| *k == key)?;

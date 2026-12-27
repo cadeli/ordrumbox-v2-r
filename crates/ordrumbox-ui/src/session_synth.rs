@@ -584,6 +584,23 @@ mod tests {
     }
 
     #[test]
+    fn the_sub_card_sets_the_octave_and_sends_the_sub_past_the_filter() {
+        let mut s = session();
+        s.toggle_synth();
+        let octave = field_index(&s, "sub.octave");
+        let spin = item(&s, |i| i.id == Some(Id::SynthField(octave)));
+        let Kind::Spin { values, selected, .. } = &spin.kind else { panic!("{:?}", spin.kind) };
+        assert_eq!(values[*selected], "-1", "the octave it plays while unset");
+        let (x, y) = crate::panel::spin_parts(spin.rect, Scale::ONE)[2].center();
+        click(&mut s, x, y);
+        let direct = field_index(&s, "sub.direct");
+        s.synth_activate(Id::SynthField(direct));
+        let preset = s.synths.presets.get("b").unwrap().as_object().unwrap().clone();
+        assert_eq!(model::get(&preset, "sub.octave"), Some(&Value::from(0.0)), "a number, as a preset holds it");
+        assert_eq!(model::get(&preset, "sub.direct"), Some(&Value::Bool(true)));
+    }
+
+    #[test]
     fn the_lfo_sync_is_a_spin_wide_enough_for_its_longest_option() {
         let mut s = session();
         s.toggle_synth();
