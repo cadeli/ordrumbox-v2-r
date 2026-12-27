@@ -20,6 +20,9 @@
   (left) to 100, the master from 0 to 200 %.
 - The effects' amounts (mix, feedback, drive...), those of the shared echo and reverb, and the groove's amount read in
   percent too, and a percentage is written `25 %` everywhere.
+- So do the synth editor's amounts (gains, widths, sustains, drive, FM, the matrix...), shown and typed in percent, the
+  saturation's tone and the density. The presets are the same.
+- On macOS the help line, the tooltips and the messages say **Cmd** where they said Ctrl, as the menus did.
 - A track's LFO shows its ends as the setting it moves (`80 %`, `L 20`, `1.2 kHz`), and its rate in cycles per measure.
 - The master's compressor reads as a track's (`8.0:1`, `2.0 ms`), and a frequency is `850 Hz` or `1.2 kHz` in every view.
 - A loop's length is in steps in the track editor too, as in Orbit and as it is typed (it read `16.4` for 64 steps).

@@ -209,8 +209,11 @@ pub(crate) fn value_tip(draft: &Object, (group, path): (&str, &str), name: &str)
     let value = model::number(draft, path).or_else(|| model::default_value(draft, path))?;
     let unit = meta.map_or("", |m| m.unit);
     // A cutoff as everywhere else; a slow LFO keeps its decimals.
-    let text =
-        if unit == "Hz" && value >= 1000.0 { hertz_label(value) } else { Format::TwoDecimals.value(value, unit) };
+    let text = match unit {
+        "Hz" if value >= 1000.0 => hertz_label(value),
+        model::FRACTION_UNIT => Format::Percent.value(value, ""),
+        _ => Format::TwoDecimals.value(value, unit),
+    };
     Some([format!("{} {name}", model::group_label(group)), text])
 }
 

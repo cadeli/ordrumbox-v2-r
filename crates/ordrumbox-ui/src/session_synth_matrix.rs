@@ -94,13 +94,14 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
-    use crate::panel::Id;
+    use crate::panel::{Id, Kind};
     use crate::scale::Scale;
     use crate::session::Session;
+    use crate::session::session_song::tests::type_entry;
     use crate::synth_fields::field_item;
     use crate::test_support::SIZE;
     use ordrumbox_core::Library;
-    use ordrumbox_engine::SynthPresets;
+    use ordrumbox_engine::{SynthPresets, synth_model as model};
 
     /// A session on the synth editor, preset "b" with eight routes.
     fn session() -> Session {
@@ -180,11 +181,31 @@ mod tests {
         let tip = s.control_tip(id("envelope.attack")).expect("a tooltip");
         assert_eq!(tip.map(|line| line.into_owned()), ["Envelope Attack".to_owned(), "0 s".to_owned()]);
         let tip = s.control_tip(id("fm.amount")).expect("a knob says its value in its tooltip");
-        assert_eq!(tip.map(|line| line.into_owned()), ["FM".to_owned(), "0".to_owned()]);
+        assert_eq!(tip.map(|line| line.into_owned()), ["FM".to_owned(), "0 %".to_owned()]);
         let tip = s.control_tip(id("vco1.gain")).expect("an oscillator's knob says it in its tooltip");
         assert_eq!(tip[0], "VCO1 Gain");
         let layout = s.panel_layout(SIZE.0, SIZE.1, Scale::ONE);
         let fader = field_item(&layout.items, &fields, "envelope.attack").rect;
         assert!(s.control_hover((SIZE.0, SIZE.1, Scale::ONE), fader.x + fader.w / 2, fader.y + 10));
+    }
+
+    #[test]
+    fn an_amount_is_typed_and_told_in_percent_and_kept_as_a_fraction() {
+        let mut s = session();
+        let fields = fields(&s);
+        for (path, typed, told, kept) in
+            [("fm.amount", "45", "45 %", 0.45), ("vco1.gain", "30", "30 %", 0.3), ("filter.Q", "2", "2", 2.0)]
+        {
+            let id = Id::synth_field(fields.iter().position(|f| f == path).unwrap());
+            let layout = s.panel_layout(SIZE.0, SIZE.1, Scale::ONE);
+            let Kind::Value { spec, value, .. } = field_item(&layout.items, &fields, path).kind else {
+                panic!("{path}: a knob or a fader")
+            };
+            s.open_entry(id, spec, value);
+            type_entry(&mut s, typed);
+            assert_eq!(s.control_tip(id).expect("a tooltip")[1], told, "{path}");
+            let (_, draft) = s.synth_editor.draft().expect("a preset open");
+            assert_eq!(model::number(draft, path), Some(kept), "{path}");
+        }
     }
 }

@@ -15,7 +15,7 @@ use crate::panel::Rect;
 use crate::piano_roll::RollLayout;
 use crate::scale::Scale;
 use crate::song_view::SongLayout;
-use crate::{piano_roll, song_view, theme};
+use crate::{menu, piano_roll, song_view, theme};
 
 /// Draw `view`; `scale` is the UI scale, in quarters (4 at 100 %).
 pub fn draw(canvas: &mut Canvas, view: &View, scale: Scale) {
@@ -94,7 +94,7 @@ fn draw_footer(canvas: &mut Canvas, view: &View, scale: Scale) {
         canvas.text(song_x, footer_y, &song, scale, color);
     }
     let (text, color) = if !view.message.is_empty() {
-        (view.message, theme::text())
+        (view.message.into(), theme::text())
     } else {
         let help = view.hint.unwrap_or(match view.main {
             MainView::Kit(ref kit) if !kit.is_table_shown => MAP_HELP,
@@ -109,8 +109,8 @@ fn draw_footer(canvas: &mut Canvas, view: &View, scale: Scale) {
             MainView::Stage { has_pads: true } => JAM_HELP,
             MainView::Grid => HELP,
         });
-        (help, theme::muted())
+        (menu::shown(help), theme::muted())
     };
-    let text = fit(text, song_x - margin - margin, scale);
+    let text = fit(&text, song_x - margin - margin, scale);
     canvas.text(margin, footer_y, &text, scale, color);
 }

@@ -2,6 +2,7 @@
 //! stepped through or picked at random, the tempo, and the pattern a MIDI
 //! note chooses.
 
+use std::borrow::Cow;
 use std::collections::VecDeque;
 use std::time::Instant;
 
@@ -13,6 +14,7 @@ use ordrumbox_engine::Mode;
 use super::Session;
 use super::session_files::NO_SONG;
 use super::session_pattern_loop::PatternLoopDrag;
+use crate::menu;
 use crate::menu_action::LoopTarget;
 
 /// What a loop command says without a loop.
@@ -173,8 +175,13 @@ impl Session {
             0 => (step / STEPS_PER_MEASURE + 1).to_string(),
             in_measure => format!("{}.{}", step / STEPS_PER_MEASURE + 1, in_measure + 1),
         };
-        let state = if self.transport.is_loop_on { "Ctrl+L turns it off" } else { "off, Ctrl+L turns it on" };
+        let state = self.loop_state();
         self.message = format!("loop: {} to {}, {state}", at(first), at(end));
+    }
+
+    /// Whether the loop is on, and the key that changes it, as a message says it.
+    pub(super) fn loop_state(&self) -> Cow<'static, str> {
+        menu::shown(if self.transport.is_loop_on { "Ctrl+L turns it off" } else { "off, Ctrl+L turns it on" })
     }
 
     /// The loop Ctrl+L and the Play menu act on: the one of what the mode

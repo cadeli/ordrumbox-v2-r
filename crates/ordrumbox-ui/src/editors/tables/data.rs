@@ -102,7 +102,7 @@ pub const FX_KNOBS: [Prop; 24] = [
     prop("delayFeedback", "Feedback", DELAY_FEEDBACK_RANGE.0, DELAY_FEEDBACK_RANGE.1, 0.01, Format::Percent),
     prop("saturationMix", "Drive", 0.0, 1.0, 0.01, Format::Percent),
     prop("saturationBias", "Bias", 0.0, 1.0, 0.01, Format::Percent),
-    prop("saturationTone", "Tone", -1.0, 1.0, 0.01, Format::TwoDecimals),
+    prop("saturationTone", "Tone", -1.0, 1.0, 0.01, Format::Percent),
     prop("saturationSplitHz", "Split", SATURATION_SPLIT_HZ_RANGE.0, SATURATION_SPLIT_HZ_RANGE.1, 1.0, Format::Freq),
     prop("saturationBlend", "Mix", 0.0, 1.0, 0.01, Format::Percent),
     prop(

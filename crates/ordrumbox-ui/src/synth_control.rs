@@ -11,6 +11,7 @@ use crate::panel::{Id, Kind};
 fn knob_spec(draft: &Object, meta: &model::Meta) -> Spec {
     let default = model::default_value(draft, meta.path).unwrap_or(meta.min);
     let spec = Spec::knob(meta.min, meta.max, meta.step, default);
+    let spec = if meta.unit == model::FRACTION_UNIT { spec.percent() } else { spec };
     if meta.log { spec.log_full_travel() } else { spec }
 }
 

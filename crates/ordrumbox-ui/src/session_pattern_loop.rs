@@ -152,7 +152,7 @@ impl Session {
     fn move_pattern_loop(&mut self, first: u32, end: u32, steps_per_beat: i32) {
         let Some(id) = self.pattern().map(|p| p.id.clone()) else { return };
         self.transport.pattern_loop = Some(LoopSpan { of: id, first, end });
-        let state = if self.transport.is_loop_on { "Ctrl+L turns it off" } else { "off, Ctrl+L turns it on" };
+        let state = self.loop_state();
         let at = |tick| position_text(tick, steps_per_beat);
         self.message = format!("loop: {} to {}, {state}", at(first), at(end));
     }

@@ -441,7 +441,7 @@ fn setting_help(key: &str) -> Option<Help> {
         "autoNoteProbabilityRange" => ["Probability depth", "how low that chance can go"],
         "autoArpChance" => ["Arpeggio chance", "a note becomes an arpeggio"],
         "autoVariant" => ["Variant", "the kind of bass, chord or melody line"],
-        "autoDensity" => ["Density", "how full the line plays, 0 to 1; Form: the section of the song form decides"],
+        "autoDensity" => ["Density", "how full the line plays; under 0, Form: the section of the song form decides"],
         // Compose.
         "composeHitsPerMeasure" => ["Measure hits", "how many hits a measure gets"],
         "composeComplexity" => ["Complexity", "hits moved toward the weak steps"],

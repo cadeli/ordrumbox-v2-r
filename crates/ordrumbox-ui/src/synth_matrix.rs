@@ -135,7 +135,7 @@ pub(super) fn push_lines(
     let listed = model::matrix_lines_listed(draft);
     let first = first.min(listed.len().saturating_sub(LINES_SHOWN));
     let amount_x = x + (SOURCE_W + TARGET_W + 2 * LINE_GAP) * s;
-    let spec = Spec::slider(-1.0, 1.0, 0.01, 0.0);
+    let spec = Spec::slider(-1.0, 1.0, 0.01, 0.0).percent();
     for (slot, &n) in (0..).zip(listed.iter().skip(first).take(LINES_SHOWN)) {
         let top = y + slot * LINE_H * s;
         let [source_path, target_path, amount_path] =
@@ -146,7 +146,7 @@ pub(super) fn push_lines(
         items.push(Item::new(field_id(fields, &source_path), source, spin(draft, &source_path, &MATRIX_SOURCES)));
         items.push(Item::new(field_id(fields, &target_path), target, spin(draft, &target_path, &targets)));
         let value = model::number(draft, &amount_path).unwrap_or(0.0).clamp(spec.min, spec.max);
-        let text = Format::TwoDecimals.value(value, "");
+        let text = Format::Percent.value(value, "");
         items.push(Item::new(
             field_id(fields, &amount_path),
             amount,

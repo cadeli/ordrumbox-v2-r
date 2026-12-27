@@ -12,8 +12,8 @@ pub const STUTTER_F: u8 = 1;
 /// The F key Shift holds for the first keyed trigger (Shift+F5 to Shift+F9).
 pub const TRIGGER_F: u8 = 5;
 
-/// The prefix of the shortcuts as the table writes them.
-const WRITTEN_PREFIX: &str = "Ctrl+";
+/// The command key as the sources write it.
+const WRITTEN_KEY: &str = "Ctrl";
 
 /// The keys of `command`, as the table writes them (Ctrl for the command
 /// key), empty for none.
@@ -124,12 +124,12 @@ pub fn shortcut(command: Command) -> Cow<'static, str> {
     shown(written(command))
 }
 
-/// `keys`, written as the table writes them, as the platform shows them:
+/// `keys` (or a help text that names some), written as the table writes them, as the platform shows them:
 /// Cmd in place of Ctrl on macOS.
 #[must_use]
 pub fn shown<'a>(keys: impl Into<Cow<'a, str>>) -> Cow<'a, str> {
     let keys = keys.into();
-    if MACOS && keys.contains(WRITTEN_PREFIX) { keys.replace(WRITTEN_PREFIX, "Cmd+").into() } else { keys }
+    if MACOS && keys.contains(WRITTEN_KEY) { keys.replace(WRITTEN_KEY, command_label()).into() } else { keys }
 }
 
 /// The keys of a context menu's lines (as the table writes them, empty for

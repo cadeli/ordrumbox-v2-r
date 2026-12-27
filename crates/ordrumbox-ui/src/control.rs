@@ -320,7 +320,7 @@ pub enum Format {
     Fixed1,
     /// A gain in dB with its sign: `+1.0`.
     SignedFixed1,
-    /// Auto density: `Form` below 0 (the density follows the form), else two decimals.
+    /// Auto density: `Form` below 0 (the density follows the form), else a percentage.
     Density,
     /// A seed: `new` below 1 (a new line each time).
     Seed,
@@ -372,7 +372,7 @@ impl Format {
                 if v < 0.0 {
                     "Form".to_owned()
                 } else {
-                    to_fixed_text(v, 2)
+                    Self::Percent.value(v, "")
                 }
             }
         }

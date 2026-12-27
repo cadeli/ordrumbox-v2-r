@@ -92,6 +92,9 @@ fn default_values() -> &'static Object {
     })
 }
 
+/// The unit of a fraction, stored 0–1 (or −1 to 1) and read out of 100.
+pub const FRACTION_UNIT: &str = "%";
+
 /// A numeric control: its path, range, step, unit, label.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Meta {
@@ -110,15 +113,15 @@ const fn meta(path: &'static str, min: f64, max: f64, step: f64, unit: &'static 
 
 /// Every numeric control, in the editor's order (the LFO targets follow it).
 pub const METAS: [Meta; 32] = [
-    meta("masterVolume", 0.0, 1.0, 0.01, ""),
-    Meta { label: Some("Sub"), ..meta("subGain", 0.0, 1.0, 0.01, "") },
-    meta("vco1.gain", 0.0, 1.0, 0.01, ""),
+    meta("masterVolume", 0.0, 1.0, 0.01, FRACTION_UNIT),
+    Meta { label: Some("Sub"), ..meta("subGain", 0.0, 1.0, 0.01, FRACTION_UNIT) },
+    meta("vco1.gain", 0.0, 1.0, 0.01, FRACTION_UNIT),
     meta("vco1.octave", OCTAVE_RANGE.0, OCTAVE_RANGE.1, 1.0, "oct"),
     meta("vco1.detune", -100.0, 100.0, 1.0, "ct"),
-    meta("vco2.gain", 0.0, 1.0, 0.01, ""),
+    meta("vco2.gain", 0.0, 1.0, 0.01, FRACTION_UNIT),
     meta("vco2.octave", OCTAVE_RANGE.0, OCTAVE_RANGE.1, 1.0, "oct"),
     meta("vco2.detune", -100.0, 100.0, 1.0, "ct"),
-    meta("vco3.gain", 0.0, 1.0, 0.01, ""),
+    meta("vco3.gain", 0.0, 1.0, 0.01, FRACTION_UNIT),
     meta("vco3.octave", OCTAVE_RANGE.0, OCTAVE_RANGE.1, 1.0, "oct"),
     meta("vco3.detune", -100.0, 100.0, 1.0, "ct"),
     Meta {
@@ -126,28 +129,28 @@ pub const METAS: [Meta; 32] = [
         ..meta("filter.freq", ordrumbox_dsp::MIN_FILTER_FREQ, ordrumbox_dsp::MAX_FILTER_FREQ, 1.0, "Hz")
     },
     meta("filter.Q", ordrumbox_dsp::MIN_SYNTH_Q, ordrumbox_dsp::MAX_SYNTH_Q, 0.1, ""),
-    meta("filter.drive", 0.0, 1.0, 0.01, ""),
-    Meta { label: Some("Env"), ..meta("filterEnv.filterEnvelopeAmount", 0.0, 1.0, 0.01, "") },
+    meta("filter.drive", 0.0, 1.0, 0.01, FRACTION_UNIT),
+    Meta { label: Some("Env"), ..meta("filterEnv.filterEnvelopeAmount", 0.0, 1.0, 0.01, FRACTION_UNIT) },
     Meta { log: true, ..meta("lfo.freq", LFO_FREQ_MIN, LFO_FREQ_MAX_HZ, 0.01, "Hz") },
     Meta { log: true, ..meta("lfo2.freq", LFO_FREQ_MIN, LFO_FREQ_MAX_HZ, 0.01, "Hz") },
-    meta("noise.mix", 0.0, 1.0, 0.01, ""),
+    meta("noise.mix", 0.0, 1.0, 0.01, FRACTION_UNIT),
     Meta {
         log: true,
         ..meta("noise.filterFreq", ordrumbox_dsp::MIN_FILTER_FREQ, ordrumbox_dsp::MAX_FILTER_FREQ, 1.0, "Hz")
     },
     meta("noise.filterQ", ordrumbox_dsp::MIN_SYNTH_Q, ordrumbox_dsp::MAX_SYNTH_Q, 0.1, ""),
-    Meta { label: Some("FM"), ..meta("fm.amount", 0.0, 1.0, 0.01, "") },
+    Meta { label: Some("FM"), ..meta("fm.amount", 0.0, 1.0, 0.01, FRACTION_UNIT) },
     Meta { label: Some("Algo"), ..meta(FM_ALGORITHM, 0.0, FM_ALGORITHM_MAX, 1.0, "") },
     Meta { label: Some("Layers"), ..meta(UNISON_COUNT, 1.0, ordrumbox_dsp::synth::MAX_UNISON as f64, 1.0, "") },
     meta("unison.detune", 0.0, UNISON_DETUNE_MAX, 1.0, "ct"),
-    meta("unison.spread", 0.0, 1.0, 0.01, ""),
+    meta("unison.spread", 0.0, 1.0, 0.01, FRACTION_UNIT),
     time("envelope.attack", ATTACK_MAX_SECONDS),
     time("envelope.decay", DECAY_MAX_SECONDS),
-    meta("envelope.sustain", 0.0, 1.0, 0.01, ""),
+    meta("envelope.sustain", 0.0, 1.0, 0.01, FRACTION_UNIT),
     time("envelope.release", RELEASE_MAX_SECONDS),
     time("modEnvelope.attack", ATTACK_MAX_SECONDS),
     time("modEnvelope.decay", DECAY_MAX_SECONDS),
-    meta("modEnvelope.sustain", 0.0, 1.0, 0.01, ""),
+    meta("modEnvelope.sustain", 0.0, 1.0, 0.01, FRACTION_UNIT),
 ];
 
 /// `modEnvelope.release`.
@@ -167,17 +170,17 @@ const fn time(path: &'static str, max: f64) -> Meta {
 /// The amount of each line of the matrix: either way, a fraction of what a
 /// full swing is worth on the target.
 pub const MATRIX_AMOUNTS: [Meta; MATRIX_SIZE] = [
-    meta("matrix.amount1", -1.0, 1.0, 0.01, ""),
-    meta("matrix.amount2", -1.0, 1.0, 0.01, ""),
-    meta("matrix.amount3", -1.0, 1.0, 0.01, ""),
-    meta("matrix.amount4", -1.0, 1.0, 0.01, ""),
-    meta("matrix.amount5", -1.0, 1.0, 0.01, ""),
-    meta("matrix.amount6", -1.0, 1.0, 0.01, ""),
-    meta("matrix.amount7", -1.0, 1.0, 0.01, ""),
-    meta("matrix.amount8", -1.0, 1.0, 0.01, ""),
-    meta("matrix.amount9", -1.0, 1.0, 0.01, ""),
-    meta("matrix.amount10", -1.0, 1.0, 0.01, ""),
-    meta("matrix.amount11", -1.0, 1.0, 0.01, ""),
+    meta("matrix.amount1", -1.0, 1.0, 0.01, FRACTION_UNIT),
+    meta("matrix.amount2", -1.0, 1.0, 0.01, FRACTION_UNIT),
+    meta("matrix.amount3", -1.0, 1.0, 0.01, FRACTION_UNIT),
+    meta("matrix.amount4", -1.0, 1.0, 0.01, FRACTION_UNIT),
+    meta("matrix.amount5", -1.0, 1.0, 0.01, FRACTION_UNIT),
+    meta("matrix.amount6", -1.0, 1.0, 0.01, FRACTION_UNIT),
+    meta("matrix.amount7", -1.0, 1.0, 0.01, FRACTION_UNIT),
+    meta("matrix.amount8", -1.0, 1.0, 0.01, FRACTION_UNIT),
+    meta("matrix.amount9", -1.0, 1.0, 0.01, FRACTION_UNIT),
+    meta("matrix.amount10", -1.0, 1.0, 0.01, FRACTION_UNIT),
+    meta("matrix.amount11", -1.0, 1.0, 0.01, FRACTION_UNIT),
 ];
 
 /// The pitch envelope's controls: its offset and its decay.

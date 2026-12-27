@@ -91,8 +91,8 @@ const GLIDE: FrontControl = FrontControl {
 const ACCENT: FrontControl = FrontControl {
     path: "voice.accent",
     label: "Accent",
-    format: Format::TwoDecimals,
-    spec: Spec::knob(0.0, 1.0, 0.01, 0.0),
+    format: Format::Percent,
+    spec: Spec::knob(0.0, 1.0, 0.01, 0.0).percent(),
     unit: "",
     help: "how much louder and brighter a loud note plays: the filter opens with the velocity",
 };
@@ -118,8 +118,8 @@ const RESONANCE: FrontControl = FrontControl {
 const ENV: FrontControl = FrontControl {
     path: "filterEnv.filterEnvelopeAmount",
     label: "Env",
-    format: Format::TwoDecimals,
-    spec: Spec::knob(0.0, 1.0, 0.01, 0.0),
+    format: Format::Percent,
+    spec: Spec::knob(0.0, 1.0, 0.01, 0.0).percent(),
     unit: "",
     help: "how far the filter envelope opens the filter",
 };
@@ -136,8 +136,8 @@ const DECAY: FrontControl = FrontControl {
 const SAT: FrontControl = FrontControl {
     path: "filter.drive",
     label: "Sat",
-    format: Format::TwoDecimals,
-    spec: Spec::knob(0.0, 1.0, 0.01, 0.0),
+    format: Format::Percent,
+    spec: Spec::knob(0.0, 1.0, 0.01, 0.0).percent(),
     unit: "",
     help: "the filter's drive: how hard the sound is pushed into it",
 };

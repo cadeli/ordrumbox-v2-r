@@ -249,7 +249,7 @@ mod tests {
         let ((from, y), (to, _)) = (step_x(&s, 5), step_x(&s, 10));
         drag(&mut s, (from, y), to);
         assert_eq!(s.song_loop_region(), Some((5, 11)));
-        assert_eq!(s.message, "loop: 1.6 to 1.12, Ctrl+L turns it off");
+        assert_eq!(s.message, crate::menu::shown("loop: 1.6 to 1.12, Ctrl+L turns it off"));
 
         // Its end, dragged to step 14's line; its start past it: they swap.
         let end = on_ruler(&s, |_, spot| spot == SongSpot::LoopEnd(Edge::End));
@@ -275,7 +275,7 @@ mod tests {
         let to = step_x(&s, 24).0 - 2;
         drag(&mut s, (end, y), to);
         assert_eq!((s.song_loop_region(), s.song_loop_marks()), (None, Some((14, 24))));
-        assert_eq!(s.message, "loop: 1.15 to 2.9, off, Ctrl+L turns it on");
+        assert_eq!(s.message, crate::menu::shown("loop: 1.15 to 2.9, off, Ctrl+L turns it on"));
         s.toggle_loop(LoopTarget::Song);
         assert_eq!((s.song_loop_region(), s.message.as_str()), (Some((14, 24)), "loop on"));
 

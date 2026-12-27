@@ -5,6 +5,7 @@
 
 use ordrumbox_core::json::{Object, Value};
 
+use super::FRACTION_UNIT;
 use super::implicit::switch_on;
 use super::{Meta, meta, number, set, time};
 use crate::synth_preset::{
@@ -59,22 +60,22 @@ pub(super) const EXTRA_FIELDS: [(&str, &str); 30] = [
 /// of the console noise, the filter envelope's stages, the second filter's
 /// cutoff, resonance and balance, the LFOs' fade-in, the glide and the accent.
 pub const EXTRA_METAS: [Meta; 16] = [
-    Meta { label: Some("Width"), ..meta("vco1.width", WIDTH_MIN, WIDTH_MAX, 0.01, "") },
-    Meta { label: Some("Width"), ..meta("vco2.width", WIDTH_MIN, WIDTH_MAX, 0.01, "") },
-    Meta { label: Some("Width"), ..meta("vco3.width", WIDTH_MIN, WIDTH_MAX, 0.01, "") },
-    Meta { label: Some("Ring"), ..meta("vco2.ring", 0.0, 1.0, 0.01, "") },
+    Meta { label: Some("Width"), ..meta("vco1.width", WIDTH_MIN, WIDTH_MAX, 0.01, FRACTION_UNIT) },
+    Meta { label: Some("Width"), ..meta("vco2.width", WIDTH_MIN, WIDTH_MAX, 0.01, FRACTION_UNIT) },
+    Meta { label: Some("Width"), ..meta("vco3.width", WIDTH_MIN, WIDTH_MAX, 0.01, FRACTION_UNIT) },
+    Meta { label: Some("Ring"), ..meta("vco2.ring", 0.0, 1.0, 0.01, FRACTION_UNIT) },
     Meta { log: true, label: Some("Rate"), ..meta("noise.rate", NOISE_RATE_RANGE.0, NOISE_RATE_RANGE.1, 1.0, "Hz") },
     time("filterEnv.attack", ATTACK_MAX_SECONDS),
     time("filterEnv.decay", DECAY_MAX_SECONDS),
-    meta("filterEnv.sustain", 0.0, 1.0, 0.01, ""),
+    meta("filterEnv.sustain", 0.0, 1.0, 0.01, FRACTION_UNIT),
     time("filterEnv.release", RELEASE_MAX_SECONDS),
     Meta { log: true, ..meta("filter2.freq", MIN_FILTER_FREQ, MAX_FILTER_FREQ, 1.0, "Hz") },
     meta("filter2.Q", MIN_SYNTH_Q, MAX_SYNTH_Q, 0.1, ""),
-    meta("filter2.balance", 0.0, 1.0, 0.01, ""),
+    meta("filter2.balance", 0.0, 1.0, 0.01, FRACTION_UNIT),
     Meta { label: Some("Delay"), ..meta("lfo.delay", 0.0, LFO_DELAY_MAX_SECONDS, 0.01, "s") },
     Meta { label: Some("Delay"), ..meta("lfo2.delay", 0.0, LFO_DELAY_MAX_SECONDS, 0.01, "s") },
     Meta { label: Some("Glide"), ..meta("voice.glide", 0.0, GLIDE_MAX_SECONDS, 0.001, "s") },
-    Meta { label: Some("Accent"), ..meta("voice.accent", 0.0, 1.0, 0.01, "") },
+    Meta { label: Some("Accent"), ..meta("voice.accent", 0.0, 1.0, 0.01, FRACTION_UNIT) },
 ];
 
 /// The controls of [`EXTRA_METAS`] that do not play at their lowest while a preset does not set them.
