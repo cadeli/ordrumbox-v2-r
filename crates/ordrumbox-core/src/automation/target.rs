@@ -3,7 +3,7 @@
 
 use super::{AutomationKind, AutomationTarget, is_on, switch_value, volume_db, volume_gain, volume_level};
 use crate::Track;
-use crate::num::db_to_gain;
+use crate::num::{db_to_gain, round_to};
 
 impl AutomationTarget {
     /// Every target.
@@ -146,13 +146,10 @@ impl AutomationTarget {
             Self::Mute | Self::Solo => (if is_on(value) { "on" } else { "off" }).to_owned(),
             Self::Volume => volume_db(value).map_or_else(|| "silent".to_owned(), |db| format!("{db:.1} dB")),
             Self::Pan => pan_label(control),
-            Self::Cutoff if control >= 1000.0 => format!("{:.2} kHz", control / 1000.0),
-            Self::Cutoff => format!("{control:.0} Hz"),
+            Self::Cutoff => hertz_label(control),
             Self::Q => format!("{control:.2}"),
             Self::Transpose => format!("{control:+} st"),
-            // A groove amount, shown as the track's own (`grooveAmount`).
-            Self::Groove => format!("{control:.2}"),
-            _ => format!("{:.0}%", control * 100.0),
+            _ => percent_label(control),
         }
     }
 
@@ -172,7 +169,7 @@ impl AutomationTarget {
             Self::Cutoff => "Hz",
             Self::Transpose => "semitones",
             Self::Mute | Self::Solo => "0 or 1",
-            Self::Q | Self::Groove => "amount",
+            Self::Q => "amount",
             _ => "%",
         }
     }
@@ -189,7 +186,7 @@ impl AutomationTarget {
             text.trim_end_matches('%').trim().replace(',', ".").parse().ok().filter(|n: &f64| n.is_finite())?;
         let control = match self {
             Self::Volume => db_to_gain(number.min(0.0)),
-            Self::Mute | Self::Solo | Self::Cutoff | Self::Q | Self::Transpose | Self::Groove => number,
+            Self::Mute | Self::Solo | Self::Cutoff | Self::Q | Self::Transpose => number,
             _ => number / 100.0,
         };
         Some(self.from_control(control))
@@ -234,6 +231,20 @@ impl AutomationTarget {
 pub fn pan_label(pan: f64) -> String {
     let amount = (pan.abs() * 100.0).round();
     if amount == 0.0 { "center".to_owned() } else { format!("{} {amount}", if pan < 0.0 { "L" } else { "R" }) }
+}
+
+/// A frequency as every view shows it: `850 Hz`, `1.2 kHz`.
+#[must_use]
+pub fn hertz_label(hz: f64) -> String {
+    let hz = hz.round();
+    if hz >= 1000.0 { format!("{:.1} kHz", round_to(hz / 1000.0, 1)) } else { format!("{} Hz", hz + 0.0) }
+}
+
+/// A share (0 to 1) as every view shows it: `50 %`.
+#[must_use]
+pub fn percent_label(share: f64) -> String {
+    // `+ 0.0`: a share rounding to -0 is 0.
+    format!("{} %", (share * 100.0).round() + 0.0)
 }
 
 #[cfg(test)]
@@ -281,7 +292,7 @@ mod tests {
         assert_eq!([0.0, 0.25, 0.5, 1.0].map(|v| Pan.value_label(v)), ["L 100", "L 50", "center", "R 100"]);
         let hz = [0.0, 0.5, 1.0].map(|v| Cutoff.to_control(v));
         assert!((hz[0] - 20.0).abs() < 1e-9 && (hz[1] - 632.456).abs() < 1e-3 && (hz[2] - 20_000.0).abs() < 1e-6);
-        assert_eq!([Cutoff.value_label(0.5), Cutoff.value_label(1.0)], ["632 Hz", "20.00 kHz"]);
+        assert_eq!([Cutoff.value_label(0.5), Cutoff.value_label(1.0)], ["632 Hz", "20.0 kHz"]);
         assert_eq!([Q.to_control(0.0), Q.to_control(1.0)], [0.707, 18.707]);
         assert_eq!(Q.value_label(0.5), "9.71");
         for target in AutomationTarget::ALL {
@@ -296,15 +307,15 @@ mod tests {
         assert_eq!(AutomationTarget::from_track_key("filterCutoff"), Some(Cutoff));
         assert_eq!(AutomationTarget::from_track_key("beatCount"), None);
         assert_eq!([DelayFeedback.to_control(1.0), EchoSend.to_control(0.25)], [0.95, 0.25]);
-        assert_eq!([EchoSend.value_label(0.25), DelayFeedback.value_label(1.0)], ["25%", "95%"]);
+        assert_eq!([EchoSend.value_label(0.25), DelayFeedback.value_label(1.0)], ["25 %", "95 %"]);
         assert_eq!(AutomationTarget::from_track_key("saturationMix"), Some(Saturation));
         assert_eq!(AutomationTarget::from_key("saturation"), Some(Saturation));
         let transpose = AutomationTarget::Transpose;
         assert_eq!([0.0, 0.51, 0.5, 1.0].map(|v| transpose.to_control(v)), [-24.0, 0.0, 0.0, 24.0], "whole semitones");
         assert_eq!([transpose.value_label(0.75), transpose.value_label(0.0)], ["+12 st", "-24 st"]);
         assert_eq!([transpose.value_label(0.495), transpose.value_label(0.5)], ["+0 st", "+0 st"], "no -0");
-        assert_eq!(AutomationTarget::Groove.value_label(0.33), "0.33", "an amount, as the track's knob");
-        assert_eq!(AutomationTarget::Probability.value_label(0.5), "50%");
+        assert_eq!(AutomationTarget::Groove.value_label(0.33), "33 %", "as the track's slider");
+        assert_eq!(AutomationTarget::Probability.value_label(0.5), "50 %");
         // A probability has no range of its own to clamp to: 0 to 1.
         let without_range = [AutomationTarget::Mute, AutomationTarget::Solo, AutomationTarget::Probability];
         for target in AutomationTarget::ALL {

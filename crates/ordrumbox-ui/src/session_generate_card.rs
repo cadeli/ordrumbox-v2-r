@@ -15,7 +15,7 @@ use super::session_header::command_buttons;
 use super::session_labels::style_label;
 use super::session_panel::PanelLayout;
 use crate::command::Command;
-use crate::control::Spec;
+use crate::control::{Format, Spec};
 use crate::editors;
 use crate::font;
 use crate::panel::{Id, Item, Kind};
@@ -47,10 +47,10 @@ impl Session {
         let groove = editors::Choice::select(editors::groove_names(), editors::groove_name(&pattern.groove)).kind();
         layout.items.push(Item::new(Some(Id::PatternGroove), c.groove, groove));
         let (min, max) = GROOVE_AMOUNT_RANGE;
-        let spec = Spec::knob(min, max, 0.01, min);
+        let spec = Spec::knob(min, max, 0.01, min).percent();
         let amount = pattern.groove_amount;
         let label = Some(view::GROOVE_AMOUNT_LABEL.into());
-        let kind = Kind::Value { spec, value: amount, label, text: crate::control::two_decimals(amount), lfo: false };
+        let kind = Kind::Value { spec, value: amount, label, text: Format::Percent.value(amount, ""), lfo: false };
         layout.items.push(Item::new(Some(Id::PatternGrooveAmount), c.groove_amount, kind));
         for (rect, (m, label)) in c.macros.iter().zip(view::MACROS) {
             let value = pattern.macros.get(m);

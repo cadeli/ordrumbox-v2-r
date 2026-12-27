@@ -87,7 +87,7 @@ impl Editor {
             return false;
         }
         let name = self.library.patterns[index].display_name().to_owned();
-        self.edit_patterns(format!("Remove pattern \"{name}\""), |patterns| patterns.remove(index));
+        self.edit_patterns(format!("Delete pattern \"{name}\""), |patterns| patterns.remove(index));
         true
     }
 

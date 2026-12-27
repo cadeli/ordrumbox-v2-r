@@ -7,6 +7,7 @@ use crate::control::{Format, two_decimals};
 use crate::panel::{EditorTab, GenerationTab};
 use ordrumbox_core::SoundChoice;
 use ordrumbox_core::arp::{self, ArpDirection, MAX_OCTAVES};
+use ordrumbox_core::automation::percent_label;
 use ordrumbox_core::json::Value;
 use ordrumbox_core::lfo::WAVE_NAMES;
 use ordrumbox_core::midi_keys::{MIDDLE_C, pitch_class_name};
@@ -218,10 +219,10 @@ pub fn note_tooltip(note: &Note, track_pitch: f64) -> String {
     let midi = MIDDLE_C + track_pitch + note.pitch;
     let mut parts = vec![format!("{}  MIDI {}", pitch_to_note_name(note.pitch, track_pitch), num::text(midi))];
     if note.velocity != DEFAULT_VELOCITY {
-        parts.push(format!("vel:{}", two_decimals(note.velocity)));
+        parts.push(format!("vel:{}", percent_label(note.velocity)));
     }
     if note.probability != 1.0 {
-        parts.push(format!("prob:{}", two_decimals(note.probability)));
+        parts.push(format!("prob:{}", percent_label(note.probability)));
     }
     if note.cycle != 1 {
         parts.push(format!("every:{}", note.cycle));
@@ -236,7 +237,7 @@ pub fn note_tooltip(note: &Note, track_pitch: f64) -> String {
         ));
     }
     if note.retrigger_probability != 1.0 {
-        parts.push(format!("retrigProb:{}", two_decimals(note.retrigger_probability)));
+        parts.push(format!("retrigProb:{}", percent_label(note.retrigger_probability)));
     }
     if note.euclidean_pulses > 0 {
         parts.push(if note.euclidean_rotation != 0 {
@@ -249,7 +250,7 @@ pub fn note_tooltip(note: &Note, track_pitch: f64) -> String {
         parts.push(format!("rate:{}", two_decimals(note.retrigger_spacing.code())));
     }
     if note.retrigger_fade != Note::default().retrigger_fade {
-        parts.push(format!("fade:{}", two_decimals(note.retrigger_fade)));
+        parts.push(format!("fade:{}", percent_label(note.retrigger_fade)));
     }
     if note.pan != 0.0 {
         parts.push(format!("pan:{}", Format::Pan.text(note.pan)));
@@ -258,11 +259,11 @@ pub fn note_tooltip(note: &Note, track_pitch: f64) -> String {
         parts.push(format!("length:{}", two_decimals(note.length_steps)));
     }
     if note.shift_steps != 0.0 {
-        parts.push(format!("shift:{}", two_decimals(note.shift_steps)));
+        parts.push(format!("shift:{}", percent_label(note.shift_steps)));
     }
     for (label, lock) in [("filter", note.filter_lock), ("reverb", note.reverb_lock), ("delay", note.delay_lock)] {
         if let Some(value) = lock {
-            parts.push(format!("{label}:{}", two_decimals(value)));
+            parts.push(format!("{label}:{}", percent_label(value)));
         }
     }
     parts.join("  ")
@@ -287,13 +288,12 @@ pub fn track_tooltip(track: &Track, sound: &str) -> Vec<String> {
         title.push_str("  ");
         title.push_str(state);
     }
-    let mut mix =
-        vec![format!("vol:{}%", Format::Percent.text(track.volume)), format!("pan:{}", Format::Pan.text(track.pan))];
+    let mut mix = vec![format!("vol:{}", percent_label(track.volume)), format!("pan:{}", Format::Pan.text(track.pan))];
     if track.transpose != 0.0 {
         mix.push(format!("transpose:{}", two_decimals(track.transpose)));
     }
     if track.probability != 1.0 {
-        mix.push(format!("prob:{}", two_decimals(track.probability)));
+        mix.push(format!("prob:{}", percent_label(track.probability)));
     }
     let mut length = vec![
         format!("notes:{}", track.notes.len()),
@@ -304,7 +304,7 @@ pub fn track_tooltip(track: &Track, sound: &str) -> Vec<String> {
         length.push(format!("loop:{steps}"));
     }
     if track.groove_amount != 0.0 && track.groove.as_ref().is_some_and(|groove| !groove.is_straight()) {
-        length.push(format!("groove:{}", two_decimals(track.groove_amount)));
+        length.push(format!("groove:{}", percent_label(track.groove_amount)));
     }
     let mut lines = vec![title];
     if !sound.is_empty() {

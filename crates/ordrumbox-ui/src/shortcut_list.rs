@@ -38,9 +38,11 @@ const LINES: &[Line] = &[
     Heading("MENUS", None),
     K(Written("F10 or Alt"), "open the menus: Arrows move, Enter runs, Esc closes"),
     K(Of(&[C::SearchMenus]), "search the menus: type a few letters of a command, Enter runs it"),
-    K(Written("F1-F7, Ctrl+1-7"), "this list, track editor, song, piano roll, grid, synth, note editor"),
-    K(Of(&[C::Mixer]), "the mixer"),
-    K(Of(&[C::KitEditor]), "the kit editor"),
+    K(Written("F1"), "this list"),
+    K(Written("Ctrl+1-8"), "the views, as the header's buttons: grid, Orbit, roll, synth, mixer, stage, kit, song"),
+    K(Written("F5 F4 F6 F12 F3"), "grid, piano roll, synth, mixer, song        Ctrl+K  the kit editor"),
+    K(Of(&[C::TrackEditor]), "the track editor, shown or folded"),
+    K(Of(&[C::NoteEditor]), "the note editor, shown or folded"),
     Heading("GRID", Some(C::Grid)),
     K(Written("Arrows"), "move the cursor"),
     K(Written("click / double-click"), "add or select a note / delete it       Enter  the same at the cursor"),
@@ -50,7 +52,7 @@ const LINES: &[Line] = &[
     K(Written("Shift+Arrows"), "grow a zone from the cursor     Ctrl+click  take a step into it"),
     K(Of(&[C::SelectAll]), "select the whole pattern as a zone"),
     K(Written("Alt+Arrows"), "pitch (Up/Down) of the selected note, one step in time (Left/Right)"),
-    K(Written("Delete"), "clear the zone, the selected note or the step   Esc  deselect"),
+    K(Written("Delete"), "delete the zone, the selected note or the step   Esc  deselect"),
     K(Written("wheel"), "scroll the tracks, when they do not all fit"),
     K(Of(&[C::ToggleAccent]), "accent the cursor step's notes, or take the accent off"),
     K(Written("right-click"), "a track's name: track menu   a step: notes menu"),
@@ -66,7 +68,7 @@ const LINES: &[Line] = &[
         "every track: synth sounds, Auto sample, random samples",
     ),
     Heading("PLAY", None),
-    K(Written("M, S"), "mute / solo the track under the cursor"),
+    K(Written("M, S"), "mute / solo the cursor's track, else the one the track editor shows"),
     K(Written("1-9 / Shift+1-9"), "mute / solo track 1-9        Q-P  hear track 1-10"),
     K(
         Written(""),
@@ -78,7 +80,7 @@ const LINES: &[Line] = &[
     ),
     K(Written("Home, keypad Enter"), "back to the first beat / measure (the loop's first measure)"),
     K(Written("drag (song ruler)"), "the song's loop, on the zoom's lines; drag its ends to move them"),
-    K(Of(&[C::ToggleLoop]), "the song's loop on / off (its ends kept; right-click the ruler to remove it)"),
+    K(Of(&[C::ToggleLoop]), "the song's loop on / off (its ends kept; right-click the ruler to clear it)"),
     K(Written("Shift+click (ruler)"), "loop the song from the cursor's measure to that one"),
     K(Of(&[C::Metronome, C::TapTempo]), "metronome on/off, tap the tempo (a tap a beat)"),
     K(Written("Shift+F5-F9"), "fill, drop, sweep, echo, swap (held past a beat: they stop when let go)"),
@@ -106,7 +108,7 @@ const LINES: &[Line] = &[
     K(Of(&[C::CopyStep, C::Cut, C::Paste]), "copy, cut, paste the zone or the step"),
     K(Of(&[C::CopyTrack, C::PasteTrack]), "copy, paste the track"),
     K(Of(&[C::NewPattern, C::DuplicatePattern]), "new pattern, duplicate pattern"),
-    K(Of(&[C::AddTrack, C::RemoveTrack]), "add a KICK track, remove a track"),
+    K(Of(&[C::AddTrack, C::RemoveTrack]), "add a KICK track, delete a track"),
     K(Of(&[C::NextGrid]), "next grid (loop one step shorter: the Pattern menu)"),
     K(Of(&[C::ZoomOut, C::ZoomIn, C::ZoomReset]), "zoom out, in, back to the display's size (also the keypad's - +)"),
     Heading("GENERATE", None),
@@ -152,14 +154,14 @@ const LINES: &[Line] = &[
     K(Written("1-7, Q-Y"), "the pads: held or tapped, from the next beat   U I O P: the stutters"),
     K(Written("8, 9"), "Perform, Evolve"),
     K(Written("the surface"), "drag: the filter of the whole mix (across), its echo (up); let go: back to normal"),
-    K(Written("MIDI"), "click a control, then hit a pad or turn a knob      Esc  fold the pads"),
+    K(Written("LEARN"), "click a control, then hit a pad or turn a knob      Esc  fold the pads"),
     Heading("SONG PANEL", Some(C::SongView)),
     K(Written("click / right-click"), "the ruler: aim the cursor; a pattern, row, clip, the grid: menu"),
     K(Written("double-click"), "an empty cell: add the row's pattern there; a clip: open its pattern (pattern mode)"),
     K(Written("drag a clip"), "move it (with the others selected); its right edge: repeat it longer"),
     K(Written("drag a hill"), "up: its clip plays louder and busier; down: softer and calmer"),
     K(Written("Shift+click, Ctrl+A"), "select more clips, all of them     Esc  select none, then leave"),
-    K(Written("Delete, Ctrl+D"), "remove, repeat the clips selected"),
+    K(Written("Delete, Ctrl+D"), "delete, repeat the clips selected"),
     K(
         Of(&[C::CopyStep, C::Cut, C::Paste]),
         "copy, cut, paste them (at the measure under the pointer, else the cursor)",
@@ -259,7 +261,7 @@ mod tests {
     fn a_line_of_commands_writes_their_keys_in_the_keys_column() {
         let line = K(Of(&[C::NewPattern, C::DuplicatePattern]), "new pattern, duplicate pattern").written();
         assert_eq!(line, "  Ctrl+N, Ctrl+D         new pattern, duplicate pattern");
-        assert_eq!(Heading("KIT EDITOR", Some(C::KitEditor)).written(), "KIT EDITOR (Ctrl+K)");
+        assert_eq!(Heading("KIT EDITOR", Some(C::KitEditor)).written(), "KIT EDITOR (Ctrl+K, Ctrl+7)");
     }
 
     /// The keys are spelled as the menus spell them.

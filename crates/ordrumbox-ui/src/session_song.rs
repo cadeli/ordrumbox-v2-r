@@ -25,7 +25,7 @@ use crate::song_view::{self, Row, SongLayout, SongSpot, SongView};
 use crate::theme;
 
 /// The message of Delete without a song.
-const NO_SONG_TO_REMOVE: &str = "no song to remove";
+const NO_SONG_TO_DELETE: &str = "no song to delete";
 
 /// What is shown for a song without a name.
 const UNTITLED: &str = "Untitled";
@@ -213,7 +213,7 @@ impl Session {
                 if self.song().is_some() {
                     self.undoable(Self::remove_song);
                 } else {
-                    self.message = NO_SONG_TO_REMOVE.into();
+                    self.message = NO_SONG_TO_DELETE.into();
                 }
             }
             arrange => self.arrange_button(arrange),
@@ -259,9 +259,9 @@ impl Session {
         if self.editor.remove_song(None) {
             self.song_panel.scroll_to_start();
             self.edited();
-            self.message = format!("removed the song \"{name}\"");
+            self.message = format!("deleted the song \"{name}\"");
         } else {
-            self.message = NO_SONG_TO_REMOVE.into();
+            self.message = NO_SONG_TO_DELETE.into();
         }
     }
 

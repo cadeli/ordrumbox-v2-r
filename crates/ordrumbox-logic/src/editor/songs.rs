@@ -196,8 +196,8 @@ impl Editor {
         targets.dedup();
         let description = match targets.as_slice() {
             [] => return false,
-            [one] => format!("Remove clip \"{}\"", clips[*one].pattern_id),
-            many => format!("Remove {} clips", many.len()),
+            [one] => format!("Delete clip \"{}\"", clips[*one].pattern_id),
+            many => format!("Delete {} clips", many.len()),
         };
         self.edit_songs(description, None, |songs| {
             for &i in &targets {
@@ -415,7 +415,7 @@ impl Editor {
     pub fn remove_song(&mut self, index: Option<usize>) -> bool {
         let index = index.unwrap_or(self.selected_song);
         let Some(song) = self.library.songs.get(index) else { return false };
-        let description = format!("Remove song \"{}\"", song.name);
+        let description = format!("Delete song \"{}\"", song.name);
         let after = if index < self.selected_song {
             self.selected_song - 1
         } else {

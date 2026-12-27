@@ -8,6 +8,7 @@ use super::super::session_types::MainEditor;
 use super::{RATE, WINDOW, demo_session, listen};
 use crate::command::Command;
 use crate::menu::Open;
+use crate::panel::ViewButton;
 use crate::ui::Ui;
 use crate::ui_input::{Key, KeyEvent, Modifiers};
 use ordrumbox_core::Library;
@@ -191,7 +192,7 @@ fn the_mixer_and_the_stage_go_from_track_to_track() {
     press(&mut ui, Key::Escape);
     assert_eq!(ui.session.main_editor(), MainEditor::Grid);
 
-    assert!(press_with(&mut ui, Key::Digit(9), Modifiers::CONTROL));
+    assert!(press_with(&mut ui, Key::Digit(6), Modifiers::CONTROL));
     assert_eq!(ui.session.main_editor(), MainEditor::Stage);
     press(&mut ui, Key::ArrowDown);
     assert_eq!(edited_track(&ui.session), "SNARE");
@@ -274,4 +275,22 @@ fn space_with_shift_plays_the_song() {
     assert!(ui.session.is_song_playing() && sound.iter().any(|v| *v != 0.0));
     press(&mut ui, Key::Space);
     assert!(!ui.session.is_playing());
+}
+
+#[test]
+fn a_view_s_button_pressed_again_goes_back_to_the_grid_as_its_key_does() {
+    let (mut ui, _audio, _dir) = ui("keys-views");
+    let shown = |ui: &Ui| (ui.session.main_editor(), ui.session.kit_editor.is_open());
+    let grid = (MainEditor::Grid, false);
+    for (n, view) in (1..).zip(ViewButton::ALL).filter(|(_, view)| *view != ViewButton::Grid) {
+        ui.session.press_view_button(view);
+        let there = shown(&ui);
+        assert_ne!(there, grid, "{view:?}: shown");
+        ui.session.press_view_button(view);
+        assert_eq!(shown(&ui), grid, "{view:?}: its button again");
+        assert!(press_with(&mut ui, Key::Digit(n), Modifiers::CONTROL));
+        assert_eq!(shown(&ui), there, "{view:?}: Ctrl+{n}");
+        assert!(press_with(&mut ui, Key::Digit(n), Modifiers::CONTROL));
+        assert_eq!(shown(&ui), grid, "{view:?}: Ctrl+{n} again");
+    }
 }

@@ -4,6 +4,7 @@ use super::keys::*;
 use super::*;
 use crate::command::Command;
 use crate::menu::{self, MenuState};
+use crate::panel::ViewButton;
 use crate::session::PerformControl;
 use crate::ui_input::{Key, KeyEvent, Modifiers};
 
@@ -60,10 +61,13 @@ fn shortcuts_follow_the_command_modifier() {
     assert_eq!(shortcut(Key::Minus, true, true), Some(Command::ZoomOut));
     assert_eq!(shortcut(Key::Equal, true, true), Some(Command::ZoomIn));
     assert_eq!(shortcut(Key::Digit(0), false, true), Some(Command::ZoomReset));
-    // The views F1-F7 switch, on the keyboards whose F keys want Fn.
-    for n in 1..=7 {
-        assert_eq!(shortcut(Key::F(n), false, false), shortcut(Key::Digit(n), false, true), "F{n}");
+    // Ctrl+1 to Ctrl+8 show the views in the order of the header's buttons, as the menus say.
+    for (n, view) in (1..).zip(ViewButton::ALL) {
+        assert_eq!(shortcut(Key::Digit(n), false, true), Some(view.command()), "Ctrl+{n}");
+        assert!(crate::menu::written(view.command()).ends_with(&format!("Ctrl+{n}")), "{view:?}");
     }
+    assert_eq!(shortcut(Key::Digit(9), false, true), Some(Command::TrackEditor));
+    assert_eq!(shortcut(Key::Letter('N'), true, true), Some(Command::NoteEditor));
     assert_eq!(shortcut(Key::F(3), false, false), Some(Command::SongView));
     assert_eq!(shortcut(Key::Letter('L'), false, false), Some(Command::ToggleAccent));
     assert_eq!(shortcut(Key::Letter('S'), false, true), Some(Command::Save));
@@ -374,7 +378,7 @@ fn orbit_opens_with_its_key_takes_the_grids_keys_and_escape_leaves_it() {
             ui.session.pattern().unwrap().tracks[0].notes.len(),
         )
     };
-    assert_eq!(shortcut(Key::Digit(8), Modifiers { logo: true, ..Modifiers::CONTROL }), Some(Command::Orbit));
+    assert_eq!(shortcut(Key::Digit(2), Modifiers { logo: true, ..Modifiers::CONTROL }), Some(Command::Orbit));
     ui.session.run(Command::Orbit);
     ui.key(&press(Key::ArrowRight));
     ui.key(&press(Key::Enter));

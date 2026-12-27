@@ -77,7 +77,7 @@ impl Tools<'_> {
             return Err("give startMeasure, patternName, or both".into());
         }
         let id = self.optional_pattern_id(pattern)?;
-        let removed = self.editor.try_batch("Remove clips", |editor| {
+        let removed = self.editor.try_batch("Delete clips", |editor| {
             let at = editor.library().songs[s].clips.iter().filter(|c| Some(c.start_measure) == start).count();
             let mut removed = 0;
             if let Some(start) = start.filter(|_| at > 0) {

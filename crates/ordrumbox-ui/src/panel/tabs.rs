@@ -1,6 +1,8 @@
 //! The tabs and view buttons an [`Id`](super::Id) names: which page of an
 //! editor, or which view, a click shows.
 
+use crate::command::Command;
+
 /// A main tab of the track editor.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum EditorTab {
@@ -54,18 +56,34 @@ pub enum ViewButton {
     Grid,
     Orbit,
     PianoRoll,
-    /// The song panel, shown without choosing the song mode (`toggle_song_view`).
-    Song,
     Synth,
     Mixer,
     Stage,
     Kit,
+    /// The song panel, shown without choosing the song mode (`toggle_song_view`).
+    Song,
 }
 
 impl ViewButton {
-    /// The buttons, left to right, as `view::HeaderControls::views` places them.
+    /// The buttons, row by row, as `view::HeaderControls::views` places them,
+    /// the View menu lists them and Ctrl+1 to Ctrl+8 show them.
     pub const ALL: [Self; 8] =
-        [Self::Grid, Self::Orbit, Self::PianoRoll, Self::Song, Self::Synth, Self::Mixer, Self::Stage, Self::Kit];
+        [Self::Grid, Self::Orbit, Self::PianoRoll, Self::Synth, Self::Mixer, Self::Stage, Self::Kit, Self::Song];
+
+    /// The command that shows it, as its key and its menu line do.
+    #[must_use]
+    pub const fn command(self) -> Command {
+        match self {
+            Self::Grid => Command::Grid,
+            Self::Orbit => Command::Orbit,
+            Self::PianoRoll => Command::PianoRoll,
+            Self::Synth => Command::SynthEditor,
+            Self::Mixer => Command::Mixer,
+            Self::Stage => Command::Stage,
+            Self::Kit => Command::KitEditor,
+            Self::Song => Command::SongView,
+        }
+    }
 
     /// The button's label.
     #[must_use]

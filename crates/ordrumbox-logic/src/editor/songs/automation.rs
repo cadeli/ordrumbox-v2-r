@@ -156,7 +156,7 @@ impl Editor {
         let Some(s) = self.song_index(song).filter(|&s| !self.library.songs[s].automations.is_empty()) else {
             return false;
         };
-        self.edit_songs("Remove all automation lanes".to_owned(), None, |songs| songs[s].automations.clear());
+        self.edit_songs("Delete all automation lanes".to_owned(), None, |songs| songs[s].automations.clear());
         true
     }
 
@@ -165,7 +165,7 @@ impl Editor {
     pub fn remove_automation_lane(&mut self, song: Option<usize>, lane: usize) -> bool {
         let Some(s) = self.song_index(song) else { return false };
         let Some(current) = self.library.songs[s].automations.get(lane) else { return false };
-        let description = lane_description("Remove", current.target(), current.instrument());
+        let description = lane_description("Delete", current.target(), current.instrument());
         self.edit_songs(description, None, |songs| songs[s].automations.remove(lane));
         true
     }
@@ -214,7 +214,7 @@ mod tests {
 
         assert!(e.remove_automation_lane(None, 0));
         assert_eq!(lanes(&e).iter().map(|l| l.target()).collect::<Vec<_>>(), [AutomationTarget::Solo]);
-        assert_eq!(e.undo().as_deref(), Some("Remove mute automation of KICK"));
+        assert_eq!(e.undo().as_deref(), Some("Delete mute automation of KICK"));
         assert_eq!(lanes(&e).len(), 2);
         assert!(!e.remove_automation_lane(None, 9));
     }
@@ -243,7 +243,7 @@ mod tests {
         assert!(e.remove_automation_lanes(None));
         assert!(lanes(&e).is_empty());
         assert!(!e.remove_automation_lanes(None));
-        assert_eq!(e.undo().as_deref(), Some("Remove all automation lanes"));
+        assert_eq!(e.undo().as_deref(), Some("Delete all automation lanes"));
         assert_eq!(lanes(&e).len(), 2);
     }
 

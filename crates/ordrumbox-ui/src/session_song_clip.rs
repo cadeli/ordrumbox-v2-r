@@ -116,7 +116,7 @@ impl Session {
                 let many = many.to_vec();
                 self.undoable(|s| {
                     s.editor.remove_song_clips(None, &many);
-                    s.song_edit_result(Ok(format!("removed {}", count_label(many.len(), "clip"))));
+                    s.song_edit_result(Ok(format!("deleted {}", count_label(many.len(), "clip"))));
                 });
             }
         }

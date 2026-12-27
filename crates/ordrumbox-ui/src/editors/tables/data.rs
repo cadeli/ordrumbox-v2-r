@@ -204,7 +204,7 @@ pub const LOOP_PROPS: [Prop; 3] = [
     count("stepsPerBeat", "Steps per Beat", 1.0, MAX_STEPS_PER_BEAT as f64, Format::Plain),
     // Its row stops at the track's length.
     count("loopLength", "Loop Length", 1.0, track::MAX_LOOP_STEPS, Format::Plain),
-    prop("grooveAmount", "Amount", GROOVE_AMOUNT_RANGE.0, GROOVE_AMOUNT_RANGE.1, 0.01, Format::Plain),
+    prop("grooveAmount", "Amount", GROOVE_AMOUNT_RANGE.0, GROOVE_AMOUNT_RANGE.1, 0.01, Format::Percent),
 ];
 
 /// The note editor's knobs and their units.

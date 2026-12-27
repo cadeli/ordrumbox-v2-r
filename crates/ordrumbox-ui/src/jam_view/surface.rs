@@ -8,6 +8,7 @@ use crate::font;
 use crate::panel::{Rect, fill_rounded, hardware};
 use crate::scale::Scale;
 use crate::theme::{self, Rgb, WHITE, cartoon};
+use ordrumbox_core::automation::hertz_label;
 use ordrumbox_engine::Surface;
 
 /// The dots across and up.
@@ -27,8 +28,7 @@ fn filter_text(position: f32) -> String {
     let hz = ordrumbox_dsp::mix_filter::cutoff_hz(position);
     match hz {
         _ if position >= ordrumbox_dsp::mix_filter::OPEN => "FILTER open".into(),
-        _ if hz >= 1000.0 => format!("FILTER {:.1} kHz", hz / 1000.0),
-        _ => format!("FILTER {hz:.0} Hz"),
+        _ => format!("FILTER {}", hertz_label(hz)),
     }
 }
 

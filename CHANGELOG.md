@@ -7,7 +7,7 @@
   stutters, and a surface for the filter and the echo of the whole mix, with the tracks placed, mixed and muted above them.
 - **The stage**: click a track's name to mute it; pulled forward or back, a track keeps its pan. **LIST** folds the list,
   and the DJ, the drummer and the guitarist take turns at the back.
-- **Everything in JAM from a MIDI controller**: light **MIDI**, click a control, hit a pad or turn a knob. **Edit > MIDI
+- **Everything in JAM from a MIDI controller**: light **LEARN**, click a control, hit a pad or turn a knob. **Edit > MIDI
   controls** lists the same controls, and now binds pads as well as knobs: the moves and stutters, PERFORM, EVOLVE, the
   variation, the transport, recording, the metronome, the patterns and kits, the tempo, and the filter and echo of the mix.
 - **Rock Parts**, a new style in **File > Demos...**: 19 grooves, 9 breaks and 17 fills to assemble into a rock song, all
@@ -18,7 +18,20 @@
   roll, a right-click the track's menu.
 - Volumes, sends and pans read the same in every view: `80 %`, and `L 20`, `center`, `R 20`. A pan is typed from -100
   (left) to 100, the master from 0 to 200 %.
-- The effects' amounts (mix, feedback, drive...) and those of the shared echo and reverb read in percent too.
+- The effects' amounts (mix, feedback, drive...), those of the shared echo and reverb, and the groove's amount read in
+  percent too, and a percentage is written `25 %` everywhere.
+- A track's LFO shows its ends as the setting it moves (`80 %`, `L 20`, `1.2 kHz`), and its rate in cycles per measure.
+- The master's compressor reads as a track's (`8.0:1`, `2.0 ms`), and a frequency is `850 Hz` or `1.2 kHz` in every view.
+- A loop's length is in steps in the track editor too, as in Orbit and as it is typed (it read `16.4` for 64 steps).
+- A value copied from a knob is pasted on another as it reads.
+- **Ctrl+1** to **Ctrl+8** show the views in the order of the header's buttons (grid, Orbit, roll, synth, mixer, stage, kit,
+  song), and the View menu lists them so; **Ctrl+9** is the track editor, **Ctrl+Shift+N** the note editor. The F keys,
+  **Ctrl+K** and **Ctrl+J** are as they were. Orbit was Ctrl+8, the stage Ctrl+9, the others had the number of their F key.
+- A view's header button pressed again goes back to the grid, as its key does; the help line of each view names that key.
+- What a menu, a message or Undo takes away is **deleted** (tracks and songs were removed in one place, deleted in another);
+  a kit's sample is removed, as its file stays.
+- **PARTS** (it was SWAP, the name of a move of PERFORM) swaps two parts of a song, **LEARN** (it was MIDI, the name of an
+  export) binds a controller, and the tooltip of **RANDOM** no longer calls it Shuffle, a move too.
 - **PERFORM** is the one name of the live card, of its light and of JAM's bubble (they were MOVES or LIVE, and Perform auto in the menu).
 - In the kit editor a sample has the colour of the track that plays it, and a neutral one when none does.
 - The piano roll's lane is laid out as the grid's, its track named above its list; the synth editor's buttons are written
@@ -26,6 +39,11 @@
 - **NOTE** is lit only where the note editor is shown; the views that edit no notes say where it goes.
 
 ### Fixed
+- **M** and **S** act on the track shown when no step has the cursor (track editor, piano roll, mixer, stage); they did
+  nothing. With no track to act on, they say so.
+- The tooltips of the LFO's rate (cycles per measure, not Hz), of **RANDOM** (samples of any kit) and of the compressor's
+  mix (out of 100 %) say what the controls do.
+- A message about the master or the returns names the control and its value as the mixer shows them.
 - The list of keys (F1) says that JAM's pads take 1-9 and Q-P, and that Space plays the song in song mode only.
 
 ## 0.1.7

@@ -11,7 +11,7 @@ use ordrumbox_core::{Pattern, Track};
 use ordrumbox_logic::block::StepAt;
 
 use crate::canvas::text_width;
-use crate::control::Spec;
+use crate::control::{Format, Spec};
 use crate::font;
 use crate::panel::{Id, Item, Kind, OrbitControl, Rect, Skin, Step};
 use crate::scale::Scale;
@@ -244,7 +244,7 @@ impl OrbitLayout {
             spec: Spec::stepper(1.0, whole, 1.0, whole),
             value,
             label: None,
-            text: format!("{value}"),
+            text: Format::Plain.value(value, ""),
             lfo: false,
         };
         items.push(Item::new(Some(Id::OrbitLoop(t)), self.list.controls(row), kind).skinned(Skin::Card));

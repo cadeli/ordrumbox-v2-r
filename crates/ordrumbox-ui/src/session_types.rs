@@ -18,9 +18,9 @@ pub enum Workspace {
     /// The mixer (F12): every track's level, pan and sends, the shared
     /// returns and the master bus.
     Mixer,
-    /// Orbit (Ctrl+8): the pattern on a record, a ring a track.
+    /// Orbit (Ctrl+2): the pattern on a record, a ring a track.
     Orbit,
-    /// The stage (Ctrl+9): the tracks placed by their pan and volume, over
+    /// The stage (Ctrl+6): the tracks placed by their pan and volume, over
     /// JAM (Ctrl+J), its drawer of pads, when it is open.
     Stage,
 }

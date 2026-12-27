@@ -66,8 +66,8 @@ impl TextSize {
     pub const fn label(self) -> &'static str {
         match self {
             Self::Normal => "normal",
-            Self::Large => "large (+25%)",
-            Self::Larger => "larger (+50%)",
+            Self::Large => "large (+25 %)",
+            Self::Larger => "larger (+50 %)",
         }
     }
 }

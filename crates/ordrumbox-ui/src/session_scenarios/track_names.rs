@@ -7,7 +7,7 @@ use crate::panel::{self, Id};
 use crate::scale::Scale;
 use crate::session::MainEditor;
 use crate::ui::Ui;
-use crate::ui_input::Button;
+use crate::ui_input::{Button, Key, KeyEvent};
 use crate::view::{Shown, Spot, min_window_size};
 
 const LIBRARY: &str = r#"{"patterns":[{"name":"p","tracks":[{"name":"KICK","notes":[{}]},{"name":"SNARE"}]}]}"#;
@@ -68,4 +68,24 @@ fn a_double_click_on_a_name_opens_the_piano_roll_from_every_view() {
         assert_eq!(ui.session.main_editor(), MainEditor::PianoRoll, "{view:?}");
         assert_eq!(ui.session.editor_track(), Some(1), "{view:?}");
     }
+}
+
+#[test]
+fn m_mutes_the_track_a_view_shows_when_no_step_has_the_cursor() {
+    let press_m = |ui: &mut Ui| {
+        ui.key(&KeyEvent { key: Key::Letter('M'), pressed: true, repeat: false, text: None, unmodified: None });
+    };
+    let is_kick_mute = |ui: &Ui| ui.session.pattern().unwrap().tracks[0].mute;
+    for view in VIEWS.into_iter().chain([Command::PianoRoll]) {
+        let mut ui = open(view);
+        assert_eq!(ui.session.focus_track(), None, "{view:?}: no cursor");
+        press_m(&mut ui);
+        assert!(is_kick_mute(&ui), "{view:?}: the track editor shows KICK");
+    }
+    // The track editor folded, nothing in the grid says which track is meant.
+    let mut ui = open(Command::Grid);
+    ui.session.run(Command::TrackEditor);
+    press_m(&mut ui);
+    assert!(!is_kick_mute(&ui));
+    assert!(ui.session.message.contains("no track selected"), "{}", ui.session.message);
 }

@@ -168,7 +168,7 @@ fn a_track_tooltip_names_its_whole_sound_and_its_settings() {
         [
             "KICK  mute  auto sample",
             "kits/real/a very long kick name.wav",
-            "vol:100%  pan:center  transpose:2",
+            "vol:100 %  pan:center  transpose:2",
             "notes:2  beats:4  steps/beat:4",
         ]
     );
@@ -192,12 +192,12 @@ fn a_note_tooltip_says_its_pitch_on_the_track_transposed_and_its_settings() {
         pan: -0.333,
         ..Note::default()
     };
-    let busy_text = "prob:0.25  every:2  retrig:3  arp:[0,4,7]  retrigProb:0.5  eucl:5@2  rate:12  pan:L 33";
+    let busy_text = "prob:25 %  every:2  retrig:3  arp:[0,4,7]  retrigProb:50 %  eucl:5@2  rate:12  pan:L 33";
     let rows: [(Note, [&str; 3]); 9] = [
         (Note::default(), ["C4  MIDI 60", "A#3  MIDI 58", "G4  MIDI 67"]),
         (
             Note { velocity: 0.5, pitch: 3.0, ..Note::default() },
-            ["D#4  MIDI 63  vel:0.5", "C#4  MIDI 61  vel:0.5", "A#4  MIDI 70  vel:0.5"],
+            ["D#4  MIDI 63  vel:50 %", "C#4  MIDI 61  vel:50 %", "A#4  MIDI 70  vel:50 %"],
         ),
         (
             busy,
@@ -215,12 +215,12 @@ fn a_note_tooltip_says_its_pitch_on_the_track_transposed_and_its_settings() {
         (Note { arp: arp(r#"{"intervals": [3]}"#), ..Note::default() }, ["C4  MIDI 60", "A#3  MIDI 58", "G4  MIDI 67"]),
         (
             Note { euclidean_pulses: 3, velocity: 1.0, ..Note::default() },
-            ["C4  MIDI 60  vel:1  eucl:3", "A#3  MIDI 58  vel:1  eucl:3", "G4  MIDI 67  vel:1  eucl:3"],
+            ["C4  MIDI 60  vel:100 %  eucl:3", "A#3  MIDI 58  vel:100 %  eucl:3", "G4  MIDI 67  vel:100 %  eucl:3"],
         ),
         (Note { pitch: 30.0, ..Note::default() }, ["F#6  MIDI 90", "E6  MIDI 88", "C#7  MIDI 97"]),
         (
             Note { pitch: -60.0, velocity: 0.123_456, ..Note::default() },
-            ["C-1  MIDI 0  vel:0.12", "A#-2  MIDI -2  vel:0.12", "G-1  MIDI 7  vel:0.12"],
+            ["C-1  MIDI 0  vel:12 %", "A#-2  MIDI -2  vel:12 %", "G-1  MIDI 7  vel:12 %"],
         ),
         // A fractional pitch has no name.
         (Note { pitch: 0.5, ..Note::default() }, ["?4  MIDI 60.5", "?3  MIDI 58.5", "?4  MIDI 67.5"]),

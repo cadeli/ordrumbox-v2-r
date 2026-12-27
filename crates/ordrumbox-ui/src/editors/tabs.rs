@@ -10,11 +10,12 @@ use super::front_panel::front_panel;
 use super::kit::shape_controls;
 use super::layout::{LED_W, Rows, default_of, grey_out, knob_row_h, row_h, value_spec};
 use super::tables::{
-    FX_DEFS, FX_KNOBS, FxDef, LFO_TARGETS, LOOP_PROPS, LfoTarget, Prop, fx_label, switch_label, track_select_options,
+    FX_DEFS, FX_KNOBS, FxDef, LFO_TARGETS, LOOP_PROPS, LfoTarget, Prop, fx_label, lfo_unit, switch_label,
+    track_select_options,
 };
 use super::values::{EditorState, fx_on, has_lfo, lfo_wave_choice, moved_value, number, select_choice, text_of};
 use super::{Choice, TrackView};
-use crate::control::{Format, Spec, Style, two_decimals};
+use crate::control::{Format, Spec, Style};
 use crate::font;
 use crate::panel::{Id, Item, Kind, LfoParam, Rect, label_width};
 use crate::scale::Scale;
@@ -41,9 +42,9 @@ const CARTRIDGE_PAD: i32 = 4;
 /// Slots of an LFO strip's knob row: frequency, min, max, phase.
 pub(super) const LFO_SLOTS: i32 = 4;
 
-/// An LFO's frequency knob, in cycles per pattern loop, and its phase knob.
+/// An LFO's rate knob, in cycles per measure (4 beats), and its phase knob.
 const LFO_FREQ: Spec = Spec::knob(0.1, 2.0, 0.1, 1.0);
-const LFO_PHASE: Spec = Spec::knob(0.0, 1.0, 0.01, 0.0);
+const LFO_PHASE: Spec = Spec::knob(0.0, 1.0, 0.01, 0.0).percent();
 
 /// The FX tab: the effects one under the other, each a cartridge of its
 /// own, as in the LFO tab: its LED, its name and its type in the label
@@ -260,18 +261,18 @@ pub(super) fn lfo_strip(rows: &mut Rows, track: &Track, i: u8, target: &LfoTarge
     // The knobs right of the label column; min and max: the target's range,
     // its own end the default of each.
     let range = |default: f64| {
-        let spec = Spec::knob(target.prop.min, target.prop.max, target.prop.step, default);
-        if target.prop.key == "filterCutoff" { spec.log_full_travel() } else { spec }
+        let spec = value_spec(&target.prop, default, true);
+        if target.prop.format == Format::Freq { spec.log_full_travel() } else { spec }
     };
     let knobs = [
-        (LfoParam::Freq, LFO_FREQ, get("freq", 1.0)),
-        (LfoParam::Min, range(target.prop.min), get("min", target.prop.min)),
-        (LfoParam::Max, range(target.prop.max), get("max", target.prop.max)),
-        (LfoParam::Phase, LFO_PHASE, get("phase", 0.0)),
+        (LfoParam::Freq, LFO_FREQ, Format::TwoDecimals, get("freq", 1.0)),
+        (LfoParam::Min, range(target.prop.min), target.prop.format, get("min", target.prop.min)),
+        (LfoParam::Max, range(target.prop.max), target.prop.format, get("max", target.prop.max)),
+        (LfoParam::Phase, LFO_PHASE, Format::Percent, get("phase", 0.0)),
     ];
     rows.right_of_labels(|rows| {
-        for (slot, (param, spec, value)) in (0..).zip(knobs) {
-            let text = two_decimals(value);
+        for (slot, (param, spec, format, value)) in (0..).zip(knobs) {
+            let text = format.value(value, lfo_unit(i, param));
             let kind = Kind::labelled_value(spec, value, param.label(), text, false);
             rows.items.push(Item::new(Some(Id::Lfo(i, param)), rows.slot(slot, LFO_SLOTS), kind));
         }
@@ -303,7 +304,7 @@ fn loop_rows(rows: &mut Rows, view: &TrackView<'_>, props: &[Prop], state: &Edit
             "loopLength" => (
                 (track_loop_steps(track) as f64).min(max_steps),
                 value_spec(&Prop { max: max_steps, ..*p }, max_steps, false),
-                Format::LoopSteps(steps_per_beat),
+                p.format,
             ),
             key => (moved_value(moved, key).unwrap_or(amount), value_spec(p, default, false), p.format),
         };

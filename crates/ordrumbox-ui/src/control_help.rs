@@ -38,7 +38,7 @@ fn key(id: Id) -> Option<Cow<'static, str>> {
         Id::Command(command) => command,
         Id::Transport => Command::PlayPattern,
         Id::GeneratePattern => Command::GeneratePattern,
-        Id::View(view) => view_command(view),
+        Id::View(view) => view.command(),
         Id::SongButton(SongButton::Loop) => Command::ToggleLoop,
         Id::SongButton(SongButton::Rewind) => Command::Rewind,
         Id::MixerToggle(_, Switch::Mute) => Command::Mute,
@@ -47,20 +47,6 @@ fn key(id: Id) -> Option<Cow<'static, str>> {
         _ => return None,
     };
     Some(menu::written(command))
-}
-
-/// The command a view button runs.
-const fn view_command(view: ViewButton) -> Command {
-    match view {
-        ViewButton::Grid => Command::Grid,
-        ViewButton::Orbit => Command::Orbit,
-        ViewButton::Stage => Command::Stage,
-        ViewButton::PianoRoll => Command::PianoRoll,
-        ViewButton::Song => Command::SongView,
-        ViewButton::Synth => Command::SynthEditor,
-        ViewButton::Mixer => Command::Mixer,
-        ViewButton::Kit => Command::KitEditor,
-    }
 }
 
 /// The tooltip of control `id` (or of the row label of a setting), if it
@@ -84,7 +70,9 @@ pub fn help(id: Id) -> Option<Help> {
         Id::LfoTypeStep(_, Step::Previous) => ["Previous wave", "the LFO's wave before the one shown"],
         Id::LfoTypeStep(_, Step::Next) => ["Next wave", "the LFO's wave after the one shown"],
         Id::Lfo(_, param) => match param {
-            LfoParam::Freq => ["LFO rate", "how fast the setting moves, in Hz"],
+            LfoParam::Freq => {
+                ["LFO rate", "how many times it goes through its wave in a measure (4 beats): it follows the tempo"]
+            }
             LfoParam::Min => ["LFO minimum", "the lowest value the setting reaches"],
             LfoParam::Max => ["LFO maximum", "the highest value the setting reaches"],
             LfoParam::Phase => ["LFO phase", "where in its wave the LFO starts"],
@@ -94,6 +82,7 @@ pub fn help(id: Id) -> Option<Help> {
         Id::TrackList => {
             ["Track", "the track edited, and what it plays: the pattern's tracks, or the whole song's in song mode"]
         }
+        Id::RollTrack => ["Track", "the track whose notes the piano roll shows, the track editor's too"],
         Id::Sample => ["Sample", "the audio file the track plays"],
         Id::Synth => ["Synth preset", "the soft-synth sound the track plays instead of a sample"],
         Id::SynthCards => ["Cards", "fold a card down to its head (►), or unfold it (▼); kept for next time"],
@@ -223,9 +212,9 @@ const fn song_button_help(button: SongButton) -> Help {
         SongButton::New => ["New song", "an empty song, its name typed"],
         SongButton::Duplicate => ["Duplicate song", "a copy of the song, added and selected"],
         SongButton::Rename => ["Rename song", "the song's name, typed"],
-        SongButton::Delete => ["Delete song", "the song removed (undo brings it back)"],
+        SongButton::Delete => ["Delete song", "the song deleted (undo brings it back)"],
         SongButton::Loop => ["Loop", "the song's loop on or off; without one, over the clips selected"],
-        SongButton::ClearLoop => ["Clear the loop", "the loop removed"],
+        SongButton::ClearLoop => ["Clear the loop", "no loop: the song plays to its end"],
         SongButton::Rewind => ["Rewind", "back to the start of the song or of its loop"],
         SongButton::Follow => ["Follow", "the view turns its pages with the playhead; scrolling turns it off"],
         SongButton::ZoomOut => ["Zoom out", "more measures across (Ctrl+wheel)"],
@@ -248,7 +237,7 @@ const fn jam_help(control: JamControl) -> Help {
         JamControl::Pads => ["Pads", "the pads and the surface to play live, under the stage, or folded"],
         JamControl::List => ["List", "a line per track beside the stage: mute, solo, echo and reverb"],
         JamControl::Track(_) => ["The track", "click: mute it (it sleeps), or wake it up"],
-        JamControl::Learn => ["MIDI", "lit: click a control, then hit a pad or turn a knob of your controller"],
+        JamControl::Learn => ["MIDI learn", "lit: click a control, then hit a pad or turn a knob of your controller"],
         JamControl::Filter => ["Filter", "the filter of the whole mix: drag across the surface"],
         JamControl::Echo => ["Echo", "the whole mix thrown into the echo: drag up the surface"],
     }
@@ -347,7 +336,7 @@ const fn command_help(command: Command) -> Option<Help> {
             ["Assign", "every track back on Auto sample: its instrument's kit sample (song panel: in all its patterns)"]
         }
         Command::RandomSamples => {
-            ["Shuffle", "a random sample of the kit on every track (song panel: of all its patterns)"]
+            ["Random samples", "a random sample, of any kit, on every track (song panel: of all its patterns)"]
         }
         Command::TrackEditor => ["Track editor", "the focused track's settings, shown or folded away"],
         Command::NoteEditor => ["Note editor", "the selected note's settings, shown or folded away"],
@@ -402,7 +391,7 @@ fn setting_help(key: &str) -> Option<Help> {
         "saturationOutputDb" => ["Output", "the level after the saturation, up or down to 12 dB"],
         "bitcrush" => ["Bitcrush", "fewer bits and a lower sample rate: lo-fi grit"],
         "hardClip" => ["Hard clip", "up to +18 dB into a -3 dB ceiling: denser, same peaks"],
-        "compMix" => ["Compressor mix", "1: plain compression; less blends the dry signal back in (parallel)"],
+        "compMix" => ["Compressor mix", "100 %: plain compression; less blends the dry signal back in (parallel)"],
         "compThresholdDb" => ["Threshold", "the level, in dBFS, above which the compressor turns the track down"],
         "compRatio" => ["Ratio", "dB in for one dB out above the threshold: 4 turns 8 dB over into 2"],
         "compAttackMs" => ["Attack", "how fast it turns down, in ms: slower lets the hit's front through"],
@@ -462,14 +451,14 @@ fn setting_help(key: &str) -> Option<Help> {
         "composeStyleWeight" => ["Style weight", "the style's typical steps against the plain meter"],
         "composeSeed" => ["Seed", "the same seed writes the same line; 0: new each time"],
         // Note.
-        "velocity" => ["Velocity", "how loud the note is; from 90%: an accent"],
+        "velocity" => ["Velocity", "how loud the note is; from 90 %: an accent"],
         "pitch" => ["Pitch", "the note's transposition, in semitones"],
         "cycle" => ["Cycle", "the note plays once every N loops"],
         "cycleOffset" => ["Offset", "on which loop of its cycle the note plays"],
         "retriggerCount" => ["Retriggers", "the note and its repeats, in hits"],
         "retriggerRate" => ["Rate", "the gap between repeats: 1-7 eighths of a step, 8 and up: steps"],
         "retriggerProbability" => ["Probability", "the chance of each repeat or arpeggio note"],
-        "retriggerFade" => ["Fade", "how much quieter each repeat gets: 0 none, 100% down towards silence"],
+        "retriggerFade" => ["Fade", "how much quieter each repeat gets: 0 none, 100 % down towards silence"],
         "euclideanPulses" => ["Pulses", "hits spread evenly up to the next note (0: off)"],
         "euclideanRotation" => ["Rotation", "the spread hits shifted, in steps"],
         "arpScale" => ["Arpeggio scale", "the scale its notes come from"],
@@ -571,7 +560,7 @@ mod tests {
         assert_eq!(title(Id::Command(Command::Perform(Trigger::Fill))).as_deref(), Some("Fill (Shift+F5)"));
         assert_eq!(title(Id::Stutter(Stutter::Half)).as_deref(), Some("Stutter 1/2 (Shift+F2)"));
         assert_eq!(title(Id::Command(Command::Perform(Trigger::Octave))).as_deref(), Some("Octave"));
-        let kit = menu::shown("Ctrl+K").into_owned();
+        let kit = menu::shown("Ctrl+K, Ctrl+7").into_owned();
         assert_eq!(title(Id::View(ViewButton::Kit)), Some(format!("Kit editor ({kit})")));
         // No title writes a key of its own: the table gives them all.
         let views = [ViewButton::Grid, ViewButton::PianoRoll, ViewButton::Song, ViewButton::Synth, ViewButton::Mixer];

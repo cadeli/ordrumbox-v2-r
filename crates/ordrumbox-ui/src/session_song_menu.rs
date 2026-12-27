@@ -108,13 +108,13 @@ impl Session {
         let Some(clip) = self.song().and_then(|song| song.clips.get(c).cloned()) else { return };
         let label = self.pattern_label(&clip.pattern_id);
         self.editor.remove_song_clips(None, &[c]);
-        self.song_edit_result(Ok(format!("removed \"{label}\" at measure {}", shown_measure(clip.start_measure))));
+        self.song_edit_result(Ok(format!("deleted \"{label}\" at measure {}", shown_measure(clip.start_measure))));
     }
 
     /// Remove every clip of pattern `id` from the song.
     pub(super) fn remove_row(&mut self, id: &str) {
         let label = self.pattern_label(id);
-        let result = self.editor.remove_pattern_clips(id, None).map(|_| format!("removed \"{label}\" from the song"));
+        let result = self.editor.remove_pattern_clips(id, None).map(|_| format!("deleted the row of \"{label}\""));
         self.song_edit_result(result);
     }
 
@@ -209,7 +209,7 @@ mod tests {
         assert!(right_click(&mut s, l.grid.x + 2, row_y(0)));
         assert_eq!(menu(&s), song([add(1, "a"), SongAction::MoveRowDown(0), SongAction::RemoveRow("a".into())]));
         choose(&mut s, 2);
-        assert_eq!(s.message, format!("removed \"a\" from the song ({}+Z: undo)", crate::menu::command_label()));
+        assert_eq!(s.message, format!("deleted the row of \"a\" ({}+Z: undo)", crate::menu::command_label()));
         assert_eq!(clips(&s), [("b".into(), 0, 2.0)]);
         s.undo();
         assert_eq!(clips(&s).len(), 4);

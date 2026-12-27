@@ -4,6 +4,7 @@
 //! the LEDs; spins stacked in a column take their label on their left. The
 //! oscillator strips and the other cards are built from them.
 
+use ordrumbox_core::automation::hertz_label;
 use ordrumbox_core::json::{Object, Value};
 use ordrumbox_core::wording::capitalized;
 use ordrumbox_engine::synth_model as model;
@@ -207,7 +208,10 @@ pub(crate) fn value_tip(draft: &Object, (group, path): (&str, &str), name: &str)
     let meta = model::find_meta(path);
     let value = model::number(draft, path).or_else(|| model::default_value(draft, path))?;
     let unit = meta.map_or("", |m| m.unit);
-    Some([format!("{} {name}", model::group_label(group)), Format::TwoDecimals.value(value, unit)])
+    // A cutoff as everywhere else; a slow LFO keeps its decimals.
+    let text =
+        if unit == "Hz" && value >= 1000.0 { hertz_label(value) } else { Format::TwoDecimals.value(value, unit) };
+    Some([format!("{} {name}", model::group_label(group)), text])
 }
 
 /// The tooltip of any control of `draft` (field `path`): its card and the

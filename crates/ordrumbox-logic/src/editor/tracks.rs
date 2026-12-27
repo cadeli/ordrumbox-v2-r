@@ -59,7 +59,7 @@ impl Editor {
     pub fn remove_track(&mut self, p: usize, t: usize) -> Result<(), String> {
         self.can_remove_track(p)?;
         let name = self.library.patterns[p].tracks.get(t).ok_or("no such track")?.name.clone();
-        self.edit(p, |_| format!("Remove track {name}"), None, |pattern| pattern.tracks.remove(t));
+        self.edit(p, |_| format!("Delete track {name}"), None, |pattern| pattern.tracks.remove(t));
         Ok(())
     }
 

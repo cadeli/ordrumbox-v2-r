@@ -63,10 +63,10 @@ and one window. orDrumbox online is a demo of it and does less: files here are s
 <div class="note">
 <strong>New in 0.1.7</strong>
 <ul>
-  <li><strong>New views</strong>: <a href="#orbit">Orbit</a> (<kbd>Ctrl</kbd>+<kbd>8</kbd>), the pattern as a record with a ring per track, and <a href="#stage">the stage</a> (<kbd>Ctrl</kbd>+<kbd>9</kbd>), the mix seen from where you listen, with a <a href="#binaural">binaural</a> mode for headphones.</li>
+  <li><strong>New views</strong>: <a href="#orbit">Orbit</a> (<kbd>Ctrl</kbd>+<kbd>2</kbd>), the pattern as a record with a ring per track, and <a href="#stage">the stage</a> (<kbd>Ctrl</kbd>+<kbd>6</kbd>), the mix seen from where you listen, with a <a href="#binaural">binaural</a> mode for headphones.</li>
   <li>The <strong>Cartoon</strong> look, the default of a new installation (<a href="#window">colours</a>): a pastel ground for each view, a character per instrument, notes in the shape of their instrument and a DJ who plays along; Amber, Deep sea, Crimson and Toxic are gone.</li>
   <li><strong>Generation</strong>: <a href="#tries">your tries</a> keep the last seven versions of a pattern, so a good one is never lost, and <strong>DRUMS</strong> writes the drum lines only.</li>
-  <li>The <a href="#song">song panel</a>: energy hills make a part louder or calmer without changing its pattern, <strong>SWAP</strong>, <strong>BREAK</strong> and <strong>FINISH</strong> shake a song up, and a whole song can be exported as one MIDI file.</li>
+  <li>The <a href="#song">song panel</a>: energy hills make a part louder or calmer without changing its pattern, <strong>PARTS</strong>, <strong>BREAK</strong> and <strong>FINISH</strong> shake a song up, and a whole song can be exported as one MIDI file.</li>
   <li><strong>Sounds</strong>: <a href="#breed">Breed</a> finds a synth sound by ear among a preset's children, <a href="#try-others">Try others</a> plays the sounds of every kit for a track's instrument, and a Chords tab in the <a href="#track-editor">track editor</a> offers the chords of the pattern's key.</li>
   <li><strong>Easier to use</strong>: <a href="#menus">Search</a> finds any menu command (<kbd>Ctrl</kbd>+<kbd>F</kbd>), the track editor's title chooses the track, the demos are all in sight at once, and a <a href="#crash">crash report</a> is told at the next start.</li>
 </ul>
@@ -203,19 +203,20 @@ editor and the kit editor shown or hidden as you left them, and the stage's pads
 <table>
 <tr><th>Part</th><th>How to show it</th></tr>
 <tr><td>Grid (pattern editor)</td><td><kbd>F5</kbd>, <strong>View › Grid</strong>, header <strong>GRID</strong></td></tr>
-<tr><td><a href="#orbit">Orbit</a> (the pattern on a record)</td><td><kbd>Ctrl</kbd>+<kbd>8</kbd>, <strong>View › Orbit</strong>, header <strong>ORBIT</strong></td></tr>
+<tr><td><a href="#orbit">Orbit</a> (the pattern on a record)</td><td><kbd>Ctrl</kbd>+<kbd>2</kbd>, <strong>View › Orbit</strong>, header <strong>ORBIT</strong></td></tr>
 <tr><td>Piano roll</td><td><kbd>F4</kbd>, <strong>View › Piano roll</strong>, header <strong>ROLL</strong></td></tr>
 <tr><td>Song panel</td><td><kbd>F3</kbd>, <strong>View › Song</strong>, <strong>Song › Song view</strong>, header <strong>SONG</strong></td></tr>
 <tr><td>Synth editor</td><td><kbd>F6</kbd>, <strong>View › Synth</strong>, header <strong>SYNTH</strong></td></tr>
 <tr><td>Mixer</td><td><kbd>F12</kbd>, <strong>View › Mixer</strong>, header <strong>MIX</strong></td></tr>
-<tr><td><a href="#stage">Stage</a> (the mix seen from the listener's place)</td><td><kbd>Ctrl</kbd>+<kbd>9</kbd>, <strong>View › Stage</strong>, header <strong>STAGE</strong></td></tr>
+<tr><td><a href="#stage">Stage</a> (the mix seen from the listener's place)</td><td><kbd>Ctrl</kbd>+<kbd>6</kbd>, <strong>View › Stage</strong>, header <strong>STAGE</strong></td></tr>
 <tr><td><a href="#jam">JAM</a> (the stage over its pads, to play live)</td><td><kbd>Ctrl</kbd>+<kbd>J</kbd>, <strong>View › Jam</strong>, the stage's <strong>PADS</strong> button</td></tr>
 <tr><td>Kit editor (over the main editor)</td><td><kbd>Ctrl</kbd>+<kbd>K</kbd>, <strong>View › Kit editor</strong>, <strong>Kit › Kit editor</strong>, header <strong>KIT</strong></td></tr>
 <tr><td>Track editor (right edge)</td><td><kbd>F2</kbd>, <strong>View › Track editor</strong> or header <strong>TRACK</strong> shows or folds it</td></tr>
 <tr><td>Note editor (under the grid, Orbit and the piano roll)</td><td><kbd>F7</kbd>, <strong>View › Note editor</strong> or header <strong>NOTE</strong> shows or folds it; the other views have no place for it, and say so</td></tr>
 <tr><td>Simple view: the grid alone</td><td><strong>View › Simple view</strong> folds the track editor and the note editor, or shows them both. The program starts so the first time.</td></tr>
 </table>
-<p><kbd>F3</kbd>, <kbd>F4</kbd>, <kbd>F6</kbd>, <kbd>F12</kbd>, <kbd>Ctrl</kbd>+<kbd>8</kbd> and <kbd>Ctrl</kbd>+<kbd>9</kbd> toggle: pressed again, they go back to the grid.
+<p><kbd>Ctrl</kbd>+<kbd>1</kbd> to <kbd>Ctrl</kbd>+<kbd>8</kbd> show the views in the order of the header's buttons, for keyboards whose F keys want Fn too; <kbd>Ctrl</kbd>+<kbd>9</kbd> is the track editor.
+A view's key, or its header button, pressed again goes back to the grid.
 In Orbit, the song panel, piano roll, synth editor, mixer and stage, <kbd>Esc</kbd> also goes back to the grid; in JAM, it folds the pads first.
 Nothing moves when a state changes (a sample replaced by a synth, a value that appears, playback that starts):
 an empty part keeps its place.</p>
@@ -344,7 +345,7 @@ commands found are listed with their menu and their shortcut, those that cannot 
 <tr><td>Copy track</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd></td><td>Copy the focused track (settings and notes).</td></tr>
 <tr><td>Paste</td><td><kbd>Ctrl</kbd>+<kbd>V</kbd></td><td>Paste the copied step at the cursor.</td></tr>
 <tr><td>Paste track</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd></td><td>Paste the copied track into the pattern.</td></tr>
-<tr><td>Clear step / zone</td><td><kbd>Delete</kbd></td><td>Remove the notes of the cursor step, or of the zone selected.</td></tr>
+<tr><td>Delete notes / zone</td><td><kbd>Delete</kbd></td><td>Delete the notes of the cursor step, or of the zone selected.</td></tr>
 <tr><td>Accent on / off</td><td><kbd>L</kbd></td><td>Accent the notes of the cursor step (velocity 100 %), or take the accent off.</td></tr>
 <tr><td>Quantize...</td><td></td><td>Move the notes towards the lines of a grid (<a href="#quantize">see Quantize</a>).</td></tr>
 <tr><td>Humanize...</td><td></td><td>Play the notes a little early or late, softer or louder, by a random amount (<a href="#humanize">see Humanize</a>).</td></tr>
@@ -360,18 +361,18 @@ commands found are listed with their menu and their shortcut, those that cannot 
 <h3>View</h3>
 <table>
 <tr><th>Command</th><th>Shortcut</th><th>What it does</th></tr>
-<tr><td>Track editor</td><td><kbd>F2</kbd>, <kbd>Ctrl</kbd>+<kbd>2</kbd></td><td>Show / fold the track editor on the right.</td></tr>
-<tr><td>Note editor</td><td><kbd>F7</kbd>, <kbd>Ctrl</kbd>+<kbd>7</kbd></td><td>Show / fold the note editor under the grid, Orbit and the piano roll.</td></tr>
+<tr><td>Track editor</td><td><kbd>F2</kbd>, <kbd>Ctrl</kbd>+<kbd>9</kbd></td><td>Show / fold the track editor on the right.</td></tr>
+<tr><td>Note editor</td><td><kbd>F7</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd></td><td>Show / fold the note editor under the grid, Orbit and the piano roll.</td></tr>
 <tr><td>Simple view</td><td></td><td>The grid alone (both editors folded), or both editors shown again.</td></tr>
-<tr><td>Grid</td><td><kbd>F5</kbd>, <kbd>Ctrl</kbd>+<kbd>5</kbd></td><td>The pattern grid as main editor.</td></tr>
-<tr><td>Orbit</td><td><kbd>Ctrl</kbd>+<kbd>8</kbd></td><td>The pattern on a record as main editor (<a href="#orbit">Orbit</a>).</td></tr>
-<tr><td>Piano roll</td><td><kbd>F4</kbd>, <kbd>Ctrl</kbd>+<kbd>4</kbd></td><td>The piano roll as main editor.</td></tr>
-<tr><td>Song</td><td><kbd>F3</kbd>, <kbd>Ctrl</kbd>+<kbd>3</kbd></td><td>The song panel as main editor.</td></tr>
-<tr><td>Synth</td><td><kbd>F6</kbd>, <kbd>Ctrl</kbd>+<kbd>6</kbd></td><td>The synth editor as main editor.</td></tr>
-<tr><td>Mixer</td><td><kbd>F12</kbd></td><td>The mixer as main editor.</td></tr>
-<tr><td>Stage</td><td><kbd>Ctrl</kbd>+<kbd>9</kbd></td><td>The tracks placed on a stage as main editor (<a href="#stage">the stage</a>).</td></tr>
+<tr><td>Grid</td><td><kbd>F5</kbd>, <kbd>Ctrl</kbd>+<kbd>1</kbd></td><td>The pattern grid as main editor.</td></tr>
+<tr><td>Orbit</td><td><kbd>Ctrl</kbd>+<kbd>2</kbd></td><td>The pattern on a record as main editor (<a href="#orbit">Orbit</a>).</td></tr>
+<tr><td>Piano roll</td><td><kbd>F4</kbd>, <kbd>Ctrl</kbd>+<kbd>3</kbd></td><td>The piano roll as main editor.</td></tr>
+<tr><td>Song</td><td><kbd>F3</kbd>, <kbd>Ctrl</kbd>+<kbd>8</kbd></td><td>The song panel as main editor.</td></tr>
+<tr><td>Synth</td><td><kbd>F6</kbd>, <kbd>Ctrl</kbd>+<kbd>4</kbd></td><td>The synth editor as main editor.</td></tr>
+<tr><td>Mixer</td><td><kbd>F12</kbd>, <kbd>Ctrl</kbd>+<kbd>5</kbd></td><td>The mixer as main editor.</td></tr>
+<tr><td>Stage</td><td><kbd>Ctrl</kbd>+<kbd>6</kbd></td><td>The tracks placed on a stage as main editor (<a href="#stage">the stage</a>).</td></tr>
 <tr><td>Jam</td><td><kbd>Ctrl</kbd>+<kbd>J</kbd></td><td>The pads and the surface to play live (<a href="#jam">JAM</a>).</td></tr>
-<tr><td>Kit editor</td><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Open / close the kit editor.</td></tr>
+<tr><td>Kit editor</td><td><kbd>Ctrl</kbd>+<kbd>K</kbd>, <kbd>Ctrl</kbd>+<kbd>7</kbd></td><td>Open / close the kit editor.</td></tr>
 <tr><td>Toasts</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd></td><td>Show / hide the messages that pop up at the bottom of the window. Hidden, a message goes on the status line for a few seconds instead.</td></tr>
 <tr><td>Next colour scheme</td><td><kbd>Shift</kbd>+<kbd>C</kbd></td><td>Cartoon (default) → Indigo → Graphite → High contrast.</td></tr>
 <tr><td>Zoom in, Zoom out, Actual size, Zoom: fit to window</td><td><kbd>Ctrl</kbd>+<kbd>=</kbd>, <kbd>Ctrl</kbd>+<kbd>-</kbd>, <kbd>Ctrl</kbd>+<kbd>0</kbd></td><td>See <a href="#window">Zoom and window size</a>.</td></tr>
@@ -392,7 +393,7 @@ commands found are listed with their menu and their shortcut, those that cannot 
 <tr><td>Length -1 / +1 beat</td><td></td><td>Pattern length, 1 to 64 beats (also the header's <strong>BEATS</strong>).</td></tr>
 <tr><td>Add track...</td><td></td><td>Add a track (up to 64): pick an instrument category, then the instrument that names the track (also <b>+ NEW TRACK</b> under the rows and a track's right-click menu, whose <b>Rename track</b> offers the same menus plus <b>Free name...</b>). The categories stay shown beside the instruments: <kbd>Left</kbd>, <kbd>Backspace</kbd> or <kbd>Esc</kbd> goes back.</td></tr>
 <tr><td>Add KICK track</td><td><kbd>Ctrl</kbd>+<kbd>T</kbd></td><td>Add a track named KICK.</td></tr>
-<tr><td>Remove track</td><td><kbd>Ctrl</kbd>+<kbd>Backspace</kbd></td><td>Remove the focused track.</td></tr>
+<tr><td>Delete track</td><td><kbd>Ctrl</kbd>+<kbd>Backspace</kbd></td><td>Delete the focused track.</td></tr>
 <tr><td>Next grid</td><td><kbd>Ctrl</kbd>+<kbd>G</kbd></td><td>Next steps-per-beat value for the focused track.</td></tr>
 <tr><td>Loop one step shorter</td><td></td><td>Shorten the focused track's loop by one step.</td></tr>
 <tr><td>Compact tracks</td><td></td><td>Shorten every track whose notes repeat to its shortest loop (loop length set, the notes past it removed; what plays in the pattern does not change).</td></tr>
@@ -436,7 +437,7 @@ commands found are listed with their menu and their shortcut, those that cannot 
 <tr><td>Binaural (headphones)</td><td></td><td>Each track heard from its place on the stage, on headphones (<a href="#binaural">Binaural</a>).</td></tr>
 <tr><td>Tap tempo</td><td><kbd>F8</kbd></td><td>Tap on the beat; a pause of 2 seconds starts the count again.</td></tr>
 <tr><td>Panic</td><td></td><td>Cut every sound at once; the pattern or the song plays on, the echo and reverb tails ring out. Also <strong>PANIC</strong> in the PLAY card, beside <strong>CLICK</strong> (metronome), <strong>TAP</strong> and the <strong>MASTER</strong> volume (the mixer's).</td></tr>
-<tr><td>Mute track</td><td><kbd>M</kbd>, <kbd>1</kbd>–<kbd>9</kbd></td><td>Mute the focused track, or track 1–9.</td></tr>
+<tr><td>Mute track</td><td><kbd>M</kbd>, <kbd>1</kbd>–<kbd>9</kbd></td><td>Mute the cursor's track, else the one the track editor, the piano roll, the mixer or the stage shows; or track 1–9.</td></tr>
 <tr><td>Solo track</td><td><kbd>S</kbd>, <kbd>Shift</kbd>+<kbd>1</kbd>–<kbd>9</kbd></td><td>Solo the focused track, or track 1–9.</td></tr>
 <tr><td>Hear track</td><td><kbd>Q</kbd>–<kbd>P</kbd></td><td>Play the sound of track 1–10 once.</td></tr>
 </table>
@@ -449,9 +450,9 @@ commands found are listed with their menu and their shortcut, those that cannot 
 <tr><td>New song...</td><td></td><td>Add a song. A song playing stops.</td></tr>
 <tr><td>Duplicate song</td><td></td><td>A copy of the selected song (the song panel's <strong>DUP</strong>).</td></tr>
 <tr><td>Song description...</td><td></td><td>Edit the selected song's description (the strip under the song grid).</td></tr>
-<tr><td>Remove song</td><td></td><td>Remove the selected song.</td></tr>
+<tr><td>Delete song</td><td></td><td>Delete the selected song.</td></tr>
 <tr><td>Previous / Next song</td><td><kbd>Shift</kbd>+<kbd>[</kbd> <kbd>Shift</kbd>+<kbd>]</kbd></td><td>Select another song.</td></tr>
-<tr><td>Swap two parts, Surprise break, Build a bigger finish</td><td></td><td>Shake the song up, one undo step each: the <strong>SWAP</strong>, <strong>BREAK</strong> and <strong>FINISH</strong> buttons of the <a href="#song">song panel</a>.</td></tr>
+<tr><td>Swap two parts, Surprise break, Build a bigger finish</td><td></td><td>Shake the song up, one undo step each: the <strong>PARTS</strong>, <strong>BREAK</strong> and <strong>FINISH</strong> buttons of the <a href="#song">song panel</a>.</td></tr>
 </table>
 
 <h3>Kit</h3>
@@ -462,7 +463,7 @@ commands found are listed with their menu and their shortcut, those that cannot 
 <tr><td>Auto sample on every track</td><td><kbd>Shift</kbd>+<kbd>J</kbd></td><td>Every track back on Auto sample (its sound found by its name, see the <a href="#track-editor">Sound tab</a>).</td></tr>
 <tr><td>Use synth kit</td><td><kbd>Shift</kbd>+<kbd>H</kbd></td><td>Every track on the synth preset matching its name (KICK → KICK_SYNTH, SNARE → SNARE_SYNTH…; random when none matches).</td></tr>
 <tr><td>Random samples on all tracks</td><td><kbd>Shift</kbd>+<kbd>K</kbd></td><td>A random sample, from any kit, on every track. In song mode, these three commands go to the tracks of every pattern of the song, one sound for each instrument.</td></tr>
-<tr><td>Kit editor</td><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Open / close the kit editor.</td></tr>
+<tr><td>Kit editor</td><td><kbd>Ctrl</kbd>+<kbd>K</kbd>, <kbd>Ctrl</kbd>+<kbd>7</kbd></td><td>Open / close the kit editor.</td></tr>
 <tr><td>Normalize kit</td><td></td><td>Bring every sample of the kit to a −3 dB peak, the level of the other kits.</td></tr>
 <tr><td>Try other sounds on the track</td><td></td><td>Open the kit editor on the sounds of every kit for the track's instrument (see <a href="#try-others">Try other sounds</a>).</td></tr>
 <tr><td>Add sample...</td><td></td><td>Add a WAV file to the current kit.</td></tr>
@@ -519,8 +520,8 @@ empty.</p>
 <tr><td>Key spinner, +0 to +11</td><td>The semitones the pattern's generated lines move up.</td></tr>
 <tr><td><strong>QUANT</strong></td><td>Quantize: the notes of the zone, else of the cursor's track, else of the whole pattern moved onto the grid (<strong>Edit › Quantize...</strong>). Humanize and Compact tracks are in the <strong>Edit</strong> menu.</td></tr>
 <tr><td><strong>CLEAR</strong></td><td>Every note of the pattern removed, its tracks kept.</td></tr>
-<tr><td>Groove list</td><td>The pattern's groove: which steps of each beat play late or hard (the presets of the track's Loop tab). Every track whose Loop tab says <em>Pattern</em> plays it; picked while the amount is 0, it plays at 0.5. It changes no note, and plays at once.</td></tr>
-<tr><td><strong>GRV</strong> knob, 0–1</td><td>How much of the pattern's groove plays: its delays, in beats, and its accents. One undo step per drag.</td></tr>
+<tr><td>Groove list</td><td>The pattern's groove: which steps of each beat play late or hard (the presets of the track's Loop tab). Every track whose Loop tab says <em>Pattern</em> plays it; picked while the amount is 0, it plays at 50 %. It changes no note, and plays at once.</td></tr>
+<tr><td><strong>GRV</strong> knob, 0–100 %</td><td>How much of the pattern's groove plays: its delays, in beats, and its accents. One undo step per drag.</td></tr>
 <tr><td><strong>Energy</strong> knob, 0–100 (50 = unchanged)</td><td>Scales the hits and densities of all lines, ×0.5 to ×1.5.</td></tr>
 <tr><td><strong>Complexity</strong> knob, 0–100 (50 = unchanged)</td><td>Shifts the complexity and syncopation of every drum part, −100 to +100.</td></tr>
 <tr><td rowspan="5"><strong>PERFORM</strong> (the live bar, right of GENERATE)</td><td><strong>EVOLVE</strong> LED, at the right end of the card's title band</td><td>Lit while the pattern's tracks are in Evolve; a click puts every unlocked track in Evolve, or out of it. A track in Evolve gets new lines as it plays.</td></tr>
@@ -563,7 +564,7 @@ cursor otherwise. Under the rows: the <strong>+ NEW TRACK</strong> button, then 
 <h3>A track row</h3>
 <ul>
   <li><strong>Colour stripe</strong> — the track's colour and its VU meter.</li>
-  <li><strong>M</strong> / <strong>S</strong> boxes — mute / solo (also the keys <kbd>M</kbd> and <kbd>S</kbd>, on the cursor's track);
+  <li><strong>M</strong> / <strong>S</strong> boxes — mute / solo (also the keys <kbd>M</kbd> and <kbd>S</kbd>, on the cursor's track, else the one the track editor shows);
       under them <strong>↻</strong> / the padlock — Evolve / lock, a click turning one on and the other off.</li>
   <li><strong>Name</strong> — the instrument (KICK, SNARE, CHH…), in violet when the track is in Evolve.
       Under it, what it plays: its sample (<code>kit/file</code>) or its synth preset (<code>synth BASS_ACID</code>).</li>
@@ -652,7 +653,7 @@ or late, and a little softer or louder, by a random amount:</p>
 <p>0 leaves that side as it is. Each run draws again, on top of the last; each one is one undo step.</p>
 
 <h3 id="orbit">Orbit: the pattern on a record</h3>
-<p><kbd>Ctrl</kbd>+<kbd>8</kbd>. The same pattern as the grid's, in a circle: a ring per track, the first in the middle, the
+<p><kbd>Ctrl</kbd>+<kbd>2</kbd>. The same pattern as the grid's, in a circle: a ring per track, the first in the middle, the
 first beat at the top, and an arm that goes round as it plays. A turn is the whole pattern, or 8 beats of a longer one. The
 notes are discs, or the instruments' characters in the Cartoon scheme, as big as they are loud; the smaller ones are those a
 loop, a retrigger, an arpeggio or a euclidean fill plays again. The track editor and the note editor are those of the grid.</p>
@@ -775,9 +776,9 @@ after). An LFO that is off shows <em>sine</em>, the wave its LED turns it on at;
 <table>
 <tr><th>Control</th><th>Values</th><th>What it does</th></tr>
 <tr><td><strong>Wave</strong></td><td>sine, triangle, sawtooth, square, random</td><td>The waveform.</td></tr>
-<tr><td><strong>Rate</strong></td><td>0.1–2</td><td>The rate, in cycles per 4 beats.</td></tr>
+<tr><td><strong>Rate</strong></td><td>0.1–2</td><td>The rate, in cycles per measure (4 beats): it follows the tempo.</td></tr>
 <tr><td><strong>Min</strong>, <strong>Max</strong></td><td>the target's range</td><td>The span the LFO sweeps.</td></tr>
-<tr><td><strong>Phase</strong></td><td>0–1</td><td>Start offset within the cycle.</td></tr>
+<tr><td><strong>Phase</strong></td><td>0–100 %</td><td>Start offset within the cycle.</td></tr>
 </table>
 
 <h3>Loop tab</h3>
@@ -786,7 +787,7 @@ after). An LFO that is off shows <em>sine</em>, the wave its LED turns it on at;
 <tr><td><strong>Steps per Beat</strong></td><td>1–8</td><td>The track's grid (<kbd>Ctrl</kbd>+<kbd>G</kbd> steps through it). The notes and the loop keep their place in the beat, to the nearest step. Tracks may differ: 3 for triplets, 4 for sixteenths…</td></tr>
 <tr><td><strong>Loop Length</strong></td><td>1 step to the track's length</td><td>The track loops after this many steps (<strong>Pattern › Loop one step shorter</strong>: one shorter). Polyrhythms come from tracks of different lengths.</td></tr>
 <tr><td><strong>Groove</strong></td><td>a list</td><td>Which steps of each beat play late or hard. <em>Pattern</em> (a new track's): the pattern's groove, set in the live bar's GENERATE card. Else the track's own, which it plays whatever the pattern's: Straight; Swing 16th, Swing 8th, Shuffle (for triplets); Laid back and Pushed (the off-steps behind or ahead of the beat); Accent and Ghost notes (velocity only); Funk 16th and House 16th (a light swing with soft off-steps); Samba; Loose and Drunk (uneven, as played by hand). A table of its own, loaded from a file, shows as Custom. They are made for a grid of 4 steps a beat. Picking one on a track whose amount is 0 sets the amount to 0.5.</td></tr>
-<tr><td><strong>Amount</strong></td><td>0–1</td><td>How much of the groove plays: its delays, in beats, and its accents. 0.33 on Shuffle is a triplet feel. On a track that plays the pattern's groove it shows the pattern's amount; moving it gives the track that groove as its own, at the amount set.</td></tr>
+<tr><td><strong>Amount</strong></td><td>0–100 %</td><td>How much of the groove plays: its delays, in beats, and its accents. 33 % on Shuffle is a triplet feel. On a track that plays the pattern's groove it shows the pattern's amount; moving it gives the track that groove as its own, at the amount set.</td></tr>
 </table>
 
 <h3>Chords tab</h3>
@@ -962,7 +963,7 @@ too). In the song panel the <strong>Edit</strong> menu acts on the clips, and th
 <tr><td>NEW (SONG card)</td><td>Add a song.</td></tr>
 <tr><td>DUP</td><td>Add a copy of the song shown, and select it.</td></tr>
 <tr><td>REN</td><td>Rename the song shown.</td></tr>
-<tr><td>DEL</td><td>Remove the song shown.</td></tr>
+<tr><td>DEL</td><td>Delete the song shown.</td></tr>
 <tr><td>LOOP (ARRANGE card)</td><td>Turn the song's loop on or off; without one, make it over the clips selected, else over four measures from the playhead.</td></tr>
 <tr><td>CLEAR</td><td>Remove the loop.</td></tr>
 <tr><td>REWIND</td><td>Back to the start of the song, or of its loop.</td></tr>
@@ -972,7 +973,7 @@ too). In the song panel the <strong>Edit</strong> menu acts on the clips, and th
 <tr><td>RESUME</td><td>Play again every automation lane a control took back.</td></tr>
 <tr><td>WAV, STEMS, MIDI</td><td>Export the song: whole, one WAV per track, or as a MIDI file.</td></tr>
 <tr><td>+ MEAS, - MEAS</td><td>Insert an empty measure at the playhead, or delete that measure; clips and automation move together.</td></tr>
-<tr><td>SWAP</td><td>Shake it up: two different parts of the song, picked at random, trade places with their automation. The first and the last part stay when others can swap.</td></tr>
+<tr><td>PARTS</td><td>Shake it up: two different parts of the song, picked at random, trade places with their automation. The first and the last part stay when others can swap.</td></tr>
 <tr><td>BREAK</td><td>Shake it up: the end of a part picked at random (one measure, two when the part is long) falls to the calmest energy, just before the next part.</td></tr>
 <tr><td>FINISH</td><td>Shake it up: the last measures (eight at most, half of the song at most) climb step by step to the wildest energy.</td></tr>
 </table>
@@ -985,7 +986,7 @@ too). In the song panel the <strong>Edit</strong> menu acts on the clips, and th
 <tr><td>Drag a hill up or down</td><td>Set the energy of its clip, from -100 to +100 (one undo step). A click selects the clip.</td></tr>
 <tr><td>Click <strong>+ NEW PATTERN</strong></td><td>Pick a style, then one of its patterns: it is added to the song at the playhead (one undo step).</td></tr>
 <tr><td>Double-click an empty cell of the song</td><td>Add the row's pattern at that measure, selected (one undo step). A single click only selects nothing.</td></tr>
-<tr><td>Click a clip</td><td>Select it (a pink outline): <kbd>Delete</kbd> removes it, <kbd>Ctrl</kbd>+<kbd>D</kbd> repeats it right after itself, the copy then selected.</td></tr>
+<tr><td>Click a clip</td><td>Select it (a pink outline): <kbd>Delete</kbd> deletes it, <kbd>Ctrl</kbd>+<kbd>D</kbd> repeats it right after itself, the copy then selected.</td></tr>
 <tr><td><kbd>Shift</kbd>+click a clip</td><td>Add it to the selection, or take it out.</td></tr>
 <tr><td>Drag a clip's right edge</td><td>Repeat its pattern for longer or shorter, in whole repeats (<kbd>Shift</kbd>: by beats).</td></tr>
 <tr><td>Drag from an empty cell</td><td>Select the clips the rectangle touches (<kbd>Shift</kbd>: added to those selected).</td></tr>
@@ -1013,7 +1014,7 @@ A menu line that has a key shows it at its right end (<strong>Next</strong> <kbd
 <tr><td>A clip</td><td><strong>Next</strong> (the same clip right after it, as <kbd>Ctrl</kbd>+<kbd>D</kbd>), <strong>Delete</strong>, <strong>Split at measure n</strong> (when the measure clicked is inside it; the second part starts its pattern over); on one of several selected, the first two act on them all</td></tr>
 <tr><td>An empty cell</td><td><strong>Add here</strong> (the row's pattern at that measure)</td></tr>
 <tr><td>A hill</td><td>The energy of its clip: <strong>Wildest</strong>, <strong>Wilder</strong>, <strong>As written</strong>, <strong>Calmer</strong>, <strong>Calmest</strong></td></tr>
-<tr><td>The ruler</td><td><strong>Turn the loop on / off</strong>, <strong>Remove the loop</strong>, <strong>Insert a measure</strong>, <strong>Delete measure</strong>, and for the loop's measures <strong>Repeat</strong> and <strong>Delete</strong>. Clips and automation move together.</td></tr>
+<tr><td>The ruler</td><td><strong>Turn the loop on / off</strong>, <strong>Clear the loop</strong>, <strong>Insert a measure</strong>, <strong>Delete measure</strong>, and for the loop's measures <strong>Repeat</strong> and <strong>Delete</strong>. Clips and automation move together.</td></tr>
 <tr><td>An automation lane's name (left or right click)</td><td><strong>Re-enable lane</strong> (when taken back), <strong>Bypass lane</strong> / <strong>Play the lane</strong>, <strong>Move up</strong>, <strong>Move down</strong>, <strong>Taller</strong>, <strong>Shorter</strong>, <strong>Clear all points</strong>, <strong>Delete lane</strong>, <strong>Delete all lanes</strong></td></tr>
 </table>
 
@@ -1026,7 +1027,7 @@ A menu line that has a key shows it at its right end (<strong>Next</strong> <kbd
 <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Cursor one measure back / on.</td></tr>
 <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Scroll the rows.</td></tr>
 <tr><td><kbd>-</kbd> <kbd>=</kbd></td><td>The song's tempo, 1 BPM down or up (<kbd>Shift</kbd>: 10).</td></tr>
-<tr><td><kbd>Delete</kbd>, <kbd>Backspace</kbd></td><td>Remove the clips selected.</td></tr>
+<tr><td><kbd>Delete</kbd>, <kbd>Backspace</kbd></td><td>Delete the clips selected.</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>Repeat the clips selected right after themselves (with none selected: duplicate the pattern).</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>A</kbd></td><td>Select every clip.</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>X</kbd>, <kbd>Ctrl</kbd>+<kbd>V</kbd></td><td>Copy, cut, paste the clips selected (at the measure under the pointer, else the cursor's).</td></tr>
@@ -1063,7 +1064,7 @@ end (on the same lines). Another drag selects a new loop. <kbd>Ctrl</kbd>+<kbd>L
 turns the loop off and on again in song mode: off, it stays on the ruler in grey, its ends still movable. In pattern
 mode, even with the song panel open, <kbd>Ctrl</kbd>+<kbd>L</kbd> is the pattern's loop: the panel's <strong>LOOP</strong> and
 <strong>CLEAR</strong> buttons and the ruler's menu are the song's own. A right-click on the ruler
-opens the loop's menu: turn it on or off, or remove it (as <strong>Play › Clear the loop</strong>). <kbd>Shift</kbd>+click on
+opens the loop's menu: turn it on or off, or clear it (as <strong>Play › Clear the loop</strong>). <kbd>Shift</kbd>+click on
 the ruler loops the song from the cursor's measure to the one clicked.</p>
 
 <h3 id="automation">Automation lanes</h3>
@@ -1379,15 +1380,15 @@ same height. The spectrum is taller and sits under the strips with a margin on a
 <tr><td>Comp button</td><td></td><td></td><td>See the compressor.</td></tr>
 <tr><td rowspan="9"><strong>Compressor</strong></td><td>Pre-Gain</td><td>−20 to +20 dB</td><td>0</td><td>Gain before the compressor.</td></tr>
 <tr><td>Threshold</td><td>−60 to 0 dB</td><td>−18</td><td>Where compression starts.</td></tr>
-<tr><td>Ratio</td><td>1–20</td><td>8</td><td>How hard it compresses.</td></tr>
-<tr><td>Attack</td><td>0.001–1 s</td><td>0.002</td><td>How fast it reacts.</td></tr>
-<tr><td>Release</td><td>0.01–1 s</td><td>0.08</td><td>How fast it lets go.</td></tr>
+<tr><td>Ratio</td><td>1:1–20:1</td><td>8:1</td><td>How hard it compresses.</td></tr>
+<tr><td>Attack</td><td>1–1000 ms</td><td>2</td><td>How fast it reacts.</td></tr>
+<tr><td>Release</td><td>10–1000 ms</td><td>80</td><td>How fast it lets go.</td></tr>
 <tr><td>Knee</td><td>0–40 dB</td><td>3</td><td>Softness of the curve.</td></tr>
 <tr><td>Makeup</td><td>0–24 dB</td><td>8</td><td>Gain after compression.</td></tr>
 <tr><td>On / off button</td><td></td><td></td><td>Compressor on, or bypassed (<em>BYPASSED</em> over the curve).</td></tr>
 <tr><td>Transfer curve</td><td></td><td></td><td>Output level against input level, with the threshold marked.</td></tr>
 <tr><td rowspan="2"><strong>Filters</strong></td><td>Low Cut</td><td>10–500 Hz</td><td>35</td><td>Removes the lowest frequencies.</td></tr>
-<tr><td>High Cut</td><td>1–22 kHz</td><td>18 500</td><td>Removes the highest frequencies.</td></tr>
+<tr><td>High Cut</td><td>1–22 kHz</td><td>18.5 kHz</td><td>Removes the highest frequencies.</td></tr>
 </table>
 
 <h3>The returns: shared echo and reverb</h3>
@@ -1414,7 +1415,7 @@ and what it sent goes on echoing.</p>
 taken before the master bus, has the track's own sound without the returns.</p>
 
 <h3 id="stage">The stage: the mix from the listener's place</h3>
-<p><kbd>Ctrl</kbd>+<kbd>9</kbd>. Each track stands on a stage in front of you: from left to right by its pan, at the back
+<p><kbd>Ctrl</kbd>+<kbd>6</kbd>. Each track stands on a stage in front of you: from left to right by its pan, at the back
 when it is quiet, at the front and bigger when it is loud. Its halo is as large as its reverb, its ghosts go as far as its
 echo. It sets the same settings as the mixer, a song's automation lanes included. Tracks are discs, or the instruments'
 characters in the Cartoon scheme; the line at the top gives the settings of the selected one.</p>
@@ -1435,7 +1436,7 @@ characters in the Cartoon scheme; the line at the top gives the settings of the 
 <tr><td>Click the musician at the back</td><td>Play, or stop. The DJ, the drummer and the guitarist take turns, sixteen beats each.</td></tr>
 <tr><td><strong>PADS</strong></td><td>Open the pads and the surface under the stage, to play live, or fold them (<a href="#jam">JAM</a>).</td></tr>
 <tr><td><strong>LIST</strong></td><td>Show the list, or fold it. It is folded over the pads until you ask for it there.</td></tr>
-<tr><td><strong>MIDI</strong></td><td>Bind a controller to a control on screen (<a href="#jam">JAM</a>).</td></tr>
+<tr><td><strong>LEARN</strong></td><td>Bind a controller to a control on screen (<a href="#jam">JAM</a>).</td></tr>
 <tr><td><strong>BINAURAL</strong></td><td>Hear the tracks from where they stand, on headphones (below).</td></tr>
 </table>
 <h4 id="binaural">Binaural, for headphones</h4>
@@ -1541,7 +1542,7 @@ click on a track selects it without a sound. In the song mode the stage and the 
 <tr><td><strong>PERFORM</strong>, in the musician's bubble</td><td><kbd>8</kbd></td><td>Perform plays the pads by itself, or no more.</td></tr>
 <tr><td><strong>EVOLVE</strong>, <strong>VAR</strong></td><td><kbd>9</kbd></td><td>Evolve for the pattern, and how much varies.</td></tr>
 <tr><td>The eight discs</td><td></td><td>Where the loop is.</td></tr>
-<tr><td><strong>MIDI</strong></td><td></td><td>Bind a controller: click <strong>MIDI</strong>, then a control, then hit a pad or turn a knob. A control that is bound shows it (<code>N36.10</code>: note 36 on channel 10; <code>CC21.1</code>: controller 21 on channel 1). Click another control to go on, <strong>MIDI</strong> again to play. A track, by its character or its name, takes a pad for its mute and a knob for its volume. It works on the stage without the pads too, the live bar's buttons included.</td></tr>
+<tr><td><strong>LEARN</strong></td><td></td><td>Bind a controller: click <strong>LEARN</strong>, then a control, then hit a pad or turn a knob. A control that is bound shows it (<code>N36.10</code>: note 36 on channel 10; <code>CC21.1</code>: controller 21 on channel 1). Click another control to go on, <strong>MIDI</strong> again to play. A track, by its character or its name, takes a pad for its mute and a knob for its volume. It works on the stage without the pads too, the live bar's buttons included.</td></tr>
 </table>
 <p>For the surface, click <strong>FILTER</strong> or <strong>ECHO</strong> above it: each takes a knob of its own. Every control of JAM can
 be bound, and in the header play, REC, CLICK, TAP, PANIC, the tempo, the master volume and the pattern's arrows; the kit before and after are
@@ -1633,9 +1634,9 @@ two rows that play, read by their place: <kbd>1</kbd>–<kbd>9</kbd> (mute, <kbd
 <tr><td><kbd>Esc</kbd></td><td>Deselect</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd>, <kbd>Ctrl</kbd>+<kbd>Y</kbd> (or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>)</td><td>Undo, redo (50 steps)</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>V</kbd></td><td>Copy / paste the cursor step (<kbd>Shift</kbd>: the track)</td></tr>
-<tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd>, <kbd>Ctrl</kbd>+<kbd>Backspace</kbd></td><td>Add a KICK track, remove the focused track</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd>, <kbd>Ctrl</kbd>+<kbd>Backspace</kbd></td><td>Add a KICK track, delete the focused track</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>G</kbd></td><td>Next grid (steps per beat) of the focused track</td></tr>
-<tr><td><kbd>M</kbd>, <kbd>S</kbd></td><td>Mute, solo the focused track</td></tr>
+<tr><td><kbd>M</kbd>, <kbd>S</kbd></td><td>Mute, solo the cursor's track, else the one shown (track editor, piano roll, mixer, stage)</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>N</kbd>, <kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>New pattern, duplicate pattern</td></tr>
 </table>
 
@@ -1668,16 +1669,15 @@ two rows that play, read by their place: <kbd>1</kbd>–<kbd>9</kbd> (mute, <kbd
 <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd></td><td>Toasts shown / hidden</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>Q</kbd></td><td>Save and quit</td></tr>
 <tr><td><kbd>F10</kbd>, <kbd>Alt</kbd></td><td>Open the menus</td></tr>
-<tr><td><kbd>F1</kbd></td><td>The list of keys (<kbd>Ctrl</kbd>+<kbd>1</kbd>–<kbd>7</kbd> stand for <kbd>F1</kbd>–<kbd>F7</kbd>, for keyboards whose F keys want Fn)</td></tr>
-<tr><td><kbd>F2</kbd></td><td>Track editor shown / folded</td></tr>
+<tr><td><kbd>F1</kbd></td><td>The list of keys</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>1</kbd>–<kbd>8</kbd></td><td>The views, in the order of the header's buttons: grid, Orbit, piano roll, synth, mixer, stage, kit, song</td></tr>
+<tr><td><kbd>F2</kbd>, <kbd>Ctrl</kbd>+<kbd>9</kbd></td><td>Track editor shown / folded</td></tr>
 <tr><td><kbd>F3</kbd></td><td>Song panel</td></tr>
 <tr><td><kbd>F4</kbd></td><td>Piano roll</td></tr>
 <tr><td><kbd>F5</kbd></td><td>Grid</td></tr>
 <tr><td><kbd>F6</kbd></td><td>Synth editor</td></tr>
-<tr><td><kbd>F7</kbd></td><td>Note editor shown / folded</td></tr>
+<tr><td><kbd>F7</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd></td><td>Note editor shown / folded</td></tr>
 <tr><td><kbd>F12</kbd></td><td>Mixer</td></tr>
-<tr><td><kbd>Ctrl</kbd>+<kbd>8</kbd></td><td>Orbit</td></tr>
-<tr><td><kbd>Ctrl</kbd>+<kbd>9</kbd></td><td>Stage</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>J</kbd></td><td>JAM</td></tr>
 <tr><td><kbd>Tab</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd></td><td>Focus the next / previous control of the editors</td></tr>
 </table>

@@ -284,7 +284,7 @@ mod tests {
         s.set_text_size(TextSize::Large).unwrap();
         assert_eq!(
             (s.message.as_str(), s.wanted_scale()),
-            ("text size: large (+25%), zoom x1.25", Scale::from_quarters(5))
+            ("text size: large (+25 %), zoom x1.25", Scale::from_quarters(5))
         );
         s.run(Command::ZoomIn);
         assert_eq!(s.wanted_scale(), Scale::from_quarters(6), "the zoom over it");

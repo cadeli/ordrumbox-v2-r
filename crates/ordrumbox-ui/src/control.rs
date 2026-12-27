@@ -6,7 +6,7 @@
 //! The mouse wheel steps any control like an arrow key, Shift drags a knob
 //! or a slider finely, and a slider can be logarithmic.
 
-use ordrumbox_core::automation::pan_label;
+use ordrumbox_core::automation::{hertz_label, pan_label};
 use ordrumbox_core::num::{self, round_to};
 
 /// Pixels of vertical drag that cross a knob's whole range (`/ 200`).
@@ -17,6 +17,9 @@ const GRID_DECIMALS: i32 = 9;
 
 /// A fraction as a percentage: 0.5 is 50 %.
 const PERCENT: f64 = 100.0;
+
+/// A time in seconds, in milliseconds: 0.5 is 500 ms.
+const MILLIS: f64 = 1000.0;
 
 /// Characters a value's text takes, its unit aside.
 const VALUE_CHARS: usize = 8;
@@ -61,6 +64,28 @@ impl Stride {
     }
 }
 
+/// How the user reads and types a control's value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Reading {
+    /// The number as it is.
+    Number,
+    /// A fraction, out of 100.
+    Percent,
+    /// Seconds, in milliseconds.
+    Millis,
+}
+
+impl Reading {
+    /// What the value is multiplied by to be read.
+    const fn factor(self) -> f64 {
+        match self {
+            Self::Number => 1.0,
+            Self::Percent => PERCENT,
+            Self::Millis => MILLIS,
+        }
+    }
+}
+
 /// A control's range: `min`–`max` by `step`, `default` restored by a
 /// double-click (`None`: the setting unset), logarithmic when asked and possible.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -72,14 +97,14 @@ pub struct Spec {
     pub default: Option<f64>,
     log: bool,
     full_travel: bool,
-    percent: bool,
+    reading: Reading,
 }
 
 impl Spec {
     /// A control of `style` over `min`–`max`, on a grid of `step` from `min`.
     #[must_use]
     pub const fn new(style: Style, min: f64, max: f64, step: f64, default: f64) -> Self {
-        Self { style, min, max, step, default: Some(default), log: false, full_travel: false, percent: false }
+        Self { style, min, max, step, default: Some(default), log: false, full_travel: false, reading: Reading::Number }
     }
 
     #[must_use]
@@ -135,26 +160,37 @@ impl Spec {
     /// A fraction shown and typed as a percentage: 0.5 is `50 %`.
     #[must_use]
     pub const fn percent(self) -> Self {
-        Self { percent: true, ..self }
+        Self { reading: Reading::Percent, ..self }
     }
 
-    /// How the user reads and types `value`: as a percentage for a [`Self::percent`] spec.
+    /// A time in seconds shown and typed in milliseconds: 0.5 is `500 ms`.
+    #[must_use]
+    pub const fn millis(self) -> Self {
+        Self { reading: Reading::Millis, ..self }
+    }
+
+    /// How the user reads and types `value`: out of 100 for a [`Self::percent`]
+    /// spec, in milliseconds for a [`Self::millis`] one.
     #[must_use]
     pub fn shown(&self, value: f64) -> f64 {
         // Rounded: 0.57 * 100 is not exactly 57.
-        if self.percent { round_to(value * PERCENT, 2) } else { value }
+        if self.reading == Reading::Number { value } else { round_to(value * self.reading.factor(), 2) }
     }
 
     /// The value of a number typed as [`Self::shown`] shows it.
     #[must_use]
     pub fn typed_shown(&self, number: f64) -> f64 {
-        if self.percent { number / PERCENT } else { number }
+        number / self.reading.factor()
     }
 
     /// The unit [`Self::shown`] reads in, if it adds one.
     #[must_use]
     pub const fn shown_unit(&self) -> Option<&'static str> {
-        if self.percent { Some("%") } else { None }
+        match self.reading {
+            Reading::Number => None,
+            Reading::Percent => Some("%"),
+            Reading::Millis => Some("ms"),
+        }
     }
 
     // Not `f64::clamp`: that keeps a NaN (a typed text that is no number
@@ -276,7 +312,7 @@ pub enum Format {
     SignedPlain,
     /// Whole milliseconds: `250 ms`.
     Millis,
-    /// Filter frequency: `850Hz`, `1.2k`.
+    /// Filter frequency: `850 Hz`, `1.2 kHz`.
     Freq,
     /// Exactly two decimals: `0.50`.
     Fixed2,
@@ -284,12 +320,6 @@ pub enum Format {
     Fixed1,
     /// A gain in dB with its sign: `+1.0`.
     SignedFixed1,
-    /// The loop length as `beat.step` at this many steps per beat.
-    LoopSteps(i32),
-    /// Three decimals at most.
-    ThreeDecimals,
-    /// The nearest whole number.
-    Round,
     /// Auto density: `Form` below 0 (the density follows the form), else two decimals.
     Density,
     /// A seed: `new` below 1 (a new line each time).
@@ -302,6 +332,8 @@ pub enum Format {
     Ratio,
     /// Milliseconds, one decimal under 10: `2.5 ms`, `120 ms`.
     FineMillis,
+    /// Seconds in milliseconds, as [`Self::FineMillis`]: `2.0 ms` for 0.002.
+    SecondsAsMillis,
 }
 
 impl Format {
@@ -316,32 +348,19 @@ impl Format {
             Self::Chance => num::text(v.round()),
             Self::SignedPlain => format!("{}{}", if v >= 0.0 { "+" } else { "" }, num::text(v)),
             Self::Millis => format!("{} ms", num::text(v.round())),
-            Self::Freq => {
-                let hz = if v.is_finite() { v.round() } else { 20.0 };
-                if hz >= 1000.0 {
-                    format!("{}k", to_fixed_text(hz / 1000.0, 1))
-                } else {
-                    format!("{}Hz", num::text(hz))
-                }
-            }
+            Self::Freq => hertz_label(if v.is_finite() { v } else { 20.0 }),
             Self::Fixed2 => to_fixed_text(v, 2),
             Self::Fixed1 => to_fixed_text(v, 1),
             Self::SignedFixed1 | Self::SignedDecibels => {
                 format!("{}{}", if v >= 0.0 { "+" } else { "" }, to_fixed_text(v, 1))
             }
-            Self::LoopSteps(steps_per_beat) => {
-                let steps_per_beat = i64::from(steps_per_beat.max(1));
-                let step = v as i64 - 1;
-                format!("{}.{}", step.div_euclid(steps_per_beat) + 1, step.rem_euclid(steps_per_beat) + 1)
-            }
-            Self::ThreeDecimals => num::text(round_to(v, 3)),
-            Self::Round => num::text(v.round()),
             Self::Decibels => to_fixed_text(v, 1),
             Self::Ratio => format!("{}:1", to_fixed_text(v, 1)),
             Self::FineMillis => {
                 let digits = if v < FINE_MILLIS_BELOW { 1 } else { 0 };
                 format!("{} ms", to_fixed_text(v, digits))
             }
+            Self::SecondsAsMillis => Self::FineMillis.text(v * MILLIS),
             Self::Seed => {
                 if v < 1.0 {
                     "new".to_owned()

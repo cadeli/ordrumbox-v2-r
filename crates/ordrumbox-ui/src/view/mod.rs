@@ -61,7 +61,7 @@ const ROLL_HELP: &str =
 /// The same in the synth editor.
 const SYNTH_HELP: &str = concat!(
     "SYNTH   keyboard: play   Left/Right: octave   Tab: controls   drag, wheel: knobs   ",
-    "click: waves, lists, power   Esc: grid",
+    "click: waves, lists, power   F6 or Esc: grid",
 );
 /// The same while the synth editor shows a preset's family.
 const BREED_HELP: &str = concat!(
@@ -71,17 +71,17 @@ const BREED_HELP: &str = concat!(
 /// The same in Orbit.
 const ORBIT_HELP: &str = concat!(
     "ORBIT   click: add / hear   double-click: delete   drag: move, to any ring   right-click: menu   ",
-    "wheel: beats   Ctrl+8 or Esc: grid",
+    "wheel: beats   Ctrl+2 or Esc: grid",
 );
 /// The same on the stage.
 const STAGE_HELP: &str = concat!(
     "STAGE   drag: pan, volume   its grips: reverb, echo   click a name: mute   ",
-    "Arrows: track   Shift+Arrows: move it   Ctrl+J: pads   Esc: grid",
+    "Arrows: track   Shift+Arrows: move it   Ctrl+J: pads   Ctrl+6 or Esc: grid",
 );
 /// The same in JAM.
 const JAM_HELP: &str = concat!(
     "JAM   pads 1-7, Q-Y: hold or tap   U-P: stutter   8: auto   9: evolve   surface: drag   ",
-    "a player: drag   its name: mute   Esc: fold the pads",
+    "a player: drag   its name: mute   Ctrl+J or Esc: fold the pads",
 );
 /// The same in the mixer.
 const MIXER_HELP: &str = "MIXER   drag, wheel: knobs and faders   wheel on a strip: scroll   a name: click: edit, right-click: menu   F12 or Esc: grid";
@@ -93,7 +93,7 @@ const MAP_HELP: &str = concat!(
 /// The same in the kit editor.
 const KIT_HELP: &str = concat!(
     "KIT EDITOR   Up/Down: sample   keyboard: play   Left/Right: octave   Enter: hear   Delete: remove   ",
-    "Shift+N: normalize   Shift+E: export mapping   Esc: close",
+    "Shift+N: normalize   Shift+E: export mapping   Ctrl+K or Esc: close",
 );
 
 /// Characters of a track name shown.

@@ -103,7 +103,7 @@ fn note_edit_items(s: &MenuState) -> Vec<Item> {
         command("Paste", C::Paste, p && s.copied.is_some()),
         command("Paste track", C::PasteTrack, p && s.copied == Some(Copied::Track)),
         Item::Separator,
-        command(if zone { "Clear zone" } else { "Clear step" }, C::ClearStep, s.has_cursor || zone),
+        command(if zone { "Delete zone" } else { "Delete notes" }, C::ClearStep, s.has_cursor || zone),
         command("Accent on / off", C::ToggleAccent, s.has_cursor),
         command("Quantize...", C::Quantize, p),
         command("Humanize...", C::Humanize, p),
@@ -145,12 +145,12 @@ fn view_menu(s: &MenuState) -> Menu {
             check("Grid", C::Grid, true, s.is_grid_shown),
             check("Orbit", C::Orbit, true, s.is_orbit_open),
             check("Piano roll", C::PianoRoll, true, s.is_piano_roll_open),
-            check("Song view", C::SongView, true, s.is_song_view_open),
             check("Synth", C::SynthEditor, true, s.is_synth_open),
             check("Mixer", C::Mixer, true, s.is_mixer_open),
             check("Stage", C::Stage, true, s.is_stage_open),
             check("Jam", C::Jam, true, s.is_jam_open),
             check("Kit editor", C::KitEditor, true, s.is_kit_editor_open),
+            check("Song view", C::SongView, true, s.is_song_view_open),
             Item::Separator,
             check("Toasts", C::ToggleToasts, true, s.shows_toasts),
             command("Next colour scheme", C::NextColorScheme, true),
@@ -189,7 +189,7 @@ fn pattern_menu(s: &MenuState) -> Menu {
             Item::Separator,
             command("Add track...", C::ChooseTrack, p),
             command("Add KICK track", C::AddTrack, p),
-            command("Remove track", C::RemoveTrack, s.can_remove_track),
+            command("Delete track", C::RemoveTrack, s.can_remove_track),
             command("Next grid", C::NextGrid, track),
             command("Loop one step shorter", C::ShortenLoop, track),
             check("Track in Evolve", C::TrackAuto, track, auto),
@@ -251,8 +251,8 @@ fn on_the_beat(trigger: Trigger) -> String {
 fn play_menu(s: &MenuState) -> Menu {
     use Command as C;
     let p = s.has_pattern;
-    let track = s.focus_track.is_some();
-    let FocusTrack { mute, solo, .. } = s.focus_track.unwrap_or_default();
+    let track = s.switched_track.is_some();
+    let FocusTrack { mute, solo, .. } = s.switched_track.unwrap_or_default();
     Menu {
         title: "Play",
         items: vec![
@@ -288,7 +288,7 @@ fn song_menu(s: &MenuState) -> Menu {
             command("New song...", C::NewSong, true),
             command("Duplicate song", C::DuplicateSong, s.has_songs),
             command("Song description...", C::SongDescription, s.has_songs),
-            command("Remove song", C::RemoveSong, s.has_songs),
+            command("Delete song", C::RemoveSong, s.has_songs),
             command("Previous song", C::PreviousSong, s.has_songs),
             command("Next song", C::NextSong, s.has_songs),
             Item::Separator,

@@ -675,7 +675,7 @@ fn clips_are_placed_by_id_or_name_and_refused_with_a_reason() {
 
     // Indices out of range and repeated count once; none left: no step.
     assert!(e.remove_song_clips(None, &[0, 2, 2, 999]));
-    assert_eq!(e.history().next_undo(), Some("Remove 2 clips"));
+    assert_eq!(e.history().next_undo(), Some("Delete 2 clips"));
     assert!(!e.remove_song_clips(None, &[]));
     assert!(!e.remove_song_clips(None, &[5]));
     assert_eq!(e.library().songs[0].clips.len(), 1);
@@ -705,7 +705,7 @@ fn songs_are_added_removed_and_selected_in_one_step() {
     e.set_selected_song(1);
     assert!(e.remove_song(None));
     assert_eq!((e.library().songs.len(), e.selected_song()), (1, 0));
-    assert_eq!(e.history().next_undo(), Some("Remove song \"Untitled\""));
+    assert_eq!(e.history().next_undo(), Some("Delete song \"Untitled\""));
 
     // Undo selects the song it brings back, redo the one selected after the removal.
     e.undo();

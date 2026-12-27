@@ -1,4 +1,4 @@
-//! The session's side of Orbit (Ctrl+8): the pattern on a record, seen by
+//! The session's side of Orbit (Ctrl+2): the pattern on a record, seen by
 //! the beats and the tracks the grid scrolled to, edited by the grid's own
 //! cursor, notes, menus and drags.
 

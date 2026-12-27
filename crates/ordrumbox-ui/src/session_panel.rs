@@ -83,6 +83,14 @@ impl Session {
         self.focus_track().or_else(|| self.pattern().filter(|p| !p.tracks.is_empty()).map(|_| 0))
     }
 
+    /// The track M, S and "Hear track" act on: the focused one, else the one
+    /// the view shows as edited; `None` when nothing on screen says which.
+    pub(super) fn switched_track(&self) -> Option<usize> {
+        let is_named = self.is_track_editor_shown()
+            || matches!(self.workspace, Workspace::PianoRoll | Workspace::Mixer | Workspace::Stage);
+        self.focus_track().or_else(|| self.editor_track().filter(|_| is_named))
+    }
+
     /// The widgets of a `width` × `height` window.
     pub(super) fn panel_layout(&self, width: i32, height: i32, scale: Scale) -> PanelLayout {
         let mut layout = PanelLayout::default();
@@ -265,7 +273,7 @@ pub(super) fn control_name(id: Id) -> (&'static str, &'static str) {
         Id::Generation(key) => (generation_slider_label(key).unwrap_or_else(|| prop(&GENERATION_MANUAL, key)), ""),
         Id::Compose(key) => (prop(&GENERATION_COMPOSE, key), ""),
         Id::Loop(key) => (prop(&LOOP_PROPS, key), ""),
-        Id::Lfo(_, param) => (param.label(), ""),
+        Id::Lfo(i, param) => (param.label(), editors::lfo_unit(i, param)),
         Id::NoteKnob(key) => NOTE_KNOBS.iter().find(|(p, _)| p.key == key).map_or(("", ""), |(p, u)| (p.label, *u)),
         Id::NoteFader(key) | Id::NoteSpin(key) | Id::NoteSelect(key) => (note_row_label(key).unwrap_or(""), ""),
         Id::KitKnob(field) | Id::SampleKnob(field) => KIT_KNOBS

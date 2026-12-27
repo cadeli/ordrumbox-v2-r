@@ -3,6 +3,7 @@
 use crate::command::Command;
 use crate::jam_view::{PAD_COLUMNS, PADS};
 use crate::menu::{STUTTER_F, TRIGGER_F, written};
+use crate::panel::ViewButton;
 use crate::session::PerformControl;
 use crate::ui_input::{Key, MACOS, Modifiers};
 use ordrumbox_core::{Stutter, Trigger};
@@ -91,6 +92,7 @@ fn control_shortcut(code: Key, shift: bool) -> Option<Command> {
         Key::Letter('M') if shift || !MACOS => C::ExportMidi,
         Key::Letter('K') => C::KitEditor,
         Key::Letter('L') => C::ToggleLoop,
+        Key::Letter('N') if shift => C::NoteEditor,
         Key::Letter('N') => C::NewPattern,
         Key::Letter('D') => C::DuplicatePattern,
         Key::Letter('T') if shift => C::ToggleToasts,
@@ -103,11 +105,9 @@ fn control_shortcut(code: Key, shift: bool) -> Option<Command> {
         Key::Minus | Key::NumpadSubtract => C::ZoomOut,
         Key::Equal | Key::NumpadAdd => C::ZoomIn,
         Key::Digit(0) => C::ZoomReset,
-        // The views F1–F7 switch, on the keyboards whose F keys want Fn.
-        Key::Digit(n @ 1..=7) => view_command(n),
-        // F8 is tap tempo.
-        Key::Digit(8) => C::Orbit,
-        Key::Digit(9) => C::Stage,
+        // The views in the order of the header's buttons, then the track editor.
+        Key::Digit(n @ 1..=8) => ViewButton::ALL[usize::from(n) - 1].command(),
+        Key::Digit(9) => C::TrackEditor,
         Key::Letter('J') => C::Jam,
         Key::Letter('B') if shift => C::NewGeneratedPattern,
         Key::Letter('Q') | Key::Letter('W') => C::Quit,
@@ -177,7 +177,7 @@ pub(super) fn menu_letter(title: &str, c: char) -> bool {
     title.to_lowercase().starts_with(lower) || (lower == 'y' && title == "Play")
 }
 
-/// The command F(n) and Ctrl+n run: the panels, in their menu order.
+/// The command F(n) runs, for the views and panels on F1 to F7.
 pub(super) fn view_command(n: u8) -> Command {
     match n {
         2 => Command::TrackEditor,

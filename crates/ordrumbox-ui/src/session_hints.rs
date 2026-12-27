@@ -31,7 +31,7 @@ const fn song_hint(spot: SongSpot) -> &'static str {
             "HILL   drag: up plays its clip wilder, down calmer   click: select the clip   right-click: energies, as written"
         }
         SongSpot::LoopEnd(_) => {
-            "LOOP   drag: move this end   right-click: on or off, remove, repeat or delete its measures"
+            "LOOP   drag: move this end   right-click: on or off, clear, repeat or delete its measures"
         }
         SongSpot::Clip(_) => {
             "CLIP   click: select (Shift: more)   double-click: its pattern   drag, Alt+arrows: move   right-click: menu"

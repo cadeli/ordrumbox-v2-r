@@ -7,14 +7,13 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use ordrumbox_core::json::Value;
-use ordrumbox_core::num;
 use ordrumbox_dsp::{MasterSettings, ReturnSettings};
 use ordrumbox_engine::SampleBank;
 use ordrumbox_engine::offline::{self, RenderSetup};
 
 use super::Session;
 use crate::store;
-use crate::{master, returns};
+use crate::{master, output, returns};
 
 /// The seed of the exports' random draws: the same library exports the same file.
 pub(super) const EXPORT_SEED: u64 = 1;
@@ -106,7 +105,11 @@ impl Session {
     pub(super) fn set_master_value(&mut self, key: &str, value: f64) {
         self.set_master(master::SECTION.set(self.output_panel.master, key, value));
         let shown = master::SECTION.get(&self.output_panel.master, key);
-        self.not_undoable(&format!("master: {key} {}", num::text(shown)));
+        self.not_undoable(&match output::find(key) {
+            Some(param) => format!("master: {} {}", param.label, param.format.value(shown, param.unit)),
+            // The one setting that is no knob.
+            None => format!("master: compressor {}", if shown == 0.0 { "on" } else { "off" }),
+        });
     }
 
     /// The shared returns at `returns` (clamped), for playback and the
@@ -146,7 +149,9 @@ impl Session {
     pub(super) fn set_returns_value(&mut self, key: &str, value: f64) {
         self.set_returns(returns::SECTION.set(self.output_panel.returns, key, value));
         let shown = returns::SECTION.get(&self.output_panel.returns, key);
-        self.not_undoable(&format!("returns: {key} {}", num::text(shown)));
+        if let Some(param) = output::find_return(key) {
+            self.not_undoable(&format!("{} {}", param.help[0], param.format.value(shown, param.unit)));
+        }
     }
 
     /// Write the master and the returns' settings when they have settled; when to call again.

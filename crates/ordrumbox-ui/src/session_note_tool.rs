@@ -58,11 +58,11 @@ impl Tool {
 
     /// The two settings: their labels and the options of each.
     fn settings(self) -> [(&'static str, Vec<String>); 2] {
-        let spreads = |of: &str| SPREADS.iter().map(|p| format!("±{p}%{of}")).collect();
+        let spreads = |of: &str| SPREADS.iter().map(|p| format!("±{p} %{of}")).collect();
         match self {
             Self::Quantize => [
                 ("Grid", GRIDS.iter().map(|(_, name)| (*name).to_owned()).collect()),
-                ("Strength", STRENGTHS.iter().map(|p| format!("{p}%")).collect()),
+                ("Strength", STRENGTHS.iter().map(|p| format!("{p} %")).collect()),
             ],
             Self::Humanize => [("Timing", spreads(" of a step")), ("Velocity", spreads(""))],
         }
@@ -177,14 +177,14 @@ impl Session {
                 Tool::Quantize => {
                     let moved = s.editor.quantize(s.pattern_index, draft.scope, draft.quantize());
                     let (grid, strength) = (GRIDS[draft.values[0]].1, STRENGTHS[draft.values[1]]);
-                    (moved, format!("Quantized {} to {grid} at {strength}%", count_label(moved, "note")))
+                    (moved, format!("Quantized {} to {grid} at {strength} %", count_label(moved, "note")))
                 }
                 Tool::Humanize => {
                     let how = draft.humanize();
                     let changed = s.editor.humanize(s.pattern_index, draft.scope, how, &mut s.generators.rng);
                     let (timing, velocity) = (SPREADS[draft.values[0]], SPREADS[draft.values[1]]);
                     let done = format!(
-                        "Humanized {} by ±{timing}% of a step, ±{velocity}% velocity",
+                        "Humanized {} by ±{timing} % of a step, ±{velocity} % velocity",
                         count_label(changed, "note")
                     );
                     (changed, done)

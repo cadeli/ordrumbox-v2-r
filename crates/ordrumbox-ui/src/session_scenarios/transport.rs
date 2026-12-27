@@ -325,7 +325,7 @@ fn quantize_takes_the_shift_off_the_notes_of_the_zone_or_track_and_undo_puts_it_
     s.overlay_key(OverlayKey::Move(2));
     s.overlay_key(OverlayKey::Enter);
     assert!(!s.overlay_open());
-    assert!(s.message.contains("at 75%"), "{}", s.message);
+    assert!(s.message.contains("at 75 %"), "{}", s.message);
     assert_eq!(shifts(&s, 1), [0.05]);
     // Then all the way, on the cursor's track only.
     s.selection.put_cursor(ordrumbox_logic::block::StepAt::FIRST);

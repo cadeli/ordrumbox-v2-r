@@ -663,3 +663,21 @@ fn a_toast_too_long_says_it_is_cut() {
     assert!(text.ends_with(crate::font::ELLIPSIS), "{text}");
     assert!(rect.x >= 0 && rect.right() <= 600);
 }
+
+#[test]
+fn the_help_line_of_a_view_names_the_key_that_leaves_it() {
+    let lines = [
+        (ViewButton::Orbit, ORBIT_HELP),
+        (ViewButton::PianoRoll, ROLL_HELP),
+        (ViewButton::Synth, SYNTH_HELP),
+        (ViewButton::Mixer, MIXER_HELP),
+        (ViewButton::Stage, STAGE_HELP),
+        (ViewButton::Kit, KIT_HELP),
+        (ViewButton::Song, SONG_HELP),
+    ];
+    for (view, help) in lines {
+        let keys = crate::menu::written(view.command());
+        let key = keys.split(", ").next().unwrap();
+        assert!(help.contains(&format!("{key} or Esc")), "{view:?}: {key} in {help}");
+    }
+}

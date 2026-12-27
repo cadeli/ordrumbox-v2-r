@@ -3,6 +3,7 @@
 
 use super::note::note_default;
 use crate::control::Format;
+use crate::panel::LfoParam;
 use ordrumbox_core::note::MIN_EDIT_LENGTH_STEPS;
 use ordrumbox_core::track::MAX_CHOKE_GROUPS;
 use ordrumbox_core::{DelayType, FilterType, Groove, Note, ReverbType, SaturationType};
@@ -165,6 +166,19 @@ pub struct LfoTarget {
 #[must_use]
 pub fn lfo_target(i: u8) -> Option<&'static LfoTarget> {
     LFO_TARGETS.get(usize::from(i))
+}
+
+/// The unit of knob `param` of the LFO of target `i`, its format's own apart:
+/// cycles per measure for the rate, the target's for its two ends.
+#[must_use]
+pub fn lfo_unit(i: u8, param: LfoParam) -> &'static str {
+    match param {
+        LfoParam::Freq => "/meas",
+        LfoParam::Phase => "",
+        LfoParam::Min | LfoParam::Max => lfo_target(i)
+            .and_then(|target| KNOB_BAR.iter().find(|(p, _)| p.key == target.prop.key))
+            .map_or("", |(_, unit)| unit),
+    }
 }
 
 /// The LFO key of a setting, if it takes one.

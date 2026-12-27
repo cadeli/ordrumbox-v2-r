@@ -22,16 +22,27 @@ use ordrumbox_core::Switch;
 use ordrumbox_logic::generate::MelodicKind;
 
 impl Session {
+    /// Run `action` on the track M and S act on, or say that none is selected.
+    fn on_switched_track(&mut self, action: impl FnOnce(&mut Self, usize)) {
+        match self.switched_track() {
+            Some(t) => action(self, t),
+            None => self.message = "no track selected: click a track's name first".into(),
+        }
+    }
+
     /// What the menus show now.
     pub(super) fn menu_state(&self) -> MenuState {
         let history = self.editor.history();
         let pattern = self.pattern();
-        let focus = (self.focus_track().and_then(|t| self.track(t))).map(|t| FocusTrack {
-            auto_mode: t.auto_mode && !t.compose_lock,
-            mute: t.mute,
-            solo: t.solo,
-            is_locked: t.compose_lock,
-        });
+        let states = |t: usize| {
+            self.track(t).map(|t| FocusTrack {
+                auto_mode: t.auto_mode && !t.compose_lock,
+                mute: t.mute,
+                solo: t.solo,
+                is_locked: t.compose_lock,
+            })
+        };
+        let focus = self.focus_track().and_then(states);
         MenuState {
             can_save: self.saving.library_path.is_some(),
             can_render: self.render.is_some(),
@@ -43,6 +54,7 @@ impl Session {
             selected_clip_count: self.selected_clips().len(),
             has_clip_clipboard: !self.song_panel.clipboard().is_empty(),
             focus_track: focus,
+            switched_track: self.switched_track().and_then(states),
             can_remove_track: focus.is_some() && self.editor.can_remove_track(self.pattern_index).is_ok(),
             copied: self.selection.clipboard.as_ref().map(|clipboard| match clipboard {
                 Clipboard::Track(_) => Copied::Track,
@@ -228,16 +240,8 @@ impl Session {
             C::ResumeAutomation => self.resume_automation(),
             C::PreviousSong => self.step_song(-1),
             C::NextSong => self.step_song(1),
-            C::Mute => {
-                if let Some(t) = self.focus_track() {
-                    self.switch_track(t, Switch::Mute);
-                }
-            }
-            C::Solo => {
-                if let Some(t) = self.focus_track() {
-                    self.switch_track(t, Switch::Solo);
-                }
-            }
+            C::Mute => self.on_switched_track(|s, t| s.switch_track(t, Switch::Mute)),
+            C::Solo => self.on_switched_track(|s, t| s.switch_track(t, Switch::Solo)),
             C::NewGeneratedPattern => self.generate_pattern(),
             C::AutoAll => self.toggle_pattern_auto(),
             C::LockTrack => self.toggle_lock(),
@@ -290,11 +294,7 @@ impl Session {
             C::ExportPatternJson => self.open_export(Export::PatternJson),
             // Taken above.
             C::ConvertToSynth | C::AutoAssignAll | C::RandomSamples => {}
-            C::PreviewTrack => {
-                if let Some(t) = self.focus_track() {
-                    self.audition_row(t);
-                }
-            }
+            C::PreviewTrack => self.on_switched_track(Self::audition_row),
             C::SearchMenus => self.open_menu_search(),
             C::Shortcuts => self.chrome.overlay = Some(Overlay::Shortcuts { scroll: 0 }),
             C::About => self.chrome.overlay = Some(Overlay::About(self.about())),

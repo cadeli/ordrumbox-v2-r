@@ -264,5 +264,5 @@ fn the_song_menu_without_a_song_says_so() {
     s.run(Command::NextSong);
     assert_eq!(s.message, "no song in the library");
     s.run(Command::RemoveSong);
-    assert_eq!(s.message, "no song to remove");
+    assert_eq!(s.message, "no song to delete");
 }

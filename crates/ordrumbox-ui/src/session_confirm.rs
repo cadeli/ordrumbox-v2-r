@@ -225,7 +225,7 @@ mod tests {
     fn a_master_change_says_ctrl_z_leaves_it() {
         let mut s = session();
         s.set_master_value("volume", 0.5);
-        assert_eq!(s.message, "master: volume 0.5 (not undoable)");
+        assert_eq!(s.message, "master: Volume 50 % (not undoable)");
         s.undo();
         assert_eq!(crate::master::SECTION.get(&s.output_panel.master(), "volume"), 0.5);
     }

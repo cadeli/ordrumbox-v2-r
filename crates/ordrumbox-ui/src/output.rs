@@ -43,30 +43,30 @@ impl Param {
 pub const VOLUME: Param = param("volume", "Volume", Spec::fader(0.0, 2.0, 0.01, 1.0).percent(), Format::Percent, "")
     .with_help("Master volume", "the whole mix's level, the mixer's master (not undoable)");
 /// The pre-gain knob, ahead of the compressor.
-pub const PRE_GAIN: Param = param("preGain", "Pre-Gain", Spec::knob(-20.0, 20.0, 0.5, 0.0), Format::SignedFixed1, "dB")
+pub const PRE_GAIN: Param = param("preGain", "Pre-Gain", Spec::knob(-20.0, 20.0, 0.5, 0.0), Format::SignedDecibels, "")
     .with_help("Pre-gain", "the mix's level into the compressor, in dB");
-/// The compressor knobs: under 1 a step shows 3 decimals, else whole. Each
+/// The compressor knobs, written as the track's compressor. Each
 /// range is the one the master bus clamps to (`MasterSettings::MIN`, `MAX`),
 /// so the value shown is the value used.
 pub const COMPRESSOR: [Param; 6] = [
-    param("threshold", "Threshold", Spec::knob(-60.0, 0.0, 1.0, -18.0), Format::Round, "dB")
+    param("threshold", "Threshold", Spec::knob(-60.0, 0.0, 1.0, -18.0), Format::Decibels, "")
         .with_help("Threshold", "the level, in dB, above which the compressor turns the mix down"),
-    param("ratio", "Ratio", Spec::knob(1.0, 20.0, 0.5, 8.0), Format::ThreeDecimals, "")
+    param("ratio", "Ratio", Spec::knob(1.0, 20.0, 0.5, 8.0), Format::Ratio, "")
         .with_help("Ratio", "dB in for one dB out above the threshold: 4 turns 8 dB over into 2"),
-    param("attack", "Attack", Spec::knob(0.001, 1.0, 0.001, 0.002), Format::ThreeDecimals, "s")
-        .with_help("Attack", "how fast it turns down, in seconds: slower lets the hits' fronts through"),
-    param("release", "Release", Spec::knob(0.01, 1.0, 0.001, 0.08), Format::ThreeDecimals, "s")
-        .with_help("Release", "how fast it lets go, in seconds"),
-    param("knee", "Knee", Spec::knob(0.0, 40.0, 1.0, 3.0), Format::Round, "dB")
+    param("attack", "Attack", Spec::knob(0.001, 1.0, 0.001, 0.002).millis(), Format::SecondsAsMillis, "")
+        .with_help("Attack", "how fast it turns down, in ms: slower lets the hits' fronts through"),
+    param("release", "Release", Spec::knob(0.01, 1.0, 0.001, 0.08).millis(), Format::SecondsAsMillis, "")
+        .with_help("Release", "how fast it lets go, in ms"),
+    param("knee", "Knee", Spec::knob(0.0, 40.0, 1.0, 3.0), Format::Decibels, "")
         .with_help("Knee", "how gently it starts around the threshold, in dB: 0 is a hard corner"),
-    param("makeup", "Makeup", Spec::knob(0.0, 24.0, 0.5, 8.0), Format::ThreeDecimals, "dB")
+    param("makeup", "Makeup", Spec::knob(0.0, 24.0, 0.5, 8.0), Format::SignedDecibels, "")
         .with_help("Makeup", "the level added after the compressor, in dB"),
 ];
 /// The filter knobs.
 pub const FILTERS: [Param; 2] = [
-    param("lowcut", "Low Cut", Spec::knob(10.0, 500.0, 1.0, 35.0).log_full_travel(), Format::Round, "Hz")
+    param("lowcut", "Low Cut", Spec::knob(10.0, 500.0, 1.0, 35.0).log_full_travel(), Format::Freq, "")
         .with_help("Low cut", "the mix's high-pass filter: what is under it is cut, in Hz"),
-    param("hicut", "High Cut", Spec::knob(1000.0, 22_000.0, 100.0, 18_500.0).log_full_travel(), Format::Round, "Hz")
+    param("hicut", "High Cut", Spec::knob(1000.0, 22_000.0, 100.0, 18_500.0).log_full_travel(), Format::Freq, "")
         .with_help("High cut", "the mix's low-pass filter: what is above it is cut, in Hz"),
 ];
 

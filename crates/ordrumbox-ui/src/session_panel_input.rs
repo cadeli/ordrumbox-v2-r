@@ -351,17 +351,19 @@ impl Session {
             }
             ControlAction::Default => self.reset_value(id, spec.default),
             ControlAction::Copy => {
-                self.chrome.widgets.copied_value = Some(current);
+                self.chrome.widgets.copied_value = Some(spec.shown(current));
                 self.message = format!("value {} copied", num::text(spec.shown(current)));
             }
             ControlAction::Paste => match self.chrome.widgets.copied_value {
-                Some(copied) if (spec.min..=spec.max).contains(&copied) => self.set_value(id, copied),
+                Some(copied) if (spec.shown(spec.min)..=spec.shown(spec.max)).contains(&copied) => {
+                    self.set_value(id, spec.typed_shown(copied));
+                }
                 Some(copied) => {
                     self.message = format!(
                         "{} is out of this value's {}–{}",
                         num::text(copied),
-                        num::text(spec.min),
-                        num::text(spec.max)
+                        num::text(spec.shown(spec.min)),
+                        num::text(spec.shown(spec.max))
                     )
                 }
                 None => self.message = "no value copied".into(),

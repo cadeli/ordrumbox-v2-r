@@ -69,7 +69,7 @@ impl SongButton {
             Self::ExportMidi => "MIDI",
             Self::InsertMeasure => "+ MEAS",
             Self::DeleteMeasure => "- MEAS",
-            Self::SwapParts => "SWAP",
+            Self::SwapParts => "PARTS",
             Self::Break => "BREAK",
             Self::Finish => "FINISH",
         }

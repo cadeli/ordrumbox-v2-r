@@ -86,6 +86,8 @@ pub struct MenuState {
     pub has_clip_clipboard: bool,
     /// The track the cursor or selection is on.
     pub focus_track: Option<FocusTrack>,
+    /// The track Mute, Solo and Hear act on: the focused one, else the one the view shows as edited.
+    pub switched_track: Option<FocusTrack>,
     pub can_remove_track: bool,
     /// What Ctrl+C copied, if anything.
     pub copied: Option<Copied>,

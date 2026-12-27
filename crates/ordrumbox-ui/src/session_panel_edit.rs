@@ -419,7 +419,7 @@ impl Session {
             Id::Transport => self.toggle_play(),
             Id::Panic => self.panic(),
             Id::RecordAutomation => self.toggle_automation_recording(),
-            Id::View(i) => self.show_view(i),
+            Id::View(view) => self.press_view_button(view),
             Id::Mode(mode) => self.switch_mode(mode),
             Id::Master(_) | Id::MixerName(_) | Id::MixerToggle(..) | Id::MixerFx(..) => self.mixer_activate(id),
             Id::SynthButton(_) | Id::SynthPower(_) | Id::SynthField(_) => {

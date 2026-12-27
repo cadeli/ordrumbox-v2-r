@@ -91,7 +91,7 @@ impl Session {
         if self.has_loop(target) {
             let toggle = if self.transport.is_loop_on { "Turn the loop off" } else { "Turn the loop on" };
             lines.push((LoopAction::Toggle(target), toggle.to_owned()));
-            lines.push((LoopAction::Clear(target), "Remove the loop".to_owned()));
+            lines.push((LoopAction::Clear(target), "Clear the loop".to_owned()));
         }
         if let Some(measure) = measure {
             let shown = shown_measure(measure);

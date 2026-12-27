@@ -1,4 +1,4 @@
-//! The session's side of the stage (Ctrl+9): the tracks placed by their pan
+//! The session's side of the stage (Ctrl+6): the tracks placed by their pan
 //! and their volume, their reverb and echo sends pulled from their halo and
 //! their ghosts. It sets what the mixer sets, the song's lanes included. The
 //! drawer of pads under it is JAM (`session_jam.rs`).
@@ -168,7 +168,7 @@ impl Session {
             button(Id::Jam(JamControl::Pads), strip.pads, "PADS", panels.has_pads),
             button(Id::Jam(JamControl::List), strip.list, "LIST", panels.is_list_shown()),
             button(Id::Command(Command::Binaural), strip.binaural, "BINAURAL", self.output_panel.is_binaural()),
-            button(Id::Jam(JamControl::Learn), strip.learn, "MIDI", panels.learn.is_some()),
+            button(Id::Jam(JamControl::Learn), strip.learn, "LEARN", panels.learn.is_some()),
         ]
     }
 

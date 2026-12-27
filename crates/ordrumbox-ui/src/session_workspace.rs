@@ -25,8 +25,18 @@ impl Workspace {
 }
 
 impl Session {
-    /// A view button: show that view, unless it is shown. KIT toggles the
-    /// kit editor over the main editor.
+    /// A view button pressed: show that view, or the grid when it is shown, as
+    /// its key does.
+    pub(super) fn press_view_button(&mut self, button: ViewButton) {
+        if !self.kit_editor.is_open() && self.workspace.view_button() == button {
+            self.show_grid();
+        } else {
+            self.show_view(button);
+        }
+    }
+
+    /// Show the view of `button`, unless it is shown. KIT toggles the kit
+    /// editor over the main editor.
     pub(super) fn show_view(&mut self, button: ViewButton) {
         // KIT is the one button that shows no workspace.
         let Some(target) = Workspace::ALL.into_iter().find(|w| w.view_button() == button) else {

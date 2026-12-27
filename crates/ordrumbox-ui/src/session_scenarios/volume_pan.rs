@@ -1,14 +1,14 @@
-//! A volume and a pan read and are typed the same way in every view.
+//! A volume, a pan, a time, a frequency and a groove read and are typed the same way in every view.
 
 use super::session;
 use crate::command::Command;
-use crate::panel::{self, Id, Kind};
+use crate::panel::{self, EditorTab, Id, Kind, LfoParam};
 use crate::scale::Scale;
 use crate::session::Session;
 use crate::view::{Shown, min_window_size};
 
 const LIBRARY: &str =
-    r#"{"patterns":[{"name":"p","tracks":[{"name":"KICK","volume":0.8,"pan":-0.2,"echoSend":0.25}]}]}"#;
+    r#"{"patterns":[{"name":"p","tracks":[{"name":"KICK","volume":0.8,"pan":-0.2,"echoSend":0.25,"loopLength":6}]}]}"#;
 
 /// The session on `view`, in a window that shows everything.
 fn open(view: Command) -> Session {
@@ -54,13 +54,61 @@ fn an_effect_s_mix_reads_in_percent_as_a_send_does() {
 #[test]
 fn a_pan_and_a_volume_are_typed_out_of_100() {
     let mut s = open(Command::Mixer);
-    let (width, height, scale) = s.chrome.panel_size;
-    for (id, typed) in [(Id::MixerKnob(0, "pan"), "35"), (Id::TrackVolume(0), "50")] {
-        let items = s.panel_layout(width, height, scale).items;
-        let Kind::Value { spec, .. } = panel::find(&items, id).unwrap().kind else { panic!("{id:?}") };
-        s.show_entry(id, Some(spec), String::new(), typed.to_owned());
-        s.commit_entry();
-    }
+    type_in(&mut s, Id::MixerKnob(0, "pan"), "35");
+    type_in(&mut s, Id::TrackVolume(0), "50");
     let track = s.track(0).unwrap();
     assert_eq!((track.pan, track.volume), (0.35, 0.5));
+}
+
+/// The number `typed` in the entry of control `id`.
+fn type_in(s: &mut Session, id: Id, typed: &str) {
+    let (width, height, scale) = s.chrome.panel_size;
+    let items = s.panel_layout(width, height, scale).items;
+    let Kind::Value { spec, .. } = panel::find(&items, id).unwrap().kind else { panic!("{id:?}") };
+    s.show_entry(id, Some(spec), String::new(), typed.to_owned());
+    s.commit_entry();
+}
+
+#[test]
+fn the_master_s_compressor_and_filters_read_as_a_track_s() {
+    let mut s = open(Command::Mixer);
+    let master = [("ratio", "8.0:1"), ("threshold", "-18.0 dB"), ("attack", "2.0 ms"), ("release", "80 ms")];
+    for (key, text) in master.into_iter().chain([("lowcut", "35 Hz"), ("hicut", "18.5 kHz")]) {
+        assert_eq!(shown(&s, Id::Master(key)).0, text, "{key}");
+    }
+    for (key, text) in [("compRatio", "4.0:1"), ("compThresholdDb", "-18.0 dB"), ("filterCutoff", "20 Hz")] {
+        assert_eq!(shown(&s, Id::Fx(key)).0, text, "{key}");
+    }
+    type_in(&mut s, Id::Master("attack"), "15");
+    assert_eq!(shown(&s, Id::Master("attack")), ("15 ms".to_owned(), 15.0));
+    assert_eq!(s.message, "master: Attack 15 ms (not undoable)");
+    s.set_returns_value("echoFeedback", 0.55);
+    assert_eq!(s.message, "Echo feedback 55 % (not undoable)");
+}
+
+#[test]
+fn an_lfo_s_ends_read_as_the_setting_it_moves() {
+    let mut s = open(Command::Mixer);
+    s.editors.tab = EditorTab::Lfo;
+    let ends = |s: &Session, i: u8| [LfoParam::Min, LfoParam::Max].map(|param| shown(s, Id::Lfo(i, param)).0);
+    let expected =
+        [["20 Hz", "20.0 kHz"], ["0.71", "18.71"], ["0 %", "100 %"], ["L 100", "R 100"], ["-24 st", "+24 st"]];
+    for (i, texts) in (0..).zip(expected) {
+        assert_eq!(ends(&s, i), texts, "LFO {i}");
+        assert_eq!(shown(&s, Id::Lfo(i, LfoParam::Freq)).0, "1 /meas", "LFO {i}");
+    }
+    type_in(&mut s, Id::Lfo(2, LfoParam::Max), "60");
+    assert_eq!(ends(&s, 2), ["0 %", "60 %"]);
+}
+
+#[test]
+fn a_loop_and_a_groove_read_alike_wherever_they_are_set() {
+    let mut s = open(Command::Orbit);
+    s.editors.tab = EditorTab::Loop;
+    for id in [Id::OrbitLoop(0), Id::Loop("loopLength")] {
+        assert_eq!(shown(&s, id), ("6".to_owned(), 6.0), "{id:?}");
+    }
+    assert_eq!(shown(&s, Id::PatternGrooveAmount).0, "0 %");
+    type_in(&mut s, Id::Loop("grooveAmount"), "33");
+    assert_eq!(shown(&s, Id::Loop("grooveAmount")), ("33 %".to_owned(), 33.0));
 }
