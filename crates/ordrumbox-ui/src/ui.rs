@@ -143,6 +143,14 @@ impl Ui {
         self.modifiers = modifiers;
     }
 
+    /// Show the view `ORDRUMBOX_VIEW` names, once the window has its size:
+    /// a popup opens beside its control.
+    pub fn show_start_view(&mut self) {
+        let (width, height) = self.viewport(self.window).content();
+        self.session.set_size((width, height, self.session.wanted_scale()));
+        self.session.show_start_view();
+    }
+
     /// Draw the window, `pixels` holding `width × height` `0x00RRGGBB` pixels.
     pub fn draw(&mut self, pixels: &mut [u32], width: usize, height: usize) {
         let scale = self.session.wanted_scale();

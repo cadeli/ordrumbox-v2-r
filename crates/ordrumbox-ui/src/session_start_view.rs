@@ -3,10 +3,14 @@
 
 use super::Session;
 use crate::command::Command;
+use crate::editors::{self, LANES};
+use crate::panel::Id;
 
 /// What `ORDRUMBOX_VIEW` can ask for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum StartView {
+    /// The grid, the cursor on the first step.
+    Grid,
     PianoRoll,
     Orbit,
     Stage,
@@ -17,13 +21,18 @@ enum StartView {
     KitEditor,
     SoundMap,
     Generation,
+    /// The grid, its lane cut in two bands (RETRIG).
+    Bands,
+    /// The popup of the volume and its LFO, beside the track editor's knob.
+    Lfo,
     /// Start from the factory library.
     Reset,
 }
 
 impl StartView {
     /// The names `ORDRUMBOX_VIEW` takes, with what each shows.
-    const NAMES: [(&str, Self); 11] = [
+    const NAMES: [(&str, Self); 14] = [
+        ("grid", Self::Grid),
         ("roll", Self::PianoRoll),
         ("orbit", Self::Orbit),
         ("stage", Self::Stage),
@@ -34,6 +43,8 @@ impl StartView {
         ("kit", Self::KitEditor),
         ("sounds", Self::SoundMap),
         ("gen", Self::Generation),
+        ("bands", Self::Bands),
+        ("lfo", Self::Lfo),
         ("reset", Self::Reset),
     ];
 
@@ -60,8 +71,12 @@ impl Session {
             return self.status.push(format!("ORDRUMBOX_VIEW={name}: not a view ({})", names.join(", ")));
         };
         match view {
+            StartView::Grid => self.show_cursor(),
             StartView::PianoRoll => self.toggle_piano_roll(),
-            StartView::Orbit => self.toggle_orbit(),
+            StartView::Orbit => {
+                self.show_cursor();
+                self.toggle_orbit();
+            }
             StartView::Stage => self.toggle_stage(),
             StartView::Jam => self.toggle_jam(),
             StartView::Song => self.toggle_song_view(),
@@ -73,7 +88,36 @@ impl Session {
             StartView::KitEditor => self.toggle_kit_editor(),
             StartView::SoundMap => self.show_sound_map(),
             StartView::Generation => self.show_generation_tab(),
+            StartView::Bands => {
+                self.show_cursor();
+                self.show_lane_named("retriggerCount");
+            }
+            StartView::Lfo => self.show_volume_popup(),
             StartView::Reset => self.run(Command::FactoryReset),
+        }
+    }
+
+    /// The cursor on the first step of the track edited.
+    fn show_cursor(&mut self) {
+        if let Some(t) = self.editor_track() {
+            self.select_track(t);
+        }
+    }
+
+    /// The lane on the setting `key`.
+    fn show_lane_named(&mut self, key: &str) {
+        if let Some(lane) = LANES.iter().position(|&(k, _)| k == key) {
+            self.set_lane(&lane.to_string());
+        }
+    }
+
+    /// The popup of the volume of the track edited, beside its knob.
+    fn show_volume_popup(&mut self) {
+        const VOLUME: &str = "volume";
+        if let (Some(index), Some(t)) = (editors::lfo_index(VOLUME), self.editor_track())
+            && let Some(knob) = self.shown_rect(Id::KnobBar(VOLUME))
+        {
+            self.open_lfo_popup(index, t, knob);
         }
     }
 }
@@ -96,8 +140,23 @@ mod tests {
         s.show_start_view_named("rol");
         assert_eq!(
             s.status,
-            ["ORDRUMBOX_VIEW=rol: not a view (roll, orbit, stage, jam, song, synth, breed, kit, sounds, gen, reset)"]
+            [
+                "ORDRUMBOX_VIEW=rol: not a view (grid, roll, orbit, stage, jam, song, synth, breed, kit, sounds, gen, bands, lfo, reset)"
+            ]
         );
         assert_eq!(s.message(), "", "not the line of an action");
+    }
+
+    #[test]
+    fn the_bands_and_the_popup_open_at_start() {
+        let library = r#"{"patterns":[{"name":"P","tracks":[{"name":"KICK","notes":[{"beat":0}]}]}]}"#;
+        let library = ordrumbox_core::Library::from_json(&ordrumbox_core::json::parse(library).unwrap()).0;
+        let mut s = Session::for_tests(library);
+        s.set_size((1600, 1000, crate::scale::Scale::ONE));
+        s.show_start_view_named("bands");
+        assert_eq!(LANES[usize::from(s.editors.lane)].1, "RETRIG");
+        assert!(s.selection.cursor.is_some(), "on a step");
+        s.show_start_view_named("lfo");
+        assert!(s.is_lfo_popup_on_top());
     }
 }

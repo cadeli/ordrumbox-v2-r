@@ -87,7 +87,7 @@ impl Session {
     }
 
     /// Where control `id` is in the window.
-    fn shown_rect(&self, id: Id) -> Option<Rect> {
+    pub(super) fn shown_rect(&self, id: Id) -> Option<Rect> {
         let (width, height, scale) = self.chrome.panel_size;
         panel::find(&self.panel_layout(width, height, scale).items, id).map(|item| item.rect)
     }

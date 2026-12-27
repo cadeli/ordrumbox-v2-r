@@ -291,6 +291,12 @@ impl ApplicationHandler for App {
             Ok(surface) => {
                 self.gfx = Some(Gfx { window, surface });
                 self.sync_refresh_rate();
+                self.sync_size();
+                self.ui.show_start_view();
+                if self.screenshot.is_some() {
+                    // The first frame is the picture: of the layout, not of a message over it.
+                    self.ui.session.say("");
+                }
             }
             Err(e) => self.fail(event_loop, "create surface", e),
         }
@@ -518,7 +524,6 @@ fn open_window(crash_log: ordrumbox_ui::CrashLog) -> Result<(), Box<dyn std::err
     session.start_updates(waker.clone());
     session.start_mcp(waker.clone());
     open_arguments(&mut session);
-    session.show_start_view();
     let (events_sender, events) = std::sync::mpsc::channel();
     let title = session.window_title();
     let mut app = App {

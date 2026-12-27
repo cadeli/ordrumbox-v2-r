@@ -32,8 +32,9 @@ French; the files stay in English, as everywhere in both repositories.
    (the last release, `<last>`), `git log --oneline <last>..HEAD | wc -l`.
    The tree must be clean, on `main`, up to date with `origin/main`
    (`git fetch` then `git status -sb`). If not, say so and stop.
-2. `gh auth status`, and `gh run list --branch main --limit 3`: the last CI of
-   `main` must be green.
+2. `gh auth status`. No CI is asked for here: it does not run on a push to
+   `main`, and the dry run of step 5 checks the three systems before the tag.
+   A release takes two runs, that one and the tag's.
 3. Read `CHANGELOG.md`'s `## Unreleased` section (the release notes of GitHub
    are that whole section, `.github/workflows/ci.yml`, "Release notes").
 4. Read `DEVELOPMENT.md`'s "Changes of behaviour" entries added since `<last>`
@@ -85,11 +86,11 @@ figure per section, with a caption and an `alt`). The site copies all three
    against `git diff --stat <last> -- crates/ordrumbox-ui/src` and the
    `## Unreleased` section. Then look: open the current pictures next to a
    fresh capture (`OUT=<work>/check screenshots.sh <work> grid` takes one in
-   a minute, below, without touching `docs/`);
+   a few seconds, below, without touching `docs/`);
    a changed header or track editor dates every full-window picture. Say which
    are out of date and why, in a table (picture, state shown, what changed).
 2. **Retake them**, on the user's yes, with the script of this skill
-   (macOS, a Retina display; it opens windows for a few seconds each):
+   (macOS, a Retina display; a window shows for a moment per view):
 
    ```bash
    .claude/skills/release/screenshots.sh <scratchpad folder>/shots          # all
@@ -99,14 +100,17 @@ figure per section, with a caption and an `alt`). The site copies all three
    It builds the program and, per view, runs it in a data folder of its own
    (`$HOME` in the work folder, a copy of the starter library): the user's
    library and settings are never touched. A new data folder is a new
-   installation, so the pictures are in its colour scheme, Cartoon. It waits for the startup toast to
-   go, captures the window (`screencapture -o -l`), kills the program and
+   installation, so the pictures are in its colour scheme, Cartoon. The program
+   writes the picture itself (`ORDRUMBOX_SCREENSHOT`: its first frame, no
+   message over it) and quits, so macOS asks for no permission; the script
    crops the pictures into `docs/images/screenshots/`. Its header says how
    each state is reached. What it shows:
 
    | View | Pictures | State |
    |---|---|---|
    | `grid` | `window-grid`, `header`, `live-bar`, `grid`, `note-editor`, `track-editor` | Funk Song Intro, kit matt, cursor on the first KICK step, track editor on FX, lane on VELOCITY |
+   | `bands` | `lane-bands` | the lane on RETRIG, its two bands, on CHH (CHH moved first in the copy of the library, some of its hits repeated) |
+   | `lfo` | `lfo-popup` | the popup of SNARE's volume and its LFO (SNARE moved first, an LFO on its volume and its pan) |
    | `gen` | `track-editor-gen` | Generate tab on PIANO (PIANO moved first in the copy of the library: the cursor starts on the first track) |
    | `roll` | `piano-roll` | piano roll on PIANO |
    | `orbit` | `orbit` | Orbit on Funk Song Intro |
@@ -114,9 +118,10 @@ figure per section, with a caption and an `alt`). The site copies all three
    | `kit` | `kit-editor` | kit matt, KICK.wav selected, folder shown as `assets/kits/matt` |
    | `mix` | `mixer` | the mixer |
    | `stage` | `stage` | the stage, KICK selected |
+   | `jam` | `jam` | JAM: the stage and its pads |
    | `song` | `song-panel` | Funk Song, song mode |
 
-   Its crops are measured on the window it opens, 2560 × 1792 pixels; a
+   Its crops are measured on the window it opens, 2560 × 1728 pixels; a
    capture of another size stops it. If the layout moved (a taller track
    editor, a new card), measure the rects again on `<work>/live-<view>.png` and
    update the script in the same change.
