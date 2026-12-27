@@ -182,23 +182,6 @@ fn an_effect_s_led_gives_it_a_type() {
 }
 
 #[test]
-fn an_lfo_s_arrows_step_through_its_waves() {
-    let mut s = session();
-    let lfo = |s: &Session| s.pattern().unwrap().tracks[0].filter_cutoff_lfo.clone();
-    // Off: the screen shows sine, the wave its LED turns on; an arrow turns it on at the next.
-    assert!(lfo(&s).is_none());
-    s.activate(Id::LfoTypeStep(0, Step::Next));
-    let wave = |s: &Session| lfo(s).and_then(|o| o.get("type").and_then(json::Value::as_str).map(str::to_owned));
-    assert_eq!(wave(&s).as_deref(), Some("triangle"));
-    s.activate(Id::LfoTypeStep(0, Step::Previous));
-    s.activate(Id::LfoTypeStep(0, Step::Previous));
-    assert_eq!(wave(&s).as_deref(), Some("random"), "from the first wave, the previous is the last");
-    // Its LED turns it off.
-    s.activate(Id::LfoPower(0));
-    assert!(lfo(&s).is_none());
-}
-
-#[test]
 fn the_filter_s_type_is_on_its_screen() {
     let mut s = session();
     let filter = |s: &Session| {

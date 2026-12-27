@@ -3,8 +3,9 @@
 use super::TrackView;
 use super::chord_tab::chord_tab;
 use super::generation_tab::{generation_tab, tallest_tab_bottom};
+use super::lfo::lfo_tab;
 use super::tables::{DECAY_KEY, KNOB_BAR, Prop};
-use super::tabs::{fx_tab, lfo_tab, loop_tab, sound_tab};
+use super::tabs::{fx_tab, loop_tab, sound_tab};
 use super::values::{EditorState, has_lfo, moved_value, number};
 use crate::canvas::{fit, text_width};
 use crate::control::{Format, Spec, Style};
@@ -268,7 +269,7 @@ impl Rows {
 
 /// Grey out the knobs, switches and buttons of `items`, each in its place:
 /// the controls of a sample on a track that plays none.
-pub(super) fn grey_out<'a>(items: impl IntoIterator<Item = &'a mut Item>) {
+pub fn grey_out<'a>(items: impl IntoIterator<Item = &'a mut Item>) {
     for item in items {
         let (label, style) = match &item.kind {
             Kind::Value { spec, label, .. } => (label.clone().unwrap_or_default(), spec.style),
@@ -370,7 +371,9 @@ fn sound_card(rows: &mut Rows, view: &TrackView, area: Rect) {
         .map(|(p, unit)| {
             if p.key == DECAY_KEY {
                 let spec = value_spec(p, DEFAULT_DECAY_MS, true).log();
-                (Id::Decay, Kind::labelled_value(spec, view.decay, p.label, p.format.value(view.decay, unit), false))
+                let value = lfo_now(DECAY_KEY).unwrap_or(view.decay);
+                let moved = has_lfo(track, DECAY_KEY);
+                (Id::Decay, Kind::labelled_value(spec, value, p.label, p.format.value(value, unit), moved))
             } else {
                 let value = lfo_now(p.key).unwrap_or_else(|| number(track, p.key));
                 let spec = value_spec(p, default_of(p.key, p.min), true);

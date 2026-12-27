@@ -23,6 +23,10 @@ impl Session {
             self.dropdown_key(key);
             return true;
         }
+        if self.chrome.widgets.lfo_popup.is_some() {
+            self.lfo_popup_key(size, key, Stride::held(shift, ctrl), shift);
+            return true;
+        }
         self.focused_key(size, key, shift, ctrl)
     }
 
@@ -112,7 +116,7 @@ impl Session {
     }
 
     /// A key for the focused widget `item`, by what it is; whether it was its.
-    fn widget_key(&mut self, item: Item, key: PanelKey, stride: Stride, scale: Scale) -> bool {
+    pub(super) fn widget_key(&mut self, item: Item, key: PanelKey, stride: Stride, scale: Scale) -> bool {
         let Some(id) = item.id else { return false };
         if id == Id::Chord(ChordControl::Wheel) {
             return self.chord_wheel_key(key);
@@ -120,6 +124,7 @@ impl Session {
         let opens = key == PanelKey::Enter;
         match item.kind {
             Kind::Value { spec, value, .. } => {
+                let value = self.turned_from(id, value);
                 if key == PanelKey::Enter {
                     self.open_entry(id, spec, value);
                     return true;
@@ -186,7 +191,7 @@ impl Session {
     pub fn panel_text(&mut self, c: char) -> bool {
         if let Some(entry) = self.chrome.widgets.entry_mut() {
             let accepted = match entry.spec() {
-                Some(_) => c.is_ascii_digit() || matches!(c, '.' | '-' | '+' | 'e' | 'E'),
+                Some(_) => is_number_char(c),
                 None => !c.is_control(),
             };
             if accepted && let Some(text) = entry.text_mut() {
@@ -197,6 +202,12 @@ impl Session {
         if let Some(dropdown) = self.chrome.widgets.dropdown_mut() {
             if !c.is_control() {
                 dropdown.type_char(c);
+            }
+            return true;
+        }
+        if let Some(popup) = &mut self.chrome.widgets.lfo_popup {
+            if is_number_char(c) {
+                popup.type_char(c);
             }
             return true;
         }
@@ -253,14 +264,25 @@ impl Session {
             return self.commit_form(entry.id(), &texts);
         }
         let Some(spec) = entry.spec() else { return self.commit_text(entry.id(), entry.text()) };
-        if entry.text().trim().is_empty() {
+        self.set_typed_number(entry.id(), spec, entry.text());
+    }
+
+    /// Control `id`, of range `spec`, set to the number `typed`; nothing typed leaves it.
+    pub(super) fn set_typed_number(&mut self, id: Id, spec: Spec, typed: &str) {
+        let typed = typed.trim();
+        if typed.is_empty() {
             return;
         }
-        match entry.text().trim().parse::<f64>().ok().filter(|n| n.is_finite()) {
-            Some(number) => self.set_value(entry.id(), spec.typed(spec.typed_shown(number))),
-            None => self.say(format!("\"{}\" is not a number", entry.text().trim())),
+        match typed.parse::<f64>().ok().filter(|n| n.is_finite()) {
+            Some(number) => self.set_value(id, spec.typed(spec.typed_shown(number))),
+            None => self.say(format!("\"{typed}\" is not a number")),
         }
     }
+}
+
+/// Whether `c` is part of a typed number.
+const fn is_number_char(c: char) -> bool {
+    c.is_ascii_digit() || matches!(c, '.' | '-' | '+' | 'e' | 'E')
 }
 
 /// What the Up key does on a widget: raise its value (a knob, a spin box, as

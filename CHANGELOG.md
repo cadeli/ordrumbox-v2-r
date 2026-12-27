@@ -16,6 +16,12 @@
   Jazz-Rock**).
 - **More dub**, in **Reggae & Dub**: two songs, Steppers Dub and Rockers Dub, and five patterns on their own (nyabinghi,
   digital, half-step, drums and bass, echo percussion).
+- **Six more LFOs on a track**: the echo and reverb sends, the mix and the feedback of its delay, the probability (the track
+  fills up and empties by itself) and the decay of its sample (hats that open and close).
+- **A right-click on a knob sets its LFO**: a popup beside the knob types its value, as before, and sets its LFO, with the curve
+  live and a button for each wave and rate. It works in the mixer too (volume, pan, echo, reverb), and stays open while playing.
+- **The range of an LFO shows on its knob**, slider or fader, and the mixer's follow their LFO while playing.
+- **LFO rates locked to the tempo**, from 16 measures to 1/16, for tremolos and wobbles: they stopped at half a measure.
 
 ### Changed
 - A track's name answers the same way in the grid, Orbit, the mixer and the stage's list: a double-click opens the piano
@@ -27,7 +33,8 @@
 - So do the synth editor's amounts (gains, widths, sustains, drive, FM, the matrix...), shown and typed in percent, the
   saturation's tone and the density. The presets are the same.
 - On macOS the help line, the tooltips and the messages say **Cmd** where they said Ctrl, as the menus did.
-- A track's LFO shows its ends as the setting it moves (`80 %`, `L 20`, `1.2 kHz`), and its rate in cycles per measure.
+- The track editor's LFO tab lists the LFOs that are on, with **+ ADD LFO**. An LFO shows its ends as the setting it moves
+  (`80 %`, `L 20`, `1.2 kHz`), and its rate as the length of a cycle, in measures or as a note value.
 - The master's compressor reads as a track's (`8.0:1`, `2.0 ms`), and a frequency is `850 Hz` or `1.2 kHz` in every view.
 - A loop's length is in steps in the track editor too, as in Orbit and as it is typed (it read `16.4` for 64 steps).
 - A value copied from a knob is pasted on another as it reads.
@@ -56,7 +63,7 @@
 ### Fixed
 - **M** and **S** act on the track shown when no step has the cursor (track editor, piano roll, mixer, stage); they did
   nothing. With no track to act on, they say so.
-- The tooltips of the LFO's rate (cycles per measure, not Hz), of **RANDOM** (samples of any kit) and of the compressor's
+- The tooltips of **RANDOM** (samples of any kit) and of the compressor's
   mix (out of 100 %) say what the controls do.
 - A message about the master or the returns names the control and its value as the mixer shows them.
 - The list of keys (F1) says that JAM's pads take 1-9 and Q-P, and that Space plays the song in song mode only.

@@ -1,7 +1,9 @@
 //! What a widget of the editors is: its [`Id`], by which the session finds
 //! what a click or a key goes to, and the small choices an `Id` carries.
 
-use super::{BreedControl, EditorTab, GenerationTab, JamControl, MapControl, OrbitControl, SynthButton, ViewButton};
+use super::{
+    BreedControl, EditorTab, GenerationTab, JamControl, LfoControl, MapControl, OrbitControl, SynthButton, ViewButton,
+};
 use crate::command::Command;
 use crate::play_mode::PlayMode;
 use crate::song_button::SongButton;
@@ -12,7 +14,6 @@ use ordrumbox_engine::kit::edit::{KitText, SampleField};
 /// An LFO parameter of the modulation tab.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum LfoParam {
-    Freq,
     Min,
     Max,
     Phase,
@@ -23,7 +24,6 @@ impl LfoParam {
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
-            Self::Freq => "Rate",
             Self::Min => "Min",
             Self::Max => "Max",
             Self::Phase => "Phase",
@@ -34,7 +34,6 @@ impl LfoParam {
     #[must_use]
     pub const fn key(self) -> &'static str {
         match self {
-            Self::Freq => "freq",
             Self::Min => "min",
             Self::Max => "max",
             Self::Phase => "phase",
@@ -111,6 +110,9 @@ pub enum Id {
     GenerationAdvanced,
     /// The on / off button of an LFO target: index `i` of `editors::LFO_TARGETS`.
     LfoPower(u8),
+    /// The LFO tab's + ADD LFO list, and a row's EDIT button (its target).
+    LfoAdd,
+    LfoEdit(u8),
     /// The knob bar (volume, pan, pitch).
     KnobBar(&'static str),
     /// The knob bar's decay (the sample's, not the track's).
@@ -121,11 +123,13 @@ pub enum Id {
     Generation(&'static str),
     /// A loop slider.
     Loop(&'static str),
-    /// A setting of the LFO of a target (an index in `LFO_TARGETS`), and its wave.
+    /// A setting of the LFO of a target (an index in `LFO_TARGETS`), one of
+    /// its waves (an index in `WAVE_NAMES`) and of its rates (in `SYNC_RATES`).
     Lfo(u8, LfoParam),
-    LfoType(u8),
-    /// An arrow of an LFO's wave screen.
-    LfoTypeStep(u8, Step),
+    LfoWave(u8, u8),
+    LfoRate(u8, u8),
+    /// A control of the open LFO popup that is not its LFO's.
+    LfoPopup(LfoControl),
     /// A select of a track setting (effect types, delay time, variant).
     TrackSelect(&'static str),
     /// An arrow of a track setting's screen (an effect's type).

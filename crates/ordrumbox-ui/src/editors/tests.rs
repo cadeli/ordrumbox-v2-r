@@ -1,7 +1,7 @@
 use super::generation_tab::variant_options;
 use super::*;
 use crate::control::Style;
-use crate::panel::{EditorTab, GenerationTab, Id, Item, Rect, Step};
+use crate::panel::{EditorTab, GenerationTab, Id, Item, Rect};
 use crate::scale::Scale;
 use ordrumbox_core::arp::ArpDirection;
 use ordrumbox_core::drum_taxonomy::instrument_family;
@@ -76,6 +76,7 @@ fn view(track: &Track) -> TrackView<'_> {
         sidechains: Choice { values: vec![String::new()], labels: vec!["none".into()], selected: 0 },
         samples: Choice::default(),
         synths: Choice { values: vec!["none".into()], labels: Vec::new(), selected: 0 },
+        tick: None,
         lfo: Vec::new(),
         bpm: 120.0,
         pattern_groove_amount: 0.0,
@@ -484,45 +485,32 @@ fn the_fx_tab_shows_every_effect_and_moves_nothing_when_one_goes_on() {
 }
 
 #[test]
-fn the_lfo_tab_shows_every_target_and_moves_nothing_when_one_goes_on() {
+fn the_lfo_tab_lists_the_lfos_that_are_on_and_holds_them_all() {
     let area = BESIDE;
+    let lfo = json::parse(r#"{"type":"square","sync":"1/8","min":0.2,"max":0.8,"phase":0}"#).unwrap();
+    let mut track = Track { name: "KICK".into(), pan: 0.5, ..Track::default() };
     let state = EditorState { tab: EditorTab::Lfo, ..EditorState::default() };
-    let off = Track { name: "KICK".into(), ..Track::default() };
-    let lfo = json::parse(r#"{"type":"square","freq":1.5,"min":0.2,"max":0.8,"phase":0}"#).unwrap();
-    let on = Track {
-        name: "KICK".into(),
-        filter_cutoff_lfo: lfo.as_object().cloned(),
-        filter_q_lfo: lfo.as_object().cloned(),
-        volume_lfo: lfo.as_object().cloned(),
-        pan_lfo: lfo.as_object().cloned(),
-        transpose_lfo: lfo.as_object().cloned(),
-        ..Track::default()
-    };
-    let mut places = Vec::new();
-    for (track, lit) in [(&off, false), (&on, true)] {
+    let listed = |track: &Track| -> (Vec<u8>, Vec<Item>, i32) {
         let TrackEditor { items, bottom, .. } = track_editor(&view(track), &state, area, Scale::ONE);
-        assert_put(&mut places, &items, &format!("LFOs on {lit}"));
-        for i in (0..).take(LFO_TARGETS.len()) {
-            let power = items.iter().find(|item| item.id == Some(Id::LfoPower(i))).map(|item| &item.kind);
-            assert!(matches!(power, Some(Kind::Led { on }) if *on == lit), "LFO {i} on {lit}");
-            // Its wave on its cartridge's screen, lit with the LFO, between its arrows.
-            let wave = items.iter().find(|item| item.id == Some(Id::LfoType(i))).map(|item| &item.kind);
-            let shown = if lit { "square" } else { "sine" };
-            assert!(
-                matches!(wave, Some(Kind::Screen { labels, selected, lit: l, .. }) if *l == lit && labels[*selected] == shown),
-                "LFO {i} wave lit {lit}"
-            );
-            for step in [Step::Previous, Step::Next] {
-                assert!(items.iter().any(|item| item.id == Some(Id::LfoTypeStep(i, step))), "LFO {i} {step:?}");
-            }
-        }
-        // Every LFO value is a knob of the knob bar's size, under the tab.
-        let knobs: Vec<_> = items.iter().filter(|item| matches!(item.id, Some(Id::Lfo(..)))).collect();
-        assert_eq!(knobs.len(), LFO_TARGETS.len() * 4);
-        for item in knobs {
-            assert_eq!(item.rect.h, knob_row_h(Scale::ONE), "{:?}", item.id);
-            assert!(item.rect.bottom() <= bottom, "{:?}", item.id);
-        }
+        let of = |item: &Item| if let Some(Id::LfoEdit(i)) = item.id { Some(i) } else { None };
+        (items.iter().filter_map(of).collect(), items, bottom)
+    };
+    let (none, items, _) = listed(&track);
+    assert!(none.is_empty() && has(&items, Id::LfoAdd));
+    let says = |items: &[Item], wanted: &str| {
+        items.iter().any(|item| matches!(&item.kind, Kind::Text { text, .. } if text == wanted))
+    };
+    assert!(says(&items, "No LFO on this track"));
+    for target in &LFO_TARGETS {
+        track.set_field(target.lfo_key, &lfo);
+    }
+    let (all, items, bottom) = listed(&track);
+    assert_eq!(all, (0..11).collect::<Vec<u8>>());
+    assert!(says(&items, "11 LFOs on this track"));
+    // The volume's in its place, the pan's added to the track's own, up to its end.
+    assert!(says(&items, "20 % – 80 %") && says(&items, "R 70 – R 100"));
+    for item in items.iter().filter(|item| matches!(item.id, Some(Id::LfoEdit(_) | Id::LfoPower(_)))) {
+        assert!(item.rect.bottom() <= bottom && item.rect.right() <= area.right(), "{:?}", item.id);
     }
 }
 

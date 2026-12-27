@@ -155,11 +155,24 @@ pub fn track_select_options(key: &str) -> (Vec<String>, Vec<String>) {
 }
 
 /// A target of the modulation tab: the setting (its key, label, range and
-/// step) and its LFO's key.
+/// step), its LFO's key, the ends a new LFO swings between, and whether the
+/// LFO is added to the setting (else it takes its place).
 #[derive(Debug)]
 pub struct LfoTarget {
     pub prop: Prop,
     pub lfo_key: &'static str,
+    pub swing: (f64, f64),
+    pub is_added: bool,
+}
+
+/// The LFO target of `prop`, which swings over its whole range in its place.
+const fn lfo_of(prop: Prop, lfo_key: &'static str) -> LfoTarget {
+    LfoTarget { swing: (prop.min, prop.max), prop, lfo_key, is_added: false }
+}
+
+/// The LFO target of `prop`, added to the track's own setting.
+const fn lfo_added(prop: Prop, lfo_key: &'static str) -> LfoTarget {
+    LfoTarget { is_added: true, ..lfo_of(prop, lfo_key) }
 }
 
 /// Target `i` of [`LFO_TARGETS`] (a widget's index).
@@ -169,11 +182,10 @@ pub fn lfo_target(i: u8) -> Option<&'static LfoTarget> {
 }
 
 /// The unit of knob `param` of the LFO of target `i`, its format's own apart:
-/// cycles per measure for the rate, the target's for its two ends.
+/// the target's for its two ends.
 #[must_use]
 pub fn lfo_unit(i: u8, param: LfoParam) -> &'static str {
     match param {
-        LfoParam::Freq => "/meas",
         LfoParam::Phase => "",
         LfoParam::Min | LfoParam::Max => lfo_target(i)
             .and_then(|target| KNOB_BAR.iter().find(|(p, _)| p.key == target.prop.key))

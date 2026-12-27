@@ -44,7 +44,11 @@ impl Session {
             }
             return true;
         }
-        if button == Button::Left && self.press_wave_handle(size, x, y) {
+        if self.press_beside_lfo_popup(size, (x, y), button) {
+            return true;
+        }
+        let is_on_popup = self.chrome.widgets.lfo_popup.as_ref().is_some_and(|popup| popup.rect(size).contains(x, y));
+        if button == Button::Left && !is_on_popup && self.press_wave_handle(size, x, y) {
             return true;
         }
         let layout = self.panel_layout(width, height, scale);
@@ -67,9 +71,13 @@ impl Session {
             return true;
         }
         if button == Button::Right {
-            // A knob or a slider: its menu (type a value, its default, copy,
+            // A knob or a slider: the popup of its value and its LFO, or its
+            // menu when it takes none (type a value, its default, copy,
             // paste). The other widgets have no menu of their own.
-            if matches!(item.kind, Kind::Value { .. }) {
+            let is_value = matches!(item.kind, Kind::Value { .. });
+            if let Some((index, t)) = self.lfo_place(id).filter(|_| is_value) {
+                self.open_lfo_popup(index, t, item.rect);
+            } else if is_value {
                 self.control_menu(id, x, y);
             } else if let Id::Jam(panel::JamControl::Track(t)) | Id::MixerName(t) = id {
                 self.select_track(t);
@@ -95,7 +103,7 @@ impl Session {
                 self.chrome.widgets.focus = Some(id);
                 self.press_value(
                     &item,
-                    (id, spec, value),
+                    (id, spec, self.turned_from(id, value)),
                     Captions { labelled: label.is_some(), valued: !text.is_empty() },
                     (x, y),
                     (scale, shift, double),
@@ -289,7 +297,7 @@ impl Session {
         };
         // Only a value that moved.
         let current = item.and_then(|item| match item.kind {
-            Kind::Value { value, .. } => Some(value),
+            Kind::Value { value, .. } => Some(self.turned_from(drag.id, value)),
             _ => None,
         });
         if current != Some(value) {
@@ -344,11 +352,16 @@ impl Session {
         let layout = self.panel_layout(size.0, size.1, size.2);
         let Some(item) = panel::find(&layout.items, id) else { return };
         let Kind::Value { spec, value: current, .. } = item.kind else { return };
+        if action == ControlAction::Type {
+            self.chrome.widgets.focus = Some(id);
+        }
+        self.control_action(action, (id, spec, current));
+    }
+
+    /// `action` on control `id`, of range `spec`, at the value `current`.
+    pub(super) fn control_action(&mut self, action: ControlAction, (id, spec, current): (Id, Spec, f64)) {
         match action {
-            ControlAction::Type => {
-                self.chrome.widgets.focus = Some(id);
-                self.open_entry(id, spec, current);
-            }
+            ControlAction::Type => self.open_entry(id, spec, current),
             ControlAction::Default => self.reset_value(id, spec.default),
             ControlAction::Copy => {
                 self.chrome.widgets.copied_value = Some(spec.shown(current));
@@ -390,6 +403,7 @@ impl Session {
         let Some(id) = item.id else { return false };
         match item.kind {
             Kind::Value { spec, value, .. } => {
+                let value = self.turned_from(id, value);
                 let mut v = value;
                 for _ in 0..lines.unsigned_abs() {
                     v = spec.nudge(v, lines > 0, Stride::held(shift, ctrl));

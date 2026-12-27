@@ -1,7 +1,6 @@
-//! The track editor's tabs (FX, sound, LFO, loop) as rows; the generation
-//! tab is `generation_tab.rs`.
+//! The track editor's tabs (FX, sound, loop) as rows; the generation tab is
+//! `generation_tab.rs`, the LFO tab `lfo.rs`.
 
-use ordrumbox_core::lfo;
 use ordrumbox_core::pattern_engine::track_loop_steps;
 use ordrumbox_core::{DelayType, Track, num};
 use ordrumbox_engine::strip_settings::delay_beats_used;
@@ -9,15 +8,12 @@ use ordrumbox_engine::strip_settings::delay_beats_used;
 use super::front_panel::front_panel;
 use super::kit::shape_controls;
 use super::layout::{LED_W, Rows, default_of, grey_out, knob_row_h, row_h, value_spec};
-use super::tables::{
-    FX_DEFS, FX_KNOBS, FxDef, LFO_TARGETS, LOOP_PROPS, LfoTarget, Prop, fx_label, lfo_unit, switch_label,
-    track_select_options,
-};
-use super::values::{EditorState, fx_on, has_lfo, lfo_wave_choice, moved_value, number, select_choice, text_of};
+use super::tables::{FX_DEFS, FX_KNOBS, FxDef, LOOP_PROPS, Prop, fx_label, switch_label, track_select_options};
+use super::values::{EditorState, fx_on, has_lfo, moved_value, number, select_choice, text_of};
 use super::{Choice, TrackView};
-use crate::control::{Format, Spec, Style};
+use crate::control::{Format, Style};
 use crate::font;
-use crate::panel::{Id, Item, Kind, LfoParam, Rect, label_width};
+use crate::panel::{Id, Item, Kind, Rect, label_width};
 use crate::scale::Scale;
 use crate::theme;
 
@@ -38,13 +34,6 @@ pub(super) const LOAD_W: i32 = 48;
 
 /// The synth cartridge's margin around its row (at scale 1).
 const CARTRIDGE_PAD: i32 = 4;
-
-/// Slots of an LFO strip's knob row: frequency, min, max, phase.
-pub(super) const LFO_SLOTS: i32 = 4;
-
-/// An LFO's rate knob, in cycles per measure (4 beats), and its phase knob.
-const LFO_FREQ: Spec = Spec::knob(0.1, 2.0, 0.1, 1.0);
-const LFO_PHASE: Spec = Spec::knob(0.0, 1.0, 0.01, 0.0).percent();
 
 /// The FX tab: the effects one under the other, each a cartridge of its
 /// own, as in the LFO tab: its LED, its name and its type in the label
@@ -146,7 +135,7 @@ fn fx_choice(view: &TrackView, state: &EditorState, key: &str) -> Choice {
     choice
 }
 
-/// A strip's cartridge (an effect's, an LFO's): its frame round the strip's
+/// An effect strip's cartridge: its frame round the strip's
 /// `knob_rows` rows, in the gap between two strips, its LED (`led`, lit when `on`) and its name
 /// in the label column. Returns the line under the name, where the strip
 /// shows its type.
@@ -236,48 +225,6 @@ fn synth_cartridge(rows: &mut Rows, view: &TrackView) {
     let line = Rect::new(x, r.y + s.px(), r.right() - x, r.h - 2 * s);
     rows.screen_arrows(line, (Id::Synth, view.synths.screen(on)), Id::SynthStep);
     rows.y = frame.bottom() + 2 * s;
-}
-
-/// The LFO tab: the five targets one under the other, each a cartridge of
-/// its own, as in the FX tab: its LED and its name, its wave on a screen
-/// under them, then its knobs.
-pub(super) fn lfo_tab(rows: &mut Rows, view: &TrackView) {
-    for (i, target) in (0..).zip(&LFO_TARGETS) {
-        lfo_strip(rows, view.track, i, target);
-    }
-}
-
-/// The strip of the LFO of `target` (number `i`): its switch, wave and knobs.
-pub(super) fn lfo_strip(rows: &mut Rows, track: &Track, i: u8, target: &LfoTarget) {
-    let s = rows.scale;
-    let lfo = track.field(target.lfo_key).and_then(|v| v.as_object().cloned());
-    // Off: the target's own defaults; on: what the LFO plays.
-    let get = |key: &str, fallback: f64| lfo.as_ref().map_or(fallback, |o| lfo::setting(o, key));
-    let on = lfo.is_some();
-    let line = strip_cartridge(rows, (Id::LfoPower(i), on), target.prop.label, 1);
-    let choice = lfo_wave_choice(track, target);
-    rows.screen_arrows(line, (Id::LfoType(i), choice.screen(on)), |step| Id::LfoTypeStep(i, step));
-
-    // The knobs right of the label column; min and max: the target's range,
-    // its own end the default of each.
-    let range = |default: f64| {
-        let spec = value_spec(&target.prop, default, true);
-        if target.prop.format == Format::Freq { spec.log_full_travel() } else { spec }
-    };
-    let knobs = [
-        (LfoParam::Freq, LFO_FREQ, Format::TwoDecimals, get("freq", 1.0)),
-        (LfoParam::Min, range(target.prop.min), target.prop.format, get("min", target.prop.min)),
-        (LfoParam::Max, range(target.prop.max), target.prop.format, get("max", target.prop.max)),
-        (LfoParam::Phase, LFO_PHASE, Format::Percent, get("phase", 0.0)),
-    ];
-    rows.right_of_labels(|rows| {
-        for (slot, (param, spec, format, value)) in (0..).zip(knobs) {
-            let text = format.value(value, lfo_unit(i, param));
-            let kind = Kind::labelled_value(spec, value, param.label(), text, false);
-            rows.items.push(Item::new(Some(Id::Lfo(i, param)), rows.slot(slot, LFO_SLOTS), kind));
-        }
-    });
-    rows.y += knob_row_h(s) + FX_STRIP_GAP * s;
 }
 
 /// The loop tab of the track of `view`, its groove amount at the value its

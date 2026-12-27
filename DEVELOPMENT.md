@@ -320,6 +320,11 @@ snapshots it rewrote, or "No snapshot changed". A change of the interface alone 
 `CHANGELOG.md`, the code says how it works. An entry says what was true when it was written; when a later change undoes
 part of it, that part is taken out of it, so that no two entries contradict each other.
 
+A track takes six more LFOs (`probabilityLfo`, `decayLfo`, `echoSendLfo`, `reverbSendLfo`, `delayMixLfo`,
+`delayFeedbackLfo`), and an LFO a `sync`, the length of its cycle (`ordrumbox_core::lfo::SYNC_RATES`), over its `freq`. A
+`freq` past 2 still plays at 2: shipped demos have some, up to 10. Each hit draws its chance from the probability LFO at its
+own tick. A song lane or a move of Perform on a send takes the place of its LFO only where it sets a level. No snapshot changed.
+
 A hit's stereo position is the exact mean of the note and track pans (`Hit::playback_pan`): it was floored to the
 hundredth, which put every pan between two hundredths up to 0.01 further left (and, through the rounding of 0.57 × 100 to
 56.999…, a track and a note both at 0.57 at 0.56). No snapshot changed: no render of `pattern_renders.bin` has such a pan.

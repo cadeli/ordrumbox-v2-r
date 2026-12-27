@@ -72,6 +72,7 @@ impl Session {
     /// the cursor, the meters and the spectrums fallen by the time since the
     /// last frame.
     pub fn update_view(&mut self, size: (i32, i32, Scale), now: Instant) {
+        self.close_stale_lfo_popup();
         self.note_actions();
         self.note_message();
         let elapsed = self.chrome.frame_elapsed(now);
@@ -160,9 +161,10 @@ impl Session {
             status: &self.status,
         };
         view::draw(canvas, &view, scale);
-        self.draw_editors(canvas, scale, &layout.items, &view.levels);
+        let (items, over) = layout.items.split_at(layout.over);
+        self.draw_editors(canvas, scale, items, &view.levels);
         self.draw_learn(canvas, &layout, scale);
-        self.draw_over_view(canvas, scale);
+        self.draw_over_view(canvas, over, scale);
     }
 
     /// The song of `library` playing, if one is.
@@ -214,7 +216,9 @@ impl Session {
         self.draw_orbit(canvas, scale, levels);
         self.draw_stage(canvas, scale, levels);
         self.draw_jam(canvas, scale);
-        crate::panel::draw(canvas, items, self.chrome.widgets.focus, scale);
+        // Under the LFO popup, the focus is its own.
+        let focus = self.chrome.widgets.focus.filter(|_| self.chrome.widgets.lfo_popup.is_none());
+        crate::panel::draw(canvas, items, focus, scale);
         self.draw_header(canvas, scale);
         if self.is_jam_open() {
             // The pads are in the live bar's place.
@@ -236,10 +240,11 @@ impl Session {
         self.draw_spectrum(canvas, scale);
     }
 
-    /// What goes over everything: the tooltip, the menus, the open list or
+    /// What goes over everything: the LFO popup (`over`), the tooltip, the menus, the open list or
     /// entry, the toasts and the overlay. JAM has no toast: they would hide
     /// its scene or its pads, and its footer says the message instead.
-    fn draw_over_view(&self, canvas: &mut Canvas, scale: Scale) {
+    fn draw_over_view(&self, canvas: &mut Canvas, over: &[Item], scale: Scale) {
+        crate::panel::draw(canvas, over, self.chrome.widgets.focus, scale);
         self.draw_tooltip(canvas, scale);
         let menus = self.menus();
         menu::draw(canvas, &menus, self.chrome.menu, scale);

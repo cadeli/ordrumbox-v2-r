@@ -6,6 +6,7 @@
 
 use ordrumbox_core::automation::is_silent;
 use ordrumbox_core::midi_keys::{C3_KEY, semitone_ratio};
+use ordrumbox_core::num::ms_to_seconds;
 use ordrumbox_core::pattern_engine::pattern_pass_ticks;
 use ordrumbox_core::song::SECONDS_PER_MINUTE;
 use ordrumbox_core::steps::TICK;
@@ -14,6 +15,7 @@ use ordrumbox_dsp::{StripSettings, SynthPatch, VoiceStart};
 
 use crate::assign::TrackSound;
 use crate::kit::SampleBank;
+use crate::kit::edit::DECAY_RANGE;
 use crate::midi::{MidiNote, Target, track_targets};
 use crate::strip_settings::{StripLfo, StripLock, strip_lfo, strip_settings};
 use crate::synth_preset::{SynthNote, SynthPresets, note_seconds, synth_patch};
@@ -354,14 +356,17 @@ pub fn build_pass(pattern: &Pattern, number: u64, rng: &mut Rng, context: PassCo
                 continue;
             }
             let track = &pattern.tracks[note.track];
+            let lfo_tick = context.first_tick + u64::from(tick);
+            if !track.plays_by_lfo(lfo_tick, rng) {
+                continue;
+            }
             let (groove, amount) = pattern.groove_of(track);
             let frame = note_frame(tick, groove_ticks(groove.timing_beats(note.step, amount)), per_tick, frames);
             let note = &note.grooved(groove, amount);
-            let lfo_semitones = lfo_semitones(track, context.first_tick + u64::from(tick));
             let Some(assigned) = context.sounds.get(note.track) else { continue };
-            let voice = Voice { strip: note.track, lfo_semitones, bpm };
+            let voice = Voice::new(note.track, track, lfo_tick, bpm);
             if let Some(sound) = sound_for(pattern, note, assigned, voice, &context, &mut patches) {
-                let midi = midi_note(targets.get(note.track).copied().flatten(), note, track, lfo_semitones);
+                let midi = midi_note(targets.get(note.track).copied().flatten(), note, track, voice.lfo_semitones);
                 events.push(event_for(frame, sound, note, track, midi, per_tick));
             }
         }
@@ -401,7 +406,16 @@ struct Voice {
     strip: usize,
     /// What the track's pitch LFO adds at the note, in semitones.
     lfo_semitones: f64,
+    /// The decay the track's LFO gives a sample at the note, ms (`None`: the sample's own).
+    lfo_decay_ms: Option<f64>,
     bpm: f64,
+}
+
+impl Voice {
+    /// A voice of `track` into strip `strip`, moved as the track's LFOs are at transport tick `tick`.
+    fn new(strip: usize, track: &Track, tick: u64, bpm: f64) -> Self {
+        Self { strip, lfo_semitones: lfo_semitones(track, tick), lfo_decay_ms: track.lfo_decay_ms(tick), bpm }
+    }
 }
 
 /// The voice `note` starts with `assigned` (`None`: nothing to play), its
@@ -414,7 +428,7 @@ fn sound_for(
     context: &PassContext<'_>,
     patches: &mut Vec<SynthPatch>,
 ) -> Option<Sound> {
-    let Voice { strip, lfo_semitones, bpm } = voice;
+    let Voice { strip, lfo_semitones, lfo_decay_ms, bpm } = voice;
     let lfo_ratio = semitone_ratio(lfo_semitones);
     let track = &pattern.tracks[note.track];
     let length_seconds = note_seconds(bpm, track.steps_per_beat()) * note.length_steps;
@@ -440,7 +454,10 @@ fn sound_for(
     };
     let bank_sample = context.bank.get(sample)?;
     let ratio = note.playback_ratio(track) * lfo_ratio;
-    let start = bank_sample.sample.voice_start(sample, ratio, note.velocity, length_seconds);
+    let mut start = bank_sample.sample.voice_start(sample, ratio, note.velocity, length_seconds);
+    if let Some(decay_ms) = lfo_decay_ms {
+        start.decay_seconds = ms_to_seconds(decay_ms.clamp(DECAY_RANGE.0, DECAY_RANGE.1));
+    }
     Some(Sound::Sample(VoiceStart { track: strip, pan: note.playback_pan(track) as f32, ..start }))
 }
 
@@ -458,7 +475,7 @@ pub fn build_preview(pattern: &Pattern, t: usize, notes: &[Note], context: PassC
     });
     let hits: Vec<(Hit, f32)> = if notes.is_empty() { vec![(of_track, 0.0)] } else { written.collect() };
     let mut patches = Vec::new();
-    let voice = Voice { strip: t, lfo_semitones: lfo_semitones(track, context.first_tick), bpm };
+    let voice = Voice::new(t, track, context.first_tick, bpm);
     let sound = |(hit, note_pan)| {
         let sound = sound_for(pattern, &hit, context.sounds.get(t)?, voice, &context, &mut patches)?;
         Some(Event { note_pan, mono: track.mono, choke_group: track.choke(), ..Event::plain(0, sound) })
@@ -678,5 +695,51 @@ mod tests {
             assert_eq!(pitches.len(), 2);
             assert!((pitches[0] - pitches[1]).abs() > 1e-6, "the LFO has moved between beats 0 and 2: {pitches:?}");
         }
+    }
+
+    /// 16 notes a measure of a one-sample track with `settings`, at pass 0 and 1.
+    fn sixteenths(settings: &str) -> [Pass; 2] {
+        let notes: Vec<String> = (0..16).map(|n| format!(r#"{{"beat":{},"step":{}}}"#, n / 4, n % 4)).collect();
+        let notes = notes.join(",");
+        let text =
+            format!(r#"{{"patterns":[{{"name":"a","tracks":[{{"name":"HAT",{settings},"notes":[{notes}]}}]}}]}}"#);
+        let (library, _) = Library::parse(&text).unwrap();
+        let (bank, sounds) = (one_sample_bank(Some(300.0)), [TrackSound::Sample(0)]);
+        let (scales, synths) = (Scales::default(), SynthPresets::default());
+        let mut rng = Rng::new(1);
+        [0, 1].map(|number| {
+            let context = PassContext {
+                first_tick: number * u64::from(SONG_PASS_TICKS),
+                ..context(&bank, &sounds, &scales, &synths)
+            };
+            build_pass(&library.patterns[0], number, &mut rng, context, 120.0)
+        })
+    }
+
+    #[test]
+    fn a_probability_lfo_empties_the_track_and_fills_it_measure_after_measure() {
+        // One measure at 0, the next at 1: over the track's own chance, in auto mode too.
+        for own in [r#""probability":0.5"#, r#""autoMode":true"#] {
+            let settings =
+                format!(r#"{own},"probabilityLfo":{{"sync":"2/1","min":0,"max":1,"phase":0.75,"type":"square"}}"#);
+            let [empty, full] = sixteenths(&settings).map(|pass| pass.events.len());
+            assert!(empty == 0 && full >= 16, "{own}: {empty}, then {full} with what auto mode adds");
+        }
+    }
+
+    #[test]
+    fn a_decay_lfo_opens_and_closes_the_sample_note_after_note() {
+        let decays = |settings: &str| -> Vec<f32> {
+            let [pass, _] = sixteenths(settings);
+            let decay = |event: &Event| match event.sound {
+                Sound::Sample(voice) => voice.decay_seconds,
+                Sound::Synth(_) => panic!("a sample"),
+            };
+            pass.events.iter().map(decay).collect()
+        };
+        assert_eq!(decays(r#""decayLfo":null"#), [0.3; 16], "the sample's own");
+        // A cycle a beat: two sixteenths closed, two open.
+        let lfo = decays(r#""decayLfo":{"sync":"1/4","min":60,"max":600,"phase":0.75,"type":"square"}"#);
+        assert_eq!(lfo[..8], [0.06, 0.06, 0.6, 0.6, 0.06, 0.06, 0.6, 0.6]);
     }
 }

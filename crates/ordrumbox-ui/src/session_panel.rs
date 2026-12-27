@@ -26,6 +26,8 @@ use crate::{frame, view};
 #[derive(Debug, Default)]
 pub struct PanelLayout {
     pub items: Vec<Item>,
+    /// Where the items of the LFO popup start, which go over everything else.
+    pub over: usize,
     /// Width the track editor takes on the right (0: not shown).
     pub right: i32,
 }
@@ -127,7 +129,9 @@ impl Session {
                 }
             }
         }
+        self.mark_lfo_swings(&mut layout.items, scale);
         self.mark_taken_back(&mut layout.items, scale);
+        self.lfo_popup_items(&mut layout, (width, height, scale));
         layout
     }
 
@@ -211,7 +215,8 @@ impl Session {
         if let Some(gain) = self.automated_now(t, ordrumbox_core::AutomationTarget::Volume) {
             return (gain.clamp(spec.min, spec.max), true);
         }
-        (volume, false)
+        let moved = self.lfo_now(t, "volume");
+        (moved.unwrap_or(volume).clamp(spec.min, spec.max), moved.is_some())
     }
 
     /// Width the track editor takes on the right of a `width`-wide window (0:

@@ -2,7 +2,7 @@
 
 use super::session;
 use crate::command::Command;
-use crate::panel::{self, EditorTab, Id, Kind, LfoParam};
+use crate::panel::{self, EditorTab, Id, Kind, LfoParam, Rect};
 use crate::scale::Scale;
 use crate::session::Session;
 use crate::view::{Shown, min_window_size};
@@ -89,16 +89,29 @@ fn the_master_s_compressor_and_filters_read_as_a_track_s() {
 #[test]
 fn an_lfo_s_ends_read_as_the_setting_it_moves() {
     let mut s = open(Command::Mixer);
-    s.editors.tab = EditorTab::Lfo;
-    let ends = |s: &Session, i: u8| [LfoParam::Min, LfoParam::Max].map(|param| shown(s, Id::Lfo(i, param)).0);
-    let expected =
-        [["20 Hz", "20.0 kHz"], ["0.71", "18.71"], ["0 %", "100 %"], ["L 100", "R 100"], ["-24 st", "+24 st"]];
+    let ends = |s: &mut Session, i: u8| {
+        s.open_lfo_popup(i, 0, Rect::default());
+        [LfoParam::Min, LfoParam::Max].map(|param| shown(s, Id::Lfo(i, param)).0)
+    };
+    let expected = [
+        ["20 Hz", "20.0 kHz"],
+        ["0.71", "18.71"],
+        ["0 %", "100 %"],
+        ["L 100", "R 100"],
+        ["-24 st", "+24 st"],
+        ["0 %", "100 %"],
+        ["60 ms", "600 ms"],
+        ["0 %", "100 %"],
+        ["0 %", "100 %"],
+        ["0 %", "100 %"],
+        ["0 %", "95 %"],
+    ];
     for (i, texts) in (0..).zip(expected) {
-        assert_eq!(ends(&s, i), texts, "LFO {i}");
-        assert_eq!(shown(&s, Id::Lfo(i, LfoParam::Freq)).0, "1 /meas", "LFO {i}");
+        assert_eq!(ends(&mut s, i), texts, "LFO {i}");
     }
+    s.open_lfo_popup(2, 0, Rect::default());
     type_in(&mut s, Id::Lfo(2, LfoParam::Max), "60");
-    assert_eq!(ends(&s, 2), ["0 %", "60 %"]);
+    assert_eq!(ends(&mut s, 2), ["0 %", "60 %"]);
 }
 
 #[test]

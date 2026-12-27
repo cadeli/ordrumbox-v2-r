@@ -7,6 +7,7 @@ mod front_panel;
 mod generation_tab;
 mod kit;
 mod layout;
+mod lfo;
 mod note;
 mod tables;
 mod tabs;
@@ -18,6 +19,7 @@ pub use chord_tab::ChordsView;
 pub use front_panel::{FRONT_WAVE, FrontPanelView, front_control};
 pub use kit::*;
 pub use layout::*;
+pub use lfo::*;
 pub use note::*;
 pub use tables::*;
 pub use values::*;
@@ -112,6 +114,8 @@ pub struct TrackView<'a> {
     pub sidechains: Choice,
     pub samples: Choice,
     pub synths: Choice,
+    /// The transport's tick, while it plays.
+    pub tick: Option<u64>,
     /// LFO values while playing, by setting.
     pub lfo: Vec<(&'static str, f64)>,
     /// Tempo the track plays at (the delay's beats may not fit at it).

@@ -203,6 +203,11 @@ impl Ui {
             _ => None,
         };
         let s = &mut self.session;
+        // What the LFO popup changes is undone in sight, the popup open.
+        let is_undo = matches!(shortcut(event.layout_key(), self.modifiers), Some(Command::Undo | Command::Redo));
+        if is_undo && s.is_lfo_popup_on_top() {
+            return false;
+        }
         if s.popup_open() {
             match key {
                 Some(key) if !(key == PanelKey::Minus || key == PanelKey::Plus) => {

@@ -57,7 +57,7 @@ pub fn export_song(
             let is_heard = |hit: &&Hit| !automation::is_silent(&pattern.tracks, hit.track, &song.automations, step);
             for hit in hits.get(&local_tick).into_iter().flatten().filter(is_heard) {
                 let track = &pattern.tracks[hit.track];
-                let lanes = NoteLanes::at(&song.automations, track, step);
+                let lanes = NoteLanes::at(&song.automations, track, step, tick);
                 let Some(&index) = track_by_name.get(&track.name).filter(|_| lanes.plays(rng)) else { continue };
                 let mut hit = hit.clone();
                 hit.pitch += lanes.added_semitones(track);

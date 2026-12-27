@@ -155,9 +155,9 @@ impl Entry {
 pub fn draw_field(canvas: &mut Canvas, field: Rect, text: &str, has_caret: bool, scale: Scale) {
     canvas.fill_rect(field.x, field.y, field.w, field.h, theme::cell());
     let shown = tail(text, field.w - 8 * scale, scale);
-    let x = canvas.text(field.x + 4 * scale, field.y + 2 * scale, shown, scale, theme::text());
+    let x = canvas.text(field.x + 4 * scale, field.text_top(scale), shown, scale, theme::text());
     if has_caret {
-        canvas.fill_rect(x + scale.px(), field.y + 2 * scale, scale.px(), 8 * scale, CARET);
+        canvas.fill_rect(x + scale.px(), field.text_top(scale), scale.px(), 8 * scale, CARET);
     }
 }
 

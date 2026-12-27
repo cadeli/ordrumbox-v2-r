@@ -87,8 +87,9 @@ impl Session {
             items.push(Item::new(Some(Id::MixerName(t)), strip.name, name));
             for (knob_of, &rect) in TRACK_KNOBS.iter().zip(&strip.knobs) {
                 let (key, label, spec) = (knob_of.key, knob_of.label, knob_of.spec);
-                let value = self.shown_track_knob(t, track, knob_of);
-                let kind = knob(spec, value, label, knob_of.format.value(value, ""));
+                let moved = self.lfo_now(t, key);
+                let value = moved.unwrap_or_else(|| self.shown_track_knob(t, track, knob_of));
+                let kind = Kind::labelled_value(spec, value, label, knob_of.format.value(value, ""), moved.is_some());
                 items.push(Item::new(Some(Id::MixerKnob(t, key)), rect, kind).skinned(Skin::Card));
             }
             let MuteSolo { mute, solo } = self.shown_switch(t);

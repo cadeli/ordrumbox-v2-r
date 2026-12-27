@@ -49,7 +49,7 @@ impl Session {
     }
 
     /// A screen's arrows: the value before or after the one screen `id`
-    /// shows, set as its list sets it (`Id::Synth`, `Id::LfoType`,
+    /// shows, set as its list sets it (`Id::Synth`,
     /// `Id::TrackSelect`).
     pub(super) fn step_screen(&mut self, t: usize, id: Id, step: Step) {
         let Some(choice) = self.screen_choice(t, id) else { return };
@@ -65,7 +65,6 @@ impl Session {
         let track = self.track(t)?;
         match id {
             Id::Synth => Some(self.synth_choice(t)),
-            Id::LfoType(i) => editors::lfo_target(i).map(|target| editors::lfo_wave_choice(track, target)),
             Id::TrackSelect(key) => Some(editors::select_choice(track, key, &self.editors)),
             _ => None,
         }

@@ -96,6 +96,7 @@ impl Session {
     pub(super) fn drop_targets(&mut self) {
         self.abandon_holds();
         self.chrome.widgets.close_dropdown();
+        self.chrome.widgets.lfo_popup = None;
         if matches!(self.chrome.overlay, Some(Overlay::NoteTool(_))) {
             self.chrome.overlay = None;
         }
@@ -109,9 +110,9 @@ impl Session {
     /// Run `change`, which comes from elsewhere than the window (an MCP
     /// client, a MIDI note); an entry it closed is said, its text is lost.
     pub(super) fn change_from_outside<T>(&mut self, change: impl FnOnce(&mut Self) -> T) -> T {
-        let was_typing = self.chrome.widgets.entry().is_some();
+        let was_typing = self.chrome.widgets.is_typing();
         let outcome = change(self);
-        if was_typing && self.chrome.widgets.entry().is_none() {
+        if was_typing && !self.chrome.widgets.is_typing() {
             self.message = format!("{} — the entry open was closed, its text not applied", self.message);
         }
         outcome

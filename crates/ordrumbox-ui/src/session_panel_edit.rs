@@ -8,7 +8,7 @@ use super::session_selection::DetachedNote;
 use ordrumbox_core::SoundChoice;
 use ordrumbox_core::arp::ArpDirection;
 use ordrumbox_core::groove::PICKED_GROOVE_AMOUNT;
-use ordrumbox_core::json::{Object, Value};
+use ordrumbox_core::json::Value;
 use ordrumbox_core::{Groove, SetField, Track};
 use ordrumbox_logic::UndoStep;
 
@@ -16,10 +16,11 @@ use super::session_cartridge::{fx_switch, fx_type_updates};
 use super::session_panel::{NoteTarget, history_label};
 use super::{Session, session_instrument_menu};
 use crate::command::Command;
+use crate::editors::LfoView;
 use crate::editors::{self, ArpChange, KNOB_BAR};
 use crate::file_request::{FileTarget, Purpose};
 use crate::menu_action::InstrumentAction;
-use crate::panel::{BreedControl, ChordControl, Dropdown, Id, LfoParam};
+use crate::panel::{BreedControl, ChordControl, Dropdown, Id};
 use ordrumbox_engine::kit::edit::{SampleField, move_sample};
 use std::path::Path;
 use std::time::Instant;
@@ -102,7 +103,9 @@ impl Session {
             // The sample's settings, settings of the kit: not undoable.
             Id::SampleKnob(field) => self.set_track_sample_value(t, field, value),
             Id::Decay => self.set_track_sample_value(t, SampleField::Decay, value),
-            Id::Lfo(i, param) => self.lfo_value(t, i, param, value),
+            Id::Lfo(i, param) => {
+                self.update_lfo(t, i, (param.key(), Value::Number(value)), (param.key(), UndoStep::Joined));
+            }
             Id::NoteKnob(key) | Id::NoteFader(key) => self.note_value(t, key, value),
             Id::FrontKnob(path) => self.set_front_value(t, path, value),
             _ => {}
@@ -133,30 +136,6 @@ impl Session {
             }
             _ => self.update_track(t, &[(key, Value::Number(value))], &description, UndoStep::Joined),
         }
-    }
-
-    /// The LFO object of target `i` (a default one first); `None` for no target.
-    fn lfo_object(&self, t: usize, i: u8, kind: &str) -> Option<(Object, &'static editors::LfoTarget, bool)> {
-        let target = editors::lfo_target(i)?;
-        let current = self.track(t).and_then(|tr| tr.field(target.lfo_key)).and_then(|v| v.as_object().cloned());
-        let created = current.is_none();
-        let object = current.unwrap_or_else(|| {
-            let mut o = Object::new();
-            o.insert("type", Value::String(kind.to_owned()));
-            o.insert("freq", Value::Number(1.0));
-            o.insert("min", Value::Number(target.prop.min));
-            o.insert("max", Value::Number(target.prop.max));
-            o.insert("phase", Value::Number(0.0));
-            o
-        });
-        Some((object, target, created))
-    }
-
-    fn lfo_value(&mut self, t: usize, i: u8, param: LfoParam, value: f64) {
-        let Some((mut object, target, _)) = self.lfo_object(t, i, "sine") else { return };
-        object.insert(param.key(), Value::Number(value));
-        let description = format!("LFO {} on {}", param.key(), self.track_name(t));
-        self.update_track(t, &[(target.lfo_key, Value::Object(object))], &description, UndoStep::Joined);
     }
 
     fn note_value(&mut self, t: usize, key: &'static str, value: f64) {
@@ -353,11 +332,10 @@ impl Session {
                 };
                 self.update_track(t, &updates, &format!("{} on {name}", history_label(id)), UndoStep::Own);
             }
-            Id::LfoType(i) => {
-                let Some((mut object, target, _)) = self.lfo_object(t, i, value) else { return };
-                object.insert("type", Value::String(value.to_owned()));
-                let updates = [(target.lfo_key, Value::Object(object))];
-                self.update_track(t, &updates, &format!("LFO type on {name}"), UndoStep::Own);
+            Id::LfoAdd => {
+                if let Some(index) = self.offered(id, value) {
+                    self.add_lfo(t, index);
+                }
             }
             Id::Instrument => {
                 // The instrument's first sample (the current kit's first).
@@ -412,6 +390,7 @@ impl Session {
         match id {
             Id::Tab(i) => self.editors.tab = i,
             Id::GenerationTab(i) => self.editors.generation_tab = i,
+            Id::LfoPopup(control) => self.lfo_popup_activate(control),
             Id::GenerationAdvanced => self.editors.generation_advanced = !self.editors.generation_advanced,
             Id::Row(_) => self.select_row(id),
             Id::LoadSample => self.open_picker(Purpose::ReplaceTrackSample),
@@ -476,8 +455,8 @@ impl Session {
                 self.update_track(t, &updates, &format!("Toggle {} on {name}", fx.label), UndoStep::Own);
             }
             Id::LfoPower(i) => {
-                let Some((object, target, created)) = self.lfo_object(t, i, "sine") else { return };
-                let value = if created { Value::Object(object) } else { Value::Null };
+                let (Some(target), Some(lfo)) = (editors::lfo_target(i), LfoView::new(&track, i)) else { return };
+                let value = if lfo.is_on() { Value::Null } else { Value::Object(lfo.into_object()) };
                 self.update_track(
                     t,
                     &[(target.lfo_key, value)],
@@ -489,7 +468,10 @@ impl Session {
             Id::SynthOn => self.toggle_synth_on(t),
             Id::SynthStep(step) => self.step_screen(t, Id::Synth, step),
             Id::TrackSelectStep(key, step) => self.step_screen(t, Id::TrackSelect(key), step),
-            Id::LfoTypeStep(i, step) => self.step_screen(t, Id::LfoType(i), step),
+            Id::LfoWave(i, wave) => self.set_lfo_wave(t, i, wave),
+            Id::LfoRate(i, rate) => self.set_lfo_rate(t, i, rate),
+            Id::LfoAdd => self.open_lfo_list(t),
+            Id::LfoEdit(i) => self.edit_listed_lfo(t, i),
             Id::AutoAssign => {
                 // Auto sample back on: the synth goes and the sample is picked by name.
                 let updates = if track.auto_assign {

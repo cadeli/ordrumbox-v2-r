@@ -174,6 +174,28 @@ pub enum Kind {
     Mark {
         color: Rgb,
     },
+    /// The range an LFO moves the control under it over, along `path`, from
+    /// a fraction of its travel to another.
+    Swing {
+        path: SwingPath,
+        from: f64,
+        to: f64,
+    },
+    /// An LFO's curve (heights 0–1 across), dimmed when it is off, and a dot
+    /// where it is now.
+    Curve {
+        points: Vec<f64>,
+        dot: Option<(f64, f64)>,
+        lit: bool,
+    },
+    /// The ground of a popup.
+    Popup,
+    /// A number to type: the value until a key is typed, highlighted, then
+    /// what is typed with its caret.
+    Field {
+        text: String,
+        is_typed: bool,
+    },
 }
 
 /// The transport button's label: PLAY, or STOP while playing.
@@ -280,6 +302,10 @@ impl Item {
                     | Kind::Card
                     | Kind::Cartridge { .. }
                     | Kind::Mark { .. }
+                    | Kind::Swing { .. }
+                    | Kind::Curve { .. }
+                    | Kind::Popup
+                    | Kind::Field { .. }
             )
             && !matches!(self.id, Some(Id::Row(_)))
     }
@@ -425,16 +451,18 @@ pub(crate) mod dropdown;
 mod entry;
 pub(crate) mod hardware;
 mod id;
+mod lfo;
 mod rect;
 pub(crate) mod scroll_thumb;
 mod shapes;
 mod tabs;
 pub use cartoon::{draw_bubble, draw_speech};
-pub use controls::{BreedControl, JamControl, MapControl, OrbitControl, SynthButton};
+pub use controls::{BreedControl, JamControl, LfoControl, MapControl, OrbitControl, SynthButton};
 pub use draw::draw;
 pub use dropdown::{Choices, Dropdown, MENU_MARK, SUBMENU_MARK, group_line};
 pub use entry::{Entry, Field, draw_field};
 pub use id::{ChordControl, Id, LfoParam, Step};
+pub use lfo::SwingPath;
 pub use rect::Rect;
 pub use shapes::{draw_label_in, draw_popup_frame};
 pub use tabs::{EditorTab, GenerationTab, ViewButton};

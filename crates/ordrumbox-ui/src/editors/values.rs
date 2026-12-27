@@ -1,7 +1,7 @@
 //! What a track or a note holds, read for the editors: values, arpeggio, tooltips, ordering.
 
 use super::Choice;
-use super::tables::{FX_COUNT, FX_DEFS, FxDef, FxSwitch, LfoTarget, fx_of_type, lfo_key, track_select_options};
+use super::tables::{FX_COUNT, FX_DEFS, FxDef, FxSwitch, fx_of_type, lfo_key, track_select_options};
 use crate::chord_view::ChordSettings;
 use crate::control::{Format, two_decimals};
 use crate::panel::{EditorTab, GenerationTab};
@@ -9,7 +9,6 @@ use ordrumbox_core::SoundChoice;
 use ordrumbox_core::arp::{self, ArpDirection, MAX_OCTAVES};
 use ordrumbox_core::automation::percent_label;
 use ordrumbox_core::json::Value;
-use ordrumbox_core::lfo::WAVE_NAMES;
 use ordrumbox_core::midi_keys::{MIDDLE_C, pitch_class_name};
 use ordrumbox_core::note::DEFAULT_VELOCITY;
 use ordrumbox_core::{FilterType, JsonField, Note, RetriggerSpacing, Scales, Track, num};
@@ -86,25 +85,8 @@ pub fn fx_lit(track: &Track) -> [bool; FX_COUNT] {
     FX_DEFS.each_ref().map(|fx| fx_on(track, fx))
 }
 
-/// The wave of an LFO that does not say: `Wave::default()`, the first of [`WAVE_NAMES`].
-const DEFAULT_WAVE: &str = WAVE_NAMES[0];
-
 /// The scale the arpeggio editor shows without a scale list.
 const DEFAULT_ARP_SCALE: &str = "major";
-
-/// The wave of `target`'s LFO on `track` (`sine` without one: the wave its LED turns on).
-pub fn lfo_wave(track: &Track, target: &LfoTarget) -> String {
-    let lfo = track.field(target.lfo_key);
-    let wave = lfo.as_ref().and_then(Value::as_object).and_then(|o| o.get("type")).and_then(Value::as_str);
-    wave.unwrap_or(DEFAULT_WAVE).to_owned()
-}
-
-/// The waves of `target`'s LFO on `track`, the one it plays (or its LED turns on) shown.
-#[must_use]
-pub fn lfo_wave_choice(track: &Track, target: &LfoTarget) -> Choice {
-    let values: Vec<String> = WAVE_NAMES.iter().map(|w| (*w).to_owned()).collect();
-    Choice::select(values, &lfo_wave(track, target))
-}
 
 /// The options of the select of setting `key` on `track`, the one it shows selected.
 #[must_use]

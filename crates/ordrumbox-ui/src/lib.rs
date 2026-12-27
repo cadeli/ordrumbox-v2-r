@@ -30,6 +30,7 @@ mod gesture;
 mod image;
 mod jam_view;
 mod kits;
+mod lfo_popup;
 mod loop_marks;
 mod master;
 mod mcp;

@@ -15,8 +15,8 @@ use ordrumbox_dsp::SynthPatch;
 use super::keymap::key_strips;
 use super::song_strips::{Span, settings_and_lfos};
 use super::{
-    Event, Pass, PassContext, SONG_PASS_TICKS, Voice, event_for, frames_per_tick, groove_ticks, lfo_semitones,
-    midi_note, note_frame, pass_frames, root_key, sound_for,
+    Event, Pass, PassContext, SONG_PASS_TICKS, Voice, event_for, frames_per_tick, groove_ticks, midi_note, note_frame,
+    pass_frames, root_key, sound_for,
 };
 use crate::assign::TrackSound;
 use crate::kit::SampleBank;
@@ -209,7 +209,7 @@ impl SongPassParts<'_> {
                 continue;
             };
             let track = &pattern.tracks[note.track];
-            let lanes = NoteLanes::at(&self.song.automations, track, step);
+            let lanes = NoteLanes::at(&self.song.automations, track, step, tick);
             if !lanes.plays(rng) {
                 continue;
             }
@@ -217,10 +217,9 @@ impl SongPassParts<'_> {
             let note = &lanes.apply(note, track, groove);
             let groove = groove_ticks(lanes.groove_beats(note, groove));
             let frame = note_frame(t, groove, self.per_tick, self.frames);
-            let lfo_semitones = lfo_semitones(track, tick);
-            let voice = Voice { strip, lfo_semitones, bpm: self.bpm };
+            let voice = Voice::new(strip, track, tick, self.bpm);
             if let Some(sound) = sound_for(pattern, note, assigned, voice, &pass_context, patches) {
-                let midi = midi_note(self.targets.get(strip).copied().flatten(), note, track, lfo_semitones);
+                let midi = midi_note(self.targets.get(strip).copied().flatten(), note, track, voice.lfo_semitones);
                 events.push(event_for(frame, sound, note, track, midi, self.per_tick));
             }
         }

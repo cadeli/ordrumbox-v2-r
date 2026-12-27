@@ -7,8 +7,8 @@ use crate::command::Command;
 use crate::editors;
 use crate::menu;
 use crate::panel::{
-    BreedControl, ChordControl, EditorTab, GenerationTab, Id, JamControl, LfoParam, MapControl, OrbitControl, Step,
-    SynthButton, ViewButton,
+    BreedControl, ChordControl, EditorTab, GenerationTab, Id, JamControl, LfoControl, LfoParam, MapControl,
+    OrbitControl, Step, SynthButton, ViewButton,
 };
 use crate::play_mode::PlayMode;
 use crate::song_button::SongButton;
@@ -66,13 +66,19 @@ pub fn help(id: Id) -> Option<Help> {
         Id::Regenerate => ["New line", "write this track's line again, in its style"],
         Id::LaneList => ["Lane list", "which note setting the bars under the grid or the piano roll show"],
         Id::LfoPower(_) => ["LFO on / off", "lit: this setting moves with its LFO"],
-        Id::LfoType(_) => ["LFO wave", "the shape the setting follows"],
-        Id::LfoTypeStep(_, Step::Previous) => ["Previous wave", "the LFO's wave before the one shown"],
-        Id::LfoTypeStep(_, Step::Next) => ["Next wave", "the LFO's wave after the one shown"],
+        Id::LfoAdd => ["Add an LFO", "choose the setting it moves; a right click on its knob does the same"],
+        Id::LfoEdit(_) => ["Edit this LFO", "its wave, its rate and its range"],
+        Id::LfoWave(..) => ["LFO wave", "the shape the setting follows"],
+        Id::LfoRate(..) => ["LFO rate", "the length of its wave, at the tempo: in measures, or 1/4 for a beat"],
+        Id::LfoPopup(control) => match control {
+            LfoControl::Ground => return None,
+            LfoControl::Close => ["Close", "Escape does the same"],
+            LfoControl::Value => ["Value", "type a number, then Enter"],
+            LfoControl::Default => ["Default value", "the setting as on a new track"],
+            LfoControl::Copy => ["Copy the value", "to paste it on another control"],
+            LfoControl::Paste => ["Paste the value", "the one copied from another control"],
+        },
         Id::Lfo(_, param) => match param {
-            LfoParam::Freq => {
-                ["LFO rate", "how many times it goes through its wave in a measure (4 beats): it follows the tempo"]
-            }
             LfoParam::Min => ["LFO minimum", "the lowest value the setting reaches"],
             LfoParam::Max => ["LFO maximum", "the highest value the setting reaches"],
             LfoParam::Phase => ["LFO phase", "where in its wave the LFO starts"],

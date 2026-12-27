@@ -25,6 +25,10 @@ const GENERATION_TOOLS: [&str; 8] = [
     "togglePatternPerform",
     "setPatternMacro",
 ];
+/// The description of a track's LFO, an object.
+const LFO_SHAPE: &str = "An LFO: {\"type\": sine, triangle, sawtooth, square or random, \"sync\": the length of one \
+    cycle, 16/1, 8/1, 4/1, 2/1 or 1/1 (measures), 1/2, 1/4, 1/8 or 1/16 (note values), \"min\", \"max\": the ends of \
+    its swing, \"phase\": 0-1}; null turns it off.";
 /// What the description of each generation tool, and of a track's
 /// `autoMode`, starts with.
 pub const GENERATION_RULE: &str = "Automatic generation: call only when the user explicitly asks for generation, \
@@ -317,9 +321,12 @@ fn setting_schema(key: &str, default: &Value, range: Option<(f64, f64)>) -> Valu
                 schema.insert("maximum", Value::from(max));
             }
         }
-        // Unset by default: an LFO (`{type, freq, min, max, phase}`), a synth
+        // Unset by default: an LFO (`{type, sync, min, max, phase}`), a synth
         // preset key, an arpeggio (intervals, "0,4,7", a direction, octaves 1-4); null unsets.
-        _ if key.ends_with("Lfo") => _ = schema.insert("type", types(&["object", "null"])),
+        _ if key.ends_with("Lfo") => {
+            schema.insert("type", types(&["object", "null"]));
+            schema.insert("description", Value::from(LFO_SHAPE));
+        }
         _ if key == "arp" => _ = schema.insert("type", types(&["string", "array", "object", "null"])),
         _ => _ = schema.insert("type", types(&["string", "null"])),
     }
@@ -466,6 +473,7 @@ pub fn tools() -> Value {
 mod tests {
     use super::*;
     use crate::mcp::INSTRUCTIONS;
+    use ordrumbox_core::lfo::SYNC_RATES;
 
     #[test]
     fn the_tool_list_parses_with_the_settings() {
@@ -489,7 +497,10 @@ mod tests {
         let beats = settings.get("properties").unwrap().get("echoBeats").unwrap();
         assert_eq!(beats.to_json(), r#"{"type":"number","minimum":0.25,"maximum":4}"#);
         assert_eq!(properties.get("mute").unwrap().to_json(), r#"{"type":"boolean"}"#);
-        assert_eq!(properties.get("volumeLfo").unwrap().to_json(), r#"{"type":["object","null"]}"#);
+        let lfo = properties.get("volumeLfo").unwrap();
+        assert_eq!(lfo.get("type").unwrap().to_json(), r#"["object","null"]"#);
+        let told = lfo.get("description").and_then(Value::as_str).unwrap();
+        assert!(SYNC_RATES.iter().all(|(rate, _)| told.contains(rate)), "{told}");
         assert!(properties.get("delayType").unwrap().get("enum").is_some());
         assert!(properties.get("name").is_none());
         assert!(properties.get("velocity").is_none(), "web-version keys are not offered");

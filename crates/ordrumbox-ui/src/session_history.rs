@@ -42,6 +42,7 @@ impl Session {
 
     /// Ctrl+Z: the last edit undone, and said.
     pub fn undo(&mut self) {
+        let popup = self.lfo_popup_track();
         let shown = self.shown_place();
         self.message = match self.editor.undo() {
             Some(description) => {
@@ -51,10 +52,12 @@ impl Session {
             None => "nothing to undo".into(),
         };
         self.after_history(shown.as_ref());
+        self.keep_lfo_popup(popup);
     }
 
     /// Ctrl+Y: the last edit undone made again, and said.
     pub fn redo(&mut self) {
+        let popup = self.lfo_popup_track();
         let shown = self.shown_place();
         self.message = match self.editor.redo() {
             Some(description) => {
@@ -64,6 +67,7 @@ impl Session {
             None => "nothing to redo".into(),
         };
         self.after_history(shown.as_ref());
+        self.keep_lfo_popup(popup);
     }
 
     /// The id of the pattern shown, and how many tracks it has.

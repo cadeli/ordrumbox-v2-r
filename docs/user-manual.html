@@ -265,7 +265,8 @@ instrument's character. In the synth editor, pipes show where the sound goes. Th
 <tr><td><kbd>Shift</kbd> + drag</td><td colspan="2">Fine adjustment</td></tr>
 <tr><td>Mouse wheel, arrow keys, <kbd>-</kbd> <kbd>=</kbd></td><td colspan="2">One step (<kbd>Shift</kbd> or <kbd>Alt</kbd>: a tenth of a step; <kbd>Ctrl</kbd>: ten steps)</td></tr>
 <tr><td>Double-click</td><td colspan="2">Restore the default value</td></tr>
-<tr><td>Right-click, or <kbd>Enter</kbd> when focused</td><td colspan="2">Type a number</td></tr>
+<tr><td>Right-click</td><td colspan="2">On a setting an LFO can move, its <a href="#lfo-popup">popup</a>: type a number then <kbd>Enter</kbd>, or set its LFO. On another, a menu: type a value, its default, copy, paste.</td></tr>
+<tr><td><kbd>Enter</kbd> when focused</td><td colspan="2">Type a number</td></tr>
 </table>
 <ul>
   <li><strong>Steppers</strong> (a count: steps per beat, loop length, retriggers, pulses…) show the number between
@@ -273,7 +274,8 @@ instrument's character. In the synth editor, pipes show where the sound goes. Th
   <li><strong>Lists</strong> open on a click (or <kbd>Enter</kbd>; <kbd>Space</kbd> plays, wherever the focus is): arrows to move, the wheel to scroll, <kbd>Enter</kbd> to choose, <kbd>Esc</kbd> to close. Typing filters the list: only the lines that hold what is typed stay (whatever the case), the first one highlighted, and what is typed shows over the list's control; <kbd>Backspace</kbd> takes off a letter, <kbd>Esc</kbd> clears it (a second <kbd>Esc</kbd> closes). In the lists that open on groups (the PATTERN list's styles, the instruments' categories, the synth presets' instruments and styles), typing searches every pattern, instrument or preset at once.</li>
   <li><strong>Focus</strong>: <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> move the keyboard focus through the controls of the editors; <kbd>Esc</kbd> gives the keys back to the grid.</li>
   <li><strong>Power buttons</strong> (named buttons, lit when on) switch an effect or an LFO on and off; <strong>LEDs</strong> (small lights) switch a mode.</li>
-  <li>While playing, a setting moved by an LFO shows the LFO's current value.</li>
+  <li>A setting an LFO moves has a violet mark over the range it plays: round a knob, along a slider or a fader. While playing, it shows
+      the value the LFO gives it now; the wheel, a drag and the arrows still turn the setting itself.</li>
   <li>A value outside its range is brought inside it, and the control shows the value actually used.</li>
 </ul>
 
@@ -681,7 +683,7 @@ selected note, and holds the track's settings only (the note's are in the <a hre
 In the header's look: on brushed metal, two cards with a title band. The sound card (the list of tracks in its band,
 the sample bar on a screen, the knob bar), then a row of six tab buttons, the one shown lit:
 <strong>FX</strong>, <strong>Sound</strong>, <strong>LFO</strong>, <strong>Loop</strong>, <strong>Chords</strong>, <strong>Generate</strong>, and
-the card of the tab, its name in its band. An effect, an LFO and the synth are each a cartridge of their own, darker
+the card of the tab, its name in its band. An effect and the synth are each a cartridge of their own, darker
 while off.</p>
 <figure class="narrow">
   <img src="images/screenshots/track-editor.png" alt="The track editor on the FX tab: reverb, delay, saturation, compressor, sidechain, filter and EQ strips">
@@ -767,18 +769,38 @@ control of an effect that is off switches it on, and so does choosing its type, 
 <tr><td><strong>Front panel</strong> (named after the instrument: BASS, KICK…, or SYNTH)</td><td>The track's synth sound in two rows. <strong>Wave</strong> sets the wave of the preset's first oscillator (▲▼, or a click on its screen for the list). Then <strong>Octave</strong> (−2 to +2: every oscillator of the preset moves with the first, the stack keeps its intervals), <strong>Glide</strong> (the slide from the note before, on a mono or legato preset) and <strong>Accent</strong> (a loud note plays louder and opens the filter further); under them <strong>Cutoff</strong>, <strong>Q</strong>, <strong>Env</strong> (how far the filter envelope opens the filter), <strong>Decay</strong> (how fast the filter envelope closes it again: short, a pluck) and <strong>Sat</strong> (the drive: saturation before and after the filter, at the same level). The wave and the knobs edit the preset itself, as the <a href="#synth">synth editor</a> does: every track that plays it hears the change, each control turned is one step of Edit &gt; Undo. Greyed out while the track plays no synth preset.</td></tr>
 </table>
 
-<h3>LFO tab</h3>
-<p>One LFO per setting, the five one under the other: <strong>Cutoff</strong>, <strong>Q</strong>, <strong>Volume</strong>,
-<strong>Pan</strong>, <strong>Transpose</strong>. Each is a cartridge, as in the FX tab: its LED switches its LFO on or
-off, and its wave shows on a small screen under its name (a click opens the list, ◄ and ► step to the wave before or
-after). An LFO that is off shows <em>sine</em>, the wave its LED turns it on at; choosing a wave turns it on.</p>
+<h3 id="lfo-popup">LFOs</h3>
+<p>Eleven settings can move by themselves. <strong>Right-click</strong> one, in the track editor, in the grid (the volume) or in the
+<a href="#output">mixer</a> (volume, pan, echo, reverb), to open its popup beside it:</p>
+<figure>
+  <img src="images/screenshots/lfo-popup.png" alt="The popup of a track's volume beside its knob: its value, then its LFO, with the curve, the waves, the rates and the Min, Max and Phase knobs">
+  <figcaption>The popup of a setting: its value at the top, its LFO under it. The violet arc round the knob is the range the LFO plays.</figcaption>
+</figure>
+<p>The popup stays open while you play, stop (<kbd>Space</kbd>) and undo. <kbd>Esc</kbd>, × or a click elsewhere closes it;
+<kbd>Tab</kbd> goes round its controls.</p>
 <table>
 <tr><th>Control</th><th>Values</th><th>What it does</th></tr>
-<tr><td><strong>Wave</strong></td><td>sine, triangle, sawtooth, square, random</td><td>The waveform.</td></tr>
-<tr><td><strong>Rate</strong></td><td>0.1–2</td><td>The rate, in cycles per measure (4 beats): it follows the tempo.</td></tr>
-<tr><td><strong>Min</strong>, <strong>Max</strong></td><td>the target's range</td><td>The span the LFO sweeps.</td></tr>
+<tr><td><strong>Value</strong></td><td>the setting's range</td><td>The setting itself: type a number at once, <kbd>Enter</kbd> sets it and closes. <strong>DEFAULT</strong>, <strong>COPY</strong> and <strong>PASTE</strong> act on it.</td></tr>
+<tr><td><strong>LFO</strong></td><td>LED</td><td>Switches the LFO on or off. While playing, <em>now</em> tells the value it gives the setting, and a dot runs along its curve.</td></tr>
+<tr><td><strong>Wave</strong></td><td>sin, tri, saw, sqr, rnd</td><td>The waveform: sine, triangle, sawtooth, square or random. Choosing a wave or a rate turns the LFO on.</td></tr>
+<tr><td><strong>Rate</strong></td><td>16, 8, 4, 2, 1 measures; 1/2, 1/4, 1/8, 1/16 of a note</td><td>How long one cycle lasts, at the tempo: <code>1/4</code> is a beat. A project from an earlier version keeps the rate it had, written under <em>Rate</em> (<code>0.3</code>: cycles per measure), until another is chosen.</td></tr>
+<tr><td><strong>Min</strong>, <strong>Max</strong></td><td>the setting's range</td><td>The span the LFO sweeps.</td></tr>
 <tr><td><strong>Phase</strong></td><td>0–100 %</td><td>Start offset within the cycle.</td></tr>
 </table>
+<table>
+<tr><th>Setting</th><th>What its LFO does</th></tr>
+<tr><td><strong>Cutoff</strong>, <strong>Q</strong>, <strong>Pan</strong></td><td>The filter (switched on in the FX tab) and the place in the stereo field: the LFO is added to the track's own setting.</td></tr>
+<tr><td><strong>Volume</strong>, <strong>Transpose</strong></td><td>The volume, in place of the track's own: fast, a tremolo. The pitch of each note as it starts, added to the track's.</td></tr>
+<tr><td><strong>Probability</strong></td><td>The chance each note plays, in place of the track's, in Evolve too: over a few measures, the track fills up and empties by itself.</td></tr>
+<tr><td><strong>Decay</strong></td><td>The decay of the sample, note by note, in place of its own and for this track only: hats that open and close. Greyed out on a synth track.</td></tr>
+<tr><td><strong>Echo</strong>, <strong>Reverb</strong></td><td>The sends to the shared <a href="#output">echo and reverb</a>, in place of the track's: it moves away and comes back.</td></tr>
+<tr><td><strong>Delay mix</strong>, <strong>Feedback</strong></td><td>The track's own delay, in place of its settings: echoes that swell and fall. The delay need not be lit for its mix to be moved; a <em>slap</em> delay has no feedback, and its LFO is greyed out.</td></tr>
+</table>
+
+<h3>LFO tab</h3>
+<p>The LFOs that are on, one per line: the setting, the range played, the curve and the rate. <strong>EDIT</strong> opens the
+popup, the LED turns the LFO off and takes its line away. <strong>+ ADD LFO</strong> lists the eleven settings: choosing one turns
+its LFO on and opens its popup.</p>
 
 <h3>Loop tab</h3>
 <table>

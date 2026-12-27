@@ -531,6 +531,8 @@ mod song_arrange;
 mod song_view;
 #[path = "session_scenarios/targets.rs"]
 mod targets;
+#[path = "session_scenarios/track_lfos.rs"]
+mod track_lfos;
 #[path = "session_scenarios/track_names.rs"]
 mod track_names;
 #[path = "session_scenarios/transport.rs"]

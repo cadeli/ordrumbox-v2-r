@@ -271,13 +271,18 @@ pub fn export(
     for pass in 0..loops {
         before_pass(&mut played, u64::from(pass));
         let flat = expand_hits(&played, pass, rng, scales);
-        let offset = f64::from(pass) * pattern_ticks * MIDI_RATIO;
+        let first_tick = f64::from(pass) * pattern_ticks;
+        let offset = first_tick * MIDI_RATIO;
         for (&tick, notes) in &flat {
             let midi_tick = f64::from(tick) * MIDI_RATIO + offset;
             // A silent track may share its name with one that plays.
             for note in notes.iter().filter(|note| plays(&played.tracks[note.track])) {
                 let track = &played.tracks[note.track];
-                let Some((_, target, events)) = tracks.iter_mut().find(|(n, _, _)| *n == track.name) else {
+                // Whole ticks: the cast is exact.
+                let plays_now = track.plays_by_lfo(first_tick as u64 + u64::from(tick), rng);
+                let Some((_, target, events)) =
+                    tracks.iter_mut().find(|(n, _, _)| *n == track.name).filter(|_| plays_now)
+                else {
                     continue;
                 };
                 events.extend(note_event(note, track, target, tick, midi_tick));

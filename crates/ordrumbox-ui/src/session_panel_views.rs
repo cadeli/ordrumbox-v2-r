@@ -18,9 +18,7 @@ use super::session_edit::DEFAULT_TRACK_NAME;
 use super::session_panel::NoteTarget;
 use super::session_selection::NoteFocus;
 use crate::control::to_fixed_text;
-use crate::editors::{
-    self, Choice, ComposeView, FrontPanelView, KitControls, LFO_TARGETS, NoteView, SampleBar, TrackView,
-};
+use crate::editors::{self, Choice, ComposeView, FrontPanelView, KitControls, NoteView, SampleBar, TrackView};
 use crate::sample_overlay::{Overlay, Shape};
 use crate::view::SoundLabel;
 
@@ -152,6 +150,12 @@ impl Session {
         find_path(self.kits.kits(), &self.track_sample_path(t)?)
     }
 
+    /// The decay end of the sample track `t` plays, ms (0 without a decay).
+    pub(super) fn track_decay(&self, t: usize) -> f64 {
+        let sample = self.track_kit_sample(t).and_then(|(kit, sample)| self.kits.sample(kit, sample));
+        sample.and_then(|sample| sample.decay_ms).unwrap_or(0.0)
+    }
+
     fn analysis_of(&self, path: &str) -> Option<Analysis> {
         if let Some(a) = self.track_analysis.borrow().get(path) {
             return Some(a.clone());
@@ -212,7 +216,7 @@ impl Session {
         let synths = self.synth_choice(t);
         let front_panel = self.front_panel_view(t, &current_id);
 
-        let mut lfo = lfo_now(track, self.playback.tick());
+        let mut lfo = editors::lfo_values(track, self.playback.tick());
         self.show_lanes_on_knobs(t, &mut lfo);
         let bpm = self.playing_bpm();
         let compose = self.compose_view(track);
@@ -227,6 +231,7 @@ impl Session {
             sidechains,
             samples,
             synths,
+            tick: self.playback.tick(),
             lfo,
             bpm,
             pattern_groove_amount,
@@ -430,20 +435,5 @@ impl Session {
     pub(super) fn front_panel_view(&self, t: usize, instrument: &str) -> FrontPanelView {
         let is_playing = self.track(t).is_some_and(|track| track.use_synth);
         FrontPanelView::of(&self.synths.presets, self.shown_preset(t).as_deref(), is_playing, instrument)
-    }
-}
-
-/// The values of the track's LFOs at `tick`, the playback's (the LFO step
-/// watch); none while stopped.
-fn lfo_now(track: &Track, tick: Option<u64>) -> Vec<(&'static str, f64)> {
-    match tick {
-        Some(tick) => LFO_TARGETS
-            .iter()
-            .filter_map(|target| {
-                let object = track.field(target.lfo_key)?;
-                Some((target.prop.key, ordrumbox_core::lfo::value(object.as_object()?, tick as f64)))
-            })
-            .collect(),
-        None => Vec::new(),
     }
 }

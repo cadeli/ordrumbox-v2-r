@@ -4,6 +4,20 @@
 
 use super::Step;
 
+/// A control of the LFO popup, but for those of its LFO.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum LfoControl {
+    /// Its ground, which keeps the clicks from what is under it.
+    Ground,
+    Close,
+    /// The setting's value, typed.
+    Value,
+    /// The value back to its default, copied, or pasted.
+    Default,
+    Copy,
+    Paste,
+}
+
 /// A control of the family.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BreedControl {

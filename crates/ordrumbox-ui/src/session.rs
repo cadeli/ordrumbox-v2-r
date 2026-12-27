@@ -146,6 +146,8 @@ mod session_kit_list;
 mod session_labels;
 #[path = "session_lane.rs"]
 mod session_lane;
+#[path = "session_lfo_popup.rs"]
+mod session_lfo_popup;
 #[cfg(test)]
 #[path = "session_library_file_tests.rs"]
 mod session_library_file_tests;

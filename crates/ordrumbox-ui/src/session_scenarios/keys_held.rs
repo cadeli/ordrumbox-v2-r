@@ -24,7 +24,8 @@ fn ui() -> Ui {
     ui
 }
 
-fn event(key: Key) -> KeyEvent {
+/// `key` pressed.
+pub(super) fn event(key: Key) -> KeyEvent {
     KeyEvent { key, pressed: true, repeat: false, text: None, unmodified: None }
 }
 

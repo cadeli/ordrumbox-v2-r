@@ -133,7 +133,7 @@ impl Session {
     /// click on the clip just clicked, its pattern is opened (the list
     /// closed); whether it was one.
     pub fn song_double_click(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
-        if !self.is_song_view_open() {
+        if !self.is_song_view_open() || self.chrome.widgets.lfo_popup.is_some() {
             return false;
         }
         match self.song_spot_at(size, x, y) {

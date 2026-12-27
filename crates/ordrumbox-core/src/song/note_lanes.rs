@@ -39,30 +39,35 @@ fn has_probability_lane(lanes: &[AutomationLane], track: &Track) -> bool {
 #[derive(Debug, Clone, Copy)]
 pub struct NoteLanes {
     transpose: Option<f64>,
-    /// The chance it plays: the lane's, or the track's where it sets
-    /// nothing; `None` when the track has no probability lane.
+    /// The chance it plays: the lane's, or the track's (its LFO's when it
+    /// has one) where it sets nothing; `None` when the track has neither a
+    /// probability lane nor an LFO.
     probability: Option<f64>,
     /// The groove amount the lane sets.
     groove: Option<f64>,
 }
 
 impl NoteLanes {
-    /// The lanes of `lanes` for `track`, at `step` of the song.
+    /// The lanes of `lanes` for `track`, at `step` of the song, which falls
+    /// on transport tick `tick`.
     #[must_use]
-    pub fn at(lanes: &[AutomationLane], track: &Track, step: u32) -> Self {
+    pub fn at(lanes: &[AutomationLane], track: &Track, step: u32, tick: u64) -> Self {
         let value = |target: AutomationTarget| {
             lanes_value_at(lanes, &track.name, target, step).map(|value| target.to_control(value))
         };
-        let has_probability = has_probability_lane(lanes, track);
-        let own_probability = track.effective_probability();
+        let own_probability = || {
+            track
+                .lfo_probability(tick)
+                .or_else(|| has_probability_lane(lanes, track).then(|| track.effective_probability()))
+        };
         Self {
             transpose: value(AutomationTarget::Transpose),
-            probability: has_probability.then(|| value(AutomationTarget::Probability).unwrap_or(own_probability)),
+            probability: value(AutomationTarget::Probability).or_else(own_probability),
             groove: value(AutomationTarget::Groove),
         }
     }
 
-    /// Whether the note plays: drawn from `rng` with a probability lane, sure without one.
+    /// Whether the note plays: drawn from `rng` with a probability lane or LFO, sure without one.
     pub fn plays(&self, rng: &mut Rng) -> bool {
         self.probability.is_none_or(|probability| rng.chance(probability))
     }
@@ -123,11 +128,24 @@ mod tests {
 
         let mut rng = Rng::new(7);
         let hat = &pattern.tracks[1];
-        assert!(!NoteLanes::at(&lanes, hat, 4).plays(&mut rng), "the lane's 0");
+        assert!(!NoteLanes::at(&lanes, hat, 4, 0).plays(&mut rng), "the lane's 0");
         let mut before = rng.clone();
-        assert!(NoteLanes::at(&lanes, &pattern.tracks[0], 4).plays(&mut rng), "no lane: sure");
+        assert!(NoteLanes::at(&lanes, &pattern.tracks[0], 4, 0).plays(&mut rng), "no lane: sure");
         assert_eq!(rng.next_u64(), before.next_u64(), "nothing drawn");
-        assert_eq!(NoteLanes::at(&lanes, hat, 0).probability, Some(0.3), "before the lane's first point: the track's");
+        assert_eq!(
+            NoteLanes::at(&lanes, hat, 0, 0).probability,
+            Some(0.3),
+            "before the lane's first point: the track's"
+        );
+
+        // Its LFO, a square at 1 then at 0, in place of its own; the lane over both.
+        let square = r#"{"sync":"1/1","min":1,"max":0,"type":"square"}"#;
+        let lfo = crate::json::parse(square).unwrap().as_object().cloned();
+        let hat = &Track { probability_lfo: lfo, ..hat.clone() };
+        let half = u64::from(crate::steps::TICK) * 2;
+        assert_eq!([0, half].map(|tick| NoteLanes::at(&lanes, hat, 0, tick).probability), [Some(1.0), Some(0.0)]);
+        assert_eq!(NoteLanes::at(&lanes, hat, 4, 0).probability, Some(0.0), "the lane's");
+        assert_eq!(NoteLanes::at(&[], hat, 4, 0).probability, Some(1.0), "the LFO alone");
     }
 
     #[test]
@@ -136,10 +154,10 @@ mod tests {
         let lanes =
             [lane("BASS", AutomationTarget::Transpose, 8, 0.75), lane("BASS", AutomationTarget::Groove, 8, 0.25)];
         let straight = (&Groove::default(), 0.0);
-        let before = NoteLanes::at(&lanes, &track, 7);
+        let before = NoteLanes::at(&lanes, &track, 7, 0);
         assert_eq!(before.apply(&hit(1, 2.0), &track, straight).pitch, 2.0, "the track's transpose kept");
         assert_eq!(before.groove_beats(&hit(1, 0.0), straight), 0.0, "a straight track");
-        let after = NoteLanes::at(&lanes, &track, 8);
+        let after = NoteLanes::at(&lanes, &track, 8, 0);
         assert_eq!(after.apply(&hit(1, 2.0), &track, straight).pitch + track.transpose, 14.0, "+12 in place of +5");
         let swing = [0, 1, 2, 3].map(|step| after.groove_beats(&hit(step, 0.0), straight));
         assert_eq!(swing, [0.0, 0.25, 0.0, 0.25], "a straight track swung in pairs");

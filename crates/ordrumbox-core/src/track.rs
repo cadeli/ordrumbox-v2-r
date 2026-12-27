@@ -15,6 +15,7 @@ use crate::note::{Note, decode_notes, encode_notes};
 use crate::num::round2;
 use crate::pattern::DEFAULT_BEAT_COUNT;
 use crate::record::{Issue, JsonField, SetField, TableField, check_duplicate, out_of_range, rounded_fields};
+use crate::rng::Rng;
 use crate::steps::{MAX_LOADED_BEAT_COUNT, MAX_LOADED_STEP_COUNT, MAX_LOADED_STEPS_PER_BEAT};
 
 mod compact;
@@ -48,7 +49,7 @@ json_record! {
         /// latest step. Without a groove of its own, the pattern's amount plays.
         groove_amount: f64 = 0.0 => "grooveAmount" | "swingAmount",
         volume: f64 = 1.0 => "volume" | "velocity",
-        /// LFO objects (`{freq, min, max, phase, type}`) are kept as written
+        /// LFO objects (`{sync, freq, min, max, phase, type}`) are kept as written
         /// and read leniently when played (see [`crate::lfo`]).
         volume_lfo: Option<Object> = None => "volumeLfo" | "velocityLfo",
         /// Transposition in semitones.
@@ -73,6 +74,10 @@ json_record! {
         note_variation: f64 = 0.0 => "noteVariation" | "variation2",
         /// Base probability of every note, 0–1.
         probability: f64 = 1.0 => "probability",
+        /// Takes the place of `probability`, note by note ([`Track::lfo_probability`]).
+        probability_lfo: Option<Object> = None => "probabilityLfo",
+        /// Takes the place of its sample's decay, ms, note by note ([`Track::lfo_decay_ms`]).
+        decay_lfo: Option<Object> = None => "decayLfo",
         /// Per-note chances of the auto engine (files: 0–100).
         auto_pitch_chance: Chance = Chance::new(0.5) => "autoPitchChance" | "probPitch" | "prob_pitch",
         auto_velocity_chance: Chance = Chance::new(0.5) => "autoVelocityChance" | "probVelocity" | "prob_velocity",
@@ -127,12 +132,16 @@ json_record! {
         delay_type: DelayType = DelayType::Tape => "delayType",
         delay_beats: f64 = 1.0 => "delayBeats" | "delayTime",
         delay_mix: f64 = 0.0 => "delayMix" | "delayDepth",
+        delay_mix_lfo: Option<Object> = None => "delayMixLfo",
         /// Share of each repeat fed back, 0–0.95 (not for `slap`: one echo).
         delay_feedback: f64 = 0.4 => "delayFeedback",
+        delay_feedback_lfo: Option<Object> = None => "delayFeedbackLfo",
         /// Send to the shared echo return, 0–1, after volume and pan.
         echo_send: f64 = 0.0 => "echoSend",
+        echo_send_lfo: Option<Object> = None => "echoSendLfo",
         /// Send to the shared reverb return, 0–1, after volume and pan.
         reverb_send: f64 = 0.0 => "reverbSend",
+        reverb_send_lfo: Option<Object> = None => "reverbSendLfo",
         saturation_type: SaturationType = SaturationType::Soft => "saturationType",
         /// Saturation drive, 0–1; 0 is off.
         saturation_drive: f64 = 0.0 => "saturationMix" | "saturationAmount",
@@ -351,10 +360,32 @@ impl Track {
     }
 
     /// The chance each of its notes plays, before the note's own: its
-    /// probability, a manual-mode control (1 in auto mode).
+    /// probability, a manual-mode control (1 in auto mode), or 1 with a
+    /// probability LFO, which draws each note as it starts
+    /// ([`Self::lfo_probability`]).
     #[must_use]
     pub fn effective_probability(&self) -> f64 {
-        if self.auto_mode { 1.0 } else { self.probability }
+        if self.auto_mode || self.probability_lfo.is_some() { 1.0 } else { self.probability }
+    }
+
+    /// The chance its probability LFO gives a note at transport tick `tick`;
+    /// `None` without one.
+    #[must_use]
+    pub fn lfo_probability(&self, tick: u64) -> Option<f64> {
+        self.probability_lfo.as_ref().map(|lfo| lfo::value(lfo, tick as f64).clamp(0.0, 1.0))
+    }
+
+    /// Whether a note at transport tick `tick` plays: drawn from `rng` with a
+    /// probability LFO, sure without one.
+    pub fn plays_by_lfo(&self, tick: u64, rng: &mut Rng) -> bool {
+        self.lfo_probability(tick).is_none_or(|probability| rng.chance(probability))
+    }
+
+    /// The decay its decay LFO gives a sample's note at transport tick
+    /// `tick`, ms; `None` without one.
+    #[must_use]
+    pub fn lfo_decay_ms(&self, tick: u64) -> Option<f64> {
+        self.decay_lfo.as_ref().map(|lfo| lfo::value(lfo, tick as f64))
     }
 
     /// Bounds an edit clamps the numeric setting `key` to.
@@ -453,6 +484,12 @@ impl Track {
             ("panLfo", &self.pan_lfo),
             ("filterCutoffLfo", &self.filter_cutoff_lfo),
             ("filterQLfo", &self.filter_q_lfo),
+            ("probabilityLfo", &self.probability_lfo),
+            ("decayLfo", &self.decay_lfo),
+            ("echoSendLfo", &self.echo_send_lfo),
+            ("reverbSendLfo", &self.reverb_send_lfo),
+            ("delayMixLfo", &self.delay_mix_lfo),
+            ("delayFeedbackLfo", &self.delay_feedback_lfo),
         ];
         for (key, lfo) in lfos {
             let problems = lfo.as_ref().map(lfo::problems).unwrap_or_default();

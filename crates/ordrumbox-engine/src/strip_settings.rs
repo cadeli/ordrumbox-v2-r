@@ -372,8 +372,8 @@ pub struct StripLfo {
     pub pan: Vec<f32>,
     pub cutoff: Vec<f32>,
     pub q: Vec<f32>,
-    /// The sends and effect amounts the song's lanes set ([`strip_control`]),
-    /// one value per tick each.
+    /// The sends and effect amounts the track's LFOs and the song's lanes set
+    /// ([`strip_control`]), one value per tick each, a control once at most.
     pub controls: Vec<(AutomationTarget, Vec<f32>)>,
 }
 
@@ -434,9 +434,28 @@ pub fn strip_lfo(index: usize, track: &Track, first_tick: u64, ticks: u32) -> Op
         q: lfo_values(track.filter_q_lfo.as_ref(), first_tick, ticks, |v| {
             guarded(track.filter_q + v, ordrumbox_dsp::MIN_FILTER_Q, |s| s.q)
         }),
-        controls: Vec::new(),
+        controls: control_lfos(track, first_tick, ticks),
     };
     (!result.is_empty()).then_some(result)
+}
+
+/// The values the LFOs of `track`'s sends and delay give, those off left out.
+fn control_lfos(track: &Track, first_tick: u64, ticks: u32) -> Vec<(AutomationTarget, Vec<f32>)> {
+    // A slap is one echo: no feedback to set.
+    let feedback = track.delay_feedback_lfo.as_ref().filter(|_| track.delay_type != DelayType::Slap);
+    let lfos = [
+        (AutomationTarget::EchoSend, track.echo_send_lfo.as_ref()),
+        (AutomationTarget::ReverbSend, track.reverb_send_lfo.as_ref()),
+        (AutomationTarget::DelayMix, track.delay_mix_lfo.as_ref()),
+        (AutomationTarget::DelayFeedback, feedback),
+    ];
+    lfos.into_iter()
+        .filter(|(_, lfo)| lfo.is_some())
+        .map(|(target, lfo)| {
+            let max = if target == AutomationTarget::DelayFeedback { DELAY_FEEDBACK_RANGE.1 } else { 1.0 };
+            (target, lfo_values(lfo, first_tick, ticks, |v| fraction(v).min(max) as f32))
+        })
+        .collect()
 }
 
 /// The values of `lfo` (none when off) for `ticks` ticks from `first_tick`, through `map`.
@@ -649,6 +668,29 @@ mod tests {
         assert_eq!(lengths(&Track { filter_q_lfo: lfo(0.0, 1.0), ..Track::default() }), [0, 0, 0, n]);
         let silent = Track { volume_lfo: lfo(0.0, 1.0), ..Track::default() };
         assert!(strip_lfo(0, &silent, 0, ticks).unwrap().silenced().is_none(), "a silent track gets no volume LFO");
+    }
+
+    #[test]
+    fn the_sends_and_the_delay_swing_between_the_ends_of_their_lfos() {
+        let lfo = ordrumbox_core::json::parse(r#"{"sync":"1/1","min":0.2,"max":1}"#).unwrap().as_object().cloned();
+        let mut track = Track {
+            echo_send: 0.5,
+            echo_send_lfo: lfo.clone(),
+            reverb_send_lfo: lfo.clone(),
+            delay_mix_lfo: lfo.clone(),
+            delay_feedback_lfo: lfo,
+            ..Track::default()
+        };
+        let half_cycle = 2 * ordrumbox_core::steps::TICK as usize;
+        let at = |track: &Track, tick: usize| {
+            let mut settings = strip_settings(track, 120.0);
+            strip_lfo(0, track, 0, 4 * ordrumbox_core::steps::TICK).unwrap().apply(tick, &mut settings);
+            [settings.echo_send, settings.reverb_send, settings.delay_mix, settings.delay_feedback]
+        };
+        assert_eq!(at(&track, 0), [0.2; 4], "in place of the track's own");
+        assert_eq!(at(&track, half_cycle), [1.0, 1.0, 1.0, 0.95], "the feedback at its highest");
+        track.delay_type = DelayType::Slap;
+        assert_eq!(at(&track, half_cycle)[3], 0.0, "a slap is one echo");
     }
 
     /// A track setting the strip plays as one of its parameters: the key,

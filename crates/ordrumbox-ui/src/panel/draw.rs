@@ -94,6 +94,16 @@ fn draw_item(canvas: &mut Canvas, item: &Item, scale: Scale) {
         Kind::Drawn => {}
         Kind::Mark { color } if theme::look() == Look::Cartoon => cartoon::draw_plate(canvas, r, *color, scale),
         Kind::Mark { color } => canvas.fill_rect(r.x, r.y, r.w, r.h, *color),
+        Kind::Swing { path, from, to } => lfo::draw_swing(canvas, r, *path, (*from, *to), scale),
+        Kind::Curve { points, dot, lit } => lfo::draw_curve(canvas, r, points, *dot, *lit, scale),
+        Kind::Popup => super::draw_popup_frame(canvas, r, scale),
+        Kind::Field { text, is_typed: true } => super::draw_field(canvas, r, text, true, scale),
+        Kind::Field { text, is_typed: false } => {
+            fill(canvas, r, theme::cell());
+            let ground = Rect::new(r.x + 2 * scale, r.y + 2 * t, text_width(text, scale) + 4 * scale, r.h - 4 * t);
+            fill(canvas, ground, theme::selected_row());
+            canvas.text(r.x + 4 * scale, r.text_top(scale), text, scale, theme::text());
+        }
         Kind::Text { text, color } => {
             // Drawn whole: a label is never cut, even past its rect.
             canvas.text(r.x, r.y, text, scale, *color);

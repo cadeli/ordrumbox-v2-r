@@ -3,7 +3,7 @@
 
 use super::{
     DECAY_KEY, FX_COUNT, FxDef, FxSwitch, FxType, GenerationRow, LENGTH_KEY, LfoTarget, NOTE_CARDS, NoteRow, Prop,
-    count, note_chance, note_count, prop,
+    count, lfo_added, lfo_of, note_chance, note_count, prop,
 };
 use crate::control::Format;
 use ordrumbox_core::LineSeed;
@@ -86,20 +86,27 @@ pub static FX_DEFS: [FxDef; FX_COUNT] = [
     },
 ];
 
-/// The settings that take an LFO (track props, then the knob bar's).
-pub static LFO_TARGETS: [LfoTarget; 5] = [
-    LfoTarget { prop: CUTOFF, lfo_key: "filterCutoffLfo" },
-    LfoTarget { prop: RESONANCE, lfo_key: "filterQLfo" },
-    LfoTarget { prop: VOLUME, lfo_key: "volumeLfo" },
-    LfoTarget { prop: PAN, lfo_key: "panLfo" },
-    LfoTarget { prop: TRANSPOSE, lfo_key: "transposeLfo" },
+/// The settings that take an LFO, in the order of the LFO tab.
+pub static LFO_TARGETS: [LfoTarget; 11] = [
+    lfo_added(CUTOFF, "filterCutoffLfo"),
+    lfo_added(RESONANCE, "filterQLfo"),
+    lfo_of(VOLUME, "volumeLfo"),
+    lfo_added(PAN, "panLfo"),
+    lfo_added(TRANSPOSE, "transposeLfo"),
+    lfo_of(PROBABILITY, "probabilityLfo"),
+    // From a closed hat to an open one: its whole range would hardly close.
+    LfoTarget { swing: (60.0, 600.0), ..lfo_of(DECAY, "decayLfo") },
+    lfo_of(prop("echoSend", "Echo", 0.0, 1.0, 0.01, Format::Percent), "echoSendLfo"),
+    lfo_of(prop("reverbSend", "Reverb", 0.0, 1.0, 0.01, Format::Percent), "reverbSendLfo"),
+    lfo_of(prop("delayMix", "Delay mix", 0.0, 1.0, 0.01, Format::Percent), "delayMixLfo"),
+    lfo_of(DELAY_FEEDBACK, "delayFeedbackLfo"),
 ];
 
 /// The effect knobs.
 pub const FX_KNOBS: [Prop; 24] = [
     prop("reverbMix", "Mix", 0.0, 1.0, 0.01, Format::Percent),
     prop("delayMix", "Mix", 0.0, 1.0, 0.01, Format::Percent),
-    prop("delayFeedback", "Feedback", DELAY_FEEDBACK_RANGE.0, DELAY_FEEDBACK_RANGE.1, 0.01, Format::Percent),
+    DELAY_FEEDBACK,
     prop("saturationMix", "Drive", 0.0, 1.0, 0.01, Format::Percent),
     prop("saturationBias", "Bias", 0.0, 1.0, 0.01, Format::Percent),
     prop("saturationTone", "Tone", -1.0, 1.0, 0.01, Format::Percent),
@@ -139,6 +146,10 @@ const fn eq_gain(key: &'static str, label: &'static str) -> Prop {
 pub const GAIN_STEP_DB: f64 = 0.5;
 
 /// The settings an LFO also moves, in their tables: the filter's, then the knob bar's.
+const DELAY_FEEDBACK: Prop =
+    prop("delayFeedback", "Feedback", DELAY_FEEDBACK_RANGE.0, DELAY_FEEDBACK_RANGE.1, 0.01, Format::Percent);
+const PROBABILITY: Prop = prop("probability", "Probability", 0.0, 1.0, 0.01, Format::Percent);
+const DECAY: Prop = prop(DECAY_KEY, "Decay", DECAY_RANGE.0, DECAY_RANGE.1, 10.0, Format::Millis);
 const CUTOFF: Prop = prop("filterCutoff", "Cutoff", MIN_FILTER_FREQ, MAX_FILTER_FREQ, 1.0, Format::Freq);
 const RESONANCE: Prop = prop("filterQ", "Q", MIN_FILTER_Q, MAX_FILTER_Q, 0.01, Format::Fixed2);
 const VOLUME: Prop = prop("volume", "Volume", track::VOLUME_RANGE.0, track::VOLUME_RANGE.1, 0.01, Format::Percent);
@@ -152,18 +163,13 @@ pub const SWITCH_LABELS: [(&str, &str); 5] =
     [("mono", "Mono"), ("legato", "Legato"), ("autoMode", "Evolve"), ("composeLock", "Lock"), ("groove", "Groove")];
 
 /// The knob bar (volume, pan, pitch, decay) and its units.
-pub const KNOB_BAR: [(Prop, &str); 4] = [
-    (VOLUME, "%"),
-    (PAN, ""),
-    (TRANSPOSE, "st"),
-    (prop(DECAY_KEY, "Decay", DECAY_RANGE.0, DECAY_RANGE.1, 10.0, Format::Millis), ""),
-];
+pub const KNOB_BAR: [(Prop, &str); 4] = [(VOLUME, "%"), (PAN, ""), (TRANSPOSE, "st"), (DECAY, "")];
 
 /// Generation tab, shown while auto is off.
 pub const GENERATION_MANUAL: [Prop; 3] = [
     prop("hitVariation", "Hit Variation", 0.0, 100.0, 1.0, Format::Chance),
     prop("noteVariation", "Note Variation", 0.0, 100.0, 1.0, Format::Chance),
-    prop("probability", "Probability", 0.0, 1.0, 0.01, Format::Percent),
+    PROBABILITY,
 ];
 
 pub const GENERATION_GROOVY: [GenerationRow; 8] = [
@@ -273,13 +279,7 @@ pub const KIT_KNOBS: [(SampleField, Prop, &str, f64, bool); 3] = [
         0.0,
         false,
     ),
-    (
-        SampleField::Decay,
-        prop(DECAY_KEY, "Decay", DECAY_RANGE.0, DECAY_RANGE.1, 10.0, Format::Millis),
-        "",
-        DEFAULT_DECAY_MS,
-        true,
-    ),
+    (SampleField::Decay, DECAY, "", DEFAULT_DECAY_MS, true),
 ];
 
 /// The playback knobs of a sample, in rows of [`SHAPE_SLOTS`]: field, label, step (the

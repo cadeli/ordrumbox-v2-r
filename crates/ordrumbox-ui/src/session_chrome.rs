@@ -12,6 +12,7 @@ use super::{
     menu, session_chords, session_grid, session_grid_cell, session_lane, session_perform_hold, session_roll_lane,
     session_spin, session_stage, session_zone, session_zoom,
 };
+use crate::lfo_popup::LfoPopup;
 use crate::meter;
 use crate::panel::{Dropdown, Entry, Id};
 use crate::scale::Scale;
@@ -45,6 +46,8 @@ pub(super) struct Widgets {
     pub(super) spin_drag: Option<session_spin::SpinDrag>,
     /// The drop-down list or the text entry open over the panels.
     popup: Option<Popup>,
+    /// The popup of a setting's LFO, under those.
+    pub(super) lfo_popup: Option<LfoPopup>,
     /// The mouse, at its last move or press: where a text entry opens.
     pub(super) pointer: (i32, i32),
     /// Last click on a widget, for double-clicks.
@@ -153,14 +156,21 @@ impl Widgets {
         }
     }
 
-    /// A drop-down list or an entry is open.
-    pub(super) const fn is_popup_open(&self) -> bool {
-        self.popup.is_some()
+    /// Something is typed, which closing would lose: an entry is open, or a
+    /// number begun in the LFO popup.
+    pub(super) fn is_typing(&self) -> bool {
+        self.entry().is_some() || self.lfo_popup.as_ref().is_some_and(|popup| popup.typed().is_some())
     }
 
-    /// No drop-down list or entry open.
+    /// A drop-down list, an entry or the LFO popup is open.
+    pub(super) const fn is_popup_open(&self) -> bool {
+        self.popup.is_some() || self.lfo_popup.is_some()
+    }
+
+    /// No drop-down list, entry or LFO popup open.
     pub(super) fn close_popup(&mut self) {
         self.popup = None;
+        self.lfo_popup = None;
     }
 }
 

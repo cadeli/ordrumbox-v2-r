@@ -36,7 +36,9 @@ pub(super) fn set_levels(
         if target_levels.is_empty() {
             continue;
         }
-        let mut ticks = Vec::new();
+        // Over the control's own LFO, which goes on where the levels set nothing.
+        let own = lfo.controls.iter().position(|(t, _)| *t == target);
+        let mut ticks = own.map(|i| lfo.controls.swap_remove(i).1).unwrap_or_default();
         set_per_tick(&mut value, &mut ticks, &target_levels);
         set_strip_control(strip, target, value);
         if !ticks.is_empty() {

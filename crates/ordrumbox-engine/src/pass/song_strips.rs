@@ -257,6 +257,30 @@ mod tests {
     }
 
     #[test]
+    fn a_send_lane_takes_the_place_of_the_lfo_where_it_sets_a_level() {
+        let (mut library, _) = Library::parse(
+            r#"{"patterns":[{"id":"a","name":"a","tracks":[{"name":"SNARE","echoSend":0.1,
+                "echoSendLfo":{"sync":"1/1","min":0.6,"max":0.6}}]}],
+                "songs":[{"name":"s","clips":[{"pattern":"a","startMeasure":0,"measureCount":2}]}]}"#,
+        )
+        .unwrap();
+        let mut lane = AutomationLane::new("SNARE", AutomationTarget::EchoSend);
+        lane.paint(8, u32::MAX, AutomationStroke::Fill(Some(1.0)));
+        library.songs[0].automations.push(lane);
+        let ticks = TICK * 4;
+        let echo = |measure: u64| {
+            let span = Span { first_tick: measure * u64::from(ticks), ticks, bpm: 120.0 };
+            let (settings, lfos) = settings_and_lfos(&library.songs[0], &library.patterns, &[(0, 0)], span);
+            (settings[0].echo_send, lfos.into_iter().flat_map(|lfo| lfo.controls).collect::<Vec<_>>())
+        };
+        let (_, controls) = echo(0);
+        let [(AutomationTarget::EchoSend, line)] = &controls[..] else { panic!("one line for the send: {controls:?}") };
+        let half = (ticks / 2) as usize;
+        assert!(line[..half].iter().all(|&v| v == 0.6) && line[half..].iter().all(|&v| v == 1.0), "the LFO, the lane");
+        assert_eq!(echo(1), (1.0, Vec::new()), "the lane alone for the whole pass");
+    }
+
+    #[test]
     fn send_and_effect_lanes_set_their_strip() {
         let (mut library, _) = Library::parse(
             r#"{"patterns":[{"id":"a","name":"a","tracks":[{"name":"SNARE","echoSend":0.1},{"name":"HAT","delayType":"slap"}]}],
