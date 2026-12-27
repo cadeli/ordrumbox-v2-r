@@ -212,7 +212,7 @@ impl PopupRows<'_> {
         let (text, color) = match (lfo.unheard(), tick) {
             (Some(reason), _) => (reason.to_owned(), theme::muted()),
             (None, Some(tick)) if lfo.is_on() => {
-                (format!("now {}", lfo.text(lfo.value_at(tick))), theme::on_ground(theme::CHANCE))
+                (format!("now {}", lfo.text(lfo.value_at(tick as f64))), theme::on_ground(theme::CHANCE))
             }
             _ => return,
         };

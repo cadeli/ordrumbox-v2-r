@@ -21,6 +21,8 @@
 - **A right-click on a knob sets its LFO**: a popup beside the knob types its value, as before, and sets its LFO, with the curve
   live and a button for each wave and rate. It works in the mixer too (volume, pan, echo, reverb), and stays open while playing.
 - **A knob, slider or fader an LFO moves** is violet, with a small wave tag and the range it plays, and the mixer's follow their LFO while playing.
+- **The lanes show the LFOs**: the wave of the LFO that moves a lane's setting is drawn lightly over it, under the grid and the
+  piano roll, and in the song's automation where the lane sets nothing.
 - **LFO rates locked to the tempo**, from 16 measures to 1/16, for tremolos and wobbles: they stopped at half a measure.
 
 ### Changed

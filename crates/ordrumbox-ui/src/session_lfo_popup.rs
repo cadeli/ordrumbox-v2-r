@@ -11,6 +11,7 @@ use super::session_panel::{PanelKey, PanelLayout};
 use crate::control::{Spec, Stride, Style};
 use crate::editors::{self, DECAY_KEY, LfoView};
 use crate::lfo_popup::{LfoPopup, Shown};
+use crate::lfo_wave::LaneLfo;
 use crate::menu_action::ControlAction;
 use crate::panel::{self, Dropdown, Id, Item, Kind, LfoControl, Rect, SwingPath};
 use crate::scale::Scale;
@@ -254,11 +255,20 @@ impl Session {
         lane.is_none().then(|| lfo.range())
     }
 
+    /// The LFO that moves what the lane under the grid or the piano roll sets
+    /// on its track, over the loop playing, else the first.
+    pub(super) fn lane_lfo(&self) -> Option<LaneLfo> {
+        let index = editors::lane_lfo_index(usize::from(self.editors.lane))?;
+        self.swing_of(index, self.editor_track()?)?;
+        let loop_start = self.shown_pattern_tick().zip(self.playback.tick()).map(|(at, tick)| tick.saturating_sub(at));
+        Some(LaneLfo { index, first_tick: loop_start.unwrap_or(0) })
+    }
+
     /// The value the LFO of setting `key` gives track `t` now, if it moves it.
     pub(super) fn lfo_now(&self, t: usize, key: &str) -> Option<f64> {
         let index = editors::lfo_index(key)?;
         self.swing_of(index, t)?;
-        LfoView::new(self.track(t)?, index).zip(self.playback.tick()).map(|(lfo, tick)| lfo.value_at(tick))
+        LfoView::new(self.track(t)?, index).zip(self.playback.tick()).map(|(lfo, tick)| lfo.value_at(tick as f64))
     }
 
     /// Marks each control among `items` whose setting an LFO moves: in the

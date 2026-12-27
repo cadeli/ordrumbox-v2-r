@@ -3,12 +3,14 @@
 
 use ordrumbox_core::json::Object;
 use ordrumbox_core::lfo::{self, SYNC_RATES, WAVE_NAMES, Wave};
+use ordrumbox_core::song::BEATS_PER_MEASURE;
+use ordrumbox_core::steps::TICK;
 use ordrumbox_core::{DelayType, Track, num};
 use ordrumbox_engine::kit::DEFAULT_DECAY_MS;
 
 use super::TrackView;
 use super::layout::{Rows, default_of, value_spec};
-use super::tables::{DECAY_KEY, LFO_TARGETS, LfoTarget, lfo_unit};
+use super::tables::{DECAY_KEY, LANES, LFO_TARGETS, LfoTarget, lfo_unit};
 use super::values::number;
 use crate::control::{Format, Spec};
 use crate::panel::{Id, Item, Kind, LfoParam, Rect};
@@ -74,8 +76,20 @@ impl<'a> LfoView<'a> {
 
     /// The setting the track plays at transport tick `tick`.
     #[must_use]
-    pub fn value_at(&self, tick: u64) -> f64 {
-        self.played(lfo::value(&self.lfo, tick as f64))
+    pub fn value_at(&self, tick: f64) -> f64 {
+        self.played(lfo::value(&self.lfo, tick))
+    }
+
+    /// The transport ticks one of its cycles lasts.
+    #[must_use]
+    pub fn cycle_ticks(&self) -> f64 {
+        f64::from(BEATS_PER_MEASURE * TICK) / lfo::cycles_per_measure(&self.lfo).abs()
+    }
+
+    /// How high `value` of the setting is over the range of its knob (0–1).
+    #[must_use]
+    pub fn level(&self, value: f64) -> f64 {
+        self.target.spec().fraction(value)
     }
 
     /// The ends the setting swings between as the track plays it.
@@ -202,7 +216,7 @@ pub fn lfo_values(track: &Track, tick: Option<u64>) -> Vec<(&'static str, f64)> 
     let Some(tick) = tick else { return Vec::new() };
     active_lfos(track)
         .filter(|lfo| lfo.unheard().is_none())
-        .map(|lfo| (lfo.target.prop.key, lfo.value_at(tick)))
+        .map(|lfo| (lfo.target.prop.key, lfo.value_at(tick as f64)))
         .collect()
 }
 
@@ -215,6 +229,21 @@ fn active_lfos(track: &Track) -> impl Iterator<Item = LfoView<'_>> {
 #[must_use]
 pub fn lfo_index(key: &str) -> Option<u8> {
     (0..).zip(&LFO_TARGETS).find_map(|(i, target)| (target.prop.key == key).then_some(i))
+}
+
+/// The LFO that moves what lane `lane` (an index in [`LANES`]) sets, by its
+/// place in [`LFO_TARGETS`]: that of the track's setting the note's adds to,
+/// scales or takes the place of.
+#[must_use]
+pub fn lane_lfo_index(lane: usize) -> Option<u8> {
+    let (key, _) = LANES.get(lane)?;
+    lfo_index(match *key {
+        "velocity" => "volume",
+        "pitch" => "transpose",
+        "filterLock" => "filterCutoff",
+        "delayLock" => "delayMix",
+        key => key,
+    })
 }
 
 /// The settings the + ADD LFO list offers, those that have one marked.

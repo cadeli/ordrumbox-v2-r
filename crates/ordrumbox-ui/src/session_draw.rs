@@ -144,6 +144,7 @@ impl Session {
             note_drop: self.grid_note_drop(),
             ruler_marks: self.ruler_marks(),
             lane: (self.editor_track(), usize::from(self.editors.lane)),
+            lane_lfo: self.lane_lfo(),
             note_editor: self.note_editor_shown(),
             levels,
             live_muted: self.followed.muted,

@@ -235,7 +235,7 @@ fn draw_lane(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
         Look::Flat => BarColor::PerNote(|note, _| flat_note_color(note)),
         Look::Cartoon => BarColor::PerNote(super::cartoon::note_color),
     };
-    let bars = LaneBars { track: view.track, prop, selected: view.selected, color };
+    let bars = LaneBars { track: view.track, prop, selected: view.selected, color, lfo: view.lane_lfo };
     crate::note_lane::draw_lane(canvas, &layout.lane_geometry(view), Some(bars));
 }
 
@@ -243,7 +243,7 @@ fn draw_lane(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
 fn draw_lane_name(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
     let name = note_lane::name_rect(layout.lane_select_rect(), layout.scale);
     if name.y >= layout.lane.y {
-        note_lane::draw_name(canvas, name, &view.track.name, view.color, layout.scale);
+        note_lane::draw_name(canvas, name, (&view.track.name, view.color), view.lane_lfo, layout.scale);
     }
 }
 

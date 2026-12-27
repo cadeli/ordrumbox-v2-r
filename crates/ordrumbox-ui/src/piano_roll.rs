@@ -16,6 +16,7 @@ use ordrumbox_core::{Note, Track};
 
 use crate::canvas::{Canvas, text_width};
 use crate::edge::Edge;
+use crate::lfo_wave::LaneLfo;
 use crate::note_lane::{self, LaneGeometry, MAX_LANE_SET, MIN_LANE};
 use crate::panel::scroll_thumb;
 use crate::panel::{Rect, stroke};
@@ -158,6 +159,8 @@ pub struct RollView<'a> {
     /// The note setting the lane under the roll shows (an index in
     /// `editors::LANES`).
     pub(crate) lane: usize,
+    /// The LFO that moves that setting on the track.
+    pub(crate) lane_lfo: Option<LaneLfo>,
 }
 
 /// The first step a page shows and the step after its last: `shown_beats`
@@ -538,6 +541,7 @@ mod tests {
             subs: vec![Vec::new(); 3],
             zone: Some(RollSpan { start_step: 2, end_step: 20, low_row: 30, high_row: 44 }),
             lane: 0,
+            lane_lfo: None,
         }
     }
 

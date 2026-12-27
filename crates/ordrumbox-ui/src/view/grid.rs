@@ -312,7 +312,7 @@ fn draw_scroll_bar(canvas: &mut Canvas, layout: &Layout) {
 /// The name of the track the lane shows, above its list, in its colour.
 fn draw_lane_name(canvas: &mut Canvas, pattern: &Pattern, view: &View, layout: &Layout) {
     let Some((t, track)) = view.lane.0.and_then(|t| pattern.tracks.get(t).map(|track| (t, track))) else { return };
-    note_lane::draw_name(canvas, layout.lane_name_rect(), &track.name, theme::track(t), layout.scale);
+    note_lane::draw_name(canvas, layout.lane_name_rect(), (&track.name, theme::track(t)), view.lane_lfo, layout.scale);
 }
 
 /// The step a note dragged would go to, outlined.
@@ -342,7 +342,7 @@ pub(super) fn draw_lane(canvas: &mut Canvas, pattern: &Pattern, view: &View, lay
             Look::Flat => BarColor::PerNote(|note, _| flat_note_color(note)),
             Look::Cartoon => BarColor::Track(theme::track(t)),
         };
-        Some(LaneBars { track, prop, selected, color })
+        Some(LaneBars { track, prop, selected, color, lfo: view.lane_lfo })
     });
     crate::note_lane::draw_lane(canvas, &layout.lane_geometry(steps_per_beat), bars);
 }

@@ -61,7 +61,7 @@ pub fn knob_tag_rect(r: Rect, s: Scale) -> Rect {
 }
 
 /// The tag of a control an LFO moves, a wave on a small screen as the LFO's own.
-pub(super) fn draw_tag(canvas: &mut Canvas, r: Rect, s: Scale) {
+pub fn draw_lfo_tag(canvas: &mut Canvas, r: Rect, s: Scale) {
     super::fill_framed(canvas, (r, LFO, 2 * s), s.px(), (theme::screen(), 2 * s));
     let wave = (0..).zip(TAG_WAVE).map(|(column, height)| (r.x + (2 + column) * s, r.y + (2 + height) * s));
     canvas.polyline(wave, 2 * s.px(), LFO);

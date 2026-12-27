@@ -3,11 +3,12 @@
 //! notes share a step. Where its steps are, and how they are drawn.
 
 use crate::canvas::{Canvas, fit};
-use crate::editors::{self, Prop};
-use crate::panel::{Rect, fill_rounded, step_under};
+use crate::editors::{self, LfoView, Prop};
+use crate::lfo_wave::{LaneLfo, WaveColumn};
+use crate::panel::{Rect, TAG, draw_lfo_tag, fill_rounded, step_under};
 use crate::scale::Scale;
 use crate::theme::{self, Look, Rgb};
-use ordrumbox_core::steps::absolute_step;
+use ordrumbox_core::steps::{TICK, absolute_step};
 use ordrumbox_core::{Note, Track};
 
 /// Height of the lane's list box, per scale unit: the list keeps the foot
@@ -42,9 +43,14 @@ pub fn name_rect(list: Rect, scale: Scale) -> Rect {
     Rect::new(list.x, list.y - h, list.w, h)
 }
 
-/// The name of the lane's track in `r`, in the track's `color`.
-pub fn draw_name(canvas: &mut Canvas, r: Rect, name: &str, color: Rgb, scale: Scale) {
-    let name = fit(&format!("LANE: {name}"), r.w, scale);
+/// The name of the lane's track in `r`, in the track's `color`, with the
+/// LFO's tag at its end where one moves the lane's setting.
+pub fn draw_name(canvas: &mut Canvas, r: Rect, (name, color): (&str, Rgb), lfo: Option<LaneLfo>, scale: Scale) {
+    let (w, h) = (TAG.0 * scale, TAG.1 * scale);
+    if lfo.is_some() {
+        draw_lfo_tag(canvas, Rect::new(r.right() - w, r.y, w, h), scale);
+    }
+    let name = fit(&format!("LANE: {name}"), r.w - lfo.map_or(0, |_| w + 2 * scale), scale);
     canvas.text(r.x, r.text_top(scale), &name, scale, theme::on_ground(color));
 }
 
@@ -153,6 +159,8 @@ pub(crate) struct LaneBars<'a> {
     /// The note to ring in white, of the track's notes.
     pub(crate) selected: Option<usize>,
     pub(crate) color: BarColor,
+    /// The LFO that moves the setting, drawn over the bars.
+    pub(crate) lfo: Option<LaneLfo>,
 }
 
 /// What colours the bars of a lane.
@@ -219,6 +227,26 @@ pub(crate) fn draw_lane(canvas: &mut Canvas, geometry: &LaneGeometry, bars: Opti
             }
             canvas.fill_rect(bar.x, bar.y, bar.w, bar.h, color);
         }
+    }
+    draw_lfo(canvas, geometry, &bars);
+}
+
+/// The wave of the LFO that moves the lane's setting, over its bars.
+fn draw_lfo(canvas: &mut Canvas, geometry: &LaneGeometry, bars: &LaneBars<'_>) {
+    let Some((at, lfo)) = bars.lfo.and_then(|at| LfoView::new(bars.track, at.index).map(|lfo| (at, lfo))) else {
+        return;
+    };
+    if geometry.step_px <= 0.0 {
+        return;
+    }
+    let r = geometry.bars;
+    let step_ticks = f64::from(TICK) / f64::from(geometry.steps_per_beat);
+    let tick = |x: i32| {
+        at.first_tick as f64 + (geometry.first_step as f64 + f64::from(x - r.x) / geometry.step_px) * step_ticks
+    };
+    for x in r.x..geometry.step_x(geometry.steps).min(r.right()) {
+        let column = WaveColumn::new(&lfo, (tick(x), tick(x + 1)), |value| lfo.level(value), geometry.scale);
+        column.draw(canvas, x, (r.y, r.h), (r.y, r.bottom()), geometry.scale);
     }
 }
 

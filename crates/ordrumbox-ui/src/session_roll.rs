@@ -143,12 +143,16 @@ impl Session {
     /// or in a song's clip).
     pub(super) fn roll_playhead(&self) -> Option<i64> {
         let track = self.track(self.editor_track()?)?;
-        let tick = if self.playback.plays(Mode::Pattern(self.pattern_index)) {
-            u64::from(self.playback.pattern_tick()?)
-        } else {
-            self.song_clip_playing().filter(|clip| clip.pattern_index == self.pattern_index)?.local_tick
-        };
+        let tick = self.shown_pattern_tick()?;
         Some(tick_to_step(i64::try_from(tick).ok()?, track.steps_per_beat()))
+    }
+
+    /// The tick the pattern shown is at, while it plays (alone or in a song's clip).
+    pub(super) fn shown_pattern_tick(&self) -> Option<u64> {
+        if self.playback.plays(Mode::Pattern(self.pattern_index)) {
+            return self.playback.pattern_tick().map(u64::from);
+        }
+        self.song_clip_playing().filter(|clip| clip.pattern_index == self.pattern_index).map(|clip| clip.local_tick)
     }
 
     /// What the piano roll shows.
@@ -178,6 +182,7 @@ impl Session {
             zone: self.roll_zone().map(|zone| roll_span(&zone, track)),
             ruler_marks: self.ruler_marks(),
             lane: usize::from(self.editors.lane),
+            lane_lfo: self.lane_lfo(),
         };
         let span = SpanResolver::new(track);
         let mut rng = Rng::new(1);

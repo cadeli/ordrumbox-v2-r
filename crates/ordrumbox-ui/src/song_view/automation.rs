@@ -6,8 +6,10 @@
 //! drawn dim, with a badge beside its name that plays it again.
 
 use super::draw::Page;
+use super::lfo_waves::LaneWaves;
 use super::row_names::draw_hovered_name;
 use super::*;
+use crate::panel::{TAG, draw_lfo_tag};
 use crate::theme::Look;
 use ordrumbox_core::automation::{
     AutomationKind, AutomationLane, AutomationTarget, STEPS_PER_BEAT, STEPS_PER_MEASURE, is_on,
@@ -160,6 +162,12 @@ impl SongLayout {
         ((f64::from(first) + across) * f64::from(STEPS_PER_MEASURE)).floor() as u32
     }
 
+    /// The steps from the start of the song to the middle of the pixel's
+    /// column at `x`; `first` is the first measure shown.
+    fn position_under(&self, x: i32, first: u32) -> f64 {
+        (self.measure_under(x, first) + 0.5 / f64::from(self.measure_width().max(1))) * f64::from(STEPS_PER_MEASURE)
+    }
+
     /// The add-automation button, a lane's name or one of its steps at
     /// `(x, y)`, in a song of `total` measures; the button only where it is
     /// drawn, in a song with clips.
@@ -222,15 +230,18 @@ pub(super) fn draw_lanes(canvas: &mut Canvas, song: &Song, layout: &SongLayout, 
             continue;
         }
         let is_taken_back = view.is_taken_back(i);
-        let lane = LaneShown { lane: &song.automations[i], is_taken_back, is_hovered: hovered == Some(i) };
+        let lane = &song.automations[i];
+        let waves = LaneWaves::new(view, song, lane);
+        let lane = LaneShown { lane, waves, is_taken_back, is_hovered: hovered == Some(i) };
         draw_lane(&mut canvas, &lane, layout, (layout.row_y(row, page.first_row), rows), page);
     }
 }
 
-/// A lane as drawn: its points, whether a control took it back, whether
+/// A lane as drawn: its points, the LFOs of its control, whether a control took it back, whether
 /// its name is under the pointer.
 struct LaneShown<'a> {
     lane: &'a AutomationLane,
+    waves: LaneWaves<'a>,
     is_taken_back: bool,
     is_hovered: bool,
 }
@@ -285,6 +296,9 @@ fn draw_lane(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (y, rows
         canvas.canvas.text(x, text_y, &name, s, name_color);
         if let Some(badge) = shown.badge() {
             draw_badge(canvas.canvas, layout, (badge, shown.is_taken_back), text_y);
+        } else if !shown.waves.is_empty() {
+            let (w, h) = (TAG.0 * s, TAG.1 * s);
+            draw_lfo_tag(canvas.canvas, Rect::new(layout.lane_name_end() - w, text_y - s.px(), w, h), s);
         }
         draw_scale(canvas, shown, layout, (text_y + rh, bottom));
     }
@@ -292,6 +306,7 @@ fn draw_lane(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (y, rows
     let (band_y, band_h) = layout.band(y, rows);
     canvas.fill_rect(left, band_y, page.body_w, band_h, values_ground());
     draw_values(canvas, shown, layout, (band_y, band_h), page);
+    draw_waves(canvas, shown, layout, (band_y, band_h), page);
     if let Some(level) = lane.target().neutral_level() {
         draw_neutral_line(canvas, layout, (band_y, band_h), level, page);
     }
@@ -407,6 +422,25 @@ fn draw_switch(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (top, 
     }
 }
 
+/// The wave of the control's LFO over the band `band`, where the lane leaves
+/// the control to it.
+fn draw_waves(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, band: (i32, i32), page: &Page) {
+    if shown.waves.is_empty() {
+        return;
+    }
+    let (left, heights) = (layout.body_left(), (canvas.top, canvas.bottom));
+    for x in left..left + page.body_w {
+        let is_set = shown.lane.value_at_position(layout.position_under(x, page.first_measure)).is_some();
+        if is_set && !shown.is_dim() {
+            continue;
+        }
+        let (from, to) = (layout.measure_under(x, page.first_measure), layout.measure_under(x + 1, page.first_measure));
+        if let Some(column) = shown.waves.column(from, to, layout.scale) {
+            column.draw(canvas.canvas, x, band, heights, layout.scale);
+        }
+    }
+}
+
 fn draw_level(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (top, height): (i32, i32), page: &Page) {
     let s = layout.scale;
     let (lane, color) = (shown.lane, shown.color());
@@ -414,10 +448,7 @@ fn draw_level(canvas: &mut Rows, shown: &LaneShown, layout: &SongLayout, (top, h
     let line = if theme::look() == Look::Cartoon { 2 * s.px() } else { s.px() };
     let left = layout.body_left();
     for x in left..left + page.body_w {
-        // The middle of the pixel's column.
-        let position = (layout.measure_under(x, page.first_measure) + 0.5 / f64::from(layout.measure_width().max(1)))
-            * f64::from(STEPS_PER_MEASURE);
-        let Some(level) = lane.value_at_position(position) else { continue };
+        let Some(level) = lane.value_at_position(layout.position_under(x, page.first_measure)) else { continue };
         let h = level_height(height, level);
         canvas.fill_rect(x, top + height - h, 1, h, fill);
         canvas.fill_rect(x, top + height - h, 1, line.min(h.max(1)), color);

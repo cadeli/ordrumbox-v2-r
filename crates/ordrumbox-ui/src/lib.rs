@@ -31,6 +31,7 @@ mod image;
 mod jam_view;
 mod kits;
 mod lfo_popup;
+mod lfo_wave;
 mod loop_marks;
 mod master;
 mod mcp;

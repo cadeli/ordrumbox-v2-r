@@ -588,6 +588,10 @@ without a bar has no lock and leaves the track's own setting; a lock lasts until
 to the bottom of the lane to clear it. A lock turns on what the track has off (a lowpass filter, a room reverb); a delay of
 type none stays off. In the grid, a note with a lock wears a white mark on top of its cell: in the left third for the filter,
 the middle one for the reverb, the right one for the delay.</p>
+<p>Where an <a href="#lfo-popup">LFO</a> moves the same setting of the track, its wave is laid over the bars, a violet line with a light
+veil under it, and its tag sits beside the track's name: the volume's LFO over VELOCITY, the probability's over CHANCE,
+the pan's, the transpose's over PITCH, the cutoff's over FILTER and the delay mix's over DELAY. The bars are drawn as
+before. An LFO longer than the pattern shows the loop now playing, and the first one when stopped.</p>
 
 <h3>Mouse</h3>
 <table>
@@ -910,7 +914,7 @@ The note editor stays under it.</p>
   <li>Retriggers, arpeggio steps and euclidean fills show as ghosts at their steps and pitches.</li>
   <li>A zone has a move icon on its top left corner (drag it to move its notes) and an icon on each edge (drag it to resize the selection).</li>
   <li>While playing, the playhead moves (the page follows) and the sounding notes light up.</li>  <li>Under it, the same <strong>lane</strong> as the grid's (the setting picked by its list, and the same height): a bar per note of the track,
-  side by side when several notes share a step. Click or drag a bar to set that note's setting, right-click for the reset menu,
+  side by side when several notes share a step, and the wave of the LFO that moves the setting. Click or drag a bar to set that note's setting, right-click for the reset menu,
   drag the strip above it to set its height.</li>
 </ul>
 <h3>Mouse</h3>
@@ -1130,6 +1134,11 @@ then the control, and its lane appears under the patterns. The panel opens zoome
 track's (and its LFO's). Transpose, Probability and Groove act on each note as it starts, at the value of its step: a
 transposed note keeps its pitch to its end (the track's transpose LFO still moves it), and a probability lane decides each
 note on its own, a repeat too.</p>
+<p>Where the lane sets nothing, or does not play (bypassed, taken back), the wave of the instrument's
+<a href="#lfo-popup">LFO</a> is drawn over it, in violet, in the clips that play the instrument, and the LFO's tag sits beside the
+lane's name. Zoomed out, an LFO too fast for its cycles to be told apart is a band from its Min to its Max. A song plays an
+instrument with the LFOs of the first of its patterns that has it, all along; only those of Transpose and Probability
+are each pattern's own.</p>
 
 <h3>Automation and the mixer</h3>
 <p>While a song plays, the <a href="#output">mixer</a> shows what the lanes set: a fader moves with its Volume lane, a Pan or

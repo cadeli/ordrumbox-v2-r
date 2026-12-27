@@ -478,6 +478,7 @@ mod draw;
 mod ground_cache;
 mod hills;
 mod lasso;
+mod lfo_waves;
 mod overlaps;
 mod row_names;
 mod ruler;

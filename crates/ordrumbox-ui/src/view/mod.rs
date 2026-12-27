@@ -11,6 +11,7 @@ use ordrumbox_core::Pattern;
 use ordrumbox_engine::kit::{file_name, folder};
 use ordrumbox_logic::block::{StepAt, Zone};
 
+use crate::lfo_wave::LaneLfo;
 use crate::pattern_ruler::RulerMarks;
 use crate::piano_roll::RollView;
 use crate::song_view::{GroundCache, SongView};
@@ -194,6 +195,8 @@ pub struct View<'a> {
     /// The track the lane under the grid shows, and the lane (an index in
     /// `editors::LANES`).
     pub lane: (Option<usize>, usize),
+    /// The LFO that moves the lane's setting on that track.
+    pub lane_lfo: Option<LaneLfo>,
     /// Per-track levels (0–1) for the VU meter stripe, when playing.
     pub levels: Vec<f32>,
     /// A track being dragged by its name: from which row to which.
