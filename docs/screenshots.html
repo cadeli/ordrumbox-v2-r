@@ -94,7 +94,7 @@ them). Around it, the track editor and the note editor edit what the cursor is o
   <dt>Track editor</dt><dd>Down the right edge (<kbd>F2</kbd> shows or folds it): the settings of the cursor's track.</dd>
   <dt>Note editor</dt><dd>Under the grid and the piano roll (<kbd>F7</kbd> shows or folds it): the settings of the selected note.</dd>
   <dt>Live bar</dt><dd>At the window's foot, after the DJ: ASK THE DJ (GENERATE in the other schemes), what writes notes; PERFORM, what changes the pattern as it plays; and YOUR TRIES, the patterns the last generations made.</dd>
-  <dt>Status line</dt><dd>At the very bottom: what a click does under the pointer, or the keys of the view; on the right, the song. The outcome of an action pops up over it for two seconds.</dd>
+  <dt>Status line</dt><dd>At the very bottom: what a click does under the pointer, or the keys of the view; on the right, the song. The outcome of an action pops up for two seconds at the bottom of the view, above the note editor.</dd>
 </dl>
 <p class="more">More: <a href="user-manual.html#window">The window</a> in the user manual.</p>
 
@@ -201,7 +201,7 @@ are spinners (▲ ▼, a click opens the list); values that run on are faders.</
 <p>The track editor's track on a grid of pitches: the place for melodic tracks (bass, chords, leads).
 A click adds or selects a note, a drag moves it, a double click deletes it.</p>
 <dl class="legend">
-  <dt>Title and list</dt><dd><em>Piano Roll – PIANO</em>; the list beside it picks another track.</dd>
+  <dt>Title and list</dt><dd><em>Piano roll</em>; the list beside it names the track and picks another.</dd>
   <dt>Keyboard</dt><dd>The pitches, with the C of each octave named (C3, C4, C5); the range shown is written under it.</dd>
   <dt>Notes</dt><dd>Bars at their pitch and step, as long as the note; their shade follows the velocity.</dd>
   <dt>Lane</dt><dd>As in the grid: one bar per note, for the setting the list picks (here VELOCITY).</dd>
@@ -252,7 +252,7 @@ saved together as a project.</p>
 <p>The built-in synth, for the tracks that play a synth preset instead of a sample. Every change plays at once,
 and the computer keyboard plays the preset as a piano (<kbd>←</kbd> <kbd>→</kbd> change the octave).</p>
 <dl class="legend">
-  <dt>Preset bar</dt><dd>The preset list and its buttons: delete (×), new (+), <strong>Duplicate</strong>, <strong>Revert</strong>, <strong>Tags</strong>, <strong>Export</strong>, <strong>Import</strong>, <strong>Cards</strong>, which folds the cards you don't use, and <strong>Breed</strong>, eight children of the preset to choose from by ear; under it, <strong>USE ON</strong> the cursor's track and the tracks that play the preset.</dd>
+  <dt>Preset bar</dt><dd>The preset list and its buttons: <strong>NEW</strong>, <strong>DUP</strong> (a copy), <strong>DEL</strong>, <strong>REVERT</strong>, <strong>TAGS</strong>, <strong>EXPORT</strong>, <strong>IMPORT</strong>, <strong>CARDS</strong>, which folds the cards you don't use, and <strong>BREED</strong>, eight children of the preset to choose from by ear; under it, <strong>USE ON</strong> the cursor's track and the tracks that play the preset.</dd>
   <dt>VCO1–VCO3</dt><dd>Three oscillators: waveform, octave, semitones, cents, width and gain; VCO1 has a sub, VCO2 sync and ring. The scope beside them shows the sum. In the Cartoon scheme, pipes between the cards show where the sound goes.</dd>
   <dt>Voice, Unison</dt><dd>Mono or poly, glide and accent; unison layers with their detune and spread.</dd>
   <dt>noise</dt><dd>A noise source with its own filter.</dd>
@@ -276,7 +276,7 @@ sound, and plays it from the computer keyboard.</p>
 <dl class="legend">
   <dt>KIT</dt><dd>The kit's name, the folder its samples are read from, its title and notes (a click edits them); on the right, how many samples the pattern's tracks play, and <strong>TRY OTHERS</strong>: the sounds of every kit for the track's instrument, to hear and put on the track.</dd>
   <dt>Sample table</dt><dd>Number, file with its instrument's character, <strong>Instrument</strong> (what the sample is, used by Auto sample), <strong>NAME</strong> (the instrument guessed from the file name) and the tracks of the pattern that play it.</dd>
-  <dt>SAMPLE card</dt><dd><strong>Move to</strong> another kit; <strong>Gain</strong>, <strong>Transpose</strong>, <strong>Decay</strong>, <strong>Start</strong>, <strong>End</strong>, <strong>Attack</strong>, <strong>Hold</strong>, the loop points, <strong>Reverse</strong>, <strong>Loop</strong> and <strong>Gate</strong>.</dd>
+  <dt>SAMPLE card</dt><dd><strong>Move to</strong> another kit; <strong>Gain</strong>, <strong>Tune</strong>, <strong>Decay</strong>, <strong>Start</strong>, <strong>End</strong>, <strong>Attack</strong>, <strong>Hold</strong>, the loop points, <strong>Reverse</strong>, <strong>Loop</strong> and <strong>Gate</strong>.</dd>
   <dt>Analysis</dt><dd>The sample's measured pitch, length, peak and RMS level, and the instrument detected; beside it, the character of the sample's instrument.</dd>
   <dt>Waveform</dt><dd>The whole sample, with its envelope drawn over it (the decay end is the vertical line).</dd>
 </dl>
@@ -302,13 +302,14 @@ The track editor stays on the right; a click on a strip's name opens its track t
 <!-- ───────────────────────────────────────────────────────────── -->
 <h2 id="stage">13. Stage</h2>
 <figure>
-  <a href="images/screenshots/stage.png"><img src="images/screenshots/stage.png" alt="The stage: the list of tracks on the left with BINAURAL, mute, solo and the echo and reverb sends, and the tracks as characters on a stage, left to right by their pan, at the back when quiet, the DJ at the back"></a>
+  <a href="images/screenshots/stage.png"><img src="images/screenshots/stage.png" alt="The stage: the list of tracks on the left with mute, solo and the echo and reverb sends, and the tracks as characters on a stage, left to right by their pan, at the back when quiet, the DJ at the back"></a>
   <figcaption>The stage (<kbd>Ctrl</kbd>+<kbd>6</kbd>) on <em>Funk Song Intro</em>, the KICK track selected.</figcaption>
 </figure>
 <p>The mix seen from the listener's place: each track stands on a stage in front of you, from left to right by its pan,
 at the back when it is quiet, at the front and bigger when it is loud. It sets the same settings as the mixer.</p>
 <dl class="legend">
-  <dt>Track list</dt><dd><strong>BINAURAL</strong> at the top (each track heard from where it stands, on headphones); per track, <strong>M</strong>, <strong>S</strong> and its <strong>Echo</strong> and <strong>Reverb</strong> sends.</dd>
+  <dt>Buttons</dt><dd><strong>PADS</strong> and <strong>LIST</strong> show or fold the pads and the track list; <strong>BINAURAL</strong>: each track heard from where it stands, on headphones; <strong>LEARN</strong> binds a MIDI controller.</dd>
+  <dt>Track list</dt><dd>Per track, <strong>M</strong>, <strong>S</strong> and its <strong>Echo</strong> and <strong>Reverb</strong> sends.</dd>
   <dt>Top line</dt><dd>The selected track's volume, pan, reverb and echo; <em>LEFT</em> and <em>RIGHT</em> at its ends.</dd>
   <dt>Stage</dt><dd>The tracks: drag one to set its pan and volume at once; the selected one shows a ring and its two grips, for its reverb and echo sends. A double-click mutes it (it sleeps). The DJ at the back plays or stops.</dd>
 </dl>
