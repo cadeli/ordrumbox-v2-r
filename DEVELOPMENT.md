@@ -320,6 +320,17 @@ snapshots it rewrote, or "No snapshot changed". A change of the interface alone 
 `CHANGELOG.md`, the code says how it works. An entry says what was true when it was written; when a later change undoes
 part of it, that part is taken out of it, so that no two entries contradict each other.
 
+Ten bass presets reworked (`BASS_ANALOG`, `BASS_BITE`, `BASS_FM`, `BASS_PLUCK`, `BASS_SQUARE`, `BASS_SUB`,
+`BASS_TOUCH`, `BASS_WOBBLE`, `SR601_BASS`, `TRAP_BASS`), all at the −24 dB ceiling of `balance.rs`: `BASS_TOUCH`,
+`BASS_WOBBLE` and `TRAP_BASS` played 3.5 to 4 dB under it. The sine basses have a body: what they give over 150 Hz, all a
+small speaker plays of them, goes from between −43 and −46 dB to about −35 dB (a kick: −31 to −38 dB), from a folded
+second oscillator, more FM or more drive. Their attack is a short burst of noise (the modulation envelope on
+`noise.mix`) or a fast pitch fall. The velocity opens the filter from lower and further up. The sub-oscillator, two
+octaves under the written note, is lower: it took level under 40 Hz. `TRAP_BASS` was tuned a major
+third high (`detune` 400) and an octave under the other basses: a C3 now plays C2, as theirs, so Drift Phonk and Footwork
+have their 808 in tune. `trap_808/bass.wav` (now root C2, `rootMidi` 36) and `vintage60/bass-c3.wav` are rendered again
+from them. A preset the user edited keeps its own copy. No snapshot changed.
+
 A track takes six more LFOs (`probabilityLfo`, `decayLfo`, `echoSendLfo`, `reverbSendLfo`, `delayMixLfo`,
 `delayFeedbackLfo`), and an LFO a `sync`, the length of its cycle (`ordrumbox_core::lfo::SYNC_RATES`), over its `freq`. A
 `freq` past 2 still plays at 2: shipped demos have some, up to 10. Each hit draws its chance from the probability LFO at its
@@ -426,9 +437,8 @@ clipper (a rational `tanh`) driven by `16^drive`, up to +24 dB; after it, a ligh
 harmonics) and a DC blocker at 10 Hz. Each stage holds a signal at 0.5 where it is, and is mixed with the dry signal
 under a drive of 0.2. It replaces one soft knee before the filter (up to ×4.5), which added almost nothing to a saw or a
 square, made the voice louder as it rose, and took about 3 dB off as soon as the drive left 0. The presets with a small
-drive play at their level without that step: `BASS_ANALOG` (`masterVolume` 0.46 → 0.41), `BASS_SQUARE` (0.44 →
-0.35), `BASS_PLUCK` (0.78 → 0.7), `BASS_FM` (0.39 → 0.31), `SYNTHLEAD_SAW` (0.5 → 0.46), `ORGAN_DRAWBAR` (0.53 →
-0.47), `SR601_BASS` (0.55 → 0.41) and `SR601_LEAD` (0.32 → 0.26) are back under the ceiling of
+drive play at their level without that step: `SYNTHLEAD_SAW` (`masterVolume` 0.5 → 0.46), `ORGAN_DRAWBAR` (0.53 →
+0.47), `SR601_LEAD` (0.32 → 0.26) and five basses are back under the ceiling of
 `ordrumbox-probe/tests/shipped.rs` (−24 dB). The kits rendered from presets are unchanged. Rewrote
 `ordrumbox-dsp/tests/fixtures/synth_renders.bin` and `ordrumbox-engine/tests/fixtures/pattern_renders.bin`.
 

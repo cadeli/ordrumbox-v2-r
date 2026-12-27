@@ -35,6 +35,9 @@
   what the song panel's REN does.
 
 ### Changed
+- **The basses of the synth** have more body and a clearer attack, and answer the velocity: the sine ones (`BASS_SUB`,
+  `BASS_FM`, `SR601_BASS`) are now heard on small speakers, and `BASS_TOUCH`, `BASS_WOBBLE` and `TRAP_BASS` play about 4 dB
+  louder. The demos and your patterns that use them sound different; a preset you edited stays as it is.
 - A track's name answers the same way in the grid, Orbit, the mixer and the stage's list: a double-click opens the piano
   roll, a right-click the track's menu.
 - Volumes, sends and pans read the same in every view: `80 %`, and `L 20`, `center`, `R 20`. A pan is typed from -100
@@ -75,6 +78,8 @@
 - **NOTE** is lit only where the note editor is shown; the views that edit no notes say where it goes.
 
 ### Fixed
+- **`TRAP_BASS` plays in tune**: it sounded a major third too high, and an octave under the other basses. The bass of the
+  `trap_808` kit is made again from it.
 - A change of an arpeggio's octaves or direction keeps its notes when they are not those of a scale.
 - **M** and **S** act on the track shown when no step has the cursor (track editor, piano roll, mixer, stage); they did
   nothing. With no track to act on, they say so.

@@ -1286,7 +1286,7 @@
         "key": "BASS",
         "path": "trap_808/bass.wav",
         "peakDb": -3,
-        "rootMidi": 28,
+        "rootMidi": 36,
         "decay": 5000,
         "gainDb": -10.1
       },
