@@ -43,6 +43,8 @@
   louder. The demos and your patterns that use them sound different; a preset you edited stays as it is.
 - **`BASS_ANALOG`, `BASS_PLUCK`, `BASS_TOUCH`, `BASS_WOBBLE` and `BASS_BITE`** keep their low end along the note: it came and
   went with their detuned oscillators, and `BASS_BITE` started almost without it.
+- **The kits made with the synth** sound as it does now, drive included: 116 samples in 18 kits are rendered again.
+  `industrial` changes the most, the others little.
 - A track's name answers the same way in the grid, Orbit, the mixer and the stage's list: a double-click opens the piano
   roll, a right-click the track's menu.
 - Volumes, sends and pans read the same in every view: `80 %`, and `L 20`, `center`, `R 20`. A pan is typed from -100
@@ -89,6 +91,8 @@
 ### Fixed
 - **`TRAP_BASS` plays in tune**: it sounded a major third too high, and an octave under the other basses. The bass of the
   `trap_808` kit is made again from it.
+- **The basses of the `vintage60` and `8bits` kits** go out as MIDI, live or exported, at the octave they are heard: they were an
+  octave too high.
 - A change of an arpeggio's octaves or direction keeps its notes when they are not those of a scale.
 - **M** and **S** act on the track shown when no step has the cursor (track editor, piano roll, mixer, stage); they did
   nothing. With no track to act on, they say so.

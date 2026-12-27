@@ -173,6 +173,9 @@ track's default pan is `drum_taxonomy.rs`'s). It is edited by hand; `ordrumbox-c
   `balance.rs`): a melodic preset or sample (a bass, a lead, a pad) gives at most −24 dB, through its `masterVolume`
   or its `gainDb`; the presets of a drum instrument stay within 4.5 dB of its samples. A new preset or sample follows
   it (`shipped.rs`: `the_synth_presets_play_as_loud_as_the_kit_samples`).
+- **`rootMidi` is the note heard**, not the one the preset is played at (a bass played at C3 that sounds C2 has 36): the
+  MIDI export and output write a sample's notes from it. The drums of `electro`, `8bits` and `punch_synth` keep older
+  roots, which only a track without a General MIDI drum key would use.
 - **The table** `ordrumbox-ui/src/assign_tests/data.rs` says which sample each track plays in each kit, borrowed
   ones included. Adding, removing or renaming a sample changes it: rewrite it, as a meant change, and say so in one
   line of "Changes of behaviour".
@@ -208,7 +211,9 @@ track's default pan is `drum_taxonomy.rs`'s). It is edited by hand; `ordrumbox-c
   at C3 with `--gate 0.5`, a lead at C4 with `--gate 0.6`, a pad at C4 with `--gate 1.2`. Pulse waves carry DC:
   add `--highpass 30` to `fix`. `ordrumbox-probe/tests/synth_audio.rs` checks every factory preset.
 
-  Every kit of the table is rendered from the presets as they are now. Two files take another gate: the Rhodes of
+  Every kit of the table is rendered from the presets, and by the synth, as they are now: a change to either that changes
+  the sound of a preset means rendering its samples again. `glitch/hit.wav` and `zap/perc.wav` alone may differ, their
+  presets drawing a part of each note at random. Two files take another gate: the Rhodes of
   `electro` (`rhodes-c4.wav`) `--gate 1.5`, the brass of `8bits` (`brass-c4.wav`) `--gate 0.8`. `8bits` adds
   `--highpass 30` to the pulse waves (snare, cowbell, bass and the melodic sounds).
 - **Wavetables made from samples.** The synth's `crash`, `cowbell`, `tom`, `hitom` and `ride` waves are spectra
@@ -319,6 +324,14 @@ What changed a sound, how a file is read or written, a shipped kit, preset or de
 snapshots it rewrote, or "No snapshot changed". A change of the interface alone is not noted here: the user reads it in
 `CHANGELOG.md`, the code says how it works. An entry says what was true when it was written; when a later change undoes
 part of it, that part is taken out of it, so that no two entries contradict each other.
+
+The kits rendered by the synth are rendered again where they no longer matched it, by the recipe of "Kits": 116 of 238
+samples, in every such kit but `fm`, `zap` and `drone`. Nearly all have a drive, whose two stages (below) came after
+the kits; `industrial` changes the most, the others little. `latin_perc/lo_timbal` takes a `gainDb` of −0.5, to stay
+within 4.5 dB of its preset. The notes of nine samples (`rootMidi`) are those heard: the basses of `vintage60` and
+`8bits` were an octave high (48 → 36), so their MIDI export was too; `punch_synth/kick`, `metallic/kick`,
+`glitch/kick`, `latin_perc/hi_congas` and the three toms of `vintage60` were one to four semitones off. No snapshot
+changed.
 
 The synth has where each oscillator's cycle starts (`phase.vco1` to `phase.vco3`), whether each mono note starts them
 again (`phase.restart`), and the sub-oscillator's octave (`sub.octave`) and way past the filters (`sub.direct`). A
@@ -451,7 +464,7 @@ under a drive of 0.2. It replaces one soft knee before the filter (up to ×4.5),
 square, made the voice louder as it rose, and took about 3 dB off as soon as the drive left 0. The presets with a small
 drive play at their level without that step: `SYNTHLEAD_SAW` (`masterVolume` 0.5 → 0.46), `ORGAN_DRAWBAR` (0.53 →
 0.47), `SR601_LEAD` (0.32 → 0.26) and five basses are back under the ceiling of
-`ordrumbox-probe/tests/shipped.rs` (−24 dB). The kits rendered from presets are unchanged. Rewrote
+`ordrumbox-probe/tests/shipped.rs` (−24 dB). Rewrote
 `ordrumbox-dsp/tests/fixtures/synth_renders.bin` and `ordrumbox-engine/tests/fixtures/pattern_renders.bin`.
 
 A Perform ghost note takes the pitch of the span it falls in: a transposition whose span holds its tick moves it, as

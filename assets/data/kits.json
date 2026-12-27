@@ -465,7 +465,7 @@
         "key": "BASS",
         "path": "8bits/bass-c3.wav",
         "peakDb": -3,
-        "rootMidi": 48,
+        "rootMidi": 36,
         "decay": 5000,
         "gainDb": -7.6
       },
@@ -604,7 +604,7 @@
         "key": "KICK",
         "path": "punch_synth/kick.wav",
         "peakDb": -3,
-        "rootMidi": 35,
+        "rootMidi": 31,
         "decay": 5000
       },
       {
@@ -944,7 +944,7 @@
         "key": "HI_CONGAS",
         "path": "latin_perc/hi_congas.wav",
         "peakDb": -3,
-        "rootMidi": 66,
+        "rootMidi": 67,
         "decay": 5000
       },
       {
@@ -969,7 +969,8 @@
         "path": "latin_perc/lo_timbal.wav",
         "peakDb": -3,
         "rootMidi": 63,
-        "decay": 5000
+        "decay": 5000,
+        "gainDb": -0.5
       },
       {
         "displayName": "HI_WOODBLOCK",
@@ -1467,7 +1468,7 @@
         "key": "LO_TOM",
         "path": "vintage60/lo_tom.wav",
         "peakDb": -3,
-        "rootMidi": 46,
+        "rootMidi": 45,
         "decay": 5000
       },
       {
@@ -1475,7 +1476,7 @@
         "key": "TOM",
         "path": "vintage60/tom.wav",
         "peakDb": -3,
-        "rootMidi": 52,
+        "rootMidi": 51,
         "decay": 5000
       },
       {
@@ -1483,7 +1484,7 @@
         "key": "HI_TOM",
         "path": "vintage60/hi_tom.wav",
         "peakDb": -3,
-        "rootMidi": 57,
+        "rootMidi": 56,
         "decay": 5000
       },
       {
@@ -1553,7 +1554,7 @@
         "key": "BASS",
         "path": "vintage60/bass-c3.wav",
         "peakDb": -3,
-        "rootMidi": 48,
+        "rootMidi": 36,
         "decay": 5000,
         "gainDb": -8.4
       },
@@ -1586,7 +1587,7 @@
         "key": "KICK",
         "path": "metallic/kick.wav",
         "peakDb": -3,
-        "rootMidi": 29,
+        "rootMidi": 27,
         "decay": 5000
       },
       {
@@ -1820,7 +1821,7 @@
         "key": "KICK",
         "path": "glitch/kick.wav",
         "peakDb": -3,
-        "rootMidi": 28,
+        "rootMidi": 27,
         "decay": 5000
       },
       {
