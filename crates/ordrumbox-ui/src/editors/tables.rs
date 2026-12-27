@@ -2,11 +2,14 @@
 //! on them, and the small constants; the big tables are in `data.rs`.
 
 use super::note::note_default;
+use super::values::{ArpChange, arp_direction, arp_octaves, arp_range, arp_value};
 use crate::control::Format;
 use crate::panel::LfoParam;
+use ordrumbox_core::arp::ArpDirection;
+use ordrumbox_core::json::Value;
 use ordrumbox_core::note::MIN_EDIT_LENGTH_STEPS;
 use ordrumbox_core::track::MAX_CHOKE_GROUPS;
-use ordrumbox_core::{DelayType, FilterType, Groove, Note, ReverbType, SaturationType};
+use ordrumbox_core::{DelayType, FilterType, Groove, Note, ReverbType, SaturationType, Scales};
 use ordrumbox_logic::generate;
 
 mod data;
@@ -358,7 +361,7 @@ pub fn lane_props(lane: usize) -> impl Iterator<Item = &'static Prop> {
 /// Whether the lane of `prop` counts things, its bars drawn in notches.
 #[must_use]
 pub fn is_lane_count(prop: &Prop) -> bool {
-    LANE_PAIRS.iter().any(|&(top, bottom)| prop.key == top || prop.key == bottom)
+    prop.count && LANE_PAIRS.iter().any(|&(top, bottom)| prop.key == top || prop.key == bottom)
 }
 
 /// The value at the foot of the bars of `prop`: 0 for a count, whose first
@@ -368,13 +371,22 @@ pub fn lane_foot(prop: &Prop) -> f64 {
     if is_lane_count(prop) { 0.0 } else { prop.min }
 }
 
-/// Whether setting `prop` changes nothing on `note` as the setting of its
-/// lane's top band stands: the rate of a note without a repeat, the offset of
-/// a note played on each loop, the rotation of no pulse.
+/// Whether setting `prop` changes nothing on `note` as its other settings
+/// stand: the rate or the fade of a note without a repeat, the offset of a
+/// note played on each loop, the rotation of no pulse, the range of an
+/// arpeggio that plays its first note alone.
 #[must_use]
 pub fn is_lane_idle(note: &Note, prop: &Prop) -> bool {
+    let is_alone = note.retrigger_count <= 1 && note.euclidean_pulses <= 0;
+    // Up, the first note is the note itself, whatever the arpeggio.
+    let is_arp_unheard = is_alone && matches!(arp_direction(note), ArpDirection::Up | ArpDirection::UpDown);
     match prop.key {
-        "retriggerRate" => note.retrigger_count <= 1 && note.arp.is_null(),
+        "retriggerRate" => note.retrigger_count <= 1,
+        // An arpeggio does not fade.
+        "retriggerFade" => note.retrigger_count <= 1 || !note.arp.is_null(),
+        "retriggerProbability" => is_alone && note.arp.is_null(),
+        "arpRange" => is_arp_unheard,
+        "arpOctaves" => is_arp_unheard || arp_range(note) == 0,
         "cycleOffset" => note.cycle <= 1,
         "euclideanRotation" => note.euclidean_pulses <= 0,
         _ => false,
@@ -396,7 +408,33 @@ pub fn note_lane_value(note: &Note, prop: &Prop) -> Option<f64> {
 /// The value of note setting `prop` of `note`, else its default.
 #[must_use]
 pub fn note_value(note: &Note, prop: &Prop) -> f64 {
+    match prop.key {
+        "arpRange" => return arp_range(note) as f64,
+        "arpOctaves" => return arp_octaves(note) as f64,
+        _ => {}
+    }
     note.field(prop.key).and_then(|v| v.as_f64()).unwrap_or_else(|| note_default(prop.key, prop.min))
+}
+
+/// The note's field that holds lane setting `prop`: its own, or the arpeggio's.
+#[must_use]
+pub fn lane_field(prop: &Prop) -> &'static str {
+    if matches!(prop.key, "arpRange" | "arpOctaves") { "arp" } else { prop.key }
+}
+
+/// What [`lane_field`] of `note` is once lane setting `prop` is `value`
+/// (`None`: its default).
+#[must_use]
+pub fn lane_field_value(note: &Note, prop: &Prop, value: Option<f64>, scales: &Scales) -> Value {
+    // Whole and small, from the lane: the casts are exact.
+    let count = value.unwrap_or(prop.min) as usize;
+    match prop.key {
+        "arpRange" => arp_value(note, scales, ArpChange { range: Some(count), ..ArpChange::default() }),
+        // No arpeggio to span octaves, or one written by its name alone: left as it is.
+        "arpOctaves" if arp_range(note) == 0 => note.arp.clone(),
+        "arpOctaves" => arp_value(note, scales, ArpChange { octaves: Some(count), ..ArpChange::default() }),
+        _ => value.map_or(Value::Null, Value::Number),
+    }
 }
 
 /// Knobs in a row of the playback knobs.

@@ -247,12 +247,14 @@ pub const NOTE_GROUPS: [&[NoteRow]; NOTE_CARDS.len()] = [
 
 /// The note settings the grid's lane shows, one bar per step: their keys
 /// (settings of the note editor) and the labels of their tabs.
-pub const LANES: [(&str, &str); 12] = [
+pub const LANES: [(&str, &str); 14] = [
     ("velocity", "VELOCITY"),
     ("probability", "CHANCE"),
     ("retriggerCount", "RETRIG"),
+    ("retriggerFade", "ROLL"),
     ("cycle", "CYCLE"),
     ("euclideanPulses", "EUCLID"),
+    ("arpRange", "ARP"),
     ("pan", "PAN"),
     ("pitch", "PITCH"),
     (LENGTH_KEY, "LENGTH"),
@@ -264,9 +266,14 @@ pub const LANES: [(&str, &str); 12] = [
 
 /// The lanes cut in two bands, one over the other: the setting of the top one
 /// ([`LANES`]) and that of the bottom one, which shapes what the first does.
-/// All of them count things, in whole numbers.
-pub const LANE_PAIRS: [(&str, &str); 3] =
-    [("retriggerCount", "retriggerRate"), ("cycle", "cycleOffset"), ("euclideanPulses", "euclideanRotation")];
+/// or goes with it.
+pub const LANE_PAIRS: [(&str, &str); 5] = [
+    ("retriggerCount", "retriggerRate"),
+    ("retriggerFade", "retriggerProbability"),
+    ("cycle", "cycleOffset"),
+    ("euclideanPulses", "euclideanRotation"),
+    ("arpRange", "arpOctaves"),
+];
 
 /// The parameter locks of a note: set in the lane only, each bar a lock, no
 /// bar none. Painting a bar to the bottom clears the lock.

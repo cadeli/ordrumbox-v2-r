@@ -126,9 +126,7 @@ impl Session {
             return;
         }
         let description = format!("Edit note {} on {}", prop.label.to_lowercase(), track.name);
-        if self.editor.set_note_values(self.pattern_index, t, prop.key, &values, &description, UndoStep::Joined) {
-            self.edited();
-        }
+        self.set_lane_values(t, prop, &values, &description, UndoStep::Joined);
     }
 
     /// A right press at `(x, y)` on the piano roll's lane: the lane's menu

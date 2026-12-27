@@ -95,7 +95,7 @@ impl Editor {
     }
 
     /// Set field `key` of notes of track `t`, each to its own value
-    /// (`values`: note index, value; `None` resets the field to its default)
+    /// (`values`: note index, value; null resets the field to its default)
     /// as one edit named `description`. Joined (`undo`), a run of them on the
     /// same field of the same track is one undo step: a lane of the grid
     /// painted with the mouse.
@@ -104,7 +104,7 @@ impl Editor {
         p: usize,
         t: usize,
         key: &str,
-        values: &[(usize, Option<f64>)],
+        values: &[(usize, Value)],
         description: &str,
         undo: UndoStep,
     ) -> bool {
@@ -116,10 +116,10 @@ impl Editor {
             coalesce,
             |track| {
                 let mut changed = false;
-                for &(n, value) in values {
-                    let Some(note) = track.notes.get_mut(n) else { continue };
+                for (n, value) in values {
+                    let Some(note) = track.notes.get_mut(*n) else { continue };
                     let before = note.clone();
-                    note.set_field(key, &value.map_or(Value::Null, Value::Number));
+                    note.set_field(key, value);
                     changed |= *note != before;
                 }
                 changed

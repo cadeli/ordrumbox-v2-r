@@ -225,8 +225,7 @@ impl Session {
             .collect();
         let label = prop.label.to_lowercase();
         let description = format!("Reset note {label} on {}", track.name);
-        if self.editor.set_note_values(self.pattern_index, t, prop.key, &values, &description, UndoStep::Own) {
-            self.edited();
+        if self.set_lane_values(t, prop, &values, &description, UndoStep::Own) {
             self.message = format!("{label} reset on {}", count_label(values.len(), "note"));
         } else {
             self.message = format!("no note {label} to reset");
@@ -251,9 +250,31 @@ impl Session {
             return;
         }
         let description = format!("Edit note {} on {}", prop.label.to_lowercase(), track.name);
-        if self.editor.set_note_values(self.pattern_index, t, prop.key, &values, &description, UndoStep::Joined) {
+        self.set_lane_values(t, prop, &values, &description, UndoStep::Joined);
+    }
+
+    /// Lane setting `prop` of notes of track `t` set, each to its value
+    /// (`None`: the default), as one edit named `description`; whether one changed.
+    pub(super) fn set_lane_values(
+        &mut self,
+        t: usize,
+        prop: &Prop,
+        values: &[(usize, Option<f64>)],
+        description: &str,
+        undo: UndoStep,
+    ) -> bool {
+        let Some(track) = self.track(t) else { return false };
+        let scales = &self.generators.scales;
+        let field = |&(n, value): &(usize, Option<f64>)| {
+            Some((n, editors::lane_field_value(track.notes.get(n)?, prop, value, scales)))
+        };
+        let values: Vec<_> = values.iter().filter_map(field).collect();
+        let key = editors::lane_field(prop);
+        let is_changed = self.editor.set_note_values(self.pattern_index, t, key, &values, description, undo);
+        if is_changed {
             self.edited();
         }
+        is_changed
     }
 }
 

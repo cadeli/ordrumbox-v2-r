@@ -130,6 +130,23 @@ pub struct ArpState {
     pub octaves: usize,
 }
 
+/// The notes of the arpeggio of `note`, 0 without one.
+pub(super) fn arp_range(note: &Note) -> usize {
+    arp::intervals(&note.arp).map_or(0, <[Value]>::len)
+}
+
+/// The direction the arpeggio of `note` says.
+pub(super) fn arp_direction(note: &Note) -> ArpDirection {
+    let object = note.arp.as_object();
+    object.and_then(|o| o.get("direction")).and_then(ArpDirection::from_json).unwrap_or_default()
+}
+
+/// The octaves the arpeggio of `note` spans, 1 when it does not say.
+pub(super) fn arp_octaves(note: &Note) -> usize {
+    let octaves = note.arp.as_object().and_then(|o| o.get("octaves")).and_then(Value::as_f64);
+    octaves.map_or(1, |o| o.round().clamp(1.0, MAX_OCTAVES as f64) as usize)
+}
+
 /// What the arpeggio of `note` is: its intervals (a list, or an object's),
 /// the scale they start, an object's direction and octaves.
 pub fn arp_state(note: &Note, scales: &Scales) -> ArpState {
@@ -137,8 +154,6 @@ pub fn arp_state(note: &Note, scales: &Scales) -> ArpState {
     let Some(intervals) = arp::intervals(&note.arp) else {
         return ArpState { scale: default_scale(), direction: ArpDirection::default(), range: 0, octaves: 1 };
     };
-    let object = note.arp.as_object();
-    let direction = object.and_then(|o| o.get("direction")).and_then(ArpDirection::from_json).unwrap_or_default();
     // An interval that is not a number matches no scale.
     let written: Vec<Option<f64>> = intervals.iter().map(Value::as_f64).collect();
     let scale = scales
@@ -148,11 +163,7 @@ pub fn arp_state(note: &Note, scales: &Scales) -> ArpState {
             scales.intervals(name, written.len()).into_iter().map(|i| Some(f64::from(i))).eq(written.iter().copied())
         })
         .map_or_else(default_scale, |(name, _)| name.to_owned());
-    let octaves = object
-        .and_then(|o| o.get("octaves"))
-        .and_then(Value::as_f64)
-        .map_or(1, |o| o.round().clamp(1.0, MAX_OCTAVES as f64) as usize);
-    ArpState { scale, direction, range: written.len(), octaves }
+    ArpState { scale, direction: arp_direction(note), range: arp_range(note), octaves: arp_octaves(note) }
 }
 
 /// What an edit of a note's arpeggio changes; `None` keeps what it is.
@@ -164,10 +175,12 @@ pub struct ArpChange<'a> {
     pub(crate) octaves: Option<usize>,
 }
 
-/// The note's `arp` with `change` made.
+/// The note's `arp` with `change` made. Its intervals are those of its scale
+/// once that or its range changes, else as they were written.
 pub fn arp_value(note: &Note, scales: &Scales, change: ArpChange<'_>) -> Value {
     let ArpChange { scale, direction, range, octaves } = change;
     let state = arp_state(note, scales);
+    let written = arp::intervals(&note.arp).filter(|_| scale.is_none() && range.is_none_or(|r| r == state.range));
     // The scale the arpeggio already plays, so that a change of range or octaves keeps it.
     let scale = scale.or(note.arp_scale.as_deref()).unwrap_or(&state.scale);
     let direction = direction.or(note.arp_direction).unwrap_or(state.direction);
@@ -177,7 +190,8 @@ pub fn arp_value(note: &Note, scales: &Scales, change: ArpChange<'_>) -> Value {
         return Value::Null;
     }
     let mut object = ordrumbox_core::json::Object::new();
-    let intervals = scales.intervals(scale, range).into_iter().map(|i| Value::Number(f64::from(i))).collect();
+    let of_scale = || scales.intervals(scale, range).into_iter().map(|i| Value::Number(f64::from(i))).collect();
+    let intervals = written.map_or_else(of_scale, <[Value]>::to_vec);
     object.insert("intervals", Value::Array(intervals));
     object.insert("direction", direction.to_json());
     if octaves > 1 {

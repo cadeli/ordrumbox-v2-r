@@ -23,8 +23,9 @@
 - **A knob, slider or fader an LFO moves** is violet, with a small wave tag and the range it plays, and the mixer's follow their LFO while playing.
 - **The lanes show the LFOs**: the wave of the LFO that moves a lane's setting is drawn lightly over it, under the grid and the
   piano roll, and in the song's automation where the lane sets nothing.
-- **Lanes of two settings**: RETRIG shows the hits and their rate, one band over the other, and two new lanes do the same,
-  CYCLE (cycle and offset) and EUCLID (pulses and rotation), under the grid and the piano roll.
+- **Lanes of two settings**: RETRIG shows the hits and their rate, one band over the other, and four new lanes do the same,
+  ROLL (fade and probability of the repeats), CYCLE (cycle and offset), EUCLID (pulses and rotation) and ARP (range and
+  octaves), under the grid and the piano roll.
 - **LFO rates locked to the tempo**, from 16 measures to 1/16, for tremolos and wobbles: they stopped at half a measure.
 
 ### Changed
@@ -65,6 +66,7 @@
 - **NOTE** is lit only where the note editor is shown; the views that edit no notes say where it goes.
 
 ### Fixed
+- A change of an arpeggio's octaves or direction keeps its notes when they are not those of a scale.
 - **M** and **S** act on the track shown when no step has the cursor (track editor, piano roll, mixer, stage); they did
   nothing. With no track to act on, they say so.
 - A track's volume and transpose LFOs go on from loop to loop in the MIDI exports, as they do when it plays: a slow one

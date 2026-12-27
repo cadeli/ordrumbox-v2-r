@@ -11,6 +11,7 @@ use crate::scale::Scale;
 use crate::session::Session;
 use crate::ui::Ui;
 use crate::ui_input::{Button, Key};
+use ordrumbox_core::{Scales, json};
 
 /// A window that shows the whole UI, without scrolling.
 const WINDOW: (i32, i32, Scale) = (1600, 1000, Scale::ONE);
@@ -21,9 +22,16 @@ const NOTES: &str = r#"{"patterns":[{"name":"P","beatCount":4,"tracks":[
 
 /// The window on [`NOTES`], the lane of `key` under the grid or the piano roll.
 fn window(key: &str, in_roll: bool) -> Ui {
-    let mut ui = Ui::new(session(NOTES).0);
+    window_on(NOTES, key, in_roll)
+}
+
+/// The same on `library`.
+fn window_on(library: &str, key: &str, in_roll: bool) -> Ui {
+    let mut ui = Ui::new(session(library).0);
     ui.set_size(WINDOW.0, WINDOW.1, WINDOW.2);
     let s = &mut ui.session;
+    let scales = json::parse(&ordrumbox_test_support::asset_text("scales.json")).unwrap();
+    s.generators.scales = Scales::from_json(&scales).0;
     s.set_size(WINDOW);
     if in_roll {
         s.run(Command::PianoRoll);
@@ -66,6 +74,9 @@ fn each_band_sets_its_own_setting() {
     for in_roll in [false, true] {
         for (top, bottom) in LANE_PAIRS {
             let mut ui = window(top, in_roll);
+            let bottom_prop = note_prop(bottom).unwrap();
+            // A count is painted to the nearest whole number.
+            let is_half = |v: f64| (v - bottom_prop.max / 2.0).abs() <= if bottom_prop.count { 0.5 } else { 0.02 };
             let (before, most) = (values(&ui.session, bottom), note_prop(top).unwrap().max);
             let (from, to) = (bar(&ui.session, 0, 0, 1.0), bar(&ui.session, 0, 3, 1.0));
             drag(&mut ui, from, to);
@@ -79,12 +90,12 @@ fn each_band_sets_its_own_setting() {
             let (half, high) = (bar(&ui.session, 1, 1, 0.5), bar(&ui.session, 0, 1, 1.0));
             let bar_values = values(&ui.session, top);
             drag(&mut ui, half, half);
-            assert_eq!(values(&ui.session, bottom)[1], 8.0, "{bottom}: half of its band");
+            assert!(is_half(values(&ui.session, bottom)[1]), "{bottom}: half of its band");
             drag(&mut ui, half, high);
-            assert_eq!(values(&ui.session, bottom)[1], note_prop(bottom).unwrap().max, "{bottom}: its most");
+            assert_eq!(values(&ui.session, bottom)[1], bottom_prop.max, "{bottom}: its most");
             assert_eq!(values(&ui.session, top), bar_values, "{top} is left");
             ui.session.undo();
-            assert_eq!(values(&ui.session, bottom)[1], 8.0, "a drag is one undo step");
+            assert!(is_half(values(&ui.session, bottom)[1]), "a drag is one undo step");
         }
     }
 }
@@ -127,5 +138,22 @@ fn a_lane_of_two_bands_takes_the_room_of_one() {
             assert!(high.y == one.bars.y && high.bottom() < low.y && low.bottom() == one.bars.bottom());
             assert!((high.h - low.h).abs() <= 1, "as high as each other");
         }
+    }
+}
+
+#[test]
+fn painted_octaves_keep_the_notes_of_each_arpeggio() {
+    let library = r#"{"patterns":[{"name":"P","beatCount":4,"tracks":[{"name":"KICK","notes":[
+        {"beat":0,"arp":{"intervals":[0,5,6],"direction":"down"}},{"beat":1,"arp":"down"},{"beat":2}]}]}]}"#;
+    let arps =
+        |ui: &Ui| -> Vec<String> { ui.session.track(0).unwrap().notes.iter().map(|note| note.arp.to_json()).collect() };
+    for in_roll in [false, true] {
+        let mut ui = window_on(library, "arpRange", in_roll);
+        let before = arps(&ui);
+        let (from, to) = (bar(&ui.session, 1, 0, 1.0), bar(&ui.session, 1, 2, 1.0));
+        drag(&mut ui, from, to);
+        let after = arps(&ui);
+        assert!(after[0].contains("[0,5,6]") && after[0].contains("down") && after[0].contains("4"), "{after:?}");
+        assert_eq!(after[1..], before[1..], "no range, or one written by its name: left");
     }
 }
