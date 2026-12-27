@@ -16,6 +16,10 @@
   Jazz-Rock**).
 - **More dub**, in **Reggae & Dub**: two songs, Steppers Dub and Rockers Dub, and five patterns on their own (nyabinghi,
   digital, half-step, drums and bass, echo percussion).
+- **Minimal Techno**, a demo song in **Techno**, with its five patterns: a dry kick, a two-note bass and one synth motif, over
+  loops of 3, 5, 7 and 12 steps.
+- **Deep Tech Roller** and **Minimal Deep Tech**, two demo songs in **House**, with their nine patterns: one led by a swung,
+  sliding bass, the other by small percussion around a walking bass, an electric piano and a marimba.
 - **Six more LFOs on a track**: the echo and reverb sends, the mix and the feedback of its delay, the probability (the track
   fills up and empties by itself) and the decay of its sample (hats that open and close).
 - **A right-click on a knob sets its LFO**: a popup beside the knob types its value, as before, and sets its LFO, with the curve
