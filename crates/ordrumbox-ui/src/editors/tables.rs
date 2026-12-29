@@ -82,6 +82,12 @@ pub fn fx_of_type(key: &str) -> Option<&'static FxDef> {
     FX_DEFS.iter().find(|fx| fx.type_key() == Some(key))
 }
 
+/// Whether the effect setting `key` is a knob, not a choice.
+#[must_use]
+pub fn is_fx_knob(key: &str) -> bool {
+    FX_KNOBS.iter().any(|p| p.key == key)
+}
+
 /// How many effects the FX tab has.
 pub const FX_COUNT: usize = 7;
 

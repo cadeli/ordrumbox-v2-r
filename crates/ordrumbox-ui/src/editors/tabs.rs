@@ -8,7 +8,9 @@ use ordrumbox_engine::strip_settings::delay_beats_used;
 use super::front_panel::front_panel;
 use super::kit::shape_controls;
 use super::layout::{LED_W, Rows, default_of, grey_out, knob_row_h, row_h, value_spec};
-use super::tables::{FX_DEFS, FX_KNOBS, FxDef, LOOP_PROPS, Prop, fx_label, switch_label, track_select_options};
+use super::tables::{
+    FX_DEFS, FX_KNOBS, FxDef, LOOP_PROPS, Prop, fx_label, is_fx_knob, switch_label, track_select_options,
+};
 use super::values::{EditorState, fx_on, has_lfo, moved_value, number, select_choice, text_of};
 use super::{Choice, TrackView};
 use crate::control::{Format, Style};
@@ -68,23 +70,29 @@ pub(super) fn fx_strip(rows: &mut Rows, view: &TrackView, state: &EditorState, i
     }
     rows.right_of_labels(|rows| {
         for &row in fx.controls {
-            fx_knob_row(rows, view, state, fx, row);
+            fx_knob_row(rows, view, state, (fx, row), FX_SLOTS);
             rows.y += knob_row_h(s);
         }
     });
     rows.y = bottom;
 }
 
-/// One row of an effect strip's controls, at the current y: the knobs first,
-/// then the choices, so every strip reads the same way.
-fn fx_knob_row(rows: &mut Rows, view: &TrackView, state: &EditorState, fx: &FxDef, row: &[&'static str]) {
+/// One row of the controls of an effect, in `slots` equal slots at the
+/// current y: the knobs first, then the choices, so every effect reads the same way.
+pub(super) fn fx_knob_row(
+    rows: &mut Rows,
+    view: &TrackView,
+    state: &EditorState,
+    (fx, row): (&FxDef, &[&'static str]),
+    slots: i32,
+) {
     let track = view.track;
     let type_key = fx.type_key();
     let knobs = row.iter().filter_map(|&key| FX_KNOBS.iter().find(|p| p.key == key));
-    let choices = row.iter().filter(|&&key| Some(key) != type_key && !FX_KNOBS.iter().any(|p| p.key == key));
+    let choices = row.iter().filter(|&&key| Some(key) != type_key && !is_fx_knob(key));
     let mut slot = 0;
     for p in knobs {
-        let rect = rows.slot(slot, FX_SLOTS);
+        let rect = rows.slot(slot, slots);
         slot += 1;
         // A slap is one echo: no feedback to set, its knob kept greyed out.
         if p.key == "delayFeedback" && track.delay_type == DelayType::Slap {
@@ -108,7 +116,7 @@ fn fx_knob_row(rows: &mut Rows, view: &TrackView, state: &EditorState, fx: &FxDe
         rows.items.push(Item::new(Some(Id::Fx(p.key)), rect, kind));
     }
     for &key in choices {
-        let rect = rows.slot(slot, FX_SLOTS);
+        let rect = rows.slot(slot, slots);
         slot += 1;
         let kind = match key {
             "sidechainSource" => view.sidechains.kind(),
@@ -120,7 +128,7 @@ fn fx_knob_row(rows: &mut Rows, view: &TrackView, state: &EditorState, fx: &FxDe
 }
 
 /// The choice of the effect setting `key` (a select of fixed options).
-fn fx_choice(view: &TrackView, state: &EditorState, key: &str) -> Choice {
+pub(super) fn fx_choice(view: &TrackView, state: &EditorState, key: &str) -> Choice {
     let track = view.track;
     let mut choice = select_choice(track, key, state);
     if key == "delayBeats" {

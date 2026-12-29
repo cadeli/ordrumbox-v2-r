@@ -128,6 +128,7 @@ impl Session {
             MainEditor::Synth => self.synth_items(&mut layout, (width, height, scale)),
             MainEditor::Mixer => self.mixer_items(&mut layout, (width, height, scale)),
             MainEditor::Orbit => self.orbit_items(&mut layout, (width, height, scale)),
+            MainEditor::Stage if self.is_pedals_open() => self.pedal_items(&mut layout, (width, height, scale)),
             MainEditor::Stage => self.stage_items(&mut layout, (width, height, scale)),
             MainEditor::Grid => {
                 if let Some(pattern) = self.pattern() {
@@ -233,9 +234,9 @@ impl Session {
     }
 
     /// The track editor is not folded in the view shown (the song panel folds
-    /// its own, closed at first; JAM has none).
+    /// its own, closed at first; JAM and the pedals have none).
     pub(super) fn is_track_editor_shown(&self) -> bool {
-        !self.is_jam_open() && self.chrome.panes.is_shown(self.track_editor_pane())
+        !self.is_jam_open() && !self.is_pedals_open() && self.chrome.panes.is_shown(self.track_editor_pane())
     }
 
     /// The track editor of the view shown: the song panel's, or the grid's.

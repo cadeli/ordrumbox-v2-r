@@ -15,6 +15,7 @@ pub(super) const STRIP_H: i32 = 16;
 const PADS_W: i32 = 44;
 const LIST_W: i32 = 40;
 const BINAURAL_W: i32 = 66;
+const PEDALS_W: i32 = 56;
 const LEARN_W: i32 = 42;
 const PLACES_W: i32 = 112;
 const EVOLVE_W: i32 = 58;
@@ -35,6 +36,8 @@ pub struct Strip {
     pub pads: Rect,
     pub list: Rect,
     pub binaural: Rect,
+    /// The button of the pedals, in the stage's place.
+    pub pedals: Rect,
     pub learn: Rect,
     /// What is there while the pads take the live bar's place.
     pub live: Option<LiveStrip>,
@@ -70,9 +73,10 @@ impl Strip {
         let pads = place(stage.x + GAP * s, PADS_W);
         let list = after(pads, LIST_W);
         let binaural = after(list, BINAURAL_W);
+        let pedals = after(binaural, PEDALS_W);
         let learn = place(stage.right() - (GAP + LEARN_W) * s, LEARN_W);
         let live = has_pads.then(|| {
-            let places = after(binaural, PLACES_W);
+            let places = after(pedals, PLACES_W);
             let plate_w = VARIATION_LABEL_W + VARIATION_W;
             let variation_plate = place(learn.x - (GAP + plate_w) * s, plate_w);
             let bubble_x = musician.x + (f64::from(musician.w) * BUBBLE_ACROSS) as i32;
@@ -84,7 +88,7 @@ impl Strip {
                 bubble: Rect::new(bubble_x, places.y, BUBBLE.0 * s, BUBBLE.1 * s),
             }
         });
-        Self { pads, list, binaural, learn, live }
+        Self { pads, list, binaural, pedals, learn, live }
     }
 }
 

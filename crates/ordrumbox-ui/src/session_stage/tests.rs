@@ -1,6 +1,6 @@
 use super::*;
 use crate::command::Command;
-use crate::panel::{self, Id};
+use crate::panel::{self, Id, Rect};
 use crate::test_support::SIZE;
 use ordrumbox_core::Library;
 

@@ -344,6 +344,23 @@ fn track_list(view: &TrackView, area: Rect, top: i32, s: Scale) -> Item {
     Item::new(Some(Id::TrackList), rect, view.tracks.kind())
 }
 
+/// A knob of the knob bar, a setting and its unit: while playing, one with
+/// an LFO shows the LFO's value.
+pub(super) fn knob_bar_control(view: &TrackView, (p, unit): &(Prop, &'static str)) -> (Id, Kind) {
+    let track = view.track;
+    let lfo_now = moved_value(&view.lfo, p.key);
+    if p.key == DECAY_KEY {
+        let spec = value_spec(p, DEFAULT_DECAY_MS, true).log();
+        let value = lfo_now.unwrap_or(view.decay);
+        let moved = has_lfo(track, DECAY_KEY);
+        return (Id::Decay, Kind::labelled_value(spec, value, p.label, p.format.value(value, unit), moved));
+    }
+    let value = lfo_now.unwrap_or_else(|| number(track, p.key));
+    let spec = value_spec(p, default_of(p.key, p.min), true);
+    let moved = has_lfo(track, p.key) || lfo_now.is_some();
+    (Id::KnobBar(p.key), Kind::labelled_value(spec, value, p.label, p.format.value(value, unit), moved))
+}
+
 /// The sound card's rows in `area`: the sample bar (its analysis, its
 /// envelope with the decay end), then the knob bar.
 fn sound_card(rows: &mut Rows, view: &TrackView, area: Rect) {
@@ -364,24 +381,7 @@ fn sound_card(rows: &mut Rows, view: &TrackView, area: Rect) {
     ));
     rows.y += ENVELOPE_ROW_H * s;
 
-    // Knob bar: while playing, a setting with an LFO shows the LFO's value.
-    let lfo_now = |key: &str| moved_value(&view.lfo, key);
-    let knobs = KNOB_BAR
-        .iter()
-        .map(|(p, unit)| {
-            if p.key == DECAY_KEY {
-                let spec = value_spec(p, DEFAULT_DECAY_MS, true).log();
-                let value = lfo_now(DECAY_KEY).unwrap_or(view.decay);
-                let moved = has_lfo(track, DECAY_KEY);
-                (Id::Decay, Kind::labelled_value(spec, value, p.label, p.format.value(value, unit), moved))
-            } else {
-                let value = lfo_now(p.key).unwrap_or_else(|| number(track, p.key));
-                let spec = value_spec(p, default_of(p.key, p.min), true);
-                let moved = has_lfo(track, p.key) || lfo_now(p.key).is_some();
-                (Id::KnobBar(p.key), Kind::labelled_value(spec, value, p.label, p.format.value(value, unit), moved))
-            }
-        })
-        .collect();
+    let knobs = KNOB_BAR.iter().map(|knob| knob_bar_control(view, knob)).collect();
     let first = rows.items.len();
     rows.knob_bar(knobs, 4);
     // The decay is the sample's: a synth track has none to set.

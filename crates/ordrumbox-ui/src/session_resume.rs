@@ -59,10 +59,12 @@ enum EditorPanel {
     StagePads,
     StageList,
     StageListOverPads,
+    /// The pedals in its place.
+    StagePedals,
 }
 
 impl EditorPanel {
-    const ALL: [Self; 7] = [
+    const ALL: [Self; 8] = [
         Self::Track,
         Self::SongTrack,
         Self::Note,
@@ -70,6 +72,7 @@ impl EditorPanel {
         Self::StagePads,
         Self::StageList,
         Self::StageListOverPads,
+        Self::StagePedals,
     ];
 
     /// Its key in `resume`.
@@ -82,6 +85,7 @@ impl EditorPanel {
             Self::StagePads => "stagePads",
             Self::StageList => "stageList",
             Self::StageListOverPads => "stageListOverPads",
+            Self::StagePedals => "stagePedals",
         }
     }
 }
@@ -159,6 +163,7 @@ impl Session {
                     EditorPanel::StagePads => self.chrome.stage.has_pads = shown,
                     EditorPanel::StageList => self.chrome.stage.has_list = shown,
                     EditorPanel::StageListOverPads => self.chrome.stage.has_list_over_pads = shown,
+                    EditorPanel::StagePedals => self.chrome.stage.has_pedals = shown,
                 }
             }
         }
@@ -215,6 +220,7 @@ impl Session {
             EditorPanel::StagePads => self.chrome.stage.has_pads,
             EditorPanel::StageList => self.chrome.stage.has_list,
             EditorPanel::StageListOverPads => self.chrome.stage.has_list_over_pads,
+            EditorPanel::StagePedals => self.chrome.stage.has_pedals,
         }
     }
 
@@ -287,7 +293,7 @@ mod tests {
         assert_eq!((again.pattern_index, again.editor.selected_song()), (2, 1));
         assert_eq!((again.workspace, again.mode), (Workspace::Grid, PlayMode::Song));
         let panels = EditorPanel::ALL.map(|panel| again.panel_shown(panel));
-        assert_eq!(panels, [true, false, false, false, false, true, false]);
+        assert_eq!(panels, [true, false, false, false, false, true, false, false]);
     }
 
     #[test]

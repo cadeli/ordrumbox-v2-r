@@ -242,6 +242,7 @@ const fn song_button_help(button: SongButton) -> Help {
 const fn jam_help(control: JamControl) -> Help {
     match control {
         JamControl::Pads => ["Pads", "the pads and the surface to play live, under the stage, or folded"],
+        JamControl::Pedals => ["Pedals", "the effects of the track as pedals, in the place of the stage, or back"],
         JamControl::List => ["List", "a line per track beside the stage: mute, solo, echo and reverb"],
         JamControl::Track(_) => ["The track", "click: mute it (it sleeps), or wake it up"],
         JamControl::Learn => ["MIDI learn", "lit: click a control, then hit a pad or turn a knob of your controller"],

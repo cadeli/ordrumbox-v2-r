@@ -8,6 +8,7 @@ use crate::canvas::Canvas;
 use crate::command::Command;
 use crate::frame;
 use crate::overlay_key::OverlayKey;
+use crate::panel::Id;
 use crate::test_support::factory_synths;
 use crate::theme;
 use crate::view::Spot;
@@ -57,11 +58,12 @@ struct Case {
     edit: fn(&mut Session),
 }
 
-const CASES: [Case; 11] = [
+const CASES: [Case; 12] = [
     Case { open: |_| {}, editor: MainEditor::Grid, edit: |s| s.switch_track(0, Switch::Mute) },
     Case { open: |s| s.run(Command::Orbit), editor: MainEditor::Orbit, edit: |s| s.switch_track(0, Switch::Mute) },
     Case { open: |s| s.run(Command::Stage), editor: MainEditor::Stage, edit: |s| s.stage_nudge((-1.0, 0.0)) },
     Case { open: |s| s.run(Command::Jam), editor: MainEditor::Stage, edit: |s| s.switch_track(0, Switch::Mute) },
+    Case { open: |s| s.run(Command::Pedals), editor: MainEditor::Stage, edit: |s| s.activate(Id::FxPower(0)) },
     Case { open: |s| s.run(Command::Mixer), editor: MainEditor::Mixer, edit: |s| s.switch_track(0, Switch::Solo) },
     Case {
         open: |s| s.run(Command::PianoRoll),
@@ -116,6 +118,34 @@ fn the_views_follow_the_music() {
             run(&mut s, &mut audio, 5000);
             s.update_view(WINDOW, std::time::Instant::now());
             assert!(first != picture(&mut s), "{command:?}, scheme {scheme}: still while the music plays");
+        }
+    }
+}
+
+/// The speaker of the pedals, in a picture of the main editor.
+fn speaker_picture(s: &mut Session) -> Vec<u32> {
+    let speaker = s.pedal_layout(WINDOW).expect("the pedals are open").speaker;
+    let (width, top) = (s.body(WINDOW).main_w, frame::body_top(WINDOW.2));
+    let pixels = (0..).zip(picture(s));
+    pixels.filter(|&(i, _)| speaker.contains(i % width, i / width + top)).map(|(_, pixel)| pixel).collect()
+}
+
+/// The pedals have no playhead: what moves is the speaker, with the level of the track edited.
+#[test]
+fn the_speaker_of_the_pedals_moves_with_its_track_alone() {
+    for scheme in schemes() {
+        // The kick is heard at once, the closed hi-hat has no note.
+        for (track, is_heard) in [(0, true), (2, false)] {
+            let (mut s, mut audio) = session("view-pedals", scheme);
+            // A click would play the track.
+            s.select_track(track);
+            s.run(Command::Pedals);
+            let still = speaker_picture(&mut s);
+            s.run(Command::PlayPattern);
+            // The first blocks, while the kick sounds: a sample lasts 400 frames.
+            run(&mut s, &mut audio, 300);
+            s.update_view(WINDOW, std::time::Instant::now());
+            assert_eq!(still != speaker_picture(&mut s), is_heard, "track {track}, scheme {scheme}");
         }
     }
 }

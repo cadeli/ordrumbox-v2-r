@@ -129,7 +129,7 @@ impl Session {
     }
 
     /// The control of a return's `param` in `rect`, and the value it shows.
-    fn return_item(&self, param: &Param, rect: Rect) -> (Item, String) {
+    pub(super) fn return_item(&self, param: &Param, rect: Rect) -> (Item, String) {
         let value = returns::SECTION.get(&self.output_panel.returns(), param.key);
         let text = self.return_text(param, value);
         let kind = knob(param.spec, value, param.label, text.clone());

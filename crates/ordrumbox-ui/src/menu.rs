@@ -129,6 +129,7 @@ pub struct MenuState {
     pub is_orbit_open: bool,
     pub is_stage_open: bool,
     pub is_jam_open: bool,
+    pub is_pedals_open: bool,
     /// A folder to save projects in (Save project).
     pub can_save_project: bool,
     /// Project files saved (Open project).

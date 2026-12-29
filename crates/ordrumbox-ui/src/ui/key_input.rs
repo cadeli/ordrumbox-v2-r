@@ -57,7 +57,7 @@ impl Ui {
 
     /// A key pressed or released.
     pub fn key(&mut self, event: &KeyEvent) -> bool {
-        let view = |ui: &Self| (ui.session.main_editor(), ui.session.is_jam_open());
+        let view = |ui: &Self| (ui.session.main_editor(), ui.session.is_jam_open(), ui.session.is_pedals_open());
         let before = view(self);
         let redraw = self.input(|ui| ui.key_event(event));
         if view(self) != before {
@@ -446,6 +446,7 @@ fn stage_key(s: &mut Session, key: Key, alt: bool) -> bool {
             s.select_neighbour(1);
         }
         (None, _) if key == Key::Escape && s.is_jam_open() => s.toggle_jam(),
+        (None, _) if key == Key::Escape && s.is_pedals_open() => s.toggle_pedals(),
         (None, _) if key == Key::Escape => s.toggle_stage(),
         (None, _) => return false,
     }

@@ -152,6 +152,7 @@ impl Session {
             JamControl::Learn => self.toggle_learn(),
             JamControl::Filter | JamControl::Echo => self.say("drag on the surface: the filter across, the echo up"),
             JamControl::Pads => self.toggle_jam(),
+            JamControl::Pedals => self.toggle_pedals(),
             JamControl::List => self.toggle_stage_list(),
         }
     }

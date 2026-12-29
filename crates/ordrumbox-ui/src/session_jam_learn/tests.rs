@@ -27,7 +27,8 @@ fn every_control_of_jam_can_be_bound_to_a_controller() {
     let own: Vec<Id> = own.collect();
     assert!(own.len() >= 24, "{own:?}");
     // What the window shows, and how it is listened to, is no control of a set.
-    let of_the_window = [Id::Jam(JamControl::Learn), Id::Jam(JamControl::List), Id::Command(Command::Binaural)];
+    let of_the_window = [JamControl::Learn, JamControl::List, JamControl::Pedals].map(Id::Jam);
+    let of_the_window = [&of_the_window[..], &[Id::Command(Command::Binaural)]].concat();
     for id in own {
         assert_eq!(control_of(id).is_none(), of_the_window.contains(&id), "{id:?}");
     }

@@ -5,6 +5,9 @@
 ### New
 - **JAM** (Ctrl+J, or **JAM** on the stage): a drawer under the stage, to play live. Thirteen large pads and four
   stutters, and a surface for the filter and the echo of the whole mix, with the tracks placed, mixed and muted above them.
+- **Pedals** (**PEDALS** on the stage, or **View > Pedals**): the effects of a track as seven pedals, in the order its sound goes
+  through them, asleep while they are off. Over them, the shared echo and reverb with the tracks that send to them; the track
+  that ducks this one holds it on a leash.
 - **The stage**: click a track's name to mute it; pulled forward or back, a track keeps its pan. **LIST** folds the list,
   and the DJ, the drummer and the guitarist take turns at the back.
 - **Everything in JAM from a MIDI controller**: light **LEARN**, click a control, hit a pad or turn a knob. **Edit > MIDI

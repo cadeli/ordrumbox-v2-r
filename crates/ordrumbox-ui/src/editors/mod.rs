@@ -9,6 +9,7 @@ mod kit;
 mod layout;
 mod lfo;
 mod note;
+mod pedal;
 mod tables;
 mod tabs;
 #[cfg(test)]
@@ -21,6 +22,7 @@ pub use kit::*;
 pub use layout::*;
 pub use lfo::*;
 pub use note::*;
+pub use pedal::{pedal_controls, speaker_controls};
 pub use tables::*;
 pub use values::*;
 

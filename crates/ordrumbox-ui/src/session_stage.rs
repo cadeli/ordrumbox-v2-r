@@ -12,14 +12,14 @@ use super::session_types::{MainEditor, Workspace};
 use super::{Session, session_types::WheelMode};
 use crate::canvas::Canvas;
 use crate::command::Command;
+use crate::editors;
 use crate::gesture::is_drag_start;
 use crate::mixer::TrackKnob;
-use crate::panel::{Id, Item, JamControl, Kind, Rect, TriggerLight};
+use crate::panel::{Id, Item, JamControl, Kind, TriggerLight};
 use crate::scale::Scale;
 use crate::stage_view::{self, Grip, Performer, Player, SENDS, StageGround, StageLayout, StageSpot, StageView};
 use crate::ui_input::PointerShape;
 use crate::view::{MuteSolo, Spot};
-use crate::{editors, frame};
 use ordrumbox_core::json::Value;
 use ordrumbox_core::steps::TICK;
 use ordrumbox_core::{AutomationTarget, Switch, Trigger};
@@ -55,6 +55,8 @@ pub(super) struct StagePanels {
     pub(super) learn: Option<Learn>,
     /// The drawer of pads is open.
     pub(super) has_pads: bool,
+    /// The pedals are in its place, unless its pads are open.
+    pub(super) has_pedals: bool,
     /// The list is shown, and is while the drawer is open.
     pub(super) has_list: bool,
     pub(super) has_list_over_pads: bool,
@@ -62,7 +64,7 @@ pub(super) struct StagePanels {
 
 impl Default for StagePanels {
     fn default() -> Self {
-        Self { learn: None, has_pads: false, has_list: true, has_list_over_pads: false }
+        Self { learn: None, has_pads: false, has_pedals: false, has_list: true, has_list_over_pads: false }
     }
 }
 
@@ -106,10 +108,9 @@ impl Session {
     /// The stage in the main editor's region of a window of `size`, or over
     /// the pads, when it is shown.
     pub(super) fn stage_layout(&self, size: (i32, i32, Scale)) -> Option<StageLayout> {
-        let pattern = self.pattern().filter(|_| self.is_stage_open())?;
-        let (scale, body) = (size.2, self.body(size));
-        let (left, top) = (frame::margin(scale), frame::body_top(scale));
-        let editor = Rect::new(left, top, (body.main_w - 2 * left).max(1), (body.main_bottom - top).max(1));
+        let pattern = self.pattern().filter(|_| self.is_stage_open() && !self.is_pedals_open())?;
+        let scale = size.2;
+        let editor = self.stage_area(size);
         let jam = self.jam_layout(size);
         let ground = StageGround {
             area: jam.as_ref().map_or(editor, |jam| jam.scene),
@@ -159,7 +160,7 @@ impl Session {
     }
 
     /// The buttons of the stage's strip.
-    fn stage_strip_items(&self, stage: &StageLayout) -> [Item; 4] {
+    fn stage_strip_items(&self, stage: &StageLayout) -> [Item; 5] {
         let (strip, panels) = (&stage.strip, self.chrome.stage);
         let button = |id: Id, rect, label: &str, on: bool| {
             Item::new(Some(id), rect, Kind::Button { label: label.into(), on }).on_card()
@@ -172,6 +173,7 @@ impl Session {
             panel(JamControl::Pads, strip.pads, "JAM", panels.has_pads),
             panel(JamControl::List, strip.list, "LIST", panels.is_list_shown()),
             button(Id::Command(Command::Binaural), strip.binaural, "BINAURAL", self.output_panel.is_binaural()),
+            panel(JamControl::Pedals, strip.pedals, "PEDALS", false),
             button(Id::Jam(JamControl::Learn), strip.learn, "LEARN", panels.learn.is_some()),
         ]
     }

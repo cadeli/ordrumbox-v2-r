@@ -50,6 +50,7 @@ mod output;
 mod overlay_key;
 mod panel;
 mod pattern_ruler;
+mod pedal_view;
 mod piano_roll;
 mod picker;
 mod play_mode;

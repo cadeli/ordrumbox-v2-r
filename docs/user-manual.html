@@ -375,6 +375,7 @@ commands found are listed with their menu and their shortcut, those that cannot 
 <tr><td>Mixer</td><td><kbd>F12</kbd>, <kbd>Ctrl</kbd>+<kbd>5</kbd></td><td>The mixer as main editor.</td></tr>
 <tr><td>Stage</td><td><kbd>Ctrl</kbd>+<kbd>6</kbd></td><td>The tracks placed on a stage as main editor (<a href="#stage">the stage</a>).</td></tr>
 <tr><td>Jam</td><td><kbd>Ctrl</kbd>+<kbd>J</kbd></td><td>The pads and the surface to play live (<a href="#jam">JAM</a>).</td></tr>
+<tr><td>Pedals</td><td></td><td>The effects of the selected track as <a href="#pedals">pedals</a>, in the place of the stage.</td></tr>
 <tr><td>Kit editor</td><td><kbd>Ctrl</kbd>+<kbd>K</kbd>, <kbd>Ctrl</kbd>+<kbd>7</kbd></td><td>Open / close the kit editor.</td></tr>
 <tr><td>Toasts</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd></td><td>Show / hide the messages that pop up over the bottom of the view, above the note editor. Hidden, a message goes on the status line for a few seconds instead.</td></tr>
 <tr><td>Next colour scheme</td><td><kbd>Shift</kbd>+<kbd>C</kbd></td><td>Cartoon (default) → Indigo → Graphite → High contrast.</td></tr>
@@ -1494,8 +1495,25 @@ characters in the Cartoon scheme; the line at the top gives the settings of the 
 <tr><td>Click the musician at the back</td><td>Play, or stop. The DJ, the drummer and the guitarist take turns, sixteen beats each.</td></tr>
 <tr><td><strong>JAM</strong></td><td>Open the pads and the surface under the stage, to play live, or fold them (<a href="#jam">JAM</a>).</td></tr>
 <tr><td><strong>LIST</strong></td><td>Show the list, or fold it. It is folded over the pads until you ask for it there.</td></tr>
+<tr><td><strong>PEDALS</strong></td><td>Show the effects of the selected track as pedals, in the place of the stage (<a href="#pedals">Pedals</a>).</td></tr>
 <tr><td><strong>LEARN</strong></td><td>Bind a controller to a control on screen (<a href="#jam">JAM</a>).</td></tr>
 <tr><td><strong>BINAURAL</strong></td><td>Hear the tracks from where they stand, on headphones (below).</td></tr>
+</table>
+<h4 id="pedals">Pedals: the effects of a track</h4>
+<p><strong>PEDALS</strong> on the stage, or <strong>View › Pedals</strong>. The effects of the selected track stand on a board, in the order its
+sound goes through them: filter, EQ, compressor, saturation, room, delay, sidechain (the room and the delay side by side: neither
+hears the other). They are the settings of the track editor's FX tab, which the pedals replace while they are shown.
+<kbd>Esc</kbd> or <strong>PEDALS</strong> goes back to the stage.</p>
+<table>
+<tr><th>Action</th><th>Result</th></tr>
+<tr><td>Click a track of the row at the top, or the arrows</td><td>Its pedals.</td></tr>
+<tr><td>Click a footswitch</td><td>The effect on or off; the face of a pedal that is off sleeps in the Cartoon scheme. An EQ whose bands are all at 0 dB stays off: turn one first.</td></tr>
+<tr><td>A pedal's knobs, lists and screen</td><td>The settings of the effect and its type, as in the FX tab, with their LFOs on a right-click.</td></tr>
+<tr><td>The <strong>ECHO</strong> and <strong>REVERB</strong> tanks</td><td>The echo and the reverb every track shares: their knobs are the mixer's. The other tracks that send to them are in them, the bigger the more they send; the slider under each is what the selected track sends.</td></tr>
+<tr><td>The track over the sidechain pedal</td><td>The one that ducks this one, while the pedal is on. Choose it in the pedal's <strong>Key</strong> list.</td></tr>
+<tr><td>The speaker</td><td>The track's volume and pan.</td></tr>
+<tr><td>Click the track's name, left of the board</td><td>Mute it, or wake it up.</td></tr>
+<tr><td><strong>SOLO</strong>, under its name</td><td>Hear only this track, with its effects; again to hear them all.</td></tr>
 </table>
 <h4 id="binaural">Binaural, for headphones</h4>
 <p>A pan only makes one side louder. With <strong>BINAURAL</strong> on (or Play &gt; Binaural), each track reaches your two ears

@@ -83,6 +83,11 @@ const JAM_HELP: &str = concat!(
     "JAM   pads 1-7, Q-Y: hold or tap   U-P: stutter   8: perform   9: evolve   surface: drag   ",
     "a player: drag   its name: mute   Ctrl+J or Esc: fold the pads",
 );
+/// The same on the pedals.
+const PEDALS_HELP: &str = concat!(
+    "PEDALS   click a switch: on, off   drag, wheel: a knob   click a track: its pedals   ",
+    "Arrows: track   its name: mute   Esc: stage",
+);
 /// The same in the mixer.
 const MIXER_HELP: &str = "MIXER   drag, wheel: knobs and faders   wheel on a strip: scroll   a name: click: edit, right-click: menu   F12 or Esc: grid";
 /// The same while the kit editor shows Try others.
@@ -157,6 +162,8 @@ pub enum MainView<'a> {
     Stage {
         has_pads: bool,
     },
+    /// The effects of a track as pedals (the session paints them).
+    Pedals,
     Grid,
 }
 

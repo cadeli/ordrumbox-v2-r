@@ -12,6 +12,8 @@ pub enum Command {
     Stage,
     /// Ctrl+J: the stage's side to play live, or back.
     Jam,
+    /// The effects of the track edited as pedals, in the stage's place, or back.
+    Pedals,
     SongView,
     PianoRoll,
     SynthEditor,

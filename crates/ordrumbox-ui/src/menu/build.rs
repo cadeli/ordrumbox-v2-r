@@ -149,6 +149,7 @@ fn view_menu(s: &MenuState) -> Menu {
             check("Mixer", C::Mixer, true, s.is_mixer_open),
             check("Stage", C::Stage, true, s.is_stage_open),
             check("Jam", C::Jam, true, s.is_jam_open),
+            check("Pedals", C::Pedals, true, s.is_pedals_open),
             check("Kit editor", C::KitEditor, true, s.is_kit_editor_open),
             check("Song view", C::SongView, true, s.is_song_view_open),
             Item::Separator,

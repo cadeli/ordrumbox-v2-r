@@ -67,7 +67,7 @@ for it in `$ORDRUMBOX_ASSETS`, next to the program, in the working folder, then
 in this repository's `assets/`. `$ORDRUMBOX_LIBRARY` names a library file to use
 instead of the one in the user data folder.
 
-To check a layout, `$ORDRUMBOX_VIEW` opens a view at start (`grid`, the cursor on a step, `roll`, `orbit`, `stage`, `jam`, `song`, `synth`, `breed`,
+To check a layout, `$ORDRUMBOX_VIEW` opens a view at start (`grid`, the cursor on a step, `roll`, `orbit`, `stage`, `jam`, `pedals`, `song`, `synth`, `breed`,
 `kit`, `sounds`, `gen`, `bands`, the lane on RETRIG, `lfo`, the volume's popup, or `reset`, the starter library) and `$ORDRUMBOX_SCREENSHOT=<file>.bmp` keeps the first frame there and quits.
 `$ORDRUMBOX_FONT` names another font file (`AGENTS.md`, "Text font").
 

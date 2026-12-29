@@ -201,6 +201,8 @@ mod session_pattern_info;
 mod session_pattern_loop;
 #[path = "session_pattern_tags.rs"]
 mod session_pattern_tags;
+#[path = "session_pedals.rs"]
+mod session_pedals;
 #[path = "session_perform.rs"]
 mod session_perform;
 #[path = "session_perform_hold.rs"]

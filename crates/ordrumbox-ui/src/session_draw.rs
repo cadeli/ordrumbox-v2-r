@@ -168,6 +168,7 @@ impl Session {
             MainEditor::Synth => Some(MainView::Synth),
             MainEditor::Mixer => Some(MainView::Mixer),
             MainEditor::Orbit => Some(MainView::Orbit),
+            MainEditor::Stage if self.is_pedals_open() => Some(MainView::Pedals),
             MainEditor::Stage => Some(MainView::Stage { has_pads: self.is_jam_open() }),
             MainEditor::Grid => None,
         };
@@ -245,7 +246,7 @@ impl Session {
         playhead_in_window(played, total_beats, first, shown_beats)
     }
 
-    /// What goes over the view: the synth, the map of sounds, the mixer, Orbit, the stage and its pads, the panel's
+    /// What goes over the view: the synth, the map of sounds, the mixer, Orbit, the stage, its pads or its pedals, the panel's
     /// controls, the header's and the live bar's pictures.
     fn draw_editors(&self, canvas: &mut Canvas, scale: Scale, items: &[Item], levels: &[f32]) {
         self.draw_synth(canvas, scale);
@@ -254,6 +255,7 @@ impl Session {
         self.draw_orbit(canvas, scale, levels);
         self.draw_stage(canvas, scale, levels);
         self.draw_jam(canvas, scale);
+        self.draw_pedals(canvas, scale, levels);
         // Under the LFO popup, the focus is its own.
         let focus = self.chrome.widgets.focus.filter(|_| self.chrome.widgets.lfo_popup.is_none());
         crate::panel::draw(canvas, items, focus, scale);

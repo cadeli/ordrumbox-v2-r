@@ -52,6 +52,8 @@ pub enum JamControl {
     /// The buttons of the drawer of pads and of the stage's list.
     Pads,
     List,
+    /// The pedals in the stage's place, or back.
+    Pedals,
     /// The name of a track on the stage: muted, or heard again.
     Track(usize),
     /// The MIDI button: a control clicked is bound to a controller.

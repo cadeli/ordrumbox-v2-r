@@ -31,6 +31,9 @@ impl Session {
         if self.is_jam_open() {
             return self.say("the pads take the track editor's place: JAM folds them");
         }
+        if self.is_pedals_open() {
+            return self.say("the pedals take the track editor's place: PEDALS goes back to the stage");
+        }
         self.chrome.panes.toggle(self.track_editor_pane());
         self.chrome.widgets.focus = None;
         self.chrome.widgets.close_dropdown();
