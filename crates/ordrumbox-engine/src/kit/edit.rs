@@ -6,6 +6,7 @@ use ordrumbox_core::instruments::catalog;
 use ordrumbox_core::json::Value;
 
 use super::{Kit, KitSample, file_name};
+use crate::renamed_samples::renamed_path;
 
 /// The range of a sample's gain, dB.
 pub const GAIN_RANGE: (f64, f64) = (-24.0, 6.0);
@@ -297,10 +298,13 @@ impl Kit {
     }
 }
 
-/// Where the sample at `path` is: kit and index.
+/// Where the sample at `path`, now or in an earlier release, is: kit and index.
 #[must_use]
 pub fn find_path(kits: &[Kit], path: &str) -> Option<(usize, usize)> {
-    kits.iter().enumerate().find_map(|(k, kit)| Some((k, kit.samples.iter().position(|s| s.path == path)?)))
+    let at = |path: &str| {
+        kits.iter().enumerate().find_map(|(k, kit)| Some((k, kit.samples.iter().position(|s| s.path == path)?)))
+    };
+    at(path).or_else(|| at(renamed_path(path)?))
 }
 
 /// Sample `sample` of kit `kit` moved to the end of kit `target`; the message

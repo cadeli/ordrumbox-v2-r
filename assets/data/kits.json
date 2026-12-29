@@ -144,10 +144,11 @@
       {
         "displayName": "COWBELL",
         "key": "COWBELL",
-        "path": "electro/cow.wav",
+        "path": "electro/cow-c5.wav",
         "peakDb": -3,
-        "rootMidi": 51,
-        "decay": 5000
+        "rootMidi": 72,
+        "decay": 5000,
+        "transpose": -3.55
       },
       {
         "displayName": "SNARE",
@@ -282,7 +283,7 @@
         "key": "BASS",
         "path": "generated/bass.wav",
         "peakDb": -3,
-        "rootMidi": 36,
+        "rootMidi": 48,
         "decay": 5000
       },
       {
@@ -431,10 +432,11 @@
       {
         "displayName": "COWBELL",
         "key": "COWBELL",
-        "path": "8bits/cow.wav",
+        "path": "8bits/cow-c5.wav",
         "peakDb": -3,
-        "rootMidi": 48,
-        "decay": 5000
+        "rootMidi": 72,
+        "decay": 5000,
+        "transpose": -0.55
       },
       {
         "displayName": "CHH",

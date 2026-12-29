@@ -175,7 +175,10 @@ track's default pan is `drum_taxonomy.rs`'s). It is edited by hand; `ordrumbox-c
   it (`shipped.rs`: `the_synth_presets_play_as_loud_as_the_kit_samples`).
 - **`rootMidi` is the note heard**, not the one the preset is played at (a bass played at C3 that sounds C2 has 36): the
   MIDI export and output write a sample's notes from it. The drums of `electro`, `8bits` and `punch_synth` keep older
-  roots, which only a track without a General MIDI drum key would use.
+  roots (not their cowbells: those are tuned to C5 by their `transpose`, their lowest partial there), which only a track
+  without a General MIDI drum key would use. `ordrumbox-probe kit` flags a melodic sample whose steady pitch is over 25
+  cents from it, octave included (`shipped.rs`: `every_melodic_kit_sample_sounds_its_root_note`); a drum, whose pitch
+  falls as it is struck, is not checked.
 - **The table** `ordrumbox-ui/src/assign_tests/data.rs` says which sample each track plays in each kit, borrowed
   ones included. Adding, removing or renaming a sample changes it: rewrite it, as a meant change, and say so in one
   line of "Changes of behaviour".
@@ -326,12 +329,17 @@ snapshots it rewrote, or "No snapshot changed". A change of the interface alone 
 part of it, that part is taken out of it, so that no two entries contradict each other.
 
 The kits rendered by the synth are rendered again where they no longer matched it, by the recipe of "Kits": 116 of 238
-samples, in every such kit but `fm`, `zap` and `drone`. Nearly all have a drive, whose two stages (below) came after
-the kits; `industrial` changes the most, the others little. `latin_perc/lo_timbal` takes a `gainDb` of −0.5, to stay
-within 4.5 dB of its preset. The notes of nine samples (`rootMidi`) are those heard: the basses of `vintage60` and
-`8bits` were an octave high (48 → 36), so their MIDI export was too; `punch_synth/kick`, `metallic/kick`,
-`glitch/kick`, `latin_perc/hi_congas` and the three toms of `vintage60` were one to four semitones off. No snapshot
-changed.
+samples, in every such kit but `fm`, `zap` and `drone`. Nearly all have a drive, whose two stages (below) came after the
+kits; `industrial` changes the most, the others little. `latin_perc/lo_timbal` takes a `gainDb` of −0.5, to stay within
+4.5 dB of its preset. The notes of nine samples (`rootMidi`) are those heard: the basses of `vintage60` and `8bits` were
+an octave high (48 → 36), so their MIDI export was too; `punch_synth/kick`, `metallic/kick`, `glitch/kick`,
+`latin_perc/hi_congas` and the three toms of `vintage60` were one to four semitones off. The bass of `generated`, not
+rendered by the synth, was an octave low (36 → 48): it is the same file as its guitar. The cowbells of `8bits` and
+`electro` are tuned to C5, the C nearest their lowest partial, by a `transpose` (−0.55 and −3.55 semitones; `rootMidi`
+72): the WAV files are the same, renamed from `cow.wav` to `cow-c5.wav`. A track, a song or a kit saved with the former
+path finds them (`renamed_samples.rs`); the table of `assign_tests/data.rs` has the new names. A sample of the user's
+saved `kits.json` takes the shipped `rootMidi` of its file at start (`update_root_notes`), unless the user's samples
+folder holds that file; its other settings stay as saved. No snapshot changed.
 
 The synth has where each oscillator's cycle starts (`phase.vco1` to `phase.vco3`), whether each mono note starts them
 again (`phase.restart`), and the sub-oscillator's octave (`sub.octave`) and way past the filters (`sub.direct`). A

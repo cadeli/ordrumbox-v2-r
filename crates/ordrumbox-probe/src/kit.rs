@@ -1,10 +1,12 @@
 //! What is worth a look in a kit: samples that are not what `AGENTS.md` asks
 //! of a kit sample (mono, 44.1 kHz, peak at −3 dB), that clip, carry DC, are
-//! still loud at their end, start late, stray from the kit's level or from the
-//! note in their name.
+//! still loud at their end, start late, stray from the kit's level, from the
+//! note in their name or from the root note `kits.json` gives them.
 
+use crate::balance::is_melodic;
 use crate::measure::{Measures, amplitude_db, median};
-use ordrumbox_core::midi_keys::parse_key_name;
+use ordrumbox_core::midi_keys::{C3_KEY, parse_key_name};
+use ordrumbox_engine::KitSample;
 use ordrumbox_engine::analysis::hz_to_midi_float;
 use ordrumbox_engine::kit::KIT_PEAK_DB;
 use ordrumbox_engine::offline::EXPORT_RATE;
@@ -24,6 +26,11 @@ const PEAK_OFF_DB: f64 = 0.1;
 const KIT_SAMPLE_RATE: u32 = EXPORT_RATE;
 const LEVEL_OUTLIER_DB: f64 = 6.0;
 const DETUNE_LIMIT_CENTS: f64 = 25.0;
+/// A pitch is steady when most of its contour stays this close to its median.
+const STEADY_PITCH_CENTS: f64 = 50.0;
+/// A harmonic this far over the fundamental: the fundamental is only what the
+/// partials of an inharmonic sound (a cowbell) divide by, no note it sounds.
+const INHARMONIC_DB: f64 = 40.0;
 
 /// The note a sample's name declares: `piano-c4` is C4.
 pub fn declared_note(name: &str) -> Option<i32> {
@@ -72,7 +79,8 @@ pub fn sample_flags(name: &str, m: &Measures, kit_peak_db: f64, peak_db: Option<
     if from_kit.abs() > LEVEL_OUTLIER_DB {
         flags.push(format!("peak {from_kit:+.1} dB from the kit"));
     }
-    if let Some(midi) = declared_note(name) {
+    let is_inharmonic = m.harmonics_db.iter().any(|&db| db > INHARMONIC_DB);
+    if let Some(midi) = declared_note(name).filter(|_| !is_inharmonic) {
         match m.fundamental_hz {
             None => flags.push("named after a note, no pitch found".to_owned()),
             Some(hz) => {
@@ -84,6 +92,47 @@ pub fn sample_flags(name: &str, m: &Measures, kit_peak_db: f64, peak_db: Option<
         }
     }
     flags
+}
+
+/// The (fractional) MIDI note `m` holds: the median of its pitch contour, which
+/// an attack does not move; `None` when most of the contour is elsewhere.
+fn steady_key(m: &Measures) -> Option<f64> {
+    let keys: Vec<f64> = m.pitch_track.iter().map(|point| hz_to_midi_float(point.value)).collect();
+    let key = median(&keys)?;
+    let near_count = keys.iter().filter(|k| (*k - key).abs() * 100.0 <= STEADY_PITCH_CENTS).count();
+    (near_count * 2 > keys.len()).then_some(key)
+}
+
+/// What is wrong with the root note of `sample`, whose sound is `m`: the octave
+/// counts, as its MIDI goes out at that note. Only a melodic instrument is
+/// checked: a drum falls in pitch as it is struck, and goes out at its drum key.
+#[must_use]
+pub fn root_flag(sample: &KitSample, m: &Measures) -> Option<String> {
+    if m.peak == 0.0 || !sample.key.as_deref().is_some_and(is_melodic) {
+        return None;
+    }
+    let Some(key) = steady_key(m) else { return Some("melodic, no steady pitch found".to_owned()) };
+    let key = key + sample.transpose;
+    // Without a root note, the app takes C3.
+    let root = sample.root_midi.unwrap_or(C3_KEY);
+    let mut cents = (key - root) * 100.0;
+    // Over a weaker fundamental, the octave can be the note heard: either is right.
+    if let [first, second, ..] = m.harmonics_db[..]
+        && second > first
+        && (cents + 1200.0).abs() < cents.abs()
+    {
+        cents += 1200.0;
+    }
+    (cents.abs() > DETUNE_LIMIT_CENTS).then(|| format!("{cents:+.0} ct from its root note ({root})"))
+}
+
+/// One sample of a kit, measured.
+#[derive(Debug, Clone)]
+pub struct MeasuredSample<'a> {
+    pub name: String,
+    pub measures: Measures,
+    /// What `kits.json` says of it; `None` when it was not read.
+    pub described: Option<&'a KitSample>,
 }
 
 /// The lowest and highest of a set of levels, dB.
@@ -117,17 +166,22 @@ pub struct KitSummary {
     pub flagged: Vec<(String, Vec<String>)>,
 }
 
-/// Summarize a kit from its samples' names and measures.
-pub fn summarize(name: &str, samples: &[(String, Measures)]) -> KitSummary {
-    let peaks: Vec<f64> = samples.iter().filter(|(_, m)| m.peak > 0.0).map(|(_, m)| amplitude_db(m.peak)).collect();
-    let rms: Vec<f64> = samples.iter().map(|(_, m)| m.rms_db).filter(|db| db.is_finite()).collect();
+/// Summarize a kit from its measured samples.
+pub fn summarize(name: &str, samples: &[MeasuredSample<'_>]) -> KitSummary {
+    let measures = || samples.iter().map(|sample| &sample.measures);
+    let peaks: Vec<f64> = measures().filter(|m| m.peak > 0.0).map(|m| amplitude_db(m.peak)).collect();
+    let rms: Vec<f64> = measures().map(|m| m.rms_db).filter(|db| db.is_finite()).collect();
     let kit_peak_db = median(&peaks).unwrap_or(0.0);
-    let mut sample_rates: Vec<u32> = samples.iter().map(|(_, m)| m.sample_rate).collect();
+    let mut sample_rates: Vec<u32> = measures().map(|m| m.sample_rate).collect();
     sample_rates.sort_unstable();
     sample_rates.dedup();
     let flagged = samples
         .iter()
-        .map(|(sample, m)| (sample.clone(), sample_flags(sample, m, kit_peak_db, Some(KIT_PEAK_DB))))
+        .map(|sample| {
+            let mut flags = sample_flags(&sample.name, &sample.measures, kit_peak_db, Some(KIT_PEAK_DB));
+            flags.extend(sample.described.and_then(|described| root_flag(described, &sample.measures)));
+            (sample.name.clone(), flags)
+        })
         .filter(|(_, flags)| !flags.is_empty())
         .collect();
     KitSummary {
@@ -143,6 +197,7 @@ pub fn summarize(name: &str, samples: &[(String, Measures)]) -> KitSummary {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::measure::TimePoint;
     use ordrumbox_core::num::db_to_gain;
 
     /// A sample with nothing to say, its peak at the kit's.
@@ -194,14 +249,47 @@ mod tests {
         assert_eq!(flags("piano-c4", &at(277.2)), ["+100 ct from its name"]);
         assert_eq!(flags("piano-c4", &clean()), ["named after a note, no pitch found"]);
         assert!(flags("kick", &at(277.2)).is_empty());
+        let cowbell = Measures { harmonics_db: vec![0.0, 79.0], ..at(267.8) };
+        assert!(flags("cow-c5", &cowbell).is_empty(), "no one pitch to check");
+    }
+
+    /// A sound whose pitch contour is `hz`, its octave `octave_db` over its fundamental.
+    fn sounding(hz: &[f64], octave_db: f64) -> Measures {
+        let pitch_track = hz.iter().map(|&value| TimePoint { ms: 0.0, value }).collect();
+        Measures { pitch_track, harmonics_db: vec![0.0, octave_db], ..clean() }
+    }
+
+    #[test]
+    fn a_melodic_sample_is_checked_against_its_root_note_octave_included() {
+        let sample = |key: &str, root_midi| KitSample { key: Some(key.to_owned()), root_midi, ..KitSample::default() };
+        let flag = |root: f64, m: &Measures| root_flag(&sample("BASS", Some(root)), m);
+        let c3 = sounding(&[140.0, 130.8, 130.8, 130.8], -6.0);
+        assert_eq!(flag(48.0, &c3), None, "the attack does not count");
+        assert_eq!(flag(36.0, &c3).as_deref(), Some("+1200 ct from its root note (36)"));
+        assert_eq!(flag(49.0, &c3).as_deref(), Some("-100 ct from its root note (49)"));
+        assert_eq!(flag(60.0, &c3).as_deref(), Some("-1200 ct from its root note (60)"));
+        let strong_octave = sounding(&[130.8; 4], 6.0);
+        assert_eq!((flag(48.0, &strong_octave), flag(60.0, &strong_octave)), (None, None));
+        assert!(flag(36.0, &strong_octave).is_some());
+        let falling = sounding(&[260.0, 200.0, 150.0, 100.0], -6.0);
+        assert_eq!(flag(48.0, &falling).as_deref(), Some("melodic, no steady pitch found"));
+        assert_eq!(root_flag(&sample("BASS", None), &c3), None, "C3 without a root note");
+        let tuned = KitSample { transpose: -12.0, ..sample("BASS", Some(36.0)) };
+        assert_eq!(root_flag(&tuned, &c3), None, "the kit's transposition counts");
+        assert_eq!(root_flag(&sample("KICK", Some(36.0)), &c3), None, "a drum is not checked");
+    }
+
+    /// A sample no `kits.json` describes.
+    fn undescribed(name: &str, measures: Measures) -> MeasuredSample<'static> {
+        MeasuredSample { name: name.to_owned(), measures, described: None }
     }
 
     #[test]
     fn the_summary_spans_the_kit() {
-        let samples = vec![
-            ("a".to_owned(), clean()),
-            ("b".to_owned(), clean()),
-            ("c".to_owned(), Measures { peak: 0.1, rms_db: -40.0, sample_rate: 48_000, ..clean() }),
+        let samples = [
+            undescribed("a", clean()),
+            undescribed("b", clean()),
+            undescribed("c", Measures { peak: 0.1, rms_db: -40.0, sample_rate: 48_000, ..clean() }),
         ];
         let summary = summarize("kit", &samples);
         assert_eq!(summary.sample_count, 3);
@@ -216,7 +304,7 @@ mod tests {
     #[test]
     fn a_silent_kit_has_no_level_span() {
         let silent = Measures { peak: 0.0, rms_db: f64::NEG_INFINITY, ..clean() };
-        let summary = summarize("kit", &[("a".to_owned(), silent)]);
+        let summary = summarize("kit", &[undescribed("a", silent)]);
         assert_eq!((summary.peak_db, summary.rms_db), (None, None));
     }
 }

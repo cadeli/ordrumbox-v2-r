@@ -21,11 +21,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use ordrumbox_core::json::{self, Value};
 use ordrumbox_core::{Library, Pattern, Rng, Scales, Track, expand_hits};
 use ordrumbox_engine::offline::{self, EXPORT_RATE, RenderSetup};
-use ordrumbox_engine::{Kit, SampleBank, SynthPresets, kits_from_json, wav};
+use ordrumbox_engine::{Kit, KitSample, SampleBank, SynthPresets, kits_from_json, wav};
 use ordrumbox_probe::balance;
 use ordrumbox_probe::fix::{FixSettings, fix};
+use ordrumbox_probe::kit::root_flag;
 use ordrumbox_probe::kit_files::read_kits;
-use ordrumbox_probe::measure::median;
+use ordrumbox_probe::measure::{measure, median};
 
 /// The sample rate of a kit sample.
 const KIT_RATE: u32 = 44_100;
@@ -179,6 +180,21 @@ fn every_kit_sample_is_mono_16_or_24_bit_pcm_at_44_1_khz_and_needs_no_repair() {
         }
     }
     assert!(count > 0);
+    assert!(faults.is_empty(), "{} faults:\n{}", faults.len(), faults.join("\n"));
+}
+
+#[test]
+fn every_melodic_kit_sample_sounds_its_root_note() {
+    let kits = kits();
+    let melodic = |sample: &&KitSample| sample.key.as_deref().is_some_and(balance::is_melodic);
+    let samples: Vec<&KitSample> = kits.iter().flat_map(|kit| &kit.samples).filter(melodic).collect();
+    assert!(!samples.is_empty());
+    let faults = faults_of_each(samples.len(), |s| {
+        let path = &samples[s].path;
+        let bytes = std::fs::read(assets().join("kits").join(path)).expect(path);
+        let buffer = wav::decode(&bytes).unwrap_or_else(|e| panic!("{path}: {e}"));
+        root_flag(samples[s], &measure(&buffer)).map(|flag| format!("{path}: {flag}")).into_iter().collect()
+    });
     assert!(faults.is_empty(), "{} faults:\n{}", faults.len(), faults.join("\n"));
 }
 

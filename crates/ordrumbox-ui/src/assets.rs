@@ -8,7 +8,10 @@ use std::{env, fs, io};
 
 use ordrumbox_core::json;
 use ordrumbox_core::{Issue, Library, LoadReport, Scales, Styles};
-use ordrumbox_engine::{Kit, KitFolder, SampleBank, SynthPresets, kits_from_folders, kits_from_json};
+use ordrumbox_engine::renamed_samples::update_paths;
+use ordrumbox_engine::{
+    Kit, KitFolder, SampleBank, SynthPresets, kits_from_folders, kits_from_json, update_root_notes,
+};
 use ordrumbox_logic::demo_catalog::DemoStyle;
 
 use crate::store;
@@ -82,6 +85,11 @@ impl SampleSources {
             return Some(path);
         }
         store::sample_path(&self.assets, url)
+    }
+
+    /// Whether sample `url` is read from the assets, not from a file of the user's.
+    fn is_shipped(&self, url: &str) -> bool {
+        self.file(url) == store::sample_path(&self.assets, url)
     }
 }
 
@@ -187,7 +195,7 @@ struct LoadedKits {
 /// ([`ordrumbox_engine::kits_from_folders`]).
 fn load_kits(data: &Path, user_kits: Option<PathBuf>, sources: &SampleSources, errors: &mut Vec<String>) -> LoadedKits {
     let mut kit_issues = Vec::new();
-    let (edited, kits_error) = match user_kits.map(|p| (store::load_kits(&p), p)) {
+    let (mut edited, kits_error) = match user_kits.map(|p| (store::load_kits(&p), p)) {
         Some((Ok(Some((kits, issues))), path)) => {
             kit_issues.push((path.display().to_string(), issues));
             (kits, None)
@@ -204,6 +212,8 @@ fn load_kits(data: &Path, user_kits: Option<PathBuf>, sources: &SampleSources, e
         (Vec::new(), Vec::new())
     });
     let exists = |url: &str| sources.file(url).is_some_and(|path| path.is_file());
+    update_paths(&mut edited, exists);
+    update_root_notes(&mut edited, &shipped, |url| sources.is_shipped(url));
     let (kits, left_out) = kits_from_folders(&folders, &shipped, &edited, exists);
     unreadable.extend(left_out);
     kit_issues.push(("kits/".to_owned(), unreadable));
@@ -314,6 +324,45 @@ mod tests {
         assert!(!assets.demos.is_empty() && !assets.kits.is_empty());
         assert!(!assets.synths.is_empty());
         assert!(assets.scales.names().next().is_some());
+    }
+
+    #[test]
+    fn kits_saved_by_an_earlier_release_take_the_root_notes_shipped_since() {
+        let dir = ordrumbox_test_support::scratch_dir("kits-former-roots");
+        let (bass, replaced) = ("vintage60/bass-c3.wav", "8bits/bass-c3.wav");
+        let mut kits = repository_assets().kits;
+        for sample in kits.iter_mut().flat_map(|kit| &mut kit.samples) {
+            if [bass, replaced].contains(&sample.path.as_str()) {
+                (sample.root_midi, sample.gain_db) = (Some(48.0), -3.0);
+            }
+        }
+        let (saved, samples) = (dir.join("kits.json"), dir.join("samples"));
+        store::save_kits(&saved, &kits).unwrap();
+        fs::create_dir_all(samples.join("8bits")).unwrap();
+        fs::copy(checkout_assets().join("kits").join(bass), samples.join(replaced)).unwrap();
+
+        let loaded = load(&checkout_assets(), Some(saved), Some(samples)).unwrap();
+        let sample = |path: &str| &loaded.bank.get(loaded.bank.find_path(path).unwrap()).unwrap().sample;
+        assert_eq!((sample(bass).root_midi, sample(bass).gain_db), (Some(36.0), -3.0), "the user's gain stays");
+        assert_eq!(sample(replaced).root_midi, Some(48.0), "a file of the user's keeps its note");
+    }
+
+    #[test]
+    fn a_track_and_a_kit_saved_before_a_sample_was_renamed_still_find_it() {
+        let dir = ordrumbox_test_support::scratch_dir("kits-former-paths");
+        let (former, now) = ("electro/cow.wav", "electro/cow-c5.wav");
+        let mut kits = repository_assets().kits;
+        for sample in kits.iter_mut().flat_map(|kit| &mut kit.samples).filter(|s| s.path == now) {
+            (sample.path, sample.gain_db) = (former.to_owned(), -3.0);
+        }
+        let saved = dir.join("kits.json");
+        store::save_kits(&saved, &kits).unwrap();
+
+        let loaded = load(&checkout_assets(), Some(saved), None).unwrap();
+        let sample = &loaded.bank.get(loaded.bank.find_path(former).unwrap()).unwrap().sample;
+        assert_eq!((sample.path.as_str(), sample.gain_db), (now, -3.0));
+        let count = loaded.kits.iter().flat_map(|kit| &kit.samples).filter(|s| s.path == now).count();
+        assert_eq!(count, 1, "not added again beside the user's");
     }
 
     #[cfg(unix)]

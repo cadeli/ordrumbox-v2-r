@@ -30,8 +30,10 @@ options of preset:
   --wav <folder>          also write each note there, <name>.wav in lower case: mono, 16-bit PCM
 options of kit, choke and tables:
   --kits <folder>         one folder per kit (default: assets/kits of this checkout)
+options of kit and choke:
+  --kits-file <file>      the kits.json of --kits (default: assets/data/kits.json of this checkout); kit checks the
+                          root notes of the melodic samples against it, and skips that for other kits without one
 options of choke:
-  --kits-file <file>      the kits.json of --kits (default: assets/data/kits.json of this checkout)
   --presets <file>        presets file (default: assets/data/synth_presets.json of this checkout)
   --wav <folder>          also write the mixes there, choke-<kit>-on.wav and choke-<kit>-off.wav
 options of tables:
@@ -93,7 +95,7 @@ impl Task {
                 "--svg",
             ],
             Self::Wav => &["--json", "--svg"],
-            Self::Kit => &["--kits", "--json", "--svg"],
+            Self::Kit => &["--kits", "--kits-file", "--json", "--svg"],
             Self::Mix => &["--bpm", "--steps-per-beat", "--json", "--svg"],
             Self::Fix => &["--write", "--peak", "--fade-out", "--highpass", "--length"],
             Self::Choke => &["--kits", "--kits-file", "--presets", "--wav"],

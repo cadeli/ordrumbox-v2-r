@@ -104,7 +104,8 @@ vendor/           dependencies patched for orDrumbox (DEVELOPMENT.md, "Patched d
   cargo run -p ordrumbox-probe -- fix assets/kits/human --write
   ```
 
-  `kit` takes kit names (folders of `assets/kits/`, or of `--kits <folder>`);
+  `kit` takes kit names (folders of `assets/kits/`, or of `--kits <folder>`),
+  and checks the root note of the melodic samples (`rootMidi`), which `fix` leaves;
   `fix` takes files or folders. `fix` repairs what `kit` flags: a late start is trimmed to 1 ms before the
   sound, a loud end is faded out (130 ms, at most half the sample), DC is
   removed, the peak is set to −3 dB (`--peak keep` leaves it). `--highpass

@@ -10,6 +10,7 @@ use ordrumbox_core::num::{db_to_gain, ms_to_seconds};
 use ordrumbox_core::{Issue, SetField, TableField, json_record};
 use ordrumbox_dsp::{SampleBuffer, SampleShape, VoiceStart};
 
+use crate::renamed_samples::renamed_path;
 use crate::wav;
 
 pub mod edit;
@@ -449,10 +450,11 @@ impl SampleBank {
         &self.samples
     }
 
-    /// The index of the sample at `path`.
+    /// The index of the sample at `path`, now or in an earlier release.
     #[must_use]
     pub fn find_path(&self, path: &str) -> Option<usize> {
-        self.samples.iter().position(|s| s.sample.path == path)
+        let at = |path: &str| self.samples.iter().position(|s| s.sample.path == path);
+        at(path).or_else(|| at(renamed_path(path)?))
     }
 
     /// The sample at `index` of the bank; `None` past its end.

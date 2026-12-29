@@ -14,10 +14,10 @@ use ordrumbox_dsp::{ReturnSettings, SampleBuffer};
 use ordrumbox_engine::SynthPresets;
 use ordrumbox_engine::offline::{EXPORT_RATE, RenderSetup};
 use ordrumbox_engine::synth_preset::note_seconds;
-use ordrumbox_engine::{SampleBank, kits_from_json, wav};
+use ordrumbox_engine::{Kit, SampleBank, kits_from_json, wav};
 use ordrumbox_probe::choke::{HAT_GROUP, left_to_text, render_choke};
 use ordrumbox_probe::fix::fix;
-use ordrumbox_probe::kit::{sample_flags, summarize};
+use ordrumbox_probe::kit::{MeasuredSample, sample_flags, summarize};
 use ordrumbox_probe::kit_files::{WAV_EXTENSION, failed_at, is_wav, kit_folders, read_kits};
 use ordrumbox_probe::measure::{Measures, amplitude_db, measure};
 use ordrumbox_probe::mix::measure_mix;
@@ -176,6 +176,17 @@ fn run_wavs(arguments: &[String]) -> Result<(), String> {
     outputs.finish(Object::new(), &options)
 }
 
+/// The kits of `root` as the options' `kits.json` describes them; prints what of them could not be used.
+fn described_kits(options: &Options, root: &Path) -> Result<Vec<Kit>, String> {
+    let kits_file = options.kits_file()?;
+    let (described, _) = kits_from_json(&read_json(&kits_file)?).map_err(failed_at(&kits_file))?;
+    let (kits, issues) = read_kits(root, &described)?;
+    for issue in &issues {
+        println!("{}: {}: {}", root.display(), issue.at, issue.message);
+    }
+    Ok(kits)
+}
+
 /// Review each kit: its folder is a kit, its samples are named `kit/sample`. A
 /// sample that cannot be read is listed and fails the run, after the others.
 fn run_kits(arguments: &[String]) -> Result<(), String> {
@@ -187,6 +198,12 @@ fn run_kits(arguments: &[String]) -> Result<(), String> {
     if let Some(unknown) = options.positional.iter().find(|name| !known.contains(name)) {
         return Err(format!("no kit {unknown}; {} holds: {}", root.display(), known.join(" ")));
     }
+    let described = if options.kits.is_some() && options.kits_file.is_none() {
+        println!("root notes not checked: give --kits-file, the kits.json that describes {}", root.display());
+        Vec::new()
+    } else {
+        described_kits(&options, &root)?
+    };
     let (mut sounds, mut kits, mut unreadable) = (Vec::new(), Vec::new(), Vec::new());
     for folder in &folders {
         let kit = &folder.name;
@@ -201,7 +218,8 @@ fn run_kits(arguments: &[String]) -> Result<(), String> {
                     let m = measure(&buffer);
                     sounds.push(sound_to_json(&name, &m, None));
                     write_svg(&name, &m, &options)?;
-                    samples.push((name, m));
+                    let described = described.iter().flat_map(|kit| &kit.samples).find(|s| s.path == *path);
+                    samples.push(MeasuredSample { name, measures: m, described });
                 }
                 Err(message) => unreadable.push(message),
             }
@@ -314,12 +332,7 @@ fn write_replacing(file: &Path, bytes: &[u8]) -> Result<(), String> {
 fn run_choke(arguments: &[String]) -> Result<(), String> {
     let options = parse_options(Task::Choke, arguments)?;
     let root = options.kits_folder()?;
-    let kits_file = options.kits_file()?;
-    let (described, _) = kits_from_json(&read_json(&kits_file)?).map_err(failed_at(&kits_file))?;
-    let (kits, issues) = read_kits(&root, &described)?;
-    for issue in &issues {
-        println!("{}: {}: {}", root.display(), issue.at, issue.message);
-    }
+    let kits = described_kits(&options, &root)?;
     let names: Vec<&str> = kits.iter().map(|kit| kit.name.as_str()).collect();
     if let Some(unknown) = options.positional.iter().find(|name| !names.contains(&name.as_str())) {
         return Err(format!("no kit {unknown}; {} holds: {}", root.display(), names.join(" ")));

@@ -19,6 +19,7 @@ pub mod midi;
 pub mod midi_clock;
 pub mod offline;
 pub mod pass;
+pub mod renamed_samples;
 pub mod strip_settings;
 pub mod synth_model;
 pub mod synth_preset;
@@ -32,7 +33,7 @@ pub use controls::{
 };
 pub use engine::{Engine, HOST_TRACKS, HostMix, HostTrack, HostTransport, Position, Surface, host_muted};
 pub use kit::{Kit, KitSample, KitsRead, SampleBank, kits_from_json, kits_to_json};
-pub use kit_folders::{KitFolder, kits_from_folders};
+pub use kit_folders::{KitFolder, kits_from_folders, update_root_notes};
 pub use midi::{BlockNote, KeyMap, MidiNote, PATTERN_CHANNEL, pattern_key};
 pub use midi_clock::{BlockClock, ClockMessage};
 pub use pass::Pass;

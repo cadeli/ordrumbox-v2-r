@@ -38,6 +38,8 @@
   what the song panel's REN does.
 
 ### Changed
+- **The cowbells of the `8bits` and `electro` kits** are tuned to C5: the first a quarter tone lower, the second three and a
+  half semitones. Your patterns and kits that use them still find them; a kit you edited keeps its own tuning.
 - **The basses of the synth** have more body and a clearer attack, and answer the velocity: the sine ones (`BASS_SUB`,
   `BASS_FM`, `SR601_BASS`) are now heard on small speakers, and `BASS_TOUCH`, `BASS_WOBBLE` and `TRAP_BASS` play about 4 dB
   louder. The demos and your patterns that use them sound different; a preset you edited stays as it is.
@@ -92,7 +94,8 @@
 - **`TRAP_BASS` plays in tune**: it sounded a major third too high, and an octave under the other basses. The bass of the
   `trap_808` kit is made again from it.
 - **The basses of the `vintage60` and `8bits` kits** go out as MIDI, live or exported, at the octave they are heard: they were an
-  octave too high.
+  octave too high. The bass of the `generated` kit was an octave too low. Kits you edited are put right too, but for a
+  sample you replaced or normalized.
 - A change of an arpeggio's octaves or direction keeps its notes when they are not those of a scale.
 - **M** and **S** act on the track shown when no step has the cursor (track editor, piano roll, mixer, stage); they did
   nothing. With no track to act on, they say so.

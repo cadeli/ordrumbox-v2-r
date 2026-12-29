@@ -2,7 +2,7 @@
 //! every WAV file in it one of its samples; `kits.json` only adds what a file
 //! cannot say (instrument, root note, decay, texts…) and the user's edits.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use ordrumbox_core::Issue;
 
@@ -69,6 +69,25 @@ pub fn kits_from_folders(
         kept
     });
     (kits, issues)
+}
+
+/// Give the samples of the user's `edited` kits the root note the `shipped`
+/// kits have for their file: it says what the file sounds, no setting changes
+/// it, and an earlier release may have saved another. Only a sample that
+/// plays the shipped file (`is_shipped_file`), not one put in its place.
+pub fn update_root_notes(edited: &mut [Kit], shipped: &[Kit], is_shipped_file: impl Fn(&str) -> bool) {
+    let roots: HashMap<&str, f64> = shipped
+        .iter()
+        .flat_map(|kit| &kit.samples)
+        .filter_map(|sample| Some((sample.path.as_str(), sample.root_midi?)))
+        .collect();
+    for sample in edited.iter_mut().flat_map(|kit| &mut kit.samples) {
+        if let Some(&root) = roots.get(sample.path.as_str())
+            && is_shipped_file(&sample.path)
+        {
+            sample.root_midi = Some(root);
+        }
+    }
 }
 
 #[cfg(test)]
