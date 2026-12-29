@@ -161,6 +161,21 @@ fn the_surface_darkens_the_mix_while_it_is_held_and_gives_it_back() {
 }
 
 #[test]
+fn a_change_of_pattern_lets_go_of_the_surface() {
+    let (mut ui, _audio) = jam();
+    let layout = ui.session.jam_layout(ui.session.chrome.panel_size).unwrap();
+    let (x, y) = layout.surface.point((0.0, 1.0));
+    ui.pointer_moved(x, y);
+    ui.pointer_pressed(Button::Left);
+    assert_ne!(ui.session.controls.mix().surface, Surface::REST);
+    ui.session.run(Command::NextPattern);
+    assert_eq!(ui.session.pattern_index, 1);
+    assert_eq!(ui.session.controls.mix().surface, Surface::REST, "the mix is given back at once");
+    ui.pointer_released(Button::Left);
+    assert_eq!(ui.session.controls.mix().surface, Surface::REST);
+}
+
+#[test]
 fn the_keys_of_the_rows_hold_the_pads_and_mute_no_track() {
     let (mut ui, mut audio) = jam();
     ui.session.toggle_play();

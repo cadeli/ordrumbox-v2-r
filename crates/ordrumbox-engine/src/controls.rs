@@ -139,11 +139,12 @@ impl ControlMap {
 
     /// A pad on a control of the mix, hit at `value` or let go (0): it mutes
     /// a track or lets it be heard; the others move while it is held, as far
-    /// as it was hit.
+    /// as it was hit: the filter closes, as it is open at rest.
     fn hit(&mut self, control: Control, value: u8) {
         match control {
             Control::Mute(t) if value > 0 => self.mix.muted ^= 1u64 << t.index(),
             Control::Mute(_) => {}
+            Control::MixFilter if value > 0 => self.set(control, TOP.saturating_sub(value)),
             _ if value > 0 => self.set(control, value),
             _ => self.reset(control),
         }

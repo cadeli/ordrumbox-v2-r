@@ -26,7 +26,8 @@ impl SynthVoice {
         }
         let cycles = b.sub_cycles;
         // Within a cycle of the sub, but for the oscillator's own phase: one step back brings it in.
-        let since_start = crate::wrap(self.osc_cycle[0][0], cycles) + self.phase[0][0] - p.osc_phase[0];
+        let since_start =
+            crate::wrap(self.osc_cycle[0][0], cycles) + self.phase[0][0] - crate::wrap(p.osc_phase[0], 1.0);
         let phase = if since_start < 0.0 { since_start + cycles } else { since_start } * b.sub_share;
         let dt = phase_step(frequency, b.sample_rate).abs() * b.sub_share;
         oscillator(b.tables, p.sub_wave, phase, dt, 0.0, SQUARE_WIDTH) * gain
@@ -74,7 +75,9 @@ mod tests {
         let sub = |phase: f64| {
             sub_alone(SynthPatch { osc_phase: [phase, 0.0, 0.0], is_sub_direct: true, ..SynthPatch::default() })
         };
-        let gap = sub(0.0).iter().zip(sub(0.5)).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
-        assert!(gap < 1e-5, "{gap}");
+        for phase in [0.5, 1.0] {
+            let gap = sub(0.0).iter().zip(sub(phase)).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
+            assert!(gap < 1e-5, "phase {phase}: {gap}");
+        }
     }
 }

@@ -89,6 +89,18 @@ fn a_pad_holds_the_echo_and_switches_a_mute() {
 }
 
 #[test]
+fn a_pad_closes_the_filter_of_the_mix_the_harder_it_is_hit() {
+    let mut map = ControlMap::new();
+    map.bind(PAD, Control::MixFilter);
+    let [soft, hard, let_go] = [1, 127, 0].map(|value| {
+        map.turn(PAD, value);
+        map.mix().surface.filter
+    });
+    assert!(soft < Surface::REST.filter && soft > 0.9, "{soft}");
+    assert_eq!((hard, let_go), (0.0, Surface::REST.filter));
+}
+
+#[test]
 fn the_filter_and_the_echo_of_the_mix_go_from_end_to_end() {
     let mut map = ControlMap::new();
     map.bind(knob(1), Control::MixFilter);

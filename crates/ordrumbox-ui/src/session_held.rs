@@ -82,7 +82,10 @@ impl Session {
     /// Let go of whatever the pointer holds, without finishing it.
     pub(super) fn abandon_holds(&mut self) {
         self.transport.loop_drag = None;
-        self.chrome.grid_hold = None;
+        if let Some(GridHold::Surface(hold)) = self.chrome.grid_hold.take() {
+            // What it does to the mix lasts as long as it is held.
+            self.surface_release(hold);
+        }
         self.chrome.widgets.drag = None;
         self.chrome.widgets.spin_drag = None;
         self.roll.abandon(&mut self.selection.roll_zone);
