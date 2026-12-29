@@ -375,14 +375,17 @@ pub fn lanes_value_at_position(
 #[must_use]
 pub fn is_silent(tracks: &[Track], t: usize, lanes: &[AutomationLane], step: u32) -> bool {
     let Some(track) = tracks.get(t) else { return true };
-    let switch = |track: &Track, target| lanes_value_at(lanes, &track.name, target, step).map(is_on);
-    let solo = |track: &Track| switch(track, AutomationTarget::Solo).unwrap_or(track.solo);
+    let solo =
+        |track: &Track| lanes_value_at(lanes, &track.name, AutomationTarget::Solo, step).map_or(track.solo, is_on);
     let song_solo = lanes.iter().any(|lane| lane.plays(AutomationTarget::Solo) && lane.is_on_at(step) == Some(true));
-    if song_solo || tracks.iter().any(solo) {
-        !solo(track)
-    } else {
-        switch(track, AutomationTarget::Mute).unwrap_or(track.mute)
-    }
+    if song_solo || tracks.iter().any(solo) { !solo(track) } else { is_muted(track, lanes, step) }
+}
+
+/// Whether `track` is muted at `step` of a song with `lanes`, the solos
+/// aside: by its lane, else by itself.
+#[must_use]
+pub fn is_muted(track: &Track, lanes: &[AutomationLane], step: u32) -> bool {
+    lanes_value_at(lanes, &track.name, AutomationTarget::Mute, step).map_or(track.mute, is_on)
 }
 
 /// The instrument names `song` plays: the track names of the patterns it

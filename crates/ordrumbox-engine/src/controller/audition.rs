@@ -98,6 +98,7 @@ fn single_event_pass(sound: Sound, patches: Vec<SynthPatch>) -> Pass {
             note_frames: 0,
             lock: None,
             place: None,
+            is_key_only: false,
         }],
         strips: vec![StripSettings::default()],
         patches,

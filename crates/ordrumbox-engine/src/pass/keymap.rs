@@ -26,6 +26,12 @@ pub fn key_strips<'a>(tracks: impl Iterator<Item = &'a Track>) -> Vec<Option<usi
         .collect()
 }
 
+/// Whether strip `strip`, silent, is still played as the sidechain key
+/// (`keys`) of a strip that is heard.
+pub fn keys_a_heard_strip(keys: &[Option<usize>], strip: usize, is_silent: impl Fn(usize) -> bool) -> bool {
+    keys.iter().enumerate().any(|(listener, &key)| key == Some(strip) && !is_silent(listener))
+}
+
 /// The MIDI target of each track of `pattern` with the sounds `sounds`: where
 /// its notes go out, and which keys play it live. The events of a key map play
 /// pitch 0 with the track's transpose: so does their key.
@@ -61,6 +67,7 @@ pub fn build_keymap(pattern: &Pattern, context: PassContext<'_>, bpm: f64) -> Ke
                 note_frames: 0,
                 lock: None,
                 place: None,
+                is_key_only: false,
             });
         }
     }

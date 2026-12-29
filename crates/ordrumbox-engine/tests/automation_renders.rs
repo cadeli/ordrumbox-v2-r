@@ -116,6 +116,19 @@ fn a_mute_lane_silences_its_instrument_and_can_unmute_it() {
 }
 
 #[test]
+fn a_track_a_solo_lane_silences_still_keys_the_sidechain_of_the_one_soloed() {
+    let ducked = r#","duckAmount":1.0,"sidechainSource":"TOM""#;
+    // The quiet SNARE alone in the second measure, under the loud TOM not heard.
+    let second = |tom: &str| {
+        let tracks = [("SNARE", ON_THE_ONE, ducked), ("TOM", ON_THE_ONE, tom)];
+        let sound = render(&tracks, &[lane("SNARE", "solo", 1.0)]);
+        rms(measures(&sound.left, 0.2, 1.2).1)
+    };
+    let (keyed, free) = (second(""), second(r#","mute":true"#));
+    assert!(free > 0.01 && keyed < free * 0.5, "ducked: {keyed} of {free}");
+}
+
+#[test]
 fn a_solo_lane_silences_the_other_instruments() {
     // The KICK plays at 1.625 s, once the SNARE (1.5 s long) is over.
     let kick_late = r#"[{"beat":3,"beatStep":1}]"#;

@@ -127,6 +127,8 @@ struct Channel {
     idle: u32,
     /// The track whose sound is this strip's sidechain key.
     key: Option<usize>,
+    /// A track the pass silences is auditioned on it: what it plays as a key only waits.
+    is_auditioned: bool,
     /// The locks of the last note of the pass: held over the LFOs and the
     /// lanes until the next note.
     lock: StripLock,
@@ -260,6 +262,7 @@ impl Engine {
             lfo: LfoDriven::default(),
             idle: 0,
             key: None,
+            is_auditioned: false,
             lock: StripLock::default(),
         };
         let quantum_seconds = QUANTUM as f32 / sample_rate;
@@ -439,7 +442,7 @@ impl Engine {
     }
 
     /// The strips `pass` plays on that the pass playing silences (a track
-    /// muted, or not soloed: at volume 0, without a note), at the settings of
+    /// muted, or not soloed: at volume 0, without a note to be heard), at the settings of
     /// `pass` until the pass playing ends: what is auditioned is heard.
     fn open_silent_strips(&mut self, pass: &Pass) {
         let Some(playing) = &self.current else { return };
@@ -447,8 +450,10 @@ impl Engine {
             let (Some(channel), Some(settings)) = (self.channels.get_mut(track), pass.strips.get(track)) else {
                 continue;
             };
-            if channel.target.volume == 0.0 && !playing.events.iter().any(|event| event.sound.track() == track) {
+            let is_played = |event: &Event| event.sound.track() == track && !event.is_key_only;
+            if channel.target.volume == 0.0 && !playing.events.iter().any(is_played) {
                 channel.target = *settings;
+                channel.is_auditioned = true;
             }
         }
     }
@@ -638,6 +643,7 @@ impl Engine {
         for (track, (channel, settings)) in self.channels.iter_mut().zip(&pass.strips).enumerate() {
             channel.target = *settings;
             channel.key = pass.keys.get(track).copied().flatten();
+            channel.is_auditioned = false;
             channel.lfo = LfoDriven::default();
             channel.lock = StripLock::default();
         }

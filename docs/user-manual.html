@@ -1763,7 +1763,7 @@ two rows that play, read by their place: <kbd>1</kbd>–<kbd>9</kbd> (mute, <kbd
 <h3>Each track</h3>
 <pre>Sample or synth voice → Filter → EQ → Compressor → Saturation → Bitcrusher → Hard clip → Room → Delay → Volume × sidechain duck → Pan → Mix bus</pre>
 <p>A track with a sidechain <strong>Key</strong> listens to that track's sound: its compressor reacts to it, and the duck lowers the volume by the
-<strong>Duck</strong> amount while the key is loud.</p>
+<strong>Duck</strong> amount while the key is loud. Soloed, it still does, though the key is not heard; a key that is muted has no effect.</p>
 <h3>Master bus</h3>
 <pre>Mix bus → Pre-gain → Compressor → Low cut → High cut → Volume → Soft limit → Output (and spectrum)</pre>
 <p>The soft limit leaves the signal unchanged under 0.9 and rounds it toward ±1 above, so loud mixes do not clip harshly.</p>

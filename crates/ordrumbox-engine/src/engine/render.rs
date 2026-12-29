@@ -170,10 +170,14 @@ impl Engine {
             }
             let now = self.clock + offset as u64;
             while let Some(event) = pass.events.get(self.cursor).filter(|e| e.frame <= self.frame) {
+                self.cursor += 1;
+                // It would be heard on a strip opened to audition its track.
+                if event.is_key_only && self.channels.get(event.sound.track()).is_some_and(|c| c.is_auditioned) {
+                    continue;
+                }
                 self.start(event, &pass.patches, now, 1.0, 1.0);
                 self.send_note(event, now);
                 self.lock_strip(event, &pass);
-                self.cursor += 1;
             }
             let next_stop = pass.events.get(self.cursor).map_or(pass.frames, |e| e.frame);
             let next_stop = self.clock_out.due(&pass, self.frame, now).map_or(next_stop, |pulse| pulse.min(next_stop));

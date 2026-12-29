@@ -12,7 +12,7 @@ use ordrumbox_core::song::playing_bpm;
 use ordrumbox_core::{Hit, Hits, Pattern, Rng, Scales, Song, expand_hits};
 use ordrumbox_dsp::SynthPatch;
 
-use super::keymap::key_strips;
+use super::keymap::{key_strips, keys_a_heard_strip};
 use super::song_strips::{Span, settings_and_lfos};
 use super::{
     Event, Pass, PassContext, SONG_PASS_TICKS, Voice, event_for, frames_per_tick, groove_ticks, midi_note, note_frame,
@@ -112,8 +112,19 @@ pub fn build_song_pass_at(
         (context.patterns[p].tracks[t].name.as_str(), root_key(sounds.get(t), context.bank))
     }));
     let strip_of = strips_by_track(song, context.patterns, &strips);
-    let shared =
-        SongPassParts { song, context, strip_of: &strip_of, targets: &targets, per_tick, frames, first_tick, bpm };
+    let keys = key_strips(strips.iter().map(|&(p, t)| &context.patterns[p].tracks[t]));
+    let shared = SongPassParts {
+        song,
+        context,
+        strips: &strips,
+        keys: &keys,
+        strip_of: &strip_of,
+        targets: &targets,
+        per_tick,
+        frames,
+        first_tick,
+        bpm,
+    };
 
     let mut events = Vec::new();
     let mut patches = Vec::new();
@@ -150,7 +161,7 @@ pub fn build_song_pass_at(
         offset_ticks: (first_tick % u64::from(SONG_PASS_TICKS)) as u32,
         events,
         strips: strip_settings,
-        keys: key_strips(strips.iter().map(|&(p, t)| &context.patterns[p].tracks[t])),
+        keys,
         lfos,
         patches,
     }
@@ -162,6 +173,9 @@ struct SongPassParts<'a> {
     /// Its automation lanes silence notes step by step.
     song: &'a Song,
     context: SongContext<'a>,
+    /// The pattern and the track of each strip, and its sidechain key.
+    strips: &'a [(usize, usize)],
+    keys: &'a [Option<usize>],
     /// The strip of each track, by pattern then track ([`strips_by_track`]).
     strip_of: &'a [Vec<Option<usize>>],
     targets: &'a [Option<Target>],
@@ -175,6 +189,12 @@ impl SongPassParts<'_> {
     /// The strip that track `t` of pattern `p` plays on: the first one with its name.
     fn strip_of(&self, p: usize, t: usize) -> Option<usize> {
         self.strip_of.get(p)?.get(t).copied().flatten()
+    }
+
+    /// Whether `strip` is silent at `step`.
+    fn is_strip_silent(&self, strip: usize, step: u32) -> bool {
+        let (p, t) = self.strips[strip];
+        automation::is_silent(&self.context.patterns[p].tracks, t, &self.song.automations, step)
     }
 
     /// The events of `notes`, which pattern `p` plays on tick `t` of the
@@ -202,13 +222,20 @@ impl SongPassParts<'_> {
         let tick = self.first_tick + u64::from(t);
         let step = self.song.automation_step_at(tick);
         for note in notes {
-            if automation::is_silent(&pattern.tracks, note.track, &self.song.automations, step) {
-                continue;
-            }
             let (Some(strip), Some(assigned)) = (self.strip_of(p, note.track), sounds.get(note.track)) else {
                 continue;
             };
             let track = &pattern.tracks[note.track];
+            let is_silent = automation::is_silent(&pattern.tracks, note.track, &self.song.automations, step);
+            // Its strip silent too: another pattern's track of its name may be heard on it.
+            let is_key = || {
+                !automation::is_muted(track, &self.song.automations, step)
+                    && self.is_strip_silent(strip, step)
+                    && keys_a_heard_strip(self.keys, strip, |strip| self.is_strip_silent(strip, step))
+            };
+            if is_silent && !is_key() {
+                continue;
+            }
             let lanes = NoteLanes::at(&self.song.automations, track, step, tick);
             if !lanes.plays(rng) {
                 continue;
@@ -220,7 +247,8 @@ impl SongPassParts<'_> {
             let voice = Voice::new(strip, track, tick, self.bpm);
             if let Some(sound) = sound_for(pattern, note, assigned, voice, &pass_context, patches) {
                 let midi = midi_note(self.targets.get(strip).copied().flatten(), note, track, voice.lfo_semitones);
-                events.push(event_for(frame, sound, note, track, midi, self.per_tick));
+                let event = event_for(frame, sound, note, track, midi, self.per_tick);
+                events.push(if is_silent { event.only_as_key() } else { event });
             }
         }
     }

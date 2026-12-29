@@ -328,6 +328,10 @@ snapshots it rewrote, or "No snapshot changed". A change of the interface alone 
 `CHANGELOG.md`, the code says how it works. An entry says what was true when it was written; when a later change undoes
 part of it, that part is taken out of it, so that no two entries contradict each other.
 
+A track silenced by another's solo still plays, unheard, as the sidechain key of a track that is heard, in a pattern and in a
+song (`Event::is_key_only`): the track soloed was not ducked any more, nor its compressor keyed. A track muted keys nothing,
+as before. No snapshot changed.
+
 A PANIC cuts the tails too: the tracks' reverbs and delays, the shared echo and reverb and the binaural reflections forget
 what they hold (`Strip::silence`, `Binaural::silence`, `Returns::silence`), where they rang on. What was heard last goes to
 0 in 5 ms (`engine/landing.rs`) instead of dropping at once. No snapshot changed.

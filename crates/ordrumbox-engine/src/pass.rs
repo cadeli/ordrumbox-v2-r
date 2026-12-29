@@ -26,6 +26,7 @@ mod song;
 mod song_strips;
 mod strip_levels;
 
+use keymap::keys_a_heard_strip;
 pub use keymap::{build_keymap, key_strips, keymap_targets};
 pub use song::{HitsCache, SongContext, build_song_pass, build_song_pass_at, song_strips};
 
@@ -82,6 +83,9 @@ pub struct Event {
     /// Where its note sits on the grid of its pattern; `None` for a sound no
     /// note of a pattern plays (metronome, audition, a MIDI key).
     pub place: Option<GridPlace>,
+    /// A solo silences its track: it plays, not heard, as the sidechain key
+    /// of a track that is.
+    pub is_key_only: bool,
 }
 
 impl Event {
@@ -101,7 +105,14 @@ impl Event {
             note_frames: 0,
             lock: None,
             place: None,
+            is_key_only: false,
         }
+    }
+
+    /// The same, played as a sidechain key alone: no MIDI note goes out, and
+    /// it cuts no other track.
+    fn only_as_key(self) -> Self {
+        Self { is_key_only: true, note: None, choke_group: None, ..self }
     }
 }
 
@@ -301,6 +312,7 @@ fn event_for(frame: u64, sound: Sound, note: &Hit, track: &Track, midi: Option<M
         note_frames: note_frames(note, track, per_tick),
         lock: hit_lock(note, track),
         place: Some(GridPlace::of(note)),
+        is_key_only: false,
     }
 }
 
@@ -331,8 +343,8 @@ fn heard_strips(pattern: &Pattern, bpm: f64) -> Vec<StripSettings> {
 pub const SONG_PASS_TICKS: u32 = TICK * 4;
 
 /// Build pass `number` of `pattern` at tempo `bpm` (the library's, or a
-/// followed clock's). Notes of muted tracks (or of tracks another track's solo
-/// silences) are left out.
+/// followed clock's). Notes of muted tracks are left out, and those of
+/// tracks another track's solo silences, but for the sidechain key of a track heard.
 #[must_use]
 pub fn build_pass(pattern: &Pattern, number: u64, rng: &mut Rng, context: PassContext<'_>, bpm: f64) -> Pass {
     let per_tick = frames_per_tick(bpm, context.sample_rate);
@@ -348,14 +360,17 @@ pub fn build_pass(pattern: &Pattern, number: u64, rng: &mut Rng, context: PassCo
             .map(|(t, track)| (track.name.as_str(), root_key(context.sounds.get(t), context.bank))),
     );
 
+    let keys = key_strips(pattern.tracks.iter());
     let mut events = Vec::new();
     let mut patches = Vec::new();
     for (&tick, notes) in &flat {
         for note in notes {
-            if is_track_silent(pattern, note.track) {
+            let track = &pattern.tracks[note.track];
+            let is_silent = is_track_silent(pattern, note.track);
+            let is_key = || !track.mute && keys_a_heard_strip(&keys, note.track, |t| is_track_silent(pattern, t));
+            if is_silent && !is_key() {
                 continue;
             }
-            let track = &pattern.tracks[note.track];
             let lfo_tick = context.first_tick + u64::from(tick);
             if !track.plays_by_lfo(lfo_tick, rng) {
                 continue;
@@ -367,7 +382,8 @@ pub fn build_pass(pattern: &Pattern, number: u64, rng: &mut Rng, context: PassCo
             let voice = Voice::new(note.track, track, lfo_tick, bpm);
             if let Some(sound) = sound_for(pattern, note, assigned, voice, &context, &mut patches) {
                 let midi = midi_note(targets.get(note.track).copied().flatten(), note, track, voice.lfo_semitones);
-                events.push(event_for(frame, sound, note, track, midi, per_tick));
+                let event = event_for(frame, sound, note, track, midi, per_tick);
+                events.push(if is_silent { event.only_as_key() } else { event });
             }
         }
     }
@@ -383,7 +399,6 @@ pub fn build_pass(pattern: &Pattern, number: u64, rng: &mut Rng, context: PassCo
             if is_track_silent(pattern, i) { lfo.silenced() } else { Some(lfo) }
         })
         .collect();
-    let keys = key_strips(pattern.tracks.iter());
     Pass {
         number,
         first_tick: context.first_tick,

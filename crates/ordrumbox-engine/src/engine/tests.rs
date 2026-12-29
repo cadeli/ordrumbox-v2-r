@@ -56,6 +56,7 @@ fn sample_event(frame: u64) -> Event {
         note_frames: 0,
         lock: None,
         place: None,
+        is_key_only: false,
     }
 }
 
@@ -197,6 +198,17 @@ fn panic_cuts_the_tails_of_every_echo_and_reverb_without_a_click() {
         let last = tail[tail.len() - 1];
         assert!((after[0] - last).abs() <= last.abs() / LANDING_FRAMES as f32 * 1.01, "no step: {last} {}", after[0]);
     }
+}
+
+#[test]
+fn a_key_a_solo_silences_is_not_heard_on_the_strip_an_audition_opens() {
+    let mut engine = engine();
+    let key = Event { is_key_only: true, ..sample_event(5000) };
+    engine.play(Arc::new(second_pass(vec![key], vec![StripSettings { volume: 0.0, ..StripSettings::default() }])));
+    render(&mut engine, 100);
+    engine.preview(&pass(0, &[0], 1000));
+    assert_eq!(engine.channels[0].target.volume, 1.0, "the audition is heard");
+    assert_eq!(peak(&render(&mut engine, 6000)[4000..]), 0.0, "the key is not");
 }
 
 #[test]

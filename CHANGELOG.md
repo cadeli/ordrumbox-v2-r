@@ -44,6 +44,8 @@
 - **PANIC cuts the echoes and the reverbs too**: it cut the notes alone, and the tails rang on. The pattern or the song still
   plays on; STOP still lets the tails ring out. **F10** is its key, from anywhere, a menu or a dialog open; the menus open
   with **Alt** alone, no longer with F10.
+- **SOLO keeps the sidechain**: a track soloed is still ducked, and compressed, by its Key track, which is not heard; it lost
+  it. A Key track that is muted still keys nothing.
 - **One colour per instrument**: a track has the colour of its instrument, the same in every pattern, song and view; it was that
   of its row, so a snare changed colour from one pattern to the next.
 - **Perform's moves tell what they play on**: red for the drums, violet for the bass or the lead, blue-green for the whole band.
