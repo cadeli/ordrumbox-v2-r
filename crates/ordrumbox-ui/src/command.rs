@@ -99,6 +99,8 @@ pub enum Command {
     Panic,
     /// Shift+F5–F9: a Perform trigger, from the next beat or on the next loop.
     Perform(ordrumbox_core::Trigger),
+    /// A stutter from the next line of its grid to the next loop.
+    Stutter(ordrumbox_core::Stutter),
     /// Perform mode played by itself, loop after loop, on the pattern.
     PerformAuto,
     /// Ctrl+R: the row keys put notes on the step that plays.

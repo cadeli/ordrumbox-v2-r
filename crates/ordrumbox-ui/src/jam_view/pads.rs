@@ -37,8 +37,6 @@ const STUTTER_KEYS: [&str; Stutter::ALL.len()] = ["U", "I", "O", "P"];
 const AUTOMATIC: &str = "DJ";
 const WAITS: &str = "next beat";
 
-const STUTTER_COLORS: [Rgb; Stutter::ALL.len()] = [cartoon::RED, cartoon::YELLOW, cartoon::CYAN, cartoon::ORANGE];
-
 /// How far a pad's face goes towards its colour in the flat look, and its edge.
 const FLAT_FACE: f64 = 0.14;
 const FLAT_EDGE: f64 = 0.6;
@@ -53,34 +51,43 @@ struct Paint {
 }
 
 impl Paint {
-    /// A pad of `color`: full of it and its icon in ink, white while it is
-    /// heard; in the flat look dark and its icon in the colour, which fills it
-    /// while it is heard.
+    /// A pad of `color`: full of it and its icon in ink; in the flat look dark
+    /// and its icon in the colour. Waiting and heard, as the live bar's
+    /// triggers: hollow and framed in orange, then green.
     fn new(color: Rgb, light: TriggerLight) -> Self {
         let ink = theme::ink();
         match (theme::look(), light) {
-            (Look::Flat, TriggerLight::Heard) => Self { edge: color, face: color, icon: ink, text: ink },
-            (Look::Flat, _) => {
+            (Look::Flat, TriggerLight::Heard) => Self { edge: theme::LIVE, face: theme::LIVE, icon: ink, text: ink },
+            (Look::Cartoon, TriggerLight::Heard) => Self { edge: WHITE, face: theme::LIVE, icon: ink, text: ink },
+            (_, TriggerLight::Armed) => {
+                let face = if theme::look() == Look::Cartoon { ink } else { theme::panel() };
+                Self { edge: theme::ARMED, face, icon: theme::ARMED, text: theme::ARMED }
+            }
+            (Look::Flat, TriggerLight::Off) => {
                 let tinted = |share| theme::mix(theme::panel(), color, share);
                 Self { edge: tinted(FLAT_EDGE), face: tinted(FLAT_FACE), icon: color, text: theme::text() }
             }
-            // Yellow does not read on white.
-            (Look::Cartoon, TriggerLight::Heard) if color == cartoon::YELLOW => {
-                Self { edge: color, face: WHITE, icon: ink, text: ink }
-            }
-            (Look::Cartoon, TriggerLight::Heard) => Self { edge: color, face: WHITE, icon: color, text: ink },
-            (Look::Cartoon, _) => Self { edge: ink, face: color, icon: ink, text: ink },
+            (Look::Cartoon, TriggerLight::Off) => Self { edge: ink, face: color, icon: ink, text: ink },
         }
+    }
+}
+
+/// What a pad greyed out fades to: its name stays read on it, in ink on a
+/// cartoon pad, in the text's colour on a flat one.
+fn greyed_ground() -> Rgb {
+    match theme::look() {
+        Look::Flat => theme::muted(),
+        Look::Cartoon => theme::panel(),
     }
 }
 
 /// Paint every pad as `view` says: the triggers', then the stutters'.
 pub fn draw(canvas: &mut Canvas, layout: &JamLayout, view: &JamView) {
     let s = layout.scale;
-    let shade = |color: Rgb| if view.is_greyed { theme::mix(theme::muted(), color, GREYED) } else { color };
+    let shade = |color: Rgb| if view.is_greyed { theme::mix(greyed_ground(), color, GREYED) } else { color };
     for (i, (&trigger, &rect)) in PADS.iter().zip(&layout.pads).enumerate() {
         let state = view.triggers[i];
-        let paint = Paint::new(shade(theme::hue(trigger.label())), state.light);
+        let paint = Paint::new(shade(theme::trigger_color(trigger)), state.light);
         let face = draw_block(canvas, rect, paint, state.light, s);
         draw_face(canvas, face, trigger, paint, s);
         draw_key(canvas, face, PAD_KEYS[i], s);
@@ -91,7 +98,7 @@ pub fn draw(canvas: &mut Canvas, layout: &JamLayout, view: &JamView) {
     canvas.text(x, label.y, STUTTER_LABEL, s, theme::text());
     for (i, (stutter, &rect)) in Stutter::ALL.iter().zip(&layout.stutters).enumerate() {
         let light = view.stutters[i].light;
-        let paint = Paint::new(shade(STUTTER_COLORS[i]), light);
+        let paint = Paint::new(shade(theme::STUTTER), light);
         let face = draw_block(canvas, rect, paint, light, s);
         let text = stutter.label();
         canvas.text(face.x + (face.w - text_width(text, s)) / 2, face.text_top(s), text, s, paint.text);
@@ -99,8 +106,8 @@ pub fn draw(canvas: &mut Canvas, layout: &JamLayout, view: &JamView) {
     }
 }
 
-/// A pad over `r`, lower while it is heard, framed while it waits (in white,
-/// or as the live bar marks it in the flat look); its face.
+/// A pad over `r`, lower while it is heard, its edge thicker while it waits
+/// or is heard; its face.
 fn draw_block(canvas: &mut Canvas, r: Rect, paint: Paint, light: TriggerLight, s: Scale) -> Rect {
     let (edge, depth, radius) = (EDGE * s, DEPTH * s, RADIUS * s);
     let is_heard = light == TriggerLight::Heard;
@@ -108,20 +115,12 @@ fn draw_block(canvas: &mut Canvas, r: Rect, paint: Paint, light: TriggerLight, s
     let block = Rect::new(r.x, r.y + down, r.w, r.h - down);
     let face = Rect::new(r.x, r.y + down, r.w, r.h - depth);
     fill_rounded(canvas, block, theme::ink(), radius);
-    if is_heard {
+    if light != TriggerLight::Off {
         fill_rounded(canvas, face.inset(edge / 2), paint.edge, radius - edge / 2);
         fill_rounded(canvas, face.inset(2 * edge), paint.face, radius - 2 * edge);
     } else {
         fill_rounded(canvas, face.inset(edge / 2), paint.edge, radius - edge / 2);
         fill_rounded(canvas, face.inset(edge), paint.face, radius - edge);
-    }
-    if light == TriggerLight::Armed {
-        let frame = match theme::look() {
-            Look::Flat => theme::ARMED,
-            Look::Cartoon => WHITE,
-        };
-        fill_rounded(canvas, face.inset(2 * edge), frame, radius - 2 * edge);
-        fill_rounded(canvas, face.inset(3 * edge), paint.face, radius - 3 * edge);
     }
     face
 }

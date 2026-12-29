@@ -27,14 +27,13 @@ use std::sync::mpsc::{Receiver, Sender};
 use ordrumbox_ui::ui_input::{Button, KeyEvent, PointerShape, ScrollDelta, single_char};
 use ordrumbox_ui::{LibrarySource, Scale, Session, Ui};
 use winit::application::ApplicationHandler;
-use winit::dpi::LogicalSize;
+use winit::dpi::{LogicalSize, PhysicalSize};
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopClosed};
 use winit::keyboard::PhysicalKey;
+use winit::monitor::MonitorHandle;
 use winit::platform::modifier_supplement::KeyEventExtModifierSupplement;
 use winit::window::{Fullscreen, Window, WindowId};
-
-const INITIAL_SIZE: LogicalSize<f64> = LogicalSize::new(1100.0, 680.0);
 
 struct Gfx {
     window: Rc<Window>,
@@ -263,15 +262,13 @@ impl ApplicationHandler for App {
         if self.gfx.is_some() {
             return;
         }
-        // The first window holds the layout at scale 1, in logical pixels: on
-        // a HiDPI display the UI's scale and the window grow together. A
-        // smaller window scrolls.
-        let (layout_width, layout_height) = ordrumbox_ui::min_window_size(Scale::ONE, ordrumbox_ui::Shown::all());
-        let initial = LogicalSize::new(
-            INITIAL_SIZE.width.max(f64::from(layout_width)),
-            INITIAL_SIZE.height.max(f64::from(layout_height)),
-        );
-        let (min_width, min_height) = ordrumbox_ui::MIN_WINDOW;
+        // The first window holds the layout at the scale of the display it
+        // opens on, as far as the screen does. A smaller window scrolls.
+        let monitor = event_loop.primary_monitor().or_else(|| event_loop.available_monitors().next());
+        let scale = monitor.as_ref().map_or(Scale::ONE, |monitor| Scale::from_factor(monitor.scale_factor()));
+        let (width, height) = self.ui.first_size(scale, monitor.as_ref().map(screen_size));
+        let initial = PhysicalSize::new(width, height);
+        let [min_width, min_height] = ordrumbox_ui::MIN_WINDOW;
         let min_size = LogicalSize::new(f64::from(min_width), f64::from(min_height));
         let attributes = window_icon::with_icon(
             Window::default_attributes()
@@ -441,8 +438,23 @@ impl App {
             gfx.window.set_fullscreen(on.then_some(Fullscreen::Borderless(None)));
             self.request_redraw();
         }
+        self.grow_window();
         if self.ui.session.quit_requested() {
             self.quit(event_loop);
+        }
+    }
+
+    /// A larger text size chosen: the window grows with it, as far as the
+    /// screen does; one that fills the screen stays as it is.
+    fn grow_window(&mut self) {
+        let Some(gfx) = &self.gfx else { return };
+        let screen = gfx.window.current_monitor().as_ref().map(screen_size);
+        let Some((width, height)) = self.ui.take_grown_size(screen) else { return };
+        if gfx.window.fullscreen().is_none() && !gfx.window.is_maximized() {
+            // The size it takes comes back as an event, or at once, with the next frame.
+            if gfx.window.request_inner_size(PhysicalSize::new(width, height)).is_some() {
+                gfx.window.request_redraw();
+            }
         }
     }
 
@@ -457,6 +469,13 @@ impl App {
             gfx.window.set_cursor(input::cursor_icon(shape));
         }
     }
+}
+
+/// The pixels of `monitor`'s screen.
+fn screen_size(monitor: &MonitorHandle) -> (i32, i32) {
+    let size = monitor.size();
+    // A screen's sides: well within `i32`.
+    (size.width as i32, size.height as i32)
 }
 
 /// A side of the window, in pixels, as a buffer's index: a `u32` always

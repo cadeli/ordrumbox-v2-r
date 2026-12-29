@@ -113,7 +113,7 @@ fn an_edit_is_saved_a_moment_later_and_read_at_the_next_start() {
     // The next start reads it.
     let mut next = start(&path);
     assert!(next.status.is_empty(), "{:?}", next.status);
-    assert_eq!(next.message, "library loaded");
+    assert_eq!(next.message, "", "nothing to say");
     assert_eq!(next.library_state(), LibraryState::Saved);
     assert_eq!(next.editor.library().to_file_text(), saved);
     assert_eq!(next.pattern().unwrap().tracks[0].notes.len(), 3);

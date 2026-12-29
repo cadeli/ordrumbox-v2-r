@@ -15,9 +15,9 @@ use crate::font;
 use crate::image::{Face, FaceCache};
 use crate::note_look::note_gradient;
 use crate::panel::hardware::{self, LCD_TEXT};
-use crate::theme::{self, Look, Rgb, WHITE};
+use crate::theme::{self, Look, Rgb, TrackColor, WHITE};
 use crate::track_list::LineState;
-use crate::view::{MuteSolo, note_color, repeats};
+use crate::view::{Heard, note_color, repeats, silent_color};
 
 /// What Orbit shows.
 #[derive(Debug)]
@@ -32,18 +32,14 @@ pub struct OrbitView<'a> {
     pub zone: Option<Zone>,
     /// Where it plays, in beats from the pattern's first.
     pub played_beats: Option<f64>,
-    /// Each track's level, and its switches.
+    /// Each track's level, and which are heard.
     pub levels: &'a [f32],
-    pub switches: &'a [MuteSolo],
+    pub heard: Heard<'a>,
     /// The faces, at the sizes they are drawn at.
     pub crew: &'a FaceCache,
 }
 
 impl OrbitView<'_> {
-    fn is_muted(&self, t: usize) -> bool {
-        self.switches.get(t).is_some_and(|switches| switches.mute)
-    }
-
     fn is_focused(&self, t: usize) -> bool {
         self.focused == Some(t)
     }
@@ -56,10 +52,12 @@ impl OrbitView<'_> {
 }
 
 /// How much of its track's colour a ring has: in the flat look, that of the
-/// track edited there, and a muted one in either look.
+/// track edited there, and a silent one in either look.
 const FLAT_RING: f64 = 0.3;
 const FLAT_FOCUSED: f64 = 0.48;
-const MUTED_RING: f64 = 0.25;
+const SILENT_RING: f64 = 0.25;
+/// How much of its track's colour a ring has in the cartoon look, the rest white.
+const CARTOON_RING: f64 = 0.5;
 /// How far a step's dot goes from the ring's colour to the ink, or to white.
 const DOT_SHARE: f64 = 0.45;
 /// The radius of a step's dot, and of a beat's (at scale 1); the least room, in dots, a step's needs.
@@ -93,10 +91,10 @@ pub fn draw(canvas: &mut Canvas, view: &OrbitView, layout: &OrbitLayout) {
             painter.draw_notes(canvas, t, track);
             let state = LineState {
                 is_focused: view.is_focused(t),
-                is_muted: view.is_muted(t),
+                is_silent: view.heard.is_silent(t),
                 level: view.levels.get(t).copied().unwrap_or(0.0),
             };
-            layout.list.draw_row(canvas, (t, &track.name), state, painter.ring_color(t));
+            layout.list.draw_row(canvas, (t, &track.name), state, painter.line_color(t));
         }
     }
     painter.draw_arm(canvas);
@@ -115,15 +113,29 @@ impl Painter<'_> {
         beat_ticks(self.layout.turn.total_beats)
     }
 
-    /// The colour of the ring of track `t`.
+    /// The colours of track `t`.
+    fn colors(&self, t: usize) -> TrackColor {
+        TrackColor::of(self.view.pattern.tracks.get(t).map_or("", |track| &track.name))
+    }
+
+    /// The colour of the ring of track `t`: in the cartoon look, paler than
+    /// its notes, as the grid's rows, so that they stand out on it.
     fn ring_color(&self, t: usize) -> Rgb {
+        if theme::look() == Look::Cartoon && !self.view.heard.is_silent(t) {
+            return theme::mix(WHITE, self.colors(t).color(), CARTOON_RING);
+        }
+        self.line_color(t)
+    }
+
+    /// The colour of the line of track `t` in the list.
+    fn line_color(&self, t: usize) -> Rgb {
         let share = match theme::look() {
-            _ if self.view.is_muted(t) => MUTED_RING,
+            _ if self.view.heard.is_silent(t) => SILENT_RING,
             Look::Cartoon => 1.0,
             Look::Flat if self.view.is_focused(t) => FLAT_FOCUSED,
             Look::Flat => FLAT_RING,
         };
-        theme::mix(hardware::screen_color(), theme::track(t), share)
+        theme::mix(hardware::screen_color(), self.colors(t).color(), share)
     }
 
     /// The ring of track `t` and all it goes round, painted over by the rings inside.
@@ -194,7 +206,7 @@ impl Painter<'_> {
         let turn = self.layout.turn;
         let steps_per_beat = i64::from(track.steps_per_beat());
         let ring = self.ring_color(t);
-        let toward = if theme::look() == Look::Cartoon && !self.view.is_muted(t) { theme::ink() } else { WHITE };
+        let toward = if theme::look() == Look::Cartoon && !self.view.heard.is_silent(t) { theme::ink() } else { WHITE };
         let color = theme::mix(ring, toward, DOT_SHARE);
         let first = i64::from(turn.first_beat) * steps_per_beat;
         let last = i64::from((turn.first_beat + turn.beats).min(turn.total_beats)) * steps_per_beat;
@@ -219,7 +231,9 @@ impl Painter<'_> {
 
     /// The notes of a ring, its repeats under them, and the cursor.
     fn draw_notes(&self, canvas: &mut Canvas, t: usize, track: &Track) {
-        let steps_per_beat = track.steps_per_beat();
+        let (steps_per_beat, colors) = (track.steps_per_beat(), self.colors(t));
+        let is_silent = self.view.heard.is_silent(t);
+        let shade = |color: Rgb| silent_color(color, self.ring_color(t), is_silent);
         if let Some(cursor) = self.view.cursor.filter(|cursor| cursor.track == t) {
             let step = absolute_step(cursor.beat, cursor.step, steps_per_beat);
             if let Some(place) = self.layout.note_place((t, track), step, (0, 1)) {
@@ -230,9 +244,15 @@ impl Painter<'_> {
         }
         for repeat in repeats(track, self.pattern_ticks()) {
             if let Some(place) = self.layout.note_place((t, track), repeat.step, (0, 1)) {
-                let is_heard = self.is_heard(track, repeat.step);
+                let is_heard = !is_silent && self.is_heard(track, repeat.step);
                 let small = NotePlace { radius: place.radius * REPEAT, ..place };
-                self.draw_note(canvas, track, small, (repeat.color(note_color(repeat.note, t)), 1.0), is_heard);
+                self.draw_note(
+                    canvas,
+                    track,
+                    small,
+                    (shade(repeat.color(note_color(repeat.note, colors))), 1.0),
+                    is_heard,
+                );
             }
         }
         let steps: Vec<i64> = track.notes.iter().map(|n| absolute_step(n.beat, n.step, steps_per_beat)).collect();
@@ -244,9 +264,9 @@ impl Painter<'_> {
                 self.draw_halo(canvas, place, WHITE);
             }
             let velocity = note.velocity.clamp(0.0, 1.0);
-            let color = theme::note(note_color(note, t), velocity);
+            let color = shade(theme::note(note_color(note, colors), velocity));
             let size = SOFTEST + (1.0 - SOFTEST) * velocity;
-            self.draw_note(canvas, track, place, (color, size), self.is_heard(track, steps[n]));
+            self.draw_note(canvas, track, place, (color, size), !is_silent && self.is_heard(track, steps[n]));
         }
     }
 

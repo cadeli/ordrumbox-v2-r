@@ -194,13 +194,13 @@ const TOOLS: &str = r#"[
      "song": {"type": ["string", "integer"], "description": "Song name or index (default: the selected one)"}}}},
   {"name": "getMaster", "description": "The master bus settings: volume, pre-gain, compressor, low and high cut.",
    "inputSchema": {"type": "object", "properties": {}}},
-  {"name": "setMaster", "description": "Changes master bus settings; what is not given stays. Saved with the settings, not an undo step.",
+  {"name": "setMaster", "description": "Changes master bus settings; what is not given stays. Saved with the settings; one undo step.",
    "inputSchema": {"type": "object", "properties": {
      "settings": {"type": "object", "properties": {"compBypass": {"type": "boolean", "description": "Skips pre-gain, compressor and filters"}}, "additionalProperties": false}},
      "required": ["settings"]}},
   {"name": "getReturns", "description": "The shared returns every track sends to (a track's echoSend and reverbSend, after its volume and pan): the tape echo (time in beats, feedback, tone, wow, share sent on to the reverb, level) and the spring reverb (room, damping, spring, level). A send closed lets the echo play on: a dub throw.",
    "inputSchema": {"type": "object", "properties": {}}},
-  {"name": "setReturns", "description": "Changes settings of the shared echo and reverb returns; what is not given stays. Saved with the settings, not an undo step.",
+  {"name": "setReturns", "description": "Changes settings of the shared echo and reverb returns; what is not given stays. Saved with the settings; one undo step.",
    "inputSchema": {"type": "object", "properties": {
      "settings": {"type": "object", "properties": {}, "additionalProperties": false}},
      "required": ["settings"]}},

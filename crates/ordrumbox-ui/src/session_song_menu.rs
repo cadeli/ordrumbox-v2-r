@@ -46,11 +46,17 @@ impl Session {
         self.chrome.widgets.open_dropdown(Dropdown::menu(Id::SongMenu, x, y, title, lines));
     }
 
-    /// A bare cell of the grid, row `row` at `measure`: add its pattern there.
+    /// A bare cell of the grid, row `row` at `measure`: add its pattern there,
+    /// play from there, paste the clips copied.
     pub(super) fn cell_menu(&mut self, row: &Row, measure: u32, x: i32, y: i32) {
-        let title = format!("Add \"{}\" at measure {}", row.name, shown_measure(measure));
+        let title = format!("{} - measure {}", row.name, shown_measure(measure));
         let add = SongAction::Add { measure, pattern_id: row.id.clone() };
-        self.chrome.widgets.open_dropdown(Dropdown::menu(Id::SongMenu, x, y, title, [(add, "Add here".to_owned())]));
+        let mut lines =
+            vec![(add, format!("Add \"{}\"", row.name)), (SongAction::PlayFrom(measure), "Play from here".to_owned())];
+        if !self.song_panel.clipboard().is_empty() {
+            lines.push((SongAction::PasteClips(measure), "Paste the clips here".to_owned()));
+        }
+        self.chrome.widgets.open_dropdown(Dropdown::menu(Id::SongMenu, x, y, title, lines));
     }
 
     /// The name a clip's pattern is shown by (its id when it is gone).
@@ -69,6 +75,8 @@ impl Session {
                     .map(|_| format!("\"{label}\" added at measure {}", shown_measure(measure)));
                 self.song_edit_result(result);
             }
+            SongAction::PlayFrom(measure) => self.play_song_from(measure),
+            SongAction::PasteClips(measure) => self.paste_clips_at(measure),
             // On one of several clips selected, they all go with it.
             SongAction::RepeatClip(c) if self.is_in_selected_group(c) => {
                 self.repeat_selected_clips();
@@ -193,7 +201,7 @@ mod tests {
         // The bare grid of row a, measure 0: a double-click adds a there,
         // selected; a right-click offers it in a menu.
         assert!(right_click(&mut s, measure_x(0), row_y(0)));
-        assert_eq!(menu(&s), song([add(0, "a")]));
+        assert_eq!(menu(&s), song([add(0, "a"), SongAction::PlayFrom(0)]));
         s.chrome.widgets.close_dropdown();
         assert!(click_and_release(&mut s, measure_x(0), row_y(0)));
         assert!(menu(&s).is_empty() && clips(&s).len() == 3, "one click adds nothing");
@@ -204,7 +212,7 @@ mod tests {
         // takes clips.
         assert!(!click_and_release(&mut s, measure_x(3), ruler_y));
         assert!(right_click(&mut s, measure_x(3), row_y(1)));
-        assert_eq!(menu(&s), song([add(3, "b")]));
+        assert_eq!(menu(&s), song([add(3, "b"), SongAction::PlayFrom(3)]));
         s.chrome.widgets.close_dropdown();
         // Row a's name: delete the row.
         assert!(right_click(&mut s, l.grid.x + 2, row_y(0)));

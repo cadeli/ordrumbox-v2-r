@@ -11,6 +11,7 @@ use crate::overlay_key::OverlayKey;
 use crate::panel;
 use crate::panel::{EditorTab, GenerationTab, Id, Kind, Rect, Step};
 use crate::session::WavDrop;
+use crate::test_support::SIZE;
 use crate::ui_input::Button;
 use crate::view::Spot;
 use ordrumbox_core::{Library, json};
@@ -125,6 +126,17 @@ fn a_session_through_the_menus_draws_every_step() {
     s.kit_click(0);
     assert!(run(&mut s, &mut audio, 512) > 0.0, "the sample clicked is heard");
     s.kit_audition(0.0);
+    // A right click on a sample of the table: that sample, and what it can do.
+    let table = s.kit_layout(SIZE);
+    let is_second = |&(x, y): &(i32, i32)| table.sample_at(0, KIT_KEYS.len(), x, y) == Some(1);
+    let second = (0..SIZE.1).map(|y| (60, y)).find(is_second);
+    let (x, y) = second.expect("a second sample");
+    assert!(s.kit_menu(SIZE, x, y));
+    assert_eq!(s.kit_list(), Some((1, KIT_KEYS.len())));
+    run(&mut s, &mut audio, 16_000);
+    s.pick_labelled("Hear sample");
+    assert!(run(&mut s, &mut audio, 512) > 0.0);
+    s.kit_click(0);
     draw(&mut s);
     // The keyboard plays the sample at a pitch of its own, an octave higher or lower.
     assert!(s.piano_open());
@@ -158,14 +170,14 @@ fn a_session_through_the_menus_draws_every_step() {
     // The shortcuts, longer than the window, scroll.
     s.run(Command::Shortcuts);
     let rows = crate::view::notice_rows(WINDOW.1, WINDOW.2);
-    assert!(rows < s.shortcut_lines().len());
+    assert!(rows < s.shortcut_lines("").len());
     s.overlay_key(OverlayKey::Edge(Edge::End));
     assert!(
-        matches!(s.chrome.overlay, Some(Overlay::Shortcuts { scroll }) if scroll == s.shortcut_lines().len() - rows)
+        matches!(s.chrome.overlay, Some(Overlay::Shortcuts { scroll, .. }) if scroll == s.shortcut_lines("").len() - rows)
     );
     s.overlay_key(OverlayKey::Move(-2));
     assert!(
-        matches!(s.chrome.overlay, Some(Overlay::Shortcuts { scroll }) if scroll == s.shortcut_lines().len() - rows - 2)
+        matches!(s.chrome.overlay, Some(Overlay::Shortcuts { scroll, .. }) if scroll == s.shortcut_lines("").len() - rows - 2)
     );
     draw(&mut s);
     s.overlay_key(OverlayKey::Escape);

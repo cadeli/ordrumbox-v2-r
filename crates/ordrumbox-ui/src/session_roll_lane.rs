@@ -14,7 +14,7 @@ use ordrumbox_logic::UndoStep;
 
 use super::Session;
 use super::session_chrome::GridHold;
-use super::session_lane::{LaneEdge, between, draw_lane_value_tooltip, lane_setting, lane_value};
+use super::session_lane::{LaneEdge, between, lane_setting, lane_value};
 
 /// A press on the piano roll's lane, held: the track and the setting it
 /// paints, the step under the pointer, which of its bars, and its value.
@@ -150,8 +150,8 @@ impl Session {
 
     /// The bubble over the piano roll's lane: the value being painted, else
     /// the value of the bar under the pointer; whether one was drawn.
-    pub(super) fn draw_roll_lane_tooltip(&self, canvas: &mut Canvas, scale: Scale) -> bool {
-        let layout = self.roll_layout((canvas.width(), canvas.height(), scale));
+    pub(super) fn draw_roll_lane_tooltip(&self, canvas: &mut Canvas, size: (i32, i32, Scale)) -> bool {
+        let layout = self.roll_layout(size);
         let Some((geometry, t)) = self.roll_lane(&layout) else { return false };
         let (x, y) = self.chrome.widgets.pointer;
         let (prop, value) = if let Some(GridHold::RollLane(drag)) = self.chrome.grid_hold {
@@ -162,7 +162,7 @@ impl Session {
             let Some(note) = self.track(t).and_then(|track| track.notes.get(n)) else { return false };
             (prop, editors::note_lane_value(note, prop))
         };
-        draw_lane_value_tooltip(canvas, x, layout.lane, scale, prop, value);
+        self.draw_lane_value_tooltip(canvas, (x, layout.lane), size.2, (prop, value));
         true
     }
 }

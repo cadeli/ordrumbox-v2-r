@@ -65,7 +65,7 @@ impl AutomationTarget {
             Self::Q => "Q",
             Self::EchoSend => "Echo send",
             Self::ReverbSend => "Reverb send",
-            Self::ReverbMix => "Reverb mix",
+            Self::ReverbMix => "Room mix",
             Self::DelayMix => "Delay mix",
             Self::DelayFeedback => "Delay feedback",
             Self::Saturation => "Saturation",

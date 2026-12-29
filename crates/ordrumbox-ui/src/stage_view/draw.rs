@@ -15,9 +15,9 @@ use crate::image::ScaledCache;
 use crate::mixer::TrackKnob;
 use crate::note_look::note_gradient;
 use crate::panel::{Rect, fill_rounded, hardware};
-use crate::theme::{self, Look, Rgb, WHITE, cartoon};
+use crate::theme::{self, Look, Rgb, TrackColor, WHITE, cartoon};
 use crate::track_list::{LineState, TrackList, mood};
-use crate::view::MuteSolo;
+use crate::view::{Heard, MuteSolo, silent_color};
 
 /// What the stage shows.
 #[derive(Debug)]
@@ -42,16 +42,9 @@ pub struct StageView<'a> {
 }
 
 impl StageView<'_> {
-    /// Whether track `t` is muted, by itself or by a MIDI controller.
-    fn is_muted(&self, t: usize) -> bool {
-        let is_live_muted = t < u64::BITS as usize && self.live_muted >> t & 1 == 1;
-        is_live_muted || self.switches.get(t).is_some_and(|switches| switches.mute)
-    }
-
-    /// Whether track `t` is not to be heard: muted, or not among those soloed.
-    fn is_silent(&self, t: usize) -> bool {
-        let is_solo_on = self.switches.iter().any(|switches| switches.solo);
-        self.is_muted(t) || (is_solo_on && self.switches.get(t).is_some_and(|switches| !switches.solo))
+    /// Which tracks are heard.
+    fn heard(&self) -> Heard<'_> {
+        Heard { switches: self.switches, live_muted: self.live_muted }
     }
 
     fn level(&self, t: usize) -> f32 {
@@ -67,8 +60,6 @@ const GHOST_LOOKS: [(f64, f64); 3] = [(0.8, 0.6), (0.66, 0.4), (0.52, 0.24)];
 const HALO_OPACITY: f64 = 110.0;
 /// How high a player jumps at full level, in its radius.
 const JUMP: f64 = 0.35;
-/// How much of its colour a silent player keeps.
-const SILENT: f64 = 0.35;
 
 /// Paint the stage under the controls of its strip and of its list.
 pub fn draw(canvas: &mut Canvas, view: &StageView, layout: &StageLayout) {
@@ -88,8 +79,8 @@ pub fn draw(canvas: &mut Canvas, view: &StageView, layout: &StageLayout) {
         painter.draw_name(canvas, t);
     }
     if let Some(&player) = view.focused.and_then(|t| view.players.get(t)) {
-        painter.draw_grip(canvas, layout.grip(player, Grip::Halo));
-        painter.draw_grip(canvas, layout.grip(player, Grip::Ghost));
+        painter.draw_grip(canvas, layout.grip(player, Grip::Halo), "REVERB");
+        painter.draw_grip(canvas, layout.grip(player, Grip::Ghost), "ECHO");
     }
     painter.draw_texts(canvas);
     strip::draw(canvas, layout, view.live);
@@ -171,10 +162,13 @@ impl Painter<'_> {
         canvas.draw_scaled(place.x, place.y, &image, u8::MAX);
     }
 
+    fn track_color(&self, t: usize) -> Rgb {
+        TrackColor::of(self.view.names.get(t).copied().unwrap_or("")).color()
+    }
+
     /// The colour of track `t`, faded when it is silent.
     fn color(&self, t: usize) -> Rgb {
-        let color = theme::track(t);
-        if self.view.is_silent(t) { theme::mix(theme::muted(), color, SILENT) } else { color }
+        silent_color(self.track_color(t), theme::muted(), self.view.heard().is_silent(t))
     }
 
     /// Player `t`: its halo, its ghosts, its shadow and itself.
@@ -189,7 +183,7 @@ impl Painter<'_> {
         let shadow = theme::mix(floor_color(player.volume), theme::BLACK, 0.25);
         let foot = foot(place);
         canvas.fill_capsule((x - radius * 0.55, foot), (x + radius * 0.55, foot), radius * 0.13, shadow);
-        let mood = mood(self.view.is_silent(t), self.view.level(t));
+        let mood = mood(self.view.heard().is_silent(t), self.view.level(t));
         let jump = f64::from(self.view.level(t).clamp(0.0, 1.0)) * JUMP * radius;
         let center = (x, if mood == Mood::Asleep { y } else { y - jump });
         if theme::look() == Look::Cartoon {
@@ -237,9 +231,9 @@ impl Painter<'_> {
         let (Some(name), Some(&player)) = (self.view.names.get(t), self.view.players.get(t)) else { return };
         let s = self.layout.scale;
         let plate = self.layout.plate(player, name);
-        let (is_muted, is_focused) = (self.view.is_muted(t), self.view.focused == Some(t));
+        let (is_muted, is_focused) = (self.view.heard().is_muted(t), self.view.focused == Some(t));
         let (ground, ink) = match (is_muted, is_focused, theme::look()) {
-            (true, ..) => (theme::mix(theme::ink(), theme::track(t), 0.25), WHITE),
+            (true, ..) => (theme::mix(theme::ink(), self.track_color(t), 0.25), WHITE),
             (false, true, Look::Cartoon) => (theme::selection(), WHITE),
             _ => hardware::plate_colors(),
         };
@@ -267,10 +261,19 @@ impl Painter<'_> {
         }
     }
 
-    fn draw_grip(&self, canvas: &mut Canvas, center: (f64, f64)) {
+    /// A grip, and over it what it sets.
+    fn draw_grip(&self, canvas: &mut Canvas, center: (f64, f64), name: &str) {
         for (radius, color) in [(GRIP + 1.0, theme::ink()), (GRIP, theme::VALUE), (1.2, theme::ink())] {
             canvas.fill_disc(center, radius * self.unit, (color, color));
         }
+        let s = self.layout.scale;
+        // Pixels: rounding to the nearest is meant.
+        let (x, y) = (center.0.round() as i32, (center.1 - (GRIP + 4.0) * self.unit).round() as i32);
+        // On a plate of its own: the grip may be over any player.
+        let (w, h) = (text_width(name, s) + 6 * s, (font::SIZE + 4) * s);
+        let plate = Rect::new(x - w / 2, y - h, w, h);
+        fill_rounded(canvas, plate, theme::ink(), 3 * s);
+        canvas.text(plate.x + 3 * s, plate.text_top(s), name, s, WHITE);
     }
 
     /// The sides, and between them the settings of the focused track.
@@ -306,11 +309,11 @@ impl Painter<'_> {
         for t in list.tracks() {
             let state = LineState {
                 is_focused: self.view.focused == Some(t),
-                is_muted: self.view.is_muted(t),
+                is_silent: self.view.heard().is_silent(t),
                 level: self.view.level(t),
             };
             let name = self.view.names.get(t).copied().unwrap_or("");
-            list.draw_row(canvas, (t, name), state, theme::track(t));
+            list.draw_row(canvas, (t, name), state, self.track_color(t));
         }
         let head: Rect = list.head();
         for (i, knob) in SENDS.iter().filter_map(|key| TrackKnob::of(key)).enumerate() {

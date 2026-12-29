@@ -133,6 +133,8 @@ pub enum Kind {
     /// while armed or its loop plays, filled in green while its move is heard.
     Trigger {
         label: String,
+        /// Its own in the cartoon look, while it waits for nothing.
+        color: Rgb,
         light: TriggerLight,
     },
     /// The transport's button: PLAY, or STOP while `playing`, in a colour
@@ -467,6 +469,8 @@ pub use entry::{Entry, Field, draw_field};
 pub use id::{ChordControl, Id, LfoParam, Step};
 pub use lfo::{SwingPath, TAG, draw_lfo_tag, knob_tag_rect};
 pub use rect::Rect;
+#[cfg(test)]
+pub use shapes::is_whole;
 pub use shapes::{draw_label_in, draw_popup_frame};
 pub use tabs::{EditorTab, GenerationTab, ViewButton};
 

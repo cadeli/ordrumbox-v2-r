@@ -146,8 +146,9 @@ fn clear_step_empties_the_cursor_step_and_deselect_lets_go_of_the_track() {
     assert_eq!(beats(&s, 0), [0, 2]);
 
     s.run(Command::Deselect);
+    s.run(Command::TrackEditor);
     assert_eq!(s.focus_track(), None);
-    // Without a track, the track commands do nothing, or say why.
+    // Without a track, on screen either, the track commands do nothing, or say why.
     s.run(Command::RemoveTrack);
     s.run(Command::Solo);
     s.run(Command::ClearStep);

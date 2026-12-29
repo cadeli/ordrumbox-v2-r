@@ -19,6 +19,7 @@ use super::Session;
 use super::session_panel::PanelLayout;
 use super::session_types::{MainEditor, Workspace};
 use crate::panel::{Id, Item, Kind, Rect};
+use crate::play_mode::PlayMode;
 use crate::scale::Scale;
 use crate::song_button::SongButton;
 use crate::song_view::{self, Row, SongLayout, SongSpot, SongView};
@@ -45,7 +46,7 @@ impl Session {
         if self.workspace == Workspace::Song {
             return self.set_workspace(Workspace::Grid);
         }
-        let is_pattern_playing = self.is_playing() && !self.is_song_playing();
+        let is_pattern_playing = self.play_mode_heard() == Some(PlayMode::Pattern);
         self.set_workspace(Workspace::Song);
         if is_pattern_playing {
             self.message = "the pattern plays on: the SONG switch (top left) plays the song".into();

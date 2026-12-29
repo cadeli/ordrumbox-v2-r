@@ -69,8 +69,9 @@ mod tests {
     use crate::canvas::Canvas;
     use crate::command::Command;
     use crate::panel::{self, Id, Item, Kind};
-    use crate::test_support::{SIZE, click};
-    use crate::view;
+    use crate::scale::Scale;
+    use crate::ui_input::Button;
+    use crate::view::{self, Shown, min_window_size};
     use ordrumbox_core::Library;
 
     fn session() -> Session {
@@ -78,13 +79,20 @@ mod tests {
         Session::for_tests(Library::parse(json).unwrap().0)
     }
 
+    /// The smallest window with every editor: in a lower one, the track editor is over the live bar.
+    fn size() -> (i32, i32, Scale) {
+        let (width, height) = min_window_size(Scale::ONE, Shown::all());
+        (width, height, Scale::ONE)
+    }
+
     fn items(s: &Session) -> Vec<Item> {
-        s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items
+        let (width, height, scale) = size();
+        s.panel_layout(width, height, scale).items
     }
 
     fn click_on(s: &mut Session, id: Id) {
         let (x, y) = panel::find(&items(s), id).unwrap().rect.center();
-        click(s, x, y);
+        s.mouse_down(size(), x, y, Button::Left, false);
         s.mouse_up();
     }
 
@@ -128,11 +136,11 @@ mod tests {
     #[test]
     fn the_card_never_moves_and_shows_what_it_holds() {
         let mut s = session();
-        let (w, h) = (SIZE.0, SIZE.1);
+        let (w, h) = (size().0, size().1);
         let draw = |s: &mut Session| {
             let mut pixels = vec![0; (w * h) as usize];
-            s.draw(&mut Canvas::new(&mut pixels, w as usize, h as usize), SIZE.2);
-            let r = view::live_bar(w, h, SIZE.2).tries.places[1];
+            s.draw(&mut Canvas::new(&mut pixels, w as usize, h as usize), Scale::ONE);
+            let r = view::live_bar(w, h, Scale::ONE).tries.places[1];
             (r.y..r.bottom())
                 .flat_map(|y| (r.x..r.right()).map(move |x| (x, y)))
                 .map(|(x, y)| pixels[(y * w + x) as usize])

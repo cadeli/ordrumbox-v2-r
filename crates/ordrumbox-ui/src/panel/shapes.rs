@@ -7,15 +7,50 @@ use crate::canvas::{Canvas, Direction, fit, text_width};
 use crate::scale::Scale;
 use crate::theme::{self, Look, Rgb};
 
-/// `label` centred across `r` with its top at `y`, cut to the width of `r`.
+/// The room of a label centred on a button `r`: all of it, as a character's
+/// cell, rounded up to the pixel at ×1.25 and ×1.75, takes the margins left.
+pub(super) const fn label_room(r: Rect) -> i32 {
+    r.w
+}
+
+/// The room of the choice shown on a closed list `r`, before its mark.
+pub(super) fn choice_room(r: Rect, s: Scale) -> i32 {
+    r.w - 16 * s
+}
+
+/// The room of a caption centred under a knob `r`: a pixel more on each side.
+pub(super) fn caption_room(r: Rect, s: Scale) -> i32 {
+    r.w + 2 * s.px()
+}
+
+/// Whether the words of `item` are drawn whole: a button's, the choice of a
+/// closed list, a tall knob's name and value.
+#[cfg(test)]
+pub fn is_whole(item: &super::Item, s: Scale) -> bool {
+    use super::Kind;
+    let r = item.rect;
+    let fits = |text: &str, room: i32| text_width(text, s) <= room;
+    match &item.kind {
+        Kind::Button { label, .. } | Kind::Nav { label, .. } | Kind::Trigger { label, .. } => {
+            fits(label, label_room(r))
+        }
+        Kind::Select { labels, selected, .. } => labels.get(*selected).is_none_or(|l| fits(l, choice_room(r, s))),
+        Kind::Value { spec, label, text, .. } if spec.style == crate::control::Style::Knob && r.h >= 40 * s => {
+            label.iter().chain([text]).all(|caption| fits(caption, caption_room(r, s)))
+        }
+        _ => true,
+    }
+}
+
+/// `label` centred across `r` with its top at `y`, cut to its room.
 pub(super) fn draw_label_under(canvas: &mut Canvas, r: Rect, y: i32, label: &str, color: Rgb, s: Scale) {
-    let label = fit(label, r.w, s);
+    let label = fit(label, caption_room(r, s), s);
     canvas.text(r.x + (r.w - text_width(&label, s)) / 2, y, &label, s, color);
 }
 
 /// `label` centred in `r`, cut so that it never spills out of it.
 pub fn draw_label_in(canvas: &mut Canvas, r: Rect, label: &str, color: Rgb, s: Scale) {
-    let label = fit(label, r.w - 2 * s, s);
+    let label = fit(label, label_room(r), s);
     let x = r.x + (r.w - text_width(&label, s)) / 2;
     canvas.text(x, r.text_top(s), &label, s, color);
 }

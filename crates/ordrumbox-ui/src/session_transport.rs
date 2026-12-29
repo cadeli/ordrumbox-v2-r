@@ -91,6 +91,18 @@ impl Session {
         self.toggle(Mode::Song(self.editor.selected_song()), start);
     }
 
+    /// The song played from `measure`, whatever plays now.
+    pub(super) fn play_song_from(&mut self, measure: u32) {
+        self.set_song_cursor(measure);
+        if self.is_song_playing() {
+            return;
+        }
+        if self.is_playing() {
+            self.playback.stop();
+        }
+        self.toggle_play_song();
+    }
+
     /// Stop, or play `mode` from pass `first`.
     pub(super) fn toggle(&mut self, mode: Mode, first: u64) {
         if self.playback.controller().is_none() {

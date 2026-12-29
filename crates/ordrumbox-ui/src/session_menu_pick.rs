@@ -41,7 +41,7 @@ impl Session {
             MenuAction::Song(action) => self.song_menu_pick(action),
             MenuAction::Loop(action) => self.loop_menu_pick(action),
             MenuAction::LoadProject(path) => self.ask(Pending::LoadProject(path)),
-            MenuAction::Roll(action) => self.roll_menu_pick(action),
+            MenuAction::Roll(action) => self.roll_menu_pick(action, menu),
             MenuAction::Lane(action) => self.lane_menu_pick(action),
             MenuAction::Automation(action) => self.automation_menu_pick(action, menu),
             MenuAction::Grid(action) => self.grid_menu_pick(action, menu),
@@ -53,6 +53,7 @@ impl Session {
             },
             MenuAction::Control(action) => self.control_menu_pick(action, menu.control()),
             MenuAction::Pattern(action) => self.pattern_menu_pick(action, menu),
+            MenuAction::Kit(action) => self.kit_menu_pick(action),
             MenuAction::SynthPreset(action) => self.synth_preset_menu_pick(action, menu),
         }
     }

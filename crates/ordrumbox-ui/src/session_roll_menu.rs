@@ -3,9 +3,10 @@
 //! there.
 
 use super::Session;
+use super::session_chord_menu::{ADD_CHORD, plays_chords};
 use super::session_labels::beat_label;
 use crate::menu_action::RollAction;
-use crate::panel::{Dropdown, Id};
+use crate::panel::{Dropdown, Id, SUBMENU_MARK};
 use crate::piano_roll::pitch_row;
 use ordrumbox_core::midi_keys::{ROLL_LOWEST_KEY, key_name};
 use ordrumbox_core::num;
@@ -38,14 +39,14 @@ impl Session {
             None => (RollAction::AddNote { step, pitch }, "Add note".to_owned()),
             Some(n) => (RollAction::DeleteNote(n), "Delete note".to_owned()),
         };
-        let chords = Chord::ALL
-            .map(|chord| (RollAction::AddChord { chord, step, root: pitch }, format!("Add {} chord", chord.name())));
+        let chords = plays_chords(track)
+            .then(|| (RollAction::ChordMenu { step, root: pitch }, format!("{ADD_CHORD}{SUBMENU_MARK}")));
         let lines = std::iter::once(note).chain(chords);
         self.chrome.widgets.open_dropdown(Dropdown::menu(Id::RollMenu, x, y, title, lines));
     }
 
     /// An action of a piano roll menu.
-    pub(super) fn roll_menu_pick(&mut self, action: RollAction) {
+    pub(super) fn roll_menu_pick(&mut self, action: RollAction, menu: Dropdown) {
         let Some(t) = self.editor_track() else { return };
         let Some(name) = self.track(t).map(|track| track.name.clone()) else { return };
         match action {
@@ -63,6 +64,9 @@ impl Session {
                 if self.roll_delete_note(t, n) {
                     self.message = format!("deleted note on {name} at {}", beat_label(note.beat, note.step));
                 }
+            }
+            RollAction::ChordMenu { step, root } => {
+                self.chord_submenu(menu, |chord| RollAction::AddChord { chord, step, root });
             }
             RollAction::AddChord { chord, step, root } => self.roll_chord(t, step, root, chord),
             RollAction::Clear => self.clear_track(t),

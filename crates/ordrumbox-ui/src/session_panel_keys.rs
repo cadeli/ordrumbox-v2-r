@@ -240,7 +240,7 @@ impl Session {
 
     /// Open the typed-number entry: `Enter value for LABEL (min–max unit):`.
     pub(super) fn open_entry(&mut self, id: Id, spec: Spec, value: f64) {
-        let (label, unit) = control_name(id);
+        let (label, unit) = (self.control_title(id), control_name(id).1);
         let unit = spec.shown_unit().unwrap_or(unit);
         let unit = if unit.is_empty() { String::new() } else { format!(" {unit}") };
         let (min, max) = (num::text(spec.shown(spec.min)), num::text(spec.shown(spec.max)));
@@ -252,8 +252,18 @@ impl Session {
     /// The entry of `id` (a number by `spec`, else a text), titled `title`,
     /// holding `text`, opened at the mouse.
     pub(super) fn show_entry(&mut self, id: Id, spec: Option<Spec>, title: String, text: String) {
-        let at = self.chrome.widgets.pointer;
+        let at = self.chrome.widgets.window_pointer;
         self.chrome.widgets.open_entry(Entry::new(id, spec, title, text, at));
+    }
+
+    /// A click beside the open entry: what was typed in it is set, and an
+    /// entry left as it opened only closes.
+    pub(super) fn leave_entry(&mut self) {
+        if self.chrome.widgets.entry().is_some_and(Entry::is_changed) {
+            self.commit_entry();
+        } else {
+            self.chrome.widgets.close_entry();
+        }
     }
 
     /// The number or text typed in the open entry, set on its control.

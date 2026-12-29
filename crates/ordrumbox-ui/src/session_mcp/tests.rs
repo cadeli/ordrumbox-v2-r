@@ -112,7 +112,7 @@ fn the_master_is_read_and_set() {
         assert!(call(&mut s, "setMaster", refused).is_err(), "{refused}");
     }
     assert_eq!(call(&mut s, "getMaster", "{}").unwrap(), master);
-    assert_eq!(s.editor.history().undo_len(), 0);
+    assert_eq!(s.editor.history().undo_len(), 1, "one step, the refused calls none");
 }
 
 #[test]
@@ -128,7 +128,7 @@ fn the_returns_are_read_and_set() {
         assert!(call(&mut s, "setReturns", refused).is_err(), "{refused}");
     }
     assert_eq!(call(&mut s, "getReturns", "{}").unwrap(), returns);
-    assert_eq!(s.editor.history().undo_len(), 0);
+    assert_eq!(s.editor.history().undo_len(), 1, "one step, the refused calls none");
 }
 
 #[test]

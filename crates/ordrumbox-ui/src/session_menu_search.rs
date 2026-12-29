@@ -17,7 +17,7 @@ impl Session {
 
     /// A key while the search is open; whether it was.
     pub(super) fn menu_search_key(&mut self, key: &OverlayKey) -> bool {
-        let (width, height, scale) = self.chrome.panel_size;
+        let (width, height, scale) = self.chrome.window_size();
         let layout = SearchLayout::new(width, height, scale);
         self.menu_search_input(|search, menus| search.key(key, menus, &layout))
     }

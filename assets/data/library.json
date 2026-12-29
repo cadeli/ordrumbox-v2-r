@@ -6,7 +6,7 @@
     "application": "online-ordrumbox",
     "url": "https://www.ordrumbox.com"
   },
-  "bpm": 120,
+  "bpm": 100,
   "songs": [
     {
       "id": "demo",
@@ -1317,255 +1317,255 @@
           "points": [
             {
               "step": 768,
-              "value": 0.446
+              "value": 0.737
             },
             {
               "step": 769,
-              "value": 0.439
+              "value": 0.725
             },
             {
               "step": 770,
-              "value": 0.432
+              "value": 0.714
             },
             {
               "step": 771,
-              "value": 0.425
+              "value": 0.702
             },
             {
               "step": 772,
-              "value": 0.418
+              "value": 0.691
             },
             {
               "step": 773,
-              "value": 0.411
+              "value": 0.679
             },
             {
               "step": 774,
-              "value": 0.404
+              "value": 0.668
             },
             {
               "step": 775,
-              "value": 0.396
+              "value": 0.654
             },
             {
               "step": 776,
-              "value": 0.389
+              "value": 0.643
             },
             {
               "step": 777,
-              "value": 0.382
+              "value": 0.631
             },
             {
               "step": 778,
-              "value": 0.375
+              "value": 0.62
             },
             {
               "step": 779,
-              "value": 0.368
+              "value": 0.608
             },
             {
               "step": 780,
-              "value": 0.361
+              "value": 0.597
             },
             {
               "step": 781,
-              "value": 0.354
+              "value": 0.585
             },
             {
               "step": 782,
-              "value": 0.347
+              "value": 0.573
             },
             {
               "step": 783,
-              "value": 0.34
+              "value": 0.562
             },
             {
               "step": 784,
-              "value": 0.333
+              "value": 0.55
             },
             {
               "step": 785,
-              "value": 0.326
+              "value": 0.539
             },
             {
               "step": 786,
-              "value": 0.319
+              "value": 0.527
             },
             {
               "step": 787,
-              "value": 0.311
+              "value": 0.514
             },
             {
               "step": 788,
-              "value": 0.304
+              "value": 0.502
             },
             {
               "step": 789,
-              "value": 0.297
+              "value": 0.491
             },
             {
               "step": 790,
-              "value": 0.29
+              "value": 0.479
             },
             {
               "step": 791,
-              "value": 0.283
+              "value": 0.468
             },
             {
               "step": 792,
-              "value": 0.276
+              "value": 0.456
             },
             {
               "step": 793,
-              "value": 0.269
+              "value": 0.445
             },
             {
               "step": 794,
-              "value": 0.262
+              "value": 0.433
             },
             {
               "step": 795,
-              "value": 0.255
+              "value": 0.421
             },
             {
               "step": 796,
-              "value": 0.248
+              "value": 0.41
             },
             {
               "step": 797,
-              "value": 0.241
+              "value": 0.398
             },
             {
               "step": 798,
-              "value": 0.234
+              "value": 0.387
             },
             {
               "step": 799,
-              "value": 0.227
+              "value": 0.375
             },
             {
               "step": 800,
-              "value": 0.219
+              "value": 0.362
             },
             {
               "step": 801,
-              "value": 0.212
+              "value": 0.35
             },
             {
               "step": 802,
-              "value": 0.205
+              "value": 0.339
             },
             {
               "step": 803,
-              "value": 0.198
+              "value": 0.327
             },
             {
               "step": 804,
-              "value": 0.191
+              "value": 0.316
             },
             {
               "step": 805,
-              "value": 0.184
+              "value": 0.304
             },
             {
               "step": 806,
-              "value": 0.177
+              "value": 0.292
             },
             {
               "step": 807,
-              "value": 0.17
+              "value": 0.281
             },
             {
               "step": 808,
-              "value": 0.163
+              "value": 0.269
             },
             {
               "step": 809,
-              "value": 0.156
+              "value": 0.258
             },
             {
               "step": 810,
-              "value": 0.149
+              "value": 0.246
             },
             {
               "step": 811,
-              "value": 0.142
+              "value": 0.235
             },
             {
               "step": 812,
-              "value": 0.135
+              "value": 0.223
             },
             {
               "step": 813,
-              "value": 0.127
+              "value": 0.21
             },
             {
               "step": 814,
-              "value": 0.12
+              "value": 0.198
             },
             {
               "step": 815,
-              "value": 0.113
+              "value": 0.187
             },
             {
               "step": 816,
-              "value": 0.106
+              "value": 0.175
             },
             {
               "step": 817,
-              "value": 0.099
+              "value": 0.164
             },
             {
               "step": 818,
-              "value": 0.092
+              "value": 0.152
             },
             {
               "step": 819,
-              "value": 0.085
+              "value": 0.14
             },
             {
               "step": 820,
-              "value": 0.078
+              "value": 0.129
             },
             {
               "step": 821,
-              "value": 0.071
+              "value": 0.117
             },
             {
               "step": 822,
-              "value": 0.064
+              "value": 0.106
             },
             {
               "step": 823,
-              "value": 0.057
+              "value": 0.094
             },
             {
               "step": 824,
-              "value": 0.05
+              "value": 0.083
             },
             {
               "step": 825,
-              "value": 0.042
+              "value": 0.069
             },
             {
               "step": 826,
-              "value": 0.035
+              "value": 0.058
             },
             {
               "step": 827,
-              "value": 0.028
+              "value": 0.046
             },
             {
               "step": 828,
-              "value": 0.021
+              "value": 0.035
             },
             {
               "step": 829,
-              "value": 0.014
+              "value": 0.023
             },
             {
               "step": 830,
-              "value": 0.007
+              "value": 0.012
             },
             {
               "step": 831,
@@ -2522,7 +2522,7 @@
           "name": "BASS",
           "beatCount": 16,
           "loopLength": 64,
-          "volume": 0.12,
+          "volume": 0.62,
           "useSynth": true,
           "mono": true,
           "synthPreset": "BASS_TOUCH",
@@ -2715,7 +2715,7 @@
           "name": "PIANO",
           "beatCount": 16,
           "loopLength": 64,
-          "volume": 0.13,
+          "volume": 0.38,
           "pan": 0.25,
           "useSynth": true,
           "synthPreset": "PIANO_CLAV",
@@ -3461,7 +3461,7 @@
           "name": "BRASS",
           "beatCount": 16,
           "loopLength": 64,
-          "volume": 0.12,
+          "volume": 0.42,
           "pan": -0.25,
           "useSynth": true,
           "synthPreset": "BRASS_STAB",
@@ -3997,7 +3997,7 @@
           "name": "BASS",
           "beatCount": 16,
           "loopLength": 64,
-          "volume": 0.12,
+          "volume": 0.62,
           "useSynth": true,
           "mono": true,
           "synthPreset": "BASS_TOUCH",
@@ -4351,7 +4351,7 @@
           "name": "PIANO",
           "beatCount": 16,
           "loopLength": 64,
-          "volume": 0.13,
+          "volume": 0.38,
           "pan": 0.25,
           "useSynth": true,
           "synthPreset": "PIANO_CLAV",
@@ -5097,7 +5097,7 @@
           "name": "BRASS",
           "beatCount": 16,
           "loopLength": 64,
-          "volume": 0.12,
+          "volume": 0.42,
           "pan": -0.25,
           "useSynth": true,
           "synthPreset": "BRASS_STAB",
@@ -5669,7 +5669,7 @@
           "name": "BASS",
           "beatCount": 16,
           "loopLength": 64,
-          "volume": 0.12,
+          "volume": 0.62,
           "useSynth": true,
           "mono": true,
           "synthPreset": "BASS_TOUCH",
@@ -5897,7 +5897,7 @@
           "name": "PIANO",
           "beatCount": 16,
           "loopLength": 64,
-          "volume": 0.13,
+          "volume": 0.38,
           "pan": 0.25,
           "useSynth": true,
           "synthPreset": "PIANO_CLAV",
@@ -6363,7 +6363,7 @@
           "name": "BRASS",
           "beatCount": 16,
           "loopLength": 64,
-          "volume": 0.12,
+          "volume": 0.42,
           "pan": -0.25,
           "useSynth": true,
           "synthPreset": "BRASS_STAB",
@@ -7039,7 +7039,7 @@
           "name": "BASS",
           "beatCount": 16,
           "loopLength": 64,
-          "volume": 0.12,
+          "volume": 0.62,
           "useSynth": true,
           "mono": true,
           "synthPreset": "BASS_TOUCH",
@@ -7400,7 +7400,7 @@
           "name": "PIANO",
           "beatCount": 16,
           "loopLength": 64,
-          "volume": 0.13,
+          "volume": 0.38,
           "pan": 0.25,
           "useSynth": true,
           "synthPreset": "PIANO_CLAV",
@@ -7782,7 +7782,7 @@
           "name": "BRASS",
           "beatCount": 16,
           "loopLength": 64,
-          "volume": 0.12,
+          "volume": 0.42,
           "pan": -0.25,
           "useSynth": true,
           "synthPreset": "BRASS_STAB",
@@ -8256,7 +8256,7 @@
           "name": "BASS",
           "beatCount": 16,
           "loopLength": 64,
-          "volume": 0.12,
+          "volume": 0.62,
           "useSynth": true,
           "mono": true,
           "synthPreset": "BASS_TOUCH",
@@ -8442,7 +8442,7 @@
           "name": "PIANO",
           "beatCount": 16,
           "loopLength": 64,
-          "volume": 0.13,
+          "volume": 0.38,
           "pan": 0.25,
           "useSynth": true,
           "synthPreset": "PIANO_CLAV",
@@ -8796,7 +8796,7 @@
           "name": "BRASS",
           "beatCount": 16,
           "loopLength": 64,
-          "volume": 0.12,
+          "volume": 0.42,
           "pan": -0.25,
           "useSynth": true,
           "synthPreset": "BRASS_STAB",

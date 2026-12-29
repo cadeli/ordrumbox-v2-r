@@ -218,7 +218,7 @@ impl Session {
             within(&at, number, (param.spec.min, param.spec.max))?;
             changed = master::SECTION.set(changed, key, number);
         }
-        self.set_master(changed);
+        self.set_master(changed, "Set master".to_owned(), "master");
         self.message = "master settings changed".into();
         Ok(master::SECTION.to_json(&self.output_panel.master()))
     }

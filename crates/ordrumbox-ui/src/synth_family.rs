@@ -8,7 +8,7 @@
 use crate::panel::{Item, Rect};
 use crate::scale::Scale;
 use crate::synth_card::{Block, Card, Family, HEAD_H, PAD_X, PAD_Y, PLOT_GAP, Plot, Source, is_bypassed};
-use crate::synth_cells::{ENVELOPE_H, QUIET_H, head_width, is_fader, push_head, push_row};
+use crate::synth_cells::{ENVELOPE_H, head_width, is_fader, push_head, push_row};
 use crate::synth_fields::field_cells;
 use crate::synth_strip::{self, STRIP_GAP, TITLE_W};
 
@@ -36,7 +36,7 @@ pub(crate) fn family_block(
     let s = source.s;
     let mut items = Vec::new();
     let (x, top) = (PAD_X * s, PAD_Y * s);
-    let strip_h = family.strip_height(s);
+    let strip_h = family.strip_height(source.row_h, s);
     let title_w = title_width(strips, s);
     let half_gap = STRIP_GAP * s / 2;
     let (rows, plots) = push_bands(&mut items, source, family, strips, title_w);
@@ -89,7 +89,7 @@ fn push_bands<'b>(
 ) -> (Vec<Band<'b>>, Vec<PlotPlace>) {
     let s = source.s;
     let (x, top) = (PAD_X * s, PAD_Y * s);
-    let strip_h = family.strip_height(s);
+    let strip_h = family.strip_height(source.row_h, s);
     let bands = bands_of(family, strips);
     let mut rows = Vec::new();
     let mut plots = Vec::new();
@@ -138,7 +138,15 @@ fn push_family_strip(
 ) -> i32 {
     let s = source.s;
     if family == Family::Oscillators {
-        return synth_strip::push_strip(items, source.draft, (group, gi), source.fields, (x, y), s, source.lfo);
+        return synth_strip::push_strip(
+            items,
+            source.draft,
+            (group, gi),
+            source.fields,
+            ((x, y), source.row_h),
+            s,
+            source.lfo,
+        );
     }
     let head_right = push_head(items, source.draft, (group, gi), (x, y), s);
     let mut cells = field_cells(source.draft, group, source.fields, source.lfo);
@@ -147,7 +155,7 @@ fn push_family_strip(
     if family == Family::Envelopes {
         return push_row(items, cells, (x, y + HEAD_H * s), ENVELOPE_H, s).max(head_right);
     }
-    push_row(items, cells, (x + title_w, y), QUIET_H, s)
+    push_row(items, cells, (x + title_w, y), source.row_h, s)
 }
 
 #[cfg(test)]

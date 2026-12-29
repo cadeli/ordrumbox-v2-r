@@ -7,7 +7,7 @@ use ordrumbox_engine::synth_model as model;
 
 use crate::panel::{Item, Rect};
 use crate::scale::Scale;
-use crate::synth_cells::{ENVELOPE_H, QUIET_H, is_fader};
+use crate::synth_cells::{ENVELOPE_H, is_fader};
 use crate::synth_matrix::MatrixList;
 use crate::synth_spread;
 
@@ -173,12 +173,12 @@ impl Family {
         }
     }
 
-    /// The height of a strip: a quiet row, its title on its left — or over
+    /// The height of a strip: a row `row_h` high at scale 1, its title on its left — or over
     /// it, for the envelopes, which stand side by side.
-    pub(crate) fn strip_height(self, s: Scale) -> i32 {
+    pub(crate) fn strip_height(self, row_h: i32, s: Scale) -> i32 {
         match self {
             Self::Envelopes => (HEAD_H + ENVELOPE_H) * s,
-            Self::Oscillators | Self::Lfos => QUIET_H * s,
+            Self::Oscillators | Self::Lfos => row_h * s,
         }
     }
 }
@@ -192,6 +192,8 @@ pub(crate) struct Source<'a, L: Fn(&str) -> Option<f64>> {
     pub(crate) s: Scale,
     pub(crate) lfo: &'a L,
     pub(crate) matrix_first: usize,
+    /// The height of the rows of knobs (at scale 1): `QUIET_H`, or `VALUE_H` with their values.
+    pub(crate) row_h: i32,
 }
 
 /// Whether the card of `group` is bypassed.

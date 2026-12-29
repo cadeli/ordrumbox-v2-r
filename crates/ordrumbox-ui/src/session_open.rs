@@ -224,13 +224,7 @@ impl Session {
         match store::load(&path) {
             Ok(Some((saved, report))) => {
                 status.extend(report.summary(&path.display().to_string()));
-                Opened {
-                    library: saved,
-                    file: Some(path),
-                    is_on_disk: true,
-                    message: "library loaded".into(),
-                    is_starter: false,
-                }
+                Opened { library: saved, file: Some(path), is_on_disk: true, message: String::new(), is_starter: false }
             }
             Ok(None) => Opened {
                 file: Some(path),

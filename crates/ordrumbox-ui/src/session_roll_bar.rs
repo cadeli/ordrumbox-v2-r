@@ -132,7 +132,7 @@ mod tests {
     fn the_cursor_keys_bring_the_cursor_in_sight() {
         let mut s = long_roll();
         s.roll.cursor = Some((0, 40));
-        s.roll_arrow(crate::session::Move::Left, false);
+        s.roll_move_cursor(crate::session::Move::Left);
         assert_eq!(s.roll.cursor.map(|c| c.0), Some(127), "wrapped to the last step");
         assert_eq!(state(&s), (28, 4));
     }

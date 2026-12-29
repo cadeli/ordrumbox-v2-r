@@ -12,7 +12,7 @@ use crate::orbit_view::{self, OrbitLayout, OrbitView, Turn};
 use crate::panel::{OrbitControl, Rect, Step};
 use crate::scale::Scale;
 use crate::ui_input::PointerShape;
-use crate::view::{self, Spot};
+use crate::view::{self, Heard, Spot};
 use crate::{editors, frame};
 
 impl Session {
@@ -52,7 +52,7 @@ impl Session {
         let size = (canvas.width(), canvas.height(), scale);
         let (Some(layout), Some(pattern)) = (self.orbit_layout(size), self.pattern()) else { return };
         let preview = self.drag_preview();
-        let played = self.played_fraction(self.waiting_blink());
+        let played = self.played_fraction();
         let view = OrbitView {
             pattern: preview.as_ref().map_or(pattern, |preview| &preview.pattern),
             cursor: self.selection.cursor,
@@ -61,7 +61,7 @@ impl Session {
             zone: self.selection.zone,
             played_beats: played.map(|played| played * f64::from(pattern.beat_count())),
             levels,
-            switches: &self.every_switch(),
+            heard: Heard { switches: &self.every_switch(), live_muted: self.followed.muted },
             crew: &self.crew,
         };
         orbit_view::draw(canvas, &view, &layout);
@@ -173,22 +173,21 @@ impl Session {
     }
 
     /// The tooltip of the note or of the track under the mouse.
-    pub(super) fn draw_orbit_tooltip(&self, canvas: &mut Canvas, layout: &OrbitLayout) {
-        let scale = self.chrome.panel_size.2;
+    pub(super) fn draw_orbit_tooltip(&self, canvas: &mut Canvas, layout: &OrbitLayout, size: (i32, i32, Scale)) {
+        let scale = size.2;
         match self.chrome.hover {
             Some(Spot::Name(t)) => {
                 let (Some(track), Some(row)) = (self.track(t), layout.row(t)) else { return };
                 let lines = editors::track_tooltip(track, &self.track_sound_label(t));
-                view::draw_tooltip_lines(canvas, &lines, row, scale);
+                self.draw_tip(canvas, &lines, row, scale);
             }
             Some(Spot::Cell { track: t, beat, step }) => {
-                let size = (canvas.width(), canvas.height(), scale);
                 let pointer = self.chrome.widgets.pointer;
                 let note = self.orbit_note_under(size, StepAt { track: t, beat, step }, pointer);
                 let Some(track) = self.track(t) else { return };
                 let Some(note) = note.and_then(|n| track.notes.get(n)) else { return };
                 let under = Rect::new(pointer.0, pointer.1 - 8 * scale, 1, 16 * scale);
-                view::draw_tooltip(canvas, &editors::note_tooltip(note, track.transpose), under, scale);
+                self.draw_tip(canvas, &[editors::note_tooltip(note, track.transpose)], under, scale);
             }
             _ => {}
         }

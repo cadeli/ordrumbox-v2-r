@@ -115,8 +115,7 @@ impl Session {
         }
     }
 
-    /// Say that a change was made outside the library's history (the master,
-    /// a synth preset, a kit), which Ctrl+Z leaves as it is.
+    /// Say that a change was made outside the undo history (a kit's), which Ctrl+Z leaves as it is.
     pub(super) fn not_undoable(&mut self, what: &str) {
         self.message = format!("{what} ({NOT_UNDOABLE})");
     }
@@ -222,12 +221,21 @@ mod tests {
     }
 
     #[test]
-    fn a_master_change_says_ctrl_z_leaves_it() {
+    fn a_master_or_returns_change_is_an_undo_step() {
         let mut s = session();
+        let master = |s: &Session| crate::master::SECTION.get(&s.output_panel.master(), "volume");
+        let echo = |s: &Session| crate::returns::SECTION.get(&s.output_panel.returns(), "echoFeedback");
+        let (volume, feedback) = (master(&s), echo(&s));
+        s.set_master_value("volume", 0.6);
         s.set_master_value("volume", 0.5);
-        assert_eq!(s.message, "master: Volume 50 % (not undoable)");
+        assert_eq!(s.message, "master: Volume 50 %");
+        s.set_returns_value("echoFeedback", 0.25);
         s.undo();
-        assert_eq!(crate::master::SECTION.get(&s.output_panel.master(), "volume"), 0.5);
+        assert_eq!((master(&s), echo(&s)), (0.5, feedback), "the last one alone");
+        s.undo();
+        assert_eq!((master(&s), s.message.as_str()), (volume, "undone: set master Volume"), "the drag, one step");
+        s.redo();
+        assert_eq!(master(&s), 0.5);
     }
 
     #[test]

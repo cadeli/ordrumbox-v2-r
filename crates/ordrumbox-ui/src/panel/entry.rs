@@ -37,6 +37,8 @@ pub struct Entry {
     title: String,
     /// One field, or a form's, in order.
     fields: Vec<Field>,
+    /// The fields' texts when it opened.
+    opened_with: Vec<String>,
     /// The field the keys type in.
     active: usize,
     /// The mouse when it opened: its first field starts there.
@@ -47,13 +49,24 @@ impl Entry {
     /// An entry of one field holding `text`.
     #[must_use]
     pub fn new(id: Id, spec: Option<Spec>, title: String, text: String, at: (i32, i32)) -> Self {
-        Self { id, spec, title, fields: vec![Field { label: String::new(), text }], active: 0, at }
+        Self::with_fields(id, spec, title, vec![Field { label: String::new(), text }], at)
     }
 
     /// A form of text `fields`, the first one typed in.
     #[must_use]
     pub fn form(id: Id, title: String, fields: Vec<Field>, at: (i32, i32)) -> Self {
-        Self { id, spec: None, title, fields, active: 0, at }
+        Self::with_fields(id, None, title, fields, at)
+    }
+
+    fn with_fields(id: Id, spec: Option<Spec>, title: String, fields: Vec<Field>, at: (i32, i32)) -> Self {
+        let opened_with = fields.iter().map(|f| f.text.clone()).collect();
+        Self { id, spec, title, fields, opened_with, active: 0, at }
+    }
+
+    /// Whether something was typed since it opened.
+    #[must_use]
+    pub fn is_changed(&self) -> bool {
+        !self.texts().eq(self.opened_with.iter().map(String::as_str))
     }
 
     /// The control or text it sets.

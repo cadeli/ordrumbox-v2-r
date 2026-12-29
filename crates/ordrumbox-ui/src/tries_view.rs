@@ -32,7 +32,7 @@ const HEART_W: i32 = 9;
 pub fn draw_place(canvas: &mut Canvas, r: Rect, (index, found): (usize, Option<&Try>), is_shown: bool, s: Scale) {
     let ground = match theme::look() {
         Look::Flat => hardware::screen_color(),
-        Look::Cartoon => theme::mix(theme::track(index), theme::WHITE, PASTEL),
+        Look::Cartoon => theme::mix(theme::in_turn(index), theme::WHITE, PASTEL),
     };
     let Some(found) = found else {
         return fill_rounded(canvas, r, theme::mix(ground, theme::panel(), EMPTY_FADE), RADIUS * s);
@@ -43,7 +43,7 @@ pub fn draw_place(canvas: &mut Canvas, r: Rect, (index, found): (usize, Option<&
         fill_rounded(canvas, r, ground, RADIUS * s);
     }
     let written = match theme::look() {
-        Look::Flat => theme::track(index),
+        Look::Flat => theme::in_turn(index),
         Look::Cartoon => theme::ink(),
     };
     draw_notes(

@@ -21,9 +21,7 @@ const BLACK_INSET: i32 = 3;
 const BLACK_KEY_SHARE: f64 = 0.62;
 /// The corner radius of a key and of its row (at scale 1).
 const KEY_RADIUS: i32 = 4;
-/// Opacity (0–255) of the column being played, and of what marks a note's
-/// velocity and its right edge.
-const PLAYHEAD: u8 = 46;
+/// Opacity (0–255) of what marks a note's velocity and its right edge.
 const NOTE_MARK: u8 = 110;
 /// The narrowest a note with eyes is, in heights of the note.
 const FACE_WIDTH: f64 = 1.6;
@@ -51,11 +49,6 @@ pub(super) fn draw_rows(canvas: &mut Canvas, view: &RollView, layout: &RollLayou
             canvas.text(key.x + 8 * s, font::line_top(y, layout.row, s), &key_name(midi), s, theme::ink());
         }
     }
-}
-
-/// The step being played: its whole column, `r`, darker.
-pub(super) fn draw_playhead(canvas: &mut Canvas, r: Rect) {
-    canvas.shade_rect(r.x, r.y, r.w, r.h, theme::ink(), PLAYHEAD);
 }
 
 /// The colour of `note` of `track`: its pitch's.

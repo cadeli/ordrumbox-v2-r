@@ -180,7 +180,7 @@ fn the_keys_of_the_rows_hold_the_pads_and_mute_no_track() {
     let (mut ui, mut audio) = jam();
     ui.session.toggle_play();
     run(&mut ui.session, &mut audio, CALLBACK_FRAMES);
-    for (code, trigger) in [(Key::Digit(3), Trigger::Sweep), (Key::Letter('Q'), Trigger::Octave)] {
+    for (code, trigger) in [(Key::Digit(3), Trigger::Sweep), (Key::Letter('W'), Trigger::Octave)] {
         key(&mut ui, code, true);
         assert_ne!(ui.session.trigger_light(trigger), TriggerLight::Off, "{code:?}");
         assert_eq!(ui.session.chrome.widgets.perform_holds.len(), 1);

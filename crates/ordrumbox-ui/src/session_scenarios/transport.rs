@@ -235,24 +235,36 @@ fn the_preferences_keep_what_ok_applies_and_esc_leaves() {
     let (mut s, _audio) = session(LIBRARY);
     s.run(Command::Preferences);
     assert!(s.overlay_open());
-    // Rows with no sound device or MIDI port offered: metronome, toasts, OK.
-    s.overlay_key(OverlayKey::Enter);
-    assert!(!s.transport.is_metronome_on, "a draft: nothing changes before OK");
-    s.overlay_key(OverlayKey::Move(1));
-    s.overlay_key(OverlayKey::Side(Step::Next));
+    // With no sound device or MIDI port offered: colour scheme, text size, toasts.
+    let scheme = s.chrome.color_scheme;
+    s.overlay_key(OverlayKey::Side(Step::Previous));
+    let shown = s.chrome.color_scheme;
+    assert_ne!(shown, scheme, "the scheme chosen is shown at once");
+    s.overlay_key(OverlayKey::Move(2));
+    s.overlay_key(OverlayKey::Letter(' '));
+    assert!(!s.flash.is_hidden, "a draft: nothing else changes before OK");
+    // A click beside it loses nothing.
+    s.overlay_click(800, 600, crate::scale::Scale::ONE, 1, 1);
+    assert!(s.overlay_open(), "{}", s.message);
     s.overlay_key(OverlayKey::Escape);
-    assert!(!s.overlay_open() && !s.transport.is_metronome_on && !s.flash.is_hidden, "Esc leaves everything");
+    assert!(!s.overlay_open() && !s.flash.is_hidden, "Esc leaves everything");
+    assert_eq!(s.chrome.color_scheme, scheme);
 
     s.run(Command::Preferences);
-    s.overlay_key(OverlayKey::Enter);
-    s.overlay_key(OverlayKey::Move(1));
-    s.overlay_key(OverlayKey::Enter);
-    // Past the text size, left as it is, and Cancel, to OK.
-    s.overlay_key(OverlayKey::Move(3));
+    s.overlay_key(OverlayKey::Side(Step::Previous));
+    s.overlay_key(OverlayKey::Move(2));
+    s.overlay_key(OverlayKey::Letter(' '));
+    // Enter is OK, wherever the focus is.
     s.overlay_key(OverlayKey::Enter);
     assert!(!s.overlay_open());
-    assert!(s.transport.is_metronome_on && s.flash.is_hidden);
+    assert!(s.flash.is_hidden);
+    assert_eq!(s.chrome.color_scheme, shown);
     assert_eq!(s.message, "preferences kept");
+
+    // Nothing changed: a click beside it leaves it.
+    s.run(Command::Preferences);
+    s.overlay_click(800, 600, crate::scale::Scale::ONE, 1, 1);
+    assert!(!s.overlay_open());
 }
 
 #[test]
@@ -262,12 +274,7 @@ fn the_preferences_list_the_devices_and_ports_the_program_offers() {
     s.offer_devices(|| Ok(vec!["Speakers".into()]));
     s.offer_midi_inputs(|| Ok(vec!["Pad".into(), "Keys".into()]));
     s.run(Command::Preferences);
-    let items = |s: &Session| match &s.chrome.overlay {
-        Some(crate::session::session_overlay::Overlay::Preferences(prefs)) => {
-            prefs.modal().items((800, 600), crate::scale::Scale::ONE).1
-        }
-        _ => panic!("not open"),
-    };
+    let items = |s: &Session| s.form_modal().unwrap().items((800, 600), crate::scale::Scale::ONE).1;
     let texts: Vec<String> = items(&s)
         .into_iter()
         .filter_map(|item| match item.kind {
@@ -284,7 +291,15 @@ fn the_preferences_list_the_devices_and_ports_the_program_offers() {
         s.overlay_key(OverlayKey::Side(Step::Next));
         assert_eq!(rects(&s), before, "no layout shift");
     }
-    s.overlay_key(OverlayKey::Escape);
+    // Space opens the list of what is offered, whole; a line picked is the one shown.
+    s.overlay_key(OverlayKey::Letter(' '));
+    let list = s.chrome.widgets.dropdown().unwrap();
+    assert_eq!(list.labels(), ["First available", "None", "Pad", "Keys"]);
+    assert_eq!(list.at(), 3, "where the arrows went");
+    s.pick(2);
+    assert!(s.chrome.widgets.dropdown().is_none() && s.overlay_open());
+    s.overlay_key(OverlayKey::Letter(' '));
+    assert_eq!(s.chrome.widgets.dropdown().unwrap().at(), 2);
 }
 
 #[test]

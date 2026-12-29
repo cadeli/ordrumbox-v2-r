@@ -18,10 +18,10 @@ use super::session_panel::PanelLayout;
 use super::session_types::Workspace;
 use crate::command::Command;
 use crate::control::{Spec, Style};
-use crate::panel::{Id, Item, Kind, Skin};
+use crate::panel::{Id, Item, Kind, Skin, TriggerLight};
 use crate::scale::Scale;
 use crate::song_button::SongButton;
-use crate::theme;
+use crate::theme::{self, Rgb};
 use crate::view::{self, LiveBar};
 
 impl Session {
@@ -66,6 +66,14 @@ impl Session {
         layout.items.extend(items.into_iter().map(Item::on_card));
     }
 
+    /// The button of a move or a stutter, greyed out while a song is heard.
+    fn move_button(&self, label: &str, color: Rgb, light: TriggerLight) -> Kind {
+        if self.are_moves_off() {
+            return Kind::button_on_offer(label, false);
+        }
+        Kind::Trigger { label: label.into(), color, light }
+    }
+
     /// Perform's LED and the title, the triggers, the variation macro and
     /// Evolve's LED.
     fn live_items(&self, layout: &mut PanelLayout, pattern: &Pattern, bar: &LiveBar, s: Scale) {
@@ -76,13 +84,14 @@ impl Session {
         let shown =
             view::TRIGGER_GROUPS.as_flattened().iter().copied().zip(bar.triggers.as_flattened().iter().copied());
         for (trigger, rect) in shown.chain([(view::GATE, bar.gate)]) {
-            let kind = Kind::Trigger { label: trigger.label().into(), light: self.trigger_light(trigger) };
+            let light = self.trigger_light(trigger);
+            let kind = self.move_button(trigger.label(), theme::trigger_color(trigger), light);
             layout.items.push(Item::new(Some(Id::Command(Command::Perform(trigger))), rect, kind));
         }
         let text = Item::text(bar.stutters[0].x, bar.text_y, view::STUTTER_LABEL, theme::text(), s);
         layout.items.push(text.skinned(Skin::Card));
         for (&stutter, &rect) in Stutter::ALL.iter().zip(&bar.stutters) {
-            let kind = Kind::Trigger { label: stutter.label().into(), light: self.playback.stutter_light(stutter) };
+            let kind = self.move_button(stutter.label(), theme::STUTTER, self.playback.stutter_light(stutter));
             layout.items.push(Item::new(Some(Id::Stutter(stutter)), rect, kind));
         }
         let [_, _, (m, label)] = view::MACROS;

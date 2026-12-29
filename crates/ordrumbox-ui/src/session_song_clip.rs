@@ -176,12 +176,16 @@ impl Session {
     /// Ctrl+V: the clips copied placed from the measure under the pointer
     /// (the room past the song's end too), else the cursor's, and selected.
     fn paste_clips(&mut self) {
+        self.paste_clips_at(self.pointed_measure().unwrap_or_else(|| self.playhead_measure()));
+    }
+
+    /// The clips copied, put from measure `at` on.
+    pub(super) fn paste_clips_at(&mut self, at: u32) {
         let block = self.song_panel.clipboard().to_vec();
         if block.is_empty() {
             self.message = "no clip copied".into();
             return;
         }
-        let at = self.pointed_measure().unwrap_or_else(|| self.playhead_measure());
         self.add_clips(&block, at, "pasted");
     }
 

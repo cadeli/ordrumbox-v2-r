@@ -54,7 +54,7 @@ pub struct Menu {
 
 /// The switches of the track the menus act on, as their check marks show them.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct FocusTrack {
+pub struct EditedTrack {
     pub auto_mode: bool,
     pub mute: bool,
     pub solo: bool,
@@ -84,10 +84,8 @@ pub struct MenuState {
     pub clip_count: usize,
     pub selected_clip_count: usize,
     pub has_clip_clipboard: bool,
-    /// The track the cursor or selection is on.
-    pub focus_track: Option<FocusTrack>,
-    /// The track Mute, Solo and Hear act on: the focused one, else the one the view shows as edited.
-    pub switched_track: Option<FocusTrack>,
+    /// The track the track commands act on: the focused one, else the one the view shows as edited.
+    pub edited_track: Option<EditedTrack>,
     pub can_remove_track: bool,
     /// The pattern shown is not the last of the library, which stays.
     pub can_remove_pattern: bool,

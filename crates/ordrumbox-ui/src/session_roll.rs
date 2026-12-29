@@ -5,8 +5,8 @@
 //! key plays it. Right-click menus: on the keyboard, clear the track or write
 //! a chord progression from that key; on the grid, add or delete the note,
 //! add a minor or major chord. Keys: arrows move the cursor (the page
-//! follows), Shift+arrows move the selected note (up, down: its pitch; left,
-//! right: its time), Enter adds, selects or deletes at the cursor, Delete
+//! follows), Shift+arrows grow a zone, Alt+arrows move the selected note (up,
+//! down: its pitch; left, right: its time), Enter adds, selects or deletes at the cursor, Delete
 //! deletes the selected note. The wheel scrolls the keyboard (Shift: the
 //! pages; Ctrl: the zoom).
 
@@ -35,7 +35,7 @@ use crate::editors;
 use crate::panel::{Id, Item, Kind, Rect};
 use crate::piano_roll::{self, BEATS_PER_PAGE, NoteGrip, RollLayout, RollSpot, RollView, note_row};
 use crate::scale::Scale;
-use crate::theme;
+use crate::theme::TrackColor;
 use crate::ui_input::Button;
 use crate::view;
 
@@ -50,6 +50,8 @@ pub(super) struct RollState {
     top: Option<i32>,
     /// The keyboard cursor: step, row.
     pub(super) cursor: Option<(i64, i32)>,
+    /// The cell Shift+arrows or Ctrl+click grow the zone from: the corner that stays put.
+    pub(super) zone_anchor: Option<(i64, i32)>,
     /// The note pressed.
     pub(super) drag: Option<RollDrag>,
     /// The note last clicked, and when: a second click soon after deletes it.
@@ -116,6 +118,7 @@ impl Session {
         self.selection.roll_zone = None;
         self.selection.selected = None;
         self.roll.cursor = None;
+        self.roll.zone_anchor = None;
         self.roll.gauge = None;
     }
 
@@ -167,7 +170,7 @@ impl Session {
         let playhead = self.roll_playhead();
         let mut view = RollView {
             track,
-            color: theme::track(t),
+            color: TrackColor::of(&track.name).color(),
             beat_count: pattern.beat_count(),
             first_beat: self.roll.window.first(),
             shown_beats: self.roll_shown_beats(),
@@ -178,6 +181,7 @@ impl Session {
             selected: self.selection.selected.filter(|&(st, _)| st == t).map(|(_, n)| n),
             cursor: self.roll_cursor(),
             playhead,
+            played_tick: self.shown_pattern_tick().and_then(|tick| u32::try_from(tick).ok()).unwrap_or(0),
             subs: Vec::new(),
             zone: self.roll_zone().map(|zone| roll_span(&zone, track)),
             ruler_marks: self.ruler_marks(),
@@ -455,11 +459,10 @@ impl Session {
 
     /// The bubble over a note: the drag's value (the gauge), else the hovered
     /// note's tooltip.
-    pub(super) fn draw_roll_tooltip(&self, canvas: &mut Canvas, scale: Scale) {
+    pub(super) fn draw_roll_tooltip(&self, canvas: &mut Canvas, size: (i32, i32, Scale)) {
         if self.chrome.is_covered() {
             return;
         }
-        let size = (canvas.width(), canvas.height(), scale);
         let layout = self.roll_layout(size);
         let Some(view) = self.roll_view(&layout) else { return };
         let (n, text) = match (&self.roll.gauge, self.selection.selected, self.roll.hover) {
@@ -471,7 +474,7 @@ impl Session {
             _ => return,
         };
         if let Some(rect) = layout.note_rect(&view, n) {
-            view::draw_tooltip(canvas, &text, rect, scale);
+            self.draw_tip(canvas, &[text], rect, size.2);
         }
     }
 
@@ -494,19 +497,25 @@ impl Session {
 
     // ─── The keyboard ────────────────────────────────────────────────────────
 
-    /// An arrow: the cursor (wrapping, the page following), or with Shift the
-    /// selected note's pitch (↑↓) and its time (←→).
-    pub fn roll_arrow(&mut self, direction: Move, shift: bool) {
+    /// Alt+arrow: the selected note's pitch (↑↓) or its time (←→).
+    pub fn roll_nudge(&mut self, direction: Move) {
         let Some(t) = self.editor_track() else { return };
-        if shift && self.selection.selected.is_some_and(|(st, _)| st == t) {
-            self.nudge(direction);
-            self.roll_follow();
-            let pitch = matches!(direction, Move::Up | Move::Down);
-            if let Some((_, n)) = self.selection.selected {
-                self.roll.gauge = pitch.then(|| self.pitch_gauge(t, n));
-            }
+        if self.selection.selected.is_none_or(|(st, _)| st != t) {
+            self.message = "no note selected".into();
             return;
         }
+        self.nudge(direction);
+        self.roll_follow();
+        let pitch = matches!(direction, Move::Up | Move::Down);
+        if let Some((_, n)) = self.selection.selected {
+            self.roll.gauge = pitch.then(|| self.pitch_gauge(t, n));
+        }
+    }
+
+    /// An arrow: the cursor, wrapping, the page following.
+    pub fn roll_move_cursor(&mut self, direction: Move) {
+        let Some(t) = self.editor_track() else { return };
+        self.roll.zone_anchor = None;
         self.roll.gauge = None;
         let Some(steps_per_beat) = self.track(t).map(Track::steps_per_beat) else { return };
         let total = self.roll_step_count(steps_per_beat);
@@ -651,19 +660,19 @@ mod tests {
     #[test]
     fn keys_move_the_cursor_and_edit() {
         let mut s = session();
-        s.roll_arrow(Move::Right, false);
+        s.roll_move_cursor(Move::Right);
         assert_eq!(s.roll.cursor, Some((1, ROLL_KEY_COUNT - 1 - ROLL_KEY_COUNT / 2)));
         s.roll_enter();
         assert_eq!(notes(&s).len(), 2);
-        s.roll_arrow(Move::Up, true);
-        assert_eq!(notes(&s)[1].2, 13.0, "Shift+Up: a semitone up");
-        s.roll_arrow(Move::Right, true);
-        assert_eq!(notes(&s)[1], (0, 2, 13.0, 0.8), "Shift+Right: one step later");
+        s.roll_nudge(Move::Up);
+        assert_eq!(notes(&s)[1].2, 13.0, "Alt+Up: a semitone up");
+        s.roll_nudge(Move::Right);
+        assert_eq!(notes(&s)[1], (0, 2, 13.0, 0.8), "Alt+Right: one step later");
         s.roll_delete();
         assert_eq!(notes(&s).len(), 1);
         // Left from step 0 wraps to the last step, on page 2.
         s.roll.cursor = Some((0, 40));
-        s.roll_arrow(Move::Left, false);
+        s.roll_move_cursor(Move::Left);
         assert_eq!((s.roll.cursor, s.roll.window.first()), (Some((31, 40)), 4));
     }
 
@@ -671,10 +680,10 @@ mod tests {
     fn up_and_down_without_a_cursor_start_from_the_middle_of_the_keyboard() {
         let middle = ROLL_KEY_COUNT - 1 - ROLL_KEY_COUNT / 2;
         let mut s = session();
-        s.roll_arrow(Move::Up, false);
+        s.roll_move_cursor(Move::Up);
         assert_eq!(s.roll.cursor, Some((0, middle + 1)), "a key above the middle, not the lowest");
         let mut s = session();
-        s.roll_arrow(Move::Down, false);
+        s.roll_move_cursor(Move::Down);
         assert_eq!(s.roll.cursor, Some((0, middle - 1)), "a key below the middle, not the highest");
     }
 
@@ -683,11 +692,13 @@ mod tests {
         let mut s = session();
         let (x, y) = cell(&s, 0, 36);
         s.roll_click(SIZE, x, y, Button::Right);
-        choose(&mut s, 2); // Add major chord
+        s.pick_labelled("Add chord >");
+        s.pick_labelled("major");
         assert_eq!(&notes(&s)[1..], [(0, 0, 0.0, 0.8), (0, 0, 4.0, 0.8), (0, 0, 7.0, 0.8)]);
         assert_eq!(s.message, "added major chord (3 notes) on BASS at beat 1.1");
         s.roll_click(SIZE, x, y, Button::Right);
-        choose(&mut s, 2);
+        s.pick_labelled("Add chord >");
+        s.pick_labelled("major");
         assert_eq!(s.message, "chord already present");
         // The keyboard at C3 (the track's 0): I-V-vi-IV over 8 beats.
         let layout = s.roll_layout(SIZE);

@@ -6,6 +6,7 @@ use super::*;
 use crate::font;
 use crate::menu_action::MenuAction;
 use crate::panel::scroll_thumb;
+use crate::shown_part::ShownPart;
 
 mod filter;
 
@@ -136,6 +137,12 @@ impl Dropdown {
         lines: impl IntoIterator<Item = (impl Into<MenuAction>, String)>,
     ) -> Self {
         Self { title: Some(title), ..Self::from_actions(id, Rect::new(x, y, 0, 0), lines, 0) }
+    }
+
+    /// The same where the window shows its anchor, `part` of the UI shown.
+    #[must_use]
+    pub fn shown_in(self, part: &ShownPart) -> Self {
+        Self { anchor: part.rect_in_window(self.anchor), ..self }
     }
 
     /// The actions of a menu's lines; none for a select's list.

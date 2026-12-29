@@ -1,7 +1,7 @@
 //! Drawing the items of a panel.
 
 use super::cartoon;
-use super::shapes::{draw_arrow, draw_label_in, draw_mirrored, draw_wave};
+use super::shapes::{caption_room, choice_room, draw_arrow, draw_label_in, draw_mirrored, draw_wave};
 use super::*;
 use crate::canvas::Direction;
 use crate::theme::Look;
@@ -191,7 +191,7 @@ fn draw_button_item(canvas: &mut Canvas, r: Rect, kind: &Kind, scale: Scale) {
             let color = if *on { theme::on_accent(theme::panel()) } else { theme::text() };
             draw_label_in(canvas, r, label, color, scale);
         }
-        Kind::Trigger { label, light } => {
+        Kind::Trigger { label, light, .. } => {
             let (fill, color) = match light {
                 TriggerLight::Off => (theme::cell(), theme::text()),
                 // Hollow: it waits, and sounds nothing yet.
@@ -246,7 +246,7 @@ fn draw_select_item(canvas: &mut Canvas, r: Rect, labels: &[String], selected: u
     canvas.fill_rect(r.x, r.y, r.w, r.h, theme::cell());
     let label = labels.get(selected).map_or("", String::as_str);
     let ty = r.text_top(scale);
-    canvas.text(r.x + 4 * scale, ty, &fit(label, r.w - 16 * scale, scale), scale, theme::text());
+    canvas.text(r.x + 4 * scale, ty, &fit(label, choice_room(r, scale), scale), scale, theme::text());
     canvas.text(r.right() - 10 * scale, ty, MENU_MARK, scale, theme::muted());
 }
 
@@ -280,11 +280,11 @@ fn draw_knob_item(
     draw_knob(canvas, (cx, r.y + size / 2), size, fraction, color, scale);
     let mut y = r.y + size + 3 * scale;
     if let Some(label) = label {
-        let label = fit(label, r.w, scale);
+        let label = fit(label, caption_room(r, scale), scale);
         canvas.text(cx - text_width(&label, scale) / 2, y, &label, scale, theme::muted());
         y += 10 * scale;
     }
-    let text = fit(text, r.w, scale);
+    let text = fit(text, caption_room(r, scale), scale);
     canvas.text(cx - text_width(&text, scale) / 2, y, &text, scale, theme::text());
 }
 
@@ -344,7 +344,7 @@ fn draw_fader_item(
         Some(label) if text.is_empty() => (label, theme::muted()),
         _ => (text, theme::text()),
     };
-    let text = fit(text, r.w, scale);
+    let text = fit(text, caption_room(r, scale), scale);
     canvas.text(cx - text_width(&text, scale) / 2, top + height + 8 * scale, &text, scale, text_color);
 }
 

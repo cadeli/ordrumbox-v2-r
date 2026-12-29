@@ -18,7 +18,6 @@ use crate::play_mode::PlayMode;
 use crate::scale::Scale;
 use crate::song_view::{Row, SongLayout, SongSpot};
 use crate::ui_input::Button;
-use crate::view;
 
 /// The measures one line of the wheel scrolls the song across.
 const WHEEL_MEASURES: i64 = 4;
@@ -129,6 +128,18 @@ impl Session {
         self.song_click(size, x, y, Button::Left)
     }
 
+    /// Ctrl+click on the song panel: a clip added to the selection or taken
+    /// out, as Shift+click; elsewhere a plain click.
+    pub fn song_control_click(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
+        match self.song_spot_at(size, x, y) {
+            Some(SongSpot::Clip(clip) | SongSpot::ClipEnd(clip) | SongSpot::Hill(clip)) => {
+                self.toggle_clip(clip);
+                true
+            }
+            _ => self.song_click(size, x, y, Button::Left),
+        }
+    }
+
     /// A left press at `(x, y)` while a list is open: when it is a second
     /// click on the clip just clicked, its pattern is opened (the list
     /// closed); whether it was one.
@@ -217,8 +228,8 @@ impl Session {
         changed
     }
 
-    /// The wheel over the song: measures, sideways ones too (Shift:
-    /// rows, which macOS turns into sideways notches); whether it was theirs.
+    /// The wheel over the song: the rows when they do not all fit, else (or
+    /// with Shift, or a sideways wheel) the measures; whether it was theirs.
     pub fn song_wheel(&mut self, size: (i32, i32, Scale), x: i32, y: i32, wheel: (isize, isize), shift: bool) -> bool {
         // Content moves right and down for positive notches: both show what is before.
         let lines = wheel.0 + wheel.1;
@@ -228,8 +239,8 @@ impl Session {
         }
         let rows = self.song_grid_rows();
         let (mut sx, mut sy) = self.song_scroll(&layout, rows);
-        if shift {
-            let last = rows.saturating_sub(layout.visible_rows());
+        let last = rows.saturating_sub(layout.visible_rows());
+        if !shift && wheel.0 == 0 && last > 0 {
             sy = sy.saturating_add_signed(-lines).min(last);
         } else {
             let last = self.song_measure_total(&layout).saturating_sub(layout.visible_measures());
@@ -274,20 +285,19 @@ impl Session {
     }
 
     /// The tooltip of the clip or the lane's step under the mouse.
-    pub(super) fn draw_song_tooltip(&self, canvas: &mut Canvas, scale: Scale) {
+    pub(super) fn draw_song_tooltip(&self, canvas: &mut Canvas, size: (i32, i32, Scale)) {
         if self.chrome.is_covered() {
             return;
         }
         if let Some(text) = self.lane_tooltip() {
             let (x, y) = self.chrome.widgets.pointer;
-            view::draw_tooltip(canvas, &text, Rect::new(x, y, 0, 0), scale);
+            self.draw_tip(canvas, &[text], Rect::new(x, y, 0, 0), size.2);
             return;
         }
         let Some(c) = self.song_panel.hovered_clip() else { return };
         let Some(clip) = self.song().and_then(|s| s.clips.get(c)) else { return };
-        let size = (canvas.width(), canvas.height(), scale);
         let Some(rect) = self.with_song_view(size, |layout, view| layout.clip_rect(view, c)) else { return };
-        view::draw_tooltip(canvas, &clip_label(&self.pattern_label(&clip.pattern_id), clip), rect, scale);
+        self.draw_tip(canvas, &[clip_label(&self.pattern_label(&clip.pattern_id), clip)], rect, size.2);
     }
 }
 
@@ -341,12 +351,14 @@ mod tests {
         s.mouse_up();
         assert_eq!(scroll(&s), (0, last_row));
 
-        // The wheel: sideways notches scroll the measures, Shift the rows.
+        // The wheel: the rows; sideways or with Shift, the measures.
         let inside = l.grid.center();
         assert!(s.song_wheel(SIZE, inside.0, inside.1, (-1000, 0), false));
         assert_eq!(scroll(&s), (last_measure, last_row));
-        assert!(s.song_wheel(SIZE, inside.0, inside.1, (1000, 0), true));
+        assert!(s.song_wheel(SIZE, inside.0, inside.1, (0, 1000), false));
         assert_eq!(scroll(&s), (last_measure, 0));
+        assert!(s.song_wheel(SIZE, inside.0, inside.1, (0, 1000), true));
+        assert_eq!(scroll(&s), (0, 0));
     }
 
     #[test]

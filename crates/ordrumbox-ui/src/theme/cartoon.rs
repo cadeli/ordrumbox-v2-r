@@ -56,7 +56,7 @@ pub(super) fn ground() -> Ground {
 }
 
 /// `flat` in the flat look, `cartoon` in the cartoon one.
-fn by_look(flat: Rgb, cartoon: Rgb) -> Rgb {
+pub(super) fn by_look(flat: Rgb, cartoon: Rgb) -> Rgb {
     match look() {
         Look::Flat => flat,
         Look::Cartoon => cartoon,
@@ -109,7 +109,7 @@ pub fn hue(label: &str) -> Rgb {
 }
 
 /// The tracks' colours, and that of what is drawn on each (the face of its character).
-pub(super) const ROWS: [(Rgb, Rgb); 10] = [
+pub(super) const ROWS: [(Rgb, Rgb); super::TURNS] = [
     (RED, 0x00FF_E14D),
     (ORANGE, 0x007A_35C8),
     (YELLOW, 0x00F0_246E),
@@ -121,23 +121,6 @@ pub(super) const ROWS: [(Rgb, Rgb); 10] = [
     (PURPLE, 0x00FF_E14D),
     (PINK, 0x008A_0F3C),
 ];
-
-/// The colour of track `index`, round again after the last.
-pub(super) fn row(index: usize) -> Rgb {
-    ROWS[index % ROWS.len()].0
-}
-
-/// What is drawn on the colour of track `index` (its character's face, a
-/// repeat on a step being played): `flat`, or the one of its row.
-pub fn row_note(index: usize, flat: Rgb) -> Rgb {
-    by_look(flat, ROWS[index % ROWS.len()].1)
-}
-
-/// A plain note of track `index` in the grid: `flat`, or the track's own
-/// colour, which its pale steps leave to the notes.
-pub fn row_step_note(index: usize, flat: Rgb) -> Rgb {
-    by_look(flat, row(index))
-}
 
 /// The colours of the pitch classes, from C: the white keys', and each black
 /// key's, that of the white key under it, darker.
@@ -231,8 +214,8 @@ pub fn tooltip() -> Rgb {
 mod tests {
     use super::*;
     use crate::theme::{
-        ACCENT, ALERT, ARMED, CARTOON, CHANCE, FOCUS, GENERATED, LIVE, VALUE, bg, contrast, panel, set_scheme, text,
-        track,
+        ACCENT, ALERT, ARMED, CARTOON, CHANCE, FOCUS, GENERATED, LIVE, VALUE, bg, contrast, in_turn, panel, set_scheme,
+        text,
     };
 
     const ACCENTS: [Rgb; 8] = [ACCENT, FOCUS, LIVE, VALUE, ARMED, CHANCE, GENERATED, ALERT];
@@ -285,7 +268,6 @@ mod tests {
         assert_eq!(bg(), scheme().bg);
         assert_eq!(on_ground(LIVE), LIVE);
         assert_eq!(selection(), WHITE);
-        assert_eq!(row_note(3, LIVE), LIVE);
-        assert_ne!(track(0), row(0));
+        assert_ne!(in_turn(0), ROWS[0].0);
     }
 }

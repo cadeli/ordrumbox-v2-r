@@ -18,9 +18,10 @@ use std::path::PathBuf;
 #[derive(Debug)]
 pub(super) enum Overlay {
     Picker(Picker),
-    /// The keyboard shortcuts, from line `scroll` on.
+    /// The keyboard shortcuts that hold `filter`, typed, from line `scroll` on.
     Shortcuts {
         scroll: usize,
+        filter: String,
     },
     /// Help > About: its lines, read once when it opens (the paths read files).
     About(Vec<String>),
@@ -115,11 +116,18 @@ impl Session {
 
     /// Letters are being typed: an entry, a list's filter, or an overlay that reads them.
     pub fn takes_text(&self) -> bool {
-        self.popup_open() || matches!(self.chrome.overlay, Some(Overlay::Picker(_) | Overlay::MenuSearch(_)))
+        self.popup_open()
+            || matches!(
+                self.chrome.overlay,
+                Some(Overlay::Picker(_) | Overlay::MenuSearch(_) | Overlay::Shortcuts { .. })
+            )
     }
 
+    /// The panel over the window closed, a dialog's changes left.
     pub fn close_overlay(&mut self) {
-        self.chrome.overlay = None;
+        if let Some(Overlay::Preferences(prefs)) = self.chrome.overlay.take() {
+            self.show_color_scheme(prefs.color_scheme_before());
+        }
     }
 
     /// A click on the status line: what was done so far.
@@ -141,27 +149,39 @@ impl Session {
     }
 
     /// The lines of the keyboard shortcuts panel, as the platform shows them
-    /// (Cmd in place of Ctrl on macOS).
-    pub(super) fn shortcut_lines(&self) -> Vec<String> {
-        crate::shortcut_list::lines()
+    /// (Cmd in place of Ctrl on macOS), those that hold `filter`.
+    pub(super) fn shortcut_lines(&self, filter: &str) -> Vec<String> {
+        let (_, height, scale) = self.chrome.window_size();
+        crate::shortcut_list::found(filter, view::notice_rows(height, scale))
     }
 
-    /// Scroll the shortcuts panel, if open, for `key`; whether it was.
+    /// Scroll the shortcuts panel, if open, for `key`, or search it for what
+    /// is typed (Esc: all of them again, then closed); whether it was open.
     fn shortcuts_key(&mut self, key: &OverlayKey) -> bool {
-        let count = self.shortcut_lines().len();
-        let Some(Overlay::Shortcuts { scroll }) = &mut self.chrome.overlay else { return false };
-        let (_, height, scale) = self.chrome.panel_size;
-        let max = count.saturating_sub(view::notice_rows(height, scale));
-        if scroll_or_close(key, scroll, max) {
-            self.chrome.overlay = None;
+        let Some(Overlay::Shortcuts { filter, .. }) = &self.chrome.overlay else { return false };
+        let count = self.shortcut_lines(filter).len();
+        let (_, height, scale) = self.chrome.window_size();
+        let Some(Overlay::Shortcuts { scroll, filter }) = &mut self.chrome.overlay else { return false };
+        match key {
+            OverlayKey::Letter(c) => filter.push(*c),
+            OverlayKey::Back => _ = filter.pop(),
+            OverlayKey::Escape if !filter.is_empty() => filter.clear(),
+            _ => {
+                let max = count.saturating_sub(view::notice_rows(height, scale));
+                if scroll_or_close(key, scroll, max) {
+                    self.chrome.overlay = None;
+                }
+                return true;
+            }
         }
+        *scroll = 0;
         true
     }
 
     /// Scroll the history panel, if open, for `key`; whether it was.
     fn history_key(&mut self, key: &OverlayKey) -> bool {
+        let (width, height, scale) = self.chrome.window_size();
         let Some(Overlay::History { scroll }) = &mut self.chrome.overlay else { return false };
-        let (width, height, scale) = self.chrome.panel_size;
         let max = LogLayout::new(width, height, scale).max_scroll(&self.action_log);
         if scroll_or_close(key, scroll, max) {
             self.chrome.overlay = None;
@@ -174,10 +194,8 @@ impl Session {
     pub fn overlay_key(&mut self, key: OverlayKey) {
         if self.history_key(&key)
             || self.shortcuts_key(&key)
-            || self.prefs_key(&key)
+            || self.form_key(&key)
             || self.controls_key(&key)
-            || self.note_tool_key(&key)
-            || self.loop_export_key(&key)
             || self.demos_key(&key)
             || self.menu_search_key(&key)
         {
@@ -239,10 +257,8 @@ impl Session {
 
     /// A click while a panel is open.
     pub fn overlay_click(&mut self, width: i32, height: i32, scale: Scale, x: i32, y: i32) {
-        if self.prefs_click(width, height, scale, x, y)
+        if self.form_click(width, height, scale, x, y)
             || self.controls_click(width, height, scale, x, y)
-            || self.note_tool_click(width, height, scale, x, y)
-            || self.loop_export_click(width, height, scale, x, y)
             || self.demos_click(width, height, scale, x, y)
             || self.menu_search_click(width, height, scale, x, y)
         {
@@ -252,8 +268,8 @@ impl Session {
         // focused one; outside it, it closes.
         if let Some(choice) = self.notice_choice() {
             match choice.modal().hit((width, height), scale, (x, y)) {
-                ModalHit::Control { index, .. } if index == NoticeButton::Run.index() => self.run_confirm(),
-                ModalHit::Control { .. } | ModalHit::Outside => self.chrome.overlay = None,
+                ModalHit::Control(index) if index == NoticeButton::Run.index() => self.run_confirm(),
+                ModalHit::Control(_) | ModalHit::Outside => self.chrome.overlay = None,
                 ModalHit::Inside => {}
             }
             return;

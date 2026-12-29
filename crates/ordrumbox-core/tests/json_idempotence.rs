@@ -496,8 +496,7 @@ fn a_song_file_is_saved_as_it_was_read() {
 fn the_starter_library_is_saved_as_it_was_read() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/data/library.json");
     let text = std::fs::read_to_string(&path).expect("assets/data/library.json");
-    // Its own tempo, not its song's (100 BPM).
-    assert_eq!(saved_twice(&parse(&text)).bpm, 120.0);
+    assert_eq!(saved_twice(&parse(&text)).bpm, 100.0);
 }
 
 #[test]

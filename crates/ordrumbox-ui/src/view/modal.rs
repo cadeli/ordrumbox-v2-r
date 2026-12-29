@@ -1,10 +1,10 @@
 //! A modal over the window made of the panel's widgets: a title, rows of a
-//! label and what it shows (a text, a choice on a spin, an ON/OFF button),
+//! label and what it shows (a text, a choice that opens a list, an ON/OFF button),
 //! a line of buttons, and the keys it takes at its foot. Drawing and the
 //! mouse share its layout ([`Modal::items`]); the keyboard focus is one of
 //! its controls, outlined as the editors outline theirs.
 
-use crate::canvas::{Canvas, text_width};
+use crate::canvas::{Canvas, char_width, text_width};
 use crate::panel::{self, Id, Item, Kind, Rect, SPIN_SCREEN_H, Step};
 use crate::scale::Scale;
 use crate::{font, menu, theme};
@@ -14,7 +14,7 @@ use crate::{font, menu, theme};
 pub enum Field {
     /// A text no key reaches: what the modal acts on, a state.
     Text(String),
-    /// A choice among `labels` on a spin, `selected` shown.
+    /// A choice among `labels`, `selected` shown: pressed, it opens their list.
     Choice { labels: Vec<String>, selected: usize },
     /// A setting on or off.
     Toggle(bool),
@@ -48,37 +48,12 @@ struct Button {
     is_lit: bool,
 }
 
-/// How a click or a key moves a control.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Press {
-    /// ▲ or ▼ of a spin, ← or →: the option before or after, held at the ends.
-    Step(Step),
-    /// A spin's screen, ENTER: the next option, round the list; a toggle
-    /// flipped; a button pressed.
-    Activate,
-}
-
-impl Press {
-    /// The option of a list of `count` that the press leads to from `at`.
-    #[must_use]
-    pub fn index(self, at: usize, count: usize) -> usize {
-        let to = match self {
-            Self::Step(step) => step.held_index(at, count),
-            Self::Activate => Step::Next.target_index(at, count),
-        };
-        to.unwrap_or(at)
-    }
-}
-
 /// Where a click falls on a modal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Hit {
     Outside,
-    /// On control `index` (its rows' controls, then its buttons).
-    Control {
-        index: usize,
-        press: Press,
-    },
+    /// On the control of that index (its rows' controls, then its buttons).
+    Control(usize),
     /// Inside, on no control.
     Inside,
 }
@@ -97,6 +72,11 @@ pub struct Modal {
 const ROW_H: i32 = SPIN_SCREEN_H + 4;
 /// The height of a line of text, per scale unit.
 const LINE_H: i32 = font::READING_LINE;
+/// The most characters a choice shows: a longer one ends in `…`, and is whole
+/// in its list.
+const CHOICE_CHARS: usize = 36;
+/// The room of a choice's mark and of its margins, per scale unit.
+const CHOICE_PAD: i32 = 20;
 /// The width of an ON/OFF button, per scale unit.
 const TOGGLE_W: i32 = 40;
 /// The height of a button, and the narrowest one, per scale unit.
@@ -162,14 +142,43 @@ impl Modal {
         Self { focus: index, ..self }
     }
 
+    /// Its rows with a control.
+    fn settings(&self) -> impl Iterator<Item = &Field> {
+        self.rows.iter().map(|row| &row.field).filter(|field| field.is_control())
+    }
+
+    /// How many controls come before its buttons.
+    #[must_use]
+    pub fn setting_count(&self) -> usize {
+        self.settings().count()
+    }
+
+    /// What control `index` shows; `None` for a button.
+    #[must_use]
+    pub fn setting(&self, index: usize) -> Option<&Field> {
+        self.settings().nth(index)
+    }
+
+    /// The option of control `index` that ← or → leads to, held at the ends:
+    /// a toggle is off, then on. `None` where there is none.
+    #[must_use]
+    pub fn stepped(&self, index: usize, step: Step) -> Option<usize> {
+        match self.setting(index)? {
+            Field::Choice { labels, selected } => step.held_index(*selected, labels.len()),
+            Field::Toggle(is_on) => step.held_index(usize::from(*is_on), 2),
+            Field::Text(_) => None,
+        }
+    }
+
     /// The widest a field is drawn: a choice as wide as its longest option,
     /// whichever is shown, so that the modal never changes width.
     fn field_width(field: &Field, scale: Scale) -> i32 {
         match field {
             Field::Text(text) => text_width(text, scale),
             Field::Choice { labels, .. } => {
-                let chars = labels.iter().map(|l| l.chars().count()).max().unwrap_or(0);
-                panel::spin_width(i32::try_from(chars).unwrap_or(i32::MAX), scale)
+                let chars = labels.iter().map(|l| l.chars().count()).max().unwrap_or(0).min(CHOICE_CHARS);
+                // At most `CHOICE_CHARS`.
+                chars as i32 * char_width(scale) + CHOICE_PAD * scale
             }
             Field::Toggle(_) => TOGGLE_W * scale,
         }
@@ -249,7 +258,7 @@ impl Modal {
                 Field::Text(text) => items.push(Item::text(field_x, text_y, text, theme::text(), scale)),
                 Field::Choice { labels, selected } => {
                     let rect = control(Self::field_width(&row.field, scale));
-                    let kind = Kind::spin(labels.clone(), labels.clone(), *selected);
+                    let kind = Kind::Select { values: labels.clone(), labels: labels.clone(), selected: *selected };
                     items.push(Item::new(id, rect, kind));
                 }
                 Field::Toggle(on) => items.push(Item::new(id, control(TOGGLE_W * scale), Kind::Toggle { on: *on })),
@@ -287,28 +296,13 @@ impl Modal {
         if !frame.contains(x, y) {
             return Hit::Outside;
         }
-        let Some(Item { id: Some(Id::ModalControl(index)), rect, kind, .. }) = panel::item_at(&items, x, y) else {
-            return Hit::Inside;
-        };
-        let press = match kind {
-            Kind::Spin { .. } => {
-                let [down, _, up] = panel::spin_parts(*rect, scale);
-                if down.contains(x, y) {
-                    Press::Step(Step::Previous)
-                } else if up.contains(x, y) {
-                    Press::Step(Step::Next)
-                } else {
-                    Press::Activate
-                }
-            }
-            _ => Press::Activate,
-        };
-        Hit::Control { index: *index, press }
+        match panel::item_at(&items, x, y).and_then(|item| item.id) {
+            Some(Id::ModalControl(index)) => Hit::Control(index),
+            _ => Hit::Inside,
+        }
     }
 
-    /// The rectangle of control `index` in a window of `window` pixels:
-    /// where a test clicks it.
-    #[cfg(test)]
+    /// The rectangle of control `index` in a window of `window` pixels.
     #[must_use]
     pub fn control_rect(&self, window: (i32, i32), scale: Scale, index: usize) -> Option<Rect> {
         let (_, items) = self.items(window, scale);
@@ -339,26 +333,19 @@ mod tests {
         let m = modal(0, 0);
         for index in 0..4 {
             let rect = m.control_rect(WINDOW, Scale::ONE, index).unwrap();
-            assert!(matches!(m.hit(WINDOW, Scale::ONE, rect.center()), Hit::Control { index: i, .. } if i == index));
+            assert_eq!(m.hit(WINDOW, Scale::ONE, rect.center()), Hit::Control(index));
         }
         assert_eq!(m.control_rect(WINDOW, Scale::ONE, 4), None, "the text row is no control");
         assert_eq!(m.hit(WINDOW, Scale::ONE, (1, 1)), Hit::Outside);
     }
 
     #[test]
-    fn a_spin_steps_with_its_arrows_and_cycles_with_its_screen() {
+    fn the_arrows_step_a_setting_and_stop_at_its_ends() {
         let m = modal(0, 0);
-        let rect = m.control_rect(WINDOW, Scale::ONE, 0).unwrap();
-        let [down, screen, up] = panel::spin_parts(rect, Scale::ONE);
-        let press = |r: Rect| match m.hit(WINDOW, Scale::ONE, r.center()) {
-            Hit::Control { press, .. } => press,
-            hit => panic!("{hit:?}"),
-        };
-        assert_eq!(press(down), Press::Step(Step::Previous));
-        assert_eq!(press(up), Press::Step(Step::Next));
-        assert_eq!(press(screen), Press::Activate);
-        assert_eq!(Press::Step(Step::Next).index(1, 2), 1, "held at the end");
-        assert_eq!(Press::Activate.index(1, 2), 0, "round the list");
+        assert_eq!(m.stepped(0, Step::Next), Some(1));
+        assert_eq!(modal(1, 0).stepped(0, Step::Next).unwrap_or(1), 1, "held at the end");
+        assert_eq!(m.stepped(1, Step::Previous), Some(0), "the toggle, off");
+        assert_eq!(m.stepped(2, Step::Next), None, "a button has no option");
     }
 
     #[test]

@@ -80,7 +80,10 @@ const LINES: &[Line] = &[
     ),
     K(Written("Home, keypad Enter"), "back to the first beat / measure (the loop's first measure)"),
     K(Written("drag (song ruler)"), "the song's loop, on the zoom's lines; drag its ends to move them"),
-    K(Of(&[C::ToggleLoop]), "the song's loop on / off (its ends kept; right-click the ruler to clear it)"),
+    K(
+        Of(&[C::ToggleLoop]),
+        "the loop on / off, the song's in song mode, else the pattern's (its ends kept; right-click the ruler to clear it)",
+    ),
     K(Written("Shift+click (ruler)"), "loop the song from the cursor's measure to that one"),
     K(Of(&[C::Metronome, C::TapTempo]), "metronome on/off, tap the tempo (a tap a beat)"),
     K(Written("Shift+F5-F9"), "fill, drop, sweep, echo, swap (held past a beat: they stop when let go)"),
@@ -102,7 +105,7 @@ const LINES: &[Line] = &[
     K(Of(&[C::Undo, C::Redo]), "undo, redo"),
     K(Written("(Edit menu)"), "Quantize: the zone, track or pattern onto a grid, fully or by a strength"),
     K(Written("(Edit menu)"), "Humanize: the zone, track or pattern a little early or late, softer or louder"),
-    K(Of(&[C::Preferences]), "preferences: sound output, MIDI ports and clock, metronome, toasts"),
+    K(Of(&[C::Preferences]), "preferences: sound output, MIDI ports and clock, colours, text size, toasts"),
     K(Of(&[C::ToggleToasts]), "the toasts on / off (the messages also go on the status line)"),
     K(Written("(Edit menu)"), "MIDI controls: bind the knobs and pads of a MIDI controller to the mix, the moves..."),
     K(Of(&[C::CopyStep, C::Cut, C::Paste]), "copy, cut, paste the zone or the step"),
@@ -124,8 +127,8 @@ const LINES: &[Line] = &[
     Heading("PIANO ROLL", Some(C::PianoRoll)),
     K(Written("click / double-click"), "add or select, delete the note (drag: move it; right-click: menu)"),
     K(Written("drag a right edge"), "the note's length, by quarters of a step"),
-    K(Written("Arrows, Shift+Arrows"), "the cursor; the note's pitch (Up/Down), time (Left/Right)   Enter, Delete"),
-    K(Written("Shift+drag"), "a zone of steps and keys: Ctrl+C, Ctrl+X, Delete; Ctrl+V at the cursor"),
+    K(Written("Arrows, Alt+Arrows"), "the cursor; the note's pitch (Up/Down), time (Left/Right)   Enter, Delete"),
+    K(Written("Shift+drag, +Arrows"), "a zone of steps and keys: Ctrl+C, Ctrl+X, Delete; Ctrl+V at the cursor"),
     K(Written("zone corner / edges"), "drag the move icon: its notes; an edge: resize the selection"),
     K(Written("a key"), "hear it; right-click: clear, chord progression   wheel (Shift: beats, Ctrl: zoom)"),
     Heading("ORBIT", Some(C::Orbit)),
@@ -133,7 +136,7 @@ const LINES: &[Line] = &[
     K(Written("drag a note"), "to another step, or another track's ring (Up/Down: from ring to ring)"),
     K(Written("the DJ"), "a click plays or stops   wheel (Ctrl): other beats (more or fewer a turn)"),
     Heading("SYNTH EDITOR", Some(C::SynthEditor)),
-    K(Written("OSC, FLT, MOD, ENV"), "the track's preset: knobs, waves, lists, power buttons (saved)"),
+    K(Written("the cards"), "the track's preset: knobs, waves, lists, power buttons (saved)"),
     K(Written("keyboard, Left/Right"), "play the preset, the keyboard's octave"),
     Heading("MIXER", Some(C::Mixer)),
     K(Written("Left/Right"), "the track before / after (the track editor's)"),
@@ -149,7 +152,7 @@ const LINES: &[Line] = &[
         Written("click / double-click"),
         "edit and hear the track, mute it      its name  mute it      right-click  menu      the musician  play, stop",
     ),
-    K(Written("Arrows, Shift+Arrows"), "the track before / after; move the track      Esc  the grid"),
+    K(Written("Arrows, Alt+Arrows"), "the track before / after; move the track      Esc  the grid"),
     Heading("JAM", Some(C::Jam)),
     K(Written("1-7, Q-Y"), "the pads: held or tapped, from the next beat   U I O P: the stutters"),
     K(Written("8, 9"), "Perform, Evolve"),
@@ -160,16 +163,16 @@ const LINES: &[Line] = &[
     K(Written("double-click"), "an empty cell: add the row's pattern there; a clip: open its pattern (pattern mode)"),
     K(Written("drag a clip"), "move it (with the others selected); its right edge: repeat it longer"),
     K(Written("drag a hill"), "up: its clip plays louder and busier; down: softer and calmer"),
-    K(Written("Shift+click, Ctrl+A"), "select more clips, all of them     Esc  select none, then leave"),
+    K(Written("Ctrl+click, Ctrl+A"), "select more clips, all of them     Esc  select none, then leave"),
     K(Written("Delete, Ctrl+D"), "delete, repeat the clips selected"),
     K(
         Of(&[C::CopyStep, C::Cut, C::Paste]),
         "copy, cut, paste them (at the measure under the pointer, else the cursor)",
     ),
-    K(Written("Left/Right, Up/Down"), "the cursor a measure back / on, previous / next pattern"),
+    K(Written("Left/Right, Up/Down"), "the cursor a measure back / on, the rows up / down"),
     K(
         Written("Shift+Space, wheel"),
-        "play the song from the cursor (Space too, in song mode); scroll (Shift: the rows)",
+        "play the song from the cursor (Space too, in song mode); scroll the rows (Shift: the measures)",
     ),
     Heading("KIT EDITOR", Some(C::KitEditor)),
     K(Written("Up/Down"), "sample      Enter  hear      Delete  remove"),
@@ -210,9 +213,54 @@ pub fn lines() -> Vec<String> {
     LINES.iter().map(|line| line.shown()).collect()
 }
 
+/// The lines that hold every word of `filter`, in any case, under their
+/// panels' headings, or those of a panel whose heading does. As wide as the
+/// whole list, and as many as it shows in a window of `row_count` rows: the
+/// panel stays put as one types.
+pub fn found(filter: &str, row_count: usize) -> Vec<String> {
+    let all = lines();
+    let words: Vec<String> = filter.split_whitespace().map(str::to_lowercase).collect();
+    if words.is_empty() {
+        return all;
+    }
+    let holds = |line: &str| words.iter().all(|word| line.to_lowercase().contains(word.as_str()));
+    let mut found = Vec::new();
+    let mut heading = None;
+    let mut is_heading_found = false;
+    for (line, shown) in LINES.iter().zip(&all) {
+        if let Heading(..) = line {
+            is_heading_found = holds(shown);
+            heading = Some(shown);
+        } else if is_heading_found || holds(shown) {
+            found.extend(heading.take().cloned());
+            found.push(shown.clone());
+        }
+    }
+    if found.is_empty() {
+        found.push("no key has these words".to_owned());
+    }
+    let width = all.iter().map(|line| line.chars().count()).max().unwrap_or(0);
+    found[0] = format!("{:<width$}", found[0]);
+    let kept_rows = row_count.min(all.len());
+    if found.len() < kept_rows {
+        found.resize(kept_rows, String::new());
+    }
+    found
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_search_keeps_the_lines_with_its_words_and_the_size_of_the_list() {
+        let found = found("tempo tap", 20);
+        assert_eq!(found.len(), 20);
+        assert!(found[1].contains("F8") && found[2].is_empty(), "{found:?}");
+        let widest = |lines: &[String]| lines.iter().map(|line| line.chars().count()).max();
+        assert_eq!(widest(&found), widest(&lines()));
+        assert_eq!(super::found("", 20), lines());
+    }
     use crate::menu::{Item, MenuState, menus};
 
     /// Every command of the menus that has a key is in the list, by its key.
@@ -250,7 +298,7 @@ mod tests {
         for menu in menus(&state) {
             for item in menu.items {
                 let Item::Command { command, label, .. } = item else { continue };
-                let is_keyed = !menu::written(command).is_empty() && !matches!(command, C::Perform(_));
+                let is_keyed = !menu::written(command).is_empty() && !matches!(command, C::Perform(_) | C::Stutter(_));
                 if is_keyed && !written.contains(&command) {
                     assert!(listed.contains(&command), "{} > {label}", menu.title);
                 }

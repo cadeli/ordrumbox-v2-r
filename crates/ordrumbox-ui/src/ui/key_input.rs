@@ -57,7 +57,13 @@ impl Ui {
 
     /// A key pressed or released.
     pub fn key(&mut self, event: &KeyEvent) -> bool {
-        self.input(|ui| ui.key_event(event))
+        let view = |ui: &Self| (ui.session.main_editor(), ui.session.is_jam_open());
+        let before = view(self);
+        let redraw = self.input(|ui| ui.key_event(event));
+        if view(self) != before {
+            self.session.forget_hover();
+        }
+        redraw
     }
 
     /// Alt plus the first letter of a menu's title opens it (Y: Play, the
@@ -117,7 +123,12 @@ impl Ui {
             return true;
         }
         if self.session.overlay_open() {
-            return self.overlay_key(event);
+            // A dialog's list first: it is over it.
+            return if self.session.popup_open() {
+                self.widget_key(event, layout, false, control)
+            } else {
+                self.overlay_key(event)
+            };
         }
         // Held, not repeated: let go, it stops (`session_perform_hold.rs`).
         if let Some(held) = perform_key(code).filter(|_| shift && !control && !alt) {
@@ -262,6 +273,7 @@ impl Ui {
             Key::PageDown => OverlayKey::Move(PAGE),
             Key::Home => OverlayKey::Edge(Edge::Start),
             Key::End => OverlayKey::Edge(Edge::End),
+            Key::Space if !self.modifiers.command() => OverlayKey::Letter(' '),
             // Ctrl or Cmd held is a shortcut, not a letter typed.
             _ if self.modifiers.command() => return false,
             _ => match event.text.as_ref().and_then(|t| t.chars().next()).filter(|c| !c.is_control()) {
@@ -356,8 +368,8 @@ fn view_key(s: &mut Session, size: (i32, i32, Scale), key: Key, shift: bool, alt
         MainEditor::Kit => kit_editor_key(s, key, shift),
         MainEditor::Synth => synth_key(s, key),
         MainEditor::Mixer => mixer_key(s, size, key),
-        MainEditor::Stage => stage_key(s, key, shift),
-        MainEditor::PianoRoll => piano_roll_key(s, key, shift),
+        MainEditor::Stage => stage_key(s, key, alt),
+        MainEditor::PianoRoll => piano_roll_key(s, key, shift, alt),
         MainEditor::Song => song_view_key(s, key, alt),
         MainEditor::Orbit if key == Key::Escape => {
             s.toggle_orbit();
@@ -420,9 +432,9 @@ fn mixer_key(s: &mut Session, size: (i32, i32, Scale), key: Key) -> bool {
     true
 }
 
-/// The arrows go from track to track; with Shift, they move the track.
-fn stage_key(s: &mut Session, key: Key, shift: bool) -> bool {
-    match (arrow_move(key), shift) {
+/// The arrows go from track to track; with Alt, they move the track.
+fn stage_key(s: &mut Session, key: Key, alt: bool) -> bool {
+    match (arrow_move(key), alt) {
         (Some(Move::Left), true) => s.stage_nudge((-1.0, 0.0)),
         (Some(Move::Right), true) => s.stage_nudge((1.0, 0.0)),
         (Some(Move::Up), true) => s.stage_nudge((0.0, -1.0)),
@@ -440,9 +452,13 @@ fn stage_key(s: &mut Session, key: Key, shift: bool) -> bool {
     true
 }
 
-fn piano_roll_key(s: &mut Session, key: Key, shift: bool) -> bool {
+fn piano_roll_key(s: &mut Session, key: Key, shift: bool, alt: bool) -> bool {
     if let Some(to) = arrow_move(key) {
-        s.roll_arrow(to, shift);
+        match (alt, shift) {
+            (true, _) => s.roll_nudge(to),
+            (false, true) => s.extend_roll_zone(to),
+            (false, false) => s.roll_move_cursor(to),
+        }
         return true;
     }
     match key {

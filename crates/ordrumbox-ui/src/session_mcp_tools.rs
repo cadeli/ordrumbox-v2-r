@@ -260,7 +260,7 @@ impl Session {
             within(&at, number, range)?;
             changed = section.set(changed, key, number);
         }
-        self.set_returns(changed);
+        self.set_returns(changed, "Set returns".to_owned(), "returns");
         self.message = "returns settings changed".into();
         Ok(section.to_json(&self.output_panel.returns()))
     }

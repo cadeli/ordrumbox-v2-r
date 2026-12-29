@@ -204,10 +204,10 @@ fn slice_colors(chord: &WheelChord, (i, is_chosen, is_hovered): (usize, bool, bo
         Look::Cartoon => (theme::cartoon::pitch(chord.root), theme::cartoon::ink()),
         Look::Flat => {
             let share = if is_chosen { FLAT_CHOSEN } else { FLAT_SLICE };
-            (theme::mix(hardware::screen_color(), theme::track(i), share), LCD_TEXT)
+            (theme::mix(hardware::screen_color(), theme::in_turn(i), share), LCD_TEXT)
         }
     };
-    let lit = if theme::look() == Look::Cartoon { theme::WHITE } else { theme::track(i) };
+    let lit = if theme::look() == Look::Cartoon { theme::WHITE } else { theme::in_turn(i) };
     (if is_hovered { theme::mix(color, lit, HOVER) } else { color }, ink)
 }
 

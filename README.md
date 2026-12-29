@@ -44,9 +44,9 @@ checks a download.
 
 ## First steps
 
-1. At the first start, the Demos window shows the demos by style: choose one, and **Enter** copies it into
-   your library and plays it (**File > Demos...** opens it again).
-2. **Space** plays and stops. A click on an empty step adds a note, a double-click on a note deletes it.
+1. **Space** plays and stops the pattern shown. A click on an empty step adds a note, a double-click on a note
+   deletes it.
+2. **File > Demos...** shows the demos by style: choose one, and **Enter** copies it into your library and plays it.
 3. **F2** shows the track editor (sound, effects, LFOs, loop, chords, generation), **F7** the note editor.
 4. Pick a style in the GENERATE card and click **♫** to make the pattern again in it.
 5. **Edit > Undo** takes back any edit of the library, a generation included.

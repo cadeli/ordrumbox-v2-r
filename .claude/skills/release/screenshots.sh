@@ -9,8 +9,7 @@
 # Each view runs the program in a data folder of its own ($HOME set to
 # <work>/home-<view>), on a copy of the starter library: the user's library,
 # settings and lock are never touched. settings.json's "resume" opens the
-# view with the track and note editors shown and no Demos window (a first
-# start would show both); ORDRUMBOX_VIEW opens the views resume cannot
+# view with the track and note editors shown (a first start folds them); ORDRUMBOX_VIEW opens the views resume cannot
 # (grid with its cursor, bands, gen, lfo, roll, orbit, synth, kit, stage, jam). A new data folder is a new
 # installation: the pictures are in its colour scheme, Cartoon. The program
 # draws the picture itself (ORDRUMBOX_SCREENSHOT: its first frame, without the

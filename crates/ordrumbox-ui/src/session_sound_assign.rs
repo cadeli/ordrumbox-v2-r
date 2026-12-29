@@ -87,7 +87,7 @@ impl Session {
             return;
         }
         let changed =
-            self.editor.update_tracks(patterns, "Auto sample on every track", |_| SoundChoice::AutoSample.updates());
+            self.editor.update_tracks(patterns, "Auto samples on every track", |_| SoundChoice::AutoSample.updates());
         if !changed {
             self.message = "every track already on Auto sample".into();
             return;
@@ -110,7 +110,7 @@ impl Session {
             return;
         }
         let rng = &mut self.generators.rng;
-        let changed = self.editor.update_tracks(patterns, "Random samples on all tracks", |_| {
+        let changed = self.editor.update_tracks(patterns, "Random samples on every track", |_| {
             SoundChoice::Sample(rng.pick(&paths).cloned()).updates()
         });
         if !changed {

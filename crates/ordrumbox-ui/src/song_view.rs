@@ -41,8 +41,7 @@ const STRIP_HEIGHT: i32 = 20;
 const GAP: i32 = 8;
 
 const ORPHAN: Rgb = theme::ALERT;
-/// The song cursor: where it plays, else where it will start.
-const CURSOR: Rgb = theme::LIVE;
+/// The song cursor while it does not play: where it will start.
 const CURSOR_IDLE: Rgb = theme::FOCUS;
 
 /// One row of the song: a pattern it uses.

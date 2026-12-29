@@ -43,8 +43,10 @@ impl Workspace {
 const PATTERN_MODE: &str = "pattern";
 const SONG_MODE: &str = "song";
 
-/// What the first start says, in the simple view.
-const SIMPLE_START: &str = "Simple view: F2 shows the track editor, F7 the note editor, View > Simple view both";
+/// What the first start says, in the simple view: how to hear the starter
+/// library first, then where the rest is.
+const SIMPLE_START: &str =
+    "SPACE plays this pattern; a click on an empty step adds a note; File > Demos has more songs";
 
 /// An editor panel that is shown or folded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -94,14 +96,10 @@ pub(super) fn is_first_start(settings: Option<&Path>) -> bool {
 impl Session {
     /// The place of the settings file's `resume`, if it has one, shown: what
     /// it names that is gone or wrong is a status line, and left as it is.
-    /// On the first start, the simple view instead, under the demos by
-    /// style (the library holds only the starter one).
+    /// On the first start, the simple view instead, on the starter library.
     pub(super) fn load_resume(&mut self) {
         if self.saving.is_first_start {
             self.start_simple();
-            if !self.demo_styles.is_empty() {
-                self.open_demos();
-            }
             return;
         }
         let Some(value) = self.saving.setting(KEY) else { return };
@@ -201,7 +199,7 @@ impl Session {
         }
     }
 
-    /// The first start: the simple view, the grid alone, and how to show the rest.
+    /// The first start: the simple view, the grid alone and nothing over it, one key away from a sound.
     fn start_simple(&mut self) {
         self.chrome.panes.fold_editors();
         self.message = SIMPLE_START.to_owned();
@@ -343,6 +341,7 @@ mod tests {
         s.load_resume();
         assert_eq!(s.shown(), crate::view::Shown::grid_alone());
         assert_eq!(s.message, SIMPLE_START);
+        assert!(s.chrome.overlay.is_none(), "nothing between the user and PLAY");
         s.save_resume();
         assert!(!is_first_start(Some(&path)));
         let mut again = session(&path);

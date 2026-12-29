@@ -17,21 +17,7 @@ pub use draw::{JamView, draw};
 pub use pads::PadState;
 
 /// The pads with the triggers, row by row; the stutters end the second one.
-pub const PADS: [Trigger; Trigger::ALL.len()] = [
-    Trigger::Fill,
-    Trigger::Drop,
-    Trigger::Sweep,
-    Trigger::Echo,
-    Trigger::Swap,
-    Trigger::Repeat,
-    Trigger::Half,
-    Trigger::Octave,
-    Trigger::Double,
-    Trigger::Shuffle,
-    Trigger::Reverse,
-    Trigger::Percs,
-    Trigger::Gate,
-];
+pub const PADS: [Trigger; Trigger::ALL.len()] = Trigger::ALL;
 /// The pads of a row.
 pub const PAD_COLUMNS: usize = 7;
 

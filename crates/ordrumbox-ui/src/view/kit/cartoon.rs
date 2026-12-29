@@ -7,7 +7,7 @@ use crate::canvas::Canvas;
 use crate::character::{Character, Mood, outline_width};
 use crate::panel::{Rect, fill_rounded};
 use crate::scale::Scale;
-use crate::theme::{self, Rgb};
+use crate::theme::{self, Rgb, TrackColor};
 
 /// The corner radius of a sample's card (at scale 1).
 const CARD_RADIUS: i32 = 4;
@@ -22,15 +22,19 @@ const JUMP: f64 = 0.12;
 const MIN_PORTRAIT: i32 = 24;
 const MAX_PORTRAIT: i32 = 84;
 
-/// The colour of sample `i`: that of the track that plays it, as in every
-/// view, else a neutral one.
+/// The colours of the first track that plays sample `i`, as in every view.
+fn track_colors(kit: &KitView, i: usize) -> Option<TrackColor> {
+    kit.users.get(i)?.first().map(|name| TrackColor::of(name))
+}
+
+/// The colour of sample `i`: that of the track that plays it, else a neutral one.
 fn color_of(kit: &KitView, i: usize) -> Rgb {
-    kit.tracks.get(i).copied().flatten().map_or_else(theme::line, theme::track)
+    track_colors(kit, i).map_or_else(theme::line, TrackColor::color)
 }
 
 /// The colour of its character on its row.
 fn face_of(kit: &KitView, i: usize) -> Rgb {
-    kit.tracks.get(i).copied().flatten().map_or(theme::WHITE, |t| theme::row_note(t, theme::track(t)))
+    track_colors(kit, i).map_or(theme::WHITE, |colors| colors.face(colors.color()))
 }
 
 /// The mood of sample `i`: awake while a track plays it.

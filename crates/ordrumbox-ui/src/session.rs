@@ -74,6 +74,8 @@ mod session_automation_live;
 mod session_breed;
 #[path = "session_cartridge.rs"]
 mod session_cartridge;
+#[path = "session_chord_menu.rs"]
+mod session_chord_menu;
 #[path = "session_chords.rs"]
 mod session_chords;
 #[path = "session_chrome.rs"]
@@ -104,6 +106,8 @@ mod session_edit;
 mod session_file_target;
 #[path = "session_files.rs"]
 mod session_files;
+#[path = "session_form.rs"]
+mod session_form;
 #[path = "session_front_panel.rs"]
 mod session_front_panel;
 #[path = "session_generate.rs"]
@@ -332,6 +336,7 @@ pub(crate) use session_files::WavDrop;
 pub use session_open::LibrarySource;
 pub use session_panel::PanelKey;
 pub use session_perform_hold::{Holder, PerformControl};
+pub(crate) use session_toast::InputBy;
 pub use session_types::{MainEditor, Move, WheelMode, Workspace};
 
 /// The whole UI's state without a window: the library being edited and

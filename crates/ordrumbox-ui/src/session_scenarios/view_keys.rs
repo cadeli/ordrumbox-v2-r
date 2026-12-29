@@ -142,7 +142,7 @@ fn the_piano_roll_writes_moves_and_deletes_a_note() {
         ui.session.track(t).unwrap().notes[n].pitch
     };
     let low = pitch(&ui);
-    assert!(press_with(&mut ui, Key::ArrowUp, SHIFT));
+    assert!(press_with(&mut ui, Key::ArrowUp, ALT));
     assert_eq!(pitch(&ui), low + 1.0);
     press(&mut ui, Key::Delete);
     assert_eq!(count(&ui), before);
@@ -196,10 +196,10 @@ fn the_mixer_and_the_stage_go_from_track_to_track() {
     assert_eq!(ui.session.main_editor(), MainEditor::Stage);
     press(&mut ui, Key::ArrowDown);
     assert_eq!(edited_track(&ui.session), "SNARE");
-    // Shift moves it: to the left, and back in the room, which is quieter.
+    // Alt moves it: to the left, and back in the room, which is quieter.
     let before = ui.session.track(1).unwrap().clone();
-    assert!(press_with(&mut ui, Key::ArrowLeft, SHIFT));
-    assert!(press_with(&mut ui, Key::ArrowUp, SHIFT));
+    assert!(press_with(&mut ui, Key::ArrowLeft, ALT));
+    assert!(press_with(&mut ui, Key::ArrowUp, ALT));
     let moved = ui.session.track(1).unwrap();
     assert!(moved.pan < before.pan && moved.volume < before.volume, "{} {}", moved.pan, moved.volume);
     press(&mut ui, Key::Escape);

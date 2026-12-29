@@ -23,6 +23,10 @@ pub(crate) const KNOB_H: i32 = 56;
 /// a knob over its label (at scale 1). Tall enough for a knob drawn over
 /// its label, not beside it.
 pub(crate) const QUIET_H: i32 = 40;
+/// The height of a row whose knobs write their value under their label (at
+/// scale 1): what the rows take instead of [`QUIET_H`] where the editor is
+/// high enough for them all.
+pub(crate) const VALUE_H: i32 = 47;
 /// The height of the envelopes' faders (at scale 1): two quiet rows, the
 /// noise's two lines, so that the filter's faders, in the noise's row, take
 /// it too.
@@ -123,7 +127,7 @@ pub(crate) fn is_fader(kind: &Kind) -> bool {
 }
 
 /// Push `cells` side by side from `x`, their tops at `top`, in a row
-/// `row_h` high at scale 1 ([`KNOB_H`], or [`QUIET_H`]); the x right of
+/// `row_h` high at scale 1 ([`KNOB_H`], [`VALUE_H`] or [`QUIET_H`]); the x right of
 /// the last one (`x` itself when there is none).
 pub(crate) fn push_row(
     items: &mut Vec<Item>,
@@ -154,7 +158,7 @@ pub(crate) fn push_row(
 
 /// The width of a knob in a row `row_h` high at scale 1.
 fn knob_width(row_h: i32, s: Scale) -> i32 {
-    if row_h == QUIET_H { QUIET_KNOB_W * s } else { KNOB_W * s }
+    if row_h == KNOB_H { KNOB_W * s } else { QUIET_KNOB_W * s }
 }
 
 /// The width of the screen of `kind`, a spin or a switch: a spin holds
@@ -181,6 +185,8 @@ fn push_cell(
 ) -> i32 {
     if let Kind::Value { spec, value, text, lfo, .. } = kind {
         let w = control_width(spec.style, row_h, s);
+        // A quiet row has no line for it.
+        let text = if row_h == QUIET_H { String::new() } else { text };
         let kind = Kind::Value { spec, value, label: Some(label), text, lfo };
         items.push(Item::new(Some(id), Rect::new(next, top, w, row_h * s), kind));
         return w;
@@ -205,16 +211,20 @@ fn push_cell(
 /// then the value.
 #[must_use]
 pub(crate) fn value_tip(draft: &Object, (group, path): (&str, &str), name: &str) -> Option<[String; 2]> {
-    let meta = model::find_meta(path);
     let value = model::number(draft, path).or_else(|| model::default_value(draft, path))?;
-    let unit = meta.map_or("", |m| m.unit);
+    Some([format!("{} {name}", model::group_label(group)), value_text(path, value)])
+}
+
+/// `value` of field `path`, in its unit.
+#[must_use]
+pub(crate) fn value_text(path: &str, value: f64) -> String {
+    let unit = model::find_meta(path).map_or("", |m| m.unit);
     // A cutoff as everywhere else; a slow LFO keeps its decimals.
-    let text = match unit {
+    match unit {
         "Hz" if value >= 1000.0 => hertz_label(value),
         model::FRACTION_UNIT => Format::Percent.value(value, ""),
         _ => Format::TwoDecimals.value(value, unit),
-    };
-    Some([format!("{} {name}", model::group_label(group)), text])
+    }
 }
 
 /// The tooltip of any control of `draft` (field `path`): its card and the

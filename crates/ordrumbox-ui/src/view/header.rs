@@ -19,14 +19,19 @@ use ordrumbox_core::Macro;
 /// The macros: their macro and label, short as BPM's (their help gives the
 /// whole name). Energy and complexity are knobs of the generation card,
 /// variation a slider of the live bar.
-pub const MACROS: [(Macro, &str); 3] = [(Macro::Energy, "NRG"), (Macro::Complexity, "CPLX"), (Macro::Variation, "VAR")];
+pub const MACROS: [(Macro, &str); 3] =
+    [(Macro::Energy, "Energy"), (Macro::Complexity, "Complex"), (Macro::Variation, "VARIATION")];
 
 /// The badge before the title of every card that acts on the song (in the
 /// song view): the song list in the pattern card's place, the arrangement. A card never changes its domain without it.
 pub const SONG_BADGE: &str = "SONG";
 /// The badge at the right end of the pattern card's band while the pattern
-/// shown waits for the one playing to end its loop. A state, never a title.
-pub const WAITING_BADGE: &str = "NEXT";
+/// shown waits for the one playing to end its loop, `beats_left` beats from
+/// now. A state, never a title; as wide whatever is left.
+#[must_use]
+pub fn waiting_badge(beats_left: i32) -> String {
+    format!("NEXT {beats_left:>2}")
+}
 /// The title of the spectrum's card.
 pub const SPECTRUM_TITLE: &str = "SPECTRUM";
 /// The spectrum's narrowest bars (at scale 1), three pixels a band
@@ -107,8 +112,8 @@ const KNOB_H: i32 = 48;
 const KNOB_W: i32 = 40;
 /// The macro knobs' narrowest column: their labels are short, their values two digits.
 pub(super) const MACRO_KNOB_W: i32 = 36;
-/// The groove amount knob's label, short as the macros'.
-pub const GROOVE_AMOUNT_LABEL: &str = "GRV";
+/// The groove amount knob's label.
+pub const GROOVE_AMOUNT_LABEL: &str = "Groove";
 
 /// The PLAY card's live controls in its title band, after the title: PANIC,
 /// the metronome, tap tempo. Their height, where the first starts, and their

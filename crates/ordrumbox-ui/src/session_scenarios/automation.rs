@@ -165,7 +165,7 @@ fn the_grid_and_the_track_editor_show_the_lanes_too() {
         let stroke = ordrumbox_core::AutomationStroke::Fill(Some(value));
         s.editor.paint_automation(None, lane, &base, (0, 1000), stroke, "a").unwrap();
     }
-    assert!(s.shown_switches().is_empty(), "stopped: the tracks' own");
+    assert_eq!(s.every_switch(), [MuteSolo::default()], "stopped: the track's own");
     s.toggle_play();
     run(&mut s, &mut audio, 2 * STEP);
     let gain = ordrumbox_core::automation::volume_gain(0.5);
@@ -177,7 +177,7 @@ fn the_grid_and_the_track_editor_show_the_lanes_too() {
         _ => None,
     });
     assert_eq!(slider, Some((gain, true)));
-    assert_eq!(s.shown_switches(), [MuteSolo { mute: true, solo: false }]);
+    assert_eq!(s.every_switch(), [MuteSolo { mute: true, solo: false }]);
     // The track editor's knob.
     assert!(s.track_view(0).unwrap().lfo.contains(&("volume", gain)));
 
@@ -186,7 +186,7 @@ fn the_grid_and_the_track_editor_show_the_lanes_too() {
     assert_eq!((s.track(0).unwrap().volume, s.automated_now(0, AutomationTarget::Volume)), (0.7, None));
     // M in the grid: the mute lane taken back, the track left playing.
     s.switch_track(0, ordrumbox_core::Switch::Mute);
-    assert_eq!((s.shown_switches(), s.track(0).unwrap().mute), (vec![MuteSolo::default()], false));
+    assert_eq!((s.every_switch(), s.track(0).unwrap().mute), (vec![MuteSolo::default()], false));
 }
 
 #[test]

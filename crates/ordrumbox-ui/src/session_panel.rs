@@ -85,12 +85,18 @@ impl Session {
         self.focus_track().or_else(|| self.pattern().filter(|p| !p.tracks.is_empty()).map(|_| 0))
     }
 
-    /// The track M, S and "Hear track" act on: the focused one, else the one
-    /// the view shows as edited; `None` when nothing on screen says which.
-    pub(super) fn switched_track(&self) -> Option<usize> {
+    /// The track the track commands act on (M, S, copy, delete, lock...): the
+    /// focused one, else the one the view shows as edited; `None` when nothing on screen says which.
+    pub(super) fn edited_track(&self) -> Option<usize> {
         let is_named = self.is_track_editor_shown()
             || matches!(self.workspace, Workspace::PianoRoll | Workspace::Mixer | Workspace::Stage);
         self.focus_track().or_else(|| self.editor_track().filter(|_| is_named))
+    }
+
+    /// What control `id` is called, over its menu and its entry.
+    pub(super) fn control_title(&self, id: Id) -> String {
+        let field = if let Id::SynthField(fi) = id { self.synth_field_tip(fi) } else { None };
+        field.map_or_else(|| control_name(id).0.to_owned(), |[name, _]| name)
     }
 
     /// The widgets of a `width` × `height` window.
@@ -247,6 +253,12 @@ impl Session {
         self.chrome.widgets.is_popup_open()
     }
 
+    /// A drop-down list or an entry is open: they are placed in the window,
+    /// whatever part of the UI it shows.
+    pub(crate) fn is_list_or_entry_open(&self) -> bool {
+        self.chrome.widgets.dropdown().is_some() || self.chrome.widgets.entry().is_some()
+    }
+
     /// A number or text entry is open. It is the one place that keeps Space:
     /// a text entry types a space in it.
     pub fn entry_open(&self) -> bool {
@@ -269,6 +281,7 @@ pub(super) fn control_name(id: Id) -> (&'static str, &'static str) {
         Id::Bpm => ("BPM", ""),
         Id::Master(key) => crate::output::find(key).map_or(("", ""), |p| (p.label, p.unit)),
         Id::Returns(key) => crate::output::find_return(key).map_or(("", ""), |p| (p.label, p.unit)),
+        // `Session::control_title` names it, by the preset.
         Id::SynthField(_) => ("value", ""),
         Id::Breed(_) => ("strangeness", "%"),
         Id::Chord(_) => ("Octave", ""),

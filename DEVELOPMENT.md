@@ -328,6 +328,12 @@ snapshots it rewrote, or "No snapshot changed". A change of the interface alone 
 `CHANGELOG.md`, the code says how it works. An entry says what was true when it was written; when a later change undoes
 part of it, that part is taken out of it, so that no two entries contradict each other.
 
+The Funk Song of `library.json` and `demos/06-funk_disco.json` plays its synths at the level of its drums: the presets were
+lowered ("The basses and melodic sounds are leveled against the drums", below) and its track volumes were not raised. BASS
+goes from 0.12 to 0.62, PIANO from 0.13 to 0.38, BRASS from 0.12 to 0.42: -3, -3 and -5 LU against its kick (-17, -12 and
+-15 before). The bass's volume lane in the outro starts from the new volume. The starter library's tempo is that song's,
+100 BPM (it was 120). No snapshot changed.
+
 The kits rendered by the synth are rendered again where they no longer matched it, by the recipe of "Kits": 116 of 238
 samples, in every such kit but `fm`, `zap` and `drone`. Nearly all have a drive, whose two stages (below) came after the
 kits; `industrial` changes the most, the others little. `latin_perc/lo_timbal` takes a `gainDb` of −0.5, to stay within
@@ -548,7 +554,7 @@ The text size (UI-15); no snapshot changed:
 
 Pattern groove (UI-05); no snapshot changed:
 
-- A pattern has a groove and an amount (`groove`, `grooveAmount` in its JSON, written only when set), which the GENERATE card sets (groove list, GRV knob). A track plays it unless it has a groove of its own: a
+- A pattern has a groove and an amount (`groove`, `grooveAmount` in its JSON, written only when set), which the GENERATE card sets (groove list, Groove knob). A track plays it unless it has a groove of its own: a
   track's `groove` is now optional, absent meaning the pattern's. A file's track with a groove written keeps it as
   its own; one with none, or an old straight `swingResolution`, plays the pattern's, straight in those files.
 - The track's groove list starts with *Pattern*. Its Amount shows the amount the track plays; moved on a track

@@ -19,54 +19,8 @@ use ordrumbox_core::track::{
 use ordrumbox_engine::kit::DEFAULT_DECAY_MS;
 use ordrumbox_engine::kit::edit::{DECAY_RANGE, GAIN_RANGE, SampleField, TRANSPOSE_RANGE};
 
-/// The effects of the FX tab, in their order.
+/// The effects of the FX tab, in the order the sound goes through them.
 pub static FX_DEFS: [FxDef; FX_COUNT] = [
-    FxDef {
-        key: "reverbMix",
-        label: "Reverb",
-        help: "the room around the sound, lit when on",
-        controls: &[&["reverbMix", "reverbType"]],
-        fx_type: Some(FxType { key: "reverbType", default: "room" }),
-        switch: FxSwitch::Amount { on_value: 0.5 },
-    },
-    FxDef {
-        key: "delayMix",
-        label: "Delay",
-        help: "echoes of the sound, lit when on",
-        controls: &[&["delayMix", "delayBeats", "delayFeedback", "delayType"]],
-        fx_type: Some(FxType { key: "delayType", default: "tape" }),
-        switch: FxSwitch::Amount { on_value: 0.5 },
-    },
-    FxDef {
-        key: "saturationMix",
-        label: "Saturation",
-        help: "drive and grit, lit when on",
-        controls: &[
-            &["saturationMix", "saturationBias", "saturationTone", "saturationSplitHz"],
-            &["saturationBlend", "saturationOutputDb", "bitcrush", "hardClip", "saturationType"],
-        ],
-        fx_type: Some(FxType { key: "saturationType", default: "soft" }),
-        switch: FxSwitch::Amount { on_value: 0.5 },
-    },
-    // On at full mix: a plain compressor; less mixes it in parallel. Two rows,
-    // its levels then its times, so the strips need four slots, not five.
-    FxDef {
-        key: "compMix",
-        label: "Compressor",
-        help: "turns loud parts down, lit when on",
-        controls: &[&["compMix", "compThresholdDb", "compRatio"], &["compAttackMs", "compReleaseMs"]],
-        fx_type: None,
-        switch: FxSwitch::Amount { on_value: 1.0 },
-    },
-    // Another track's sound ducks this one's volume and keys its compressor.
-    FxDef {
-        key: "duckAmount",
-        label: "Sidechain",
-        help: "another track's sound turns this one down, lit when on",
-        controls: &[&["duckAmount", "duckReleaseMs", "sidechainSource"]],
-        fx_type: None,
-        switch: FxSwitch::Amount { on_value: 0.5 },
-    },
     FxDef {
         key: "filterType",
         label: "Filter",
@@ -83,6 +37,52 @@ pub static FX_DEFS: [FxDef; FX_COUNT] = [
         controls: &[&["eqLowDb", "eqMidDb", "eqMidHz", "eqHighDb"]],
         fx_type: None,
         switch: FxSwitch::Flag,
+    },
+    // On at full mix: a plain compressor; less mixes it in parallel. Two rows,
+    // its levels then its times, so the strips need four slots, not five.
+    FxDef {
+        key: "compMix",
+        label: "Compressor",
+        help: "turns loud parts down, lit when on",
+        controls: &[&["compMix", "compThresholdDb", "compRatio"], &["compAttackMs", "compReleaseMs"]],
+        fx_type: None,
+        switch: FxSwitch::Amount { on_value: 1.0 },
+    },
+    FxDef {
+        key: "saturationMix",
+        label: "Saturation",
+        help: "drive and grit, lit when on",
+        controls: &[
+            &["saturationMix", "saturationBias", "saturationTone", "saturationSplitHz"],
+            &["saturationBlend", "saturationOutputDb", "bitcrush", "hardClip", "saturationType"],
+        ],
+        fx_type: Some(FxType { key: "saturationType", default: "soft" }),
+        switch: FxSwitch::Amount { on_value: 0.5 },
+    },
+    FxDef {
+        key: "reverbMix",
+        label: "Room",
+        help: "the track's own reverb, lit when on",
+        controls: &[&["reverbMix", "reverbType"]],
+        fx_type: Some(FxType { key: "reverbType", default: "room" }),
+        switch: FxSwitch::Amount { on_value: 0.5 },
+    },
+    FxDef {
+        key: "delayMix",
+        label: "Delay",
+        help: "echoes of the sound, lit when on",
+        controls: &[&["delayMix", "delayBeats", "delayFeedback", "delayType"]],
+        fx_type: Some(FxType { key: "delayType", default: "tape" }),
+        switch: FxSwitch::Amount { on_value: 0.5 },
+    },
+    // Another track's sound ducks this one's volume and keys its compressor.
+    FxDef {
+        key: "duckAmount",
+        label: "Sidechain",
+        help: "another track's sound turns this one down, lit when on",
+        controls: &[&["duckAmount", "duckReleaseMs", "sidechainSource"]],
+        fx_type: None,
+        switch: FxSwitch::Amount { on_value: 0.5 },
     },
 ];
 
@@ -251,7 +251,7 @@ pub const LANES: [(&str, &str); 14] = [
     ("velocity", "VELOCITY"),
     ("probability", "PROB"),
     ("retriggerCount", "RETRIG"),
-    ("retriggerFade", "ROLL"),
+    ("retriggerFade", "FADE"),
     ("cycle", "CYCLE"),
     ("euclideanPulses", "EUCLID"),
     ("arpRange", "ARP"),
@@ -260,7 +260,7 @@ pub const LANES: [(&str, &str); 14] = [
     (LENGTH_KEY, "LENGTH"),
     ("shiftSteps", "SHIFT"),
     ("filterLock", "FILTER"),
-    ("reverbLock", "REVERB"),
+    ("reverbLock", "ROOM"),
     ("delayLock", "DELAY"),
 ];
 
@@ -279,7 +279,7 @@ pub const LANE_PAIRS: [(&str, &str); 5] = [
 /// bar none. Painting a bar to the bottom clears the lock.
 pub const LOCK_PROPS: [Prop; 3] = [
     prop("filterLock", "Filter", 0.0, 1.0, 0.01, Format::Percent),
-    prop("reverbLock", "Reverb", 0.0, 1.0, 0.01, Format::Percent),
+    prop("reverbLock", "Room", 0.0, 1.0, 0.01, Format::Percent),
     prop("delayLock", "Delay", 0.0, 1.0, 0.01, Format::Percent),
 ];
 

@@ -144,9 +144,10 @@ pub fn help(id: Id) -> Option<Help> {
         Id::KitSampleInstrument(_) => {
             ["Instrument", "the kind of sound this sample is (a click: by category); tracks of it play it"]
         }
-        Id::KitAutoInstrument(_) => {
-            ["From name", "the instrument guessed from the sample's file name (kick_01.wav: KICK)"]
-        }
+        Id::KitAutoInstrument(_) => [
+            "From name",
+            "the instrument guessed from the sample's file name (kick_01.wav: KICK); lit where it is another one",
+        ],
         Id::KitPlayedBy => [
             "Played by track",
             "the tracks (rows) of the pattern shown that play this sample; another pattern may use other ones",
@@ -170,7 +171,7 @@ pub fn help(id: Id) -> Option<Help> {
         Id::Bpm => ["Tempo", "beats per minute: every pattern's; the song's in song mode or while it plays"],
         Id::Beats => ["Beats", "the pattern's length, in beats"],
         Id::StyleList => ["Style", "the style ♫ makes the pattern in; picking one changes no note"],
-        Id::GeneratePattern => ["Make again", "the pattern made again in its style"],
+        Id::GeneratePattern => ["Make the pattern again", "in its style: new tracks and lines"],
         Id::Try(_) => ["Try", "the pattern as it was: a click goes back to it"],
         Id::KeepTry => ["Keep", "the pattern as it is kept among its tries, or let go when it is lit"],
         Id::AutoAll => ["Evolve", "every unlocked track in Evolve, or out of it: a new line as they play"],
@@ -302,7 +303,7 @@ const fn command_help(command: Command) -> Option<Help> {
         Command::GenerateDrums => ["Drums", "new drum lines in the style, once"],
         Command::GenerateBass => ["Bass", "a new bass line in the style, once"],
         Command::PerformAuto => {
-            ["Perform", "fills, drops, sweeps and mutes drawn loop after loop, as much as VAR says"]
+            ["Perform", "fills, drops, sweeps and mutes drawn loop after loop, as much as VARIATION says"]
         }
         Command::Perform(Trigger::Fill) => {
             ["Fill", "a roll of the snare (else a clap or a percussion) on the loop's last beat, the other drums out"]
@@ -336,13 +337,13 @@ const fn command_help(command: Command) -> Option<Help> {
         Command::GenerateChords => ["Chords", "new chords in the style, once"],
         Command::SelectRandomKit => ["Random kit", "a kit picked at random"],
         Command::ConvertToSynth => {
-            ["Synth", "every track on a synth sound (in the song view: of every pattern of the song)"]
+            ["Synths on every track", "each on the preset of its name (in the song view: of every pattern of the song)"]
         }
         Command::AutoAssignAll => {
-            ["Assign", "every track back on Auto sample: its instrument's kit sample (song view: in all its patterns)"]
+            ["Auto samples on every track", "each back on its instrument's kit sample (song view: in all its patterns)"]
         }
         Command::RandomSamples => {
-            ["Random samples", "a random sample, of any kit, on every track (song view: of all its patterns)"]
+            ["Random samples on every track", "each on one of any kit (song view: of all its patterns)"]
         }
         Command::TrackEditor => ["Track editor", "the focused track's settings, shown or folded away"],
         Command::NoteEditor => ["Note editor", "the selected note's settings, shown or folded away"],
@@ -383,7 +384,7 @@ fn setting_help(key: &str) -> Option<Help> {
         "decay" => ["Decay", "how long the sample rings, in ms (the sample's, every track)"],
         // Effects.
         "reverbMix" | "delayMix" | "saturationBlend" => ["Mix", "how much of the effect is heard"],
-        "reverbType" => ["Reverb type", "the kind of room"],
+        "reverbType" => ["Room type", "the kind of room"],
         "delayBeats" => ["Delay time", "the time between echoes, in beats"],
         "delayFeedback" => ["Feedback", "how much of each echo comes back"],
         "echoSend" => ["Echo send", "how much goes to the shared echo, which plays on when the send closes"],
@@ -480,7 +481,7 @@ fn setting_help(key: &str) -> Option<Help> {
                 "its own bar, none clears it",
             ),
         ],
-        "reverbLock" => ["Reverb lock", "the track's reverb mix while the note plays: a room if the track has none"],
+        "reverbLock" => ["Room lock", "the track's room mix while the note plays: a room if the track has none"],
         "delayLock" => ["Delay lock", "the track's delay mix while the note plays"],
         _ => return None,
     })

@@ -1,8 +1,8 @@
-use super::body::{MIN_STATUS_LINES, NOTE_GAP};
 use super::grid::{NoteLook, draw_fx_marks, draw_grid};
 use super::kit::{draw_kit, kit_counts};
 use super::layout::{COMPACT_ROWS, RULER_HEIGHT};
 use super::*;
+use super::{MIN_STATUS_LINES, NOTE_GAP};
 use crate::canvas::{Canvas, text_width};
 use crate::frame::{body_top, footer_top, margin};
 use crate::menu;
@@ -52,10 +52,9 @@ fn whole_scales_need_whole_multiples_of_the_smallest_window() {
 }
 
 #[test]
-fn every_trigger_has_one_button_in_the_live_bar() {
+fn the_live_bar_shows_the_triggers_in_their_order() {
     let mut shown = TRIGGER_GROUPS.as_flattened().to_vec();
     shown.push(GATE);
-    shown.sort_by_key(|&t| t as usize);
     assert_eq!(shown, ordrumbox_core::Trigger::ALL);
 }
 
@@ -146,11 +145,11 @@ fn the_live_bar_sits_between_the_footer_bands_and_the_info_line_and_holds_its_co
         let band = |r: Rect| r.bottom() <= bar.card.y + CARD_HEAD * scale;
         assert!(band(bar.perform) && band(bar.evolve), "scale {scale}: the LEDs in the band");
         assert!(bar.perform.right() < bar.evolve.x, "scale {scale}");
-        // The song view's title in the band: the SONG badge, then ARRANGE,
-        // clear of Evolve's LED; its buttons under the band.
+        // The song view's title in the band, where it has no LED: the SONG
+        // badge, then ARRANGE; its buttons under the band.
         assert!(bar.card.contains_rect(badge_chip(bar.title_x, bar.text_y, SONG_BADGE, scale)), "scale {scale}");
         let title_end = after_badge(bar.title_x, SONG_BADGE, scale) + text_width(ARRANGE_TITLE, scale);
-        assert!(title_end < bar.evolve.x, "scale {scale}");
+        assert!(title_end < bar.card.right(), "scale {scale}");
         let under_band = |r: &Rect| r.y >= bar.card.y + CARD_HEAD * scale;
         assert_eq!(SongButton::arrange().count(), bar.arrange.len(), "a place for each button");
         for (i, a) in bar.arrange.iter().enumerate() {
@@ -285,7 +284,7 @@ fn a_note_fills_its_cell_as_high_as_it_is_loud() {
         let mut canvas = Canvas::new(&mut pixels, w, h);
         let note = Note { velocity, ..Note::default() };
         let track = ordrumbox_core::Track::new("KICK", 4, 4);
-        NoteLook::new(&track, 0).draw_note(&mut canvas, Rect::new(0, 0, 10, 40), &note, 1);
+        NoteLook::new(&track).draw_note(&mut canvas, Rect::new(0, 0, 10, 40), &note, 1);
         pixels.chunks(w).filter(|row| row[5] != 0).count()
     };
     assert_eq!(filled(0.5), 20, "half loud, half high");
@@ -388,7 +387,6 @@ fn kit_editor_draws_and_finds_samples() {
             samples: samples.clone(),
             instruments: vec!["KICK"; samples.len()],
             users: vec![vec!["KICK".into(), "CRASH".into()]],
-            tracks: Vec::new(),
             levels: vec![0.5; 30],
             selected: 39,
             first: 24,
@@ -458,7 +456,6 @@ fn the_kit_name_stays_put_whatever_its_counts_say() {
             samples,
             instruments: vec!["KICK"; sample_count],
             users,
-            tracks: Vec::new(),
             levels: vec![0.0; sample_count],
             selected: 0,
             first: 0,

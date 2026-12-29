@@ -19,7 +19,7 @@ impl Session {
         let name = pattern.display_name().to_owned();
         let texts = [name, pattern.description.clone(), tags::to_text(&pattern.tags)];
         let fields = LABELS.iter().zip(texts).map(|(label, text)| Field { label: (*label).into(), text }).collect();
-        let at = self.chrome.widgets.pointer;
+        let at = self.chrome.widgets.window_pointer;
         let title = "Pattern info (tags: style first, then features):".to_owned();
         self.chrome.widgets.open_entry(Entry::form(Id::PatternInfo, title, fields, at));
     }

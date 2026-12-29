@@ -2,9 +2,10 @@
 //! foot, right above the info line, as high as the header and holding three
 //! cards in its look, laid out by the header's [`Cards`]. First the
 //! pattern's generation, in every view: style, ♫, the drum, bass and chord
-//! lines, scale and key, quantize and clear, groove, energy and complexity.
-//! Then, over a pattern, what plays live: Perform's LED before LIVE and
-//! Evolve's at the band's right end, the triggers on two rows, the stutters
+//! lines, scale and key, groove, energy and complexity, then quantize and
+//! clear, which edit the notes there are.
+//! Then, over a pattern, what plays live: Perform's LED before its title and
+//! Evolve's after it, the triggers on two rows, the stutters
 //! after the first, GATE and the variation macro after the second; in the
 //! song view, the arrangement's buttons instead. Last, the pattern's tries,
 //! on two rows, KEEP in the last place.
@@ -18,7 +19,7 @@ use crate::canvas::text_width;
 use crate::frame::{LIVE_BAR_HEIGHT, live_bar_top, margin};
 use crate::image::{self, DJ_REST};
 use crate::panel::Rect;
-use crate::panel::hardware::{CARD_HEAD, CARD_PAD, card_title_y};
+use crate::panel::hardware::{CARD_HEAD, card_title_y};
 use crate::scale::Scale;
 use crate::song_button::SongButton;
 use crate::theme::{self, Look};
@@ -64,12 +65,12 @@ pub const GATE: Trigger = Trigger::Gate;
 const LED_SIZE: i32 = 10;
 const LED_GAP: i32 = 4;
 /// The room around a trigger's or a button's label (at scale 1).
-const BUTTON_PAD: i32 = 10;
+const BUTTON_PAD: i32 = 8;
 /// The space between two groups of buttons and between the parts of a row
 /// (at scale 1).
 const GROUP_GAP: i32 = 12;
 /// The variation slider's width, its label beside it (at scale 1).
-const SLIDER_W: i32 = 140;
+const SLIDER_W: i32 = 104;
 /// The space between the DJ and the first card (at scale 1).
 const DJ_GAP: i32 = 6;
 
@@ -129,7 +130,7 @@ pub struct LiveBar {
     pub variation: Rect,
     pub variation_label_x: i32,
     pub variation_text_y: i32,
-    /// Evolve's LED at the band's right end, its label right of it.
+    /// Evolve's LED after Perform's title, its label right of it.
     pub evolve: Rect,
     /// The arrangement's buttons in the song view, as
     /// [`SongButton::arrange`] lists them.
@@ -149,14 +150,14 @@ pub fn led_label_x(led: Rect, s: Scale) -> i32 {
 
 /// The generation card's columns, in the card `c` has opened.
 fn generate_controls(c: &mut Cards) -> GenerateControls {
-    let ([style, generate], parts) = c.rows([124, 20], [46, 46, 48]);
+    let ([style, generate], parts) = c.rows([100, 44], [46, 46, 48]);
     let ([scale], [key]) = c.rows([86], [86]);
-    let ([quantize], [clear]) = c.rows([48], [48]);
     // The groove list over nothing: its knob is beside it, as the macros'.
     let ([groove], []) = c.rows([86], []);
     let groove_amount = c.knob(GROOVE_AMOUNT_LABEL, MACRO_KNOB_W);
     let [(_, energy), (_, complexity), _] = MACROS;
     let (energy, complexity) = (c.knob(energy, MACRO_KNOB_W), c.knob(complexity, MACRO_KNOB_W));
+    let ([quantize], [clear]) = c.rows([44], [44]);
     GenerateControls {
         style,
         generate,
@@ -251,14 +252,15 @@ fn lay_out(width: i32, height: i32, scale: Scale, shift: i32) -> LiveBar {
     let ([[a13, a14, a15]], second_row_end) = groups(measures_end + GROUP_GAP * s, row_1, [[widest; 3]], s);
     let arrange_end = first_row_end.max(second_row_end);
 
-    // The band: Perform's LED and the title, Evolve's LED and its label at
-    // the right end; the card is as wide as its widest row or its band.
+    // The band: Perform's LED and the title, Evolve's LED and its label after
+    // it, or the arrangement's badge and title; the card is as wide as its widest row or its band.
     let card_y = top + METAL_PAD * s;
     let led_y = card_y + (CARD_HEAD - LED_SIZE) / 2 * s;
     let perform = Rect::new(left, led_y, LED_SIZE * s, LED_SIZE * s);
     let title_x = led_label_x(perform, s);
-    let evolve_w = (LED_SIZE + LED_GAP) * s + text_width(EVOLVE_LABEL, s);
-    let band_end = after_badge(title_x, SONG_BADGE, s) + text_width(ARRANGE_TITLE, s) + GROUP_GAP * s + evolve_w;
+    let evolve_x = title_x + text_width(PERFORM_LABEL, s) + GROUP_GAP * s;
+    let evolve = Rect::new(evolve_x, led_y, LED_SIZE * s, LED_SIZE * s);
+    let band_end = after_badge(title_x, SONG_BADGE, s) + text_width(ARRANGE_TITLE, s);
     let right = [stutters_end, variation.right(), arrange_end, band_end].into_iter().max().unwrap_or(left);
     c.end_column(right);
     c.close();
@@ -268,7 +270,6 @@ fn lay_out(width: i32, height: i32, scale: Scale, shift: i32) -> LiveBar {
     c.close();
 
     let [generate_card, card, tries_card] = c.finish();
-    let evolve = Rect::new(card.right() - CARD_PAD * s - evolve_w, led_y, LED_SIZE * s, LED_SIZE * s);
     let metal_w = width.max(metal_right(tries_card, s) + margin(s));
     LiveBar {
         metal: Rect::new(0, top, metal_w, metal_h),

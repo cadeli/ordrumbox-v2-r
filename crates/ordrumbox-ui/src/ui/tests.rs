@@ -23,7 +23,10 @@ fn say(ui: &mut Ui, text: &'static str) -> bool {
 fn one_track_ui() -> Ui {
     let library =
         ordrumbox_core::Library::parse(r#"{"patterns":[{"name":"demo","tracks":[{"name":"KICK"}]}]}"#).unwrap().0;
-    Ui::new(Session::for_tests(library))
+    let mut ui = Ui::new(Session::for_tests(library));
+    let (width, height) = ui.needed_size();
+    ui.set_size(width, height, Scale::ONE);
+    ui
 }
 
 #[test]
@@ -123,14 +126,21 @@ fn a_zoom_bigger_than_the_window_scrolls_it() {
     let viewport = ui.viewport((w, h));
     assert!(viewport.scrolls(), "the UI at ×1.5 is drawn whole, the window shows a part");
     assert_eq!(ui.session.wanted_scale(), Scale::from_quarters(6), "the zoom asked for, not one that fits");
-    // The vertical bar's thumb, dragged to the bottom: the window shows the UI's bottom.
+    // The vertical bar's thumb, under the header, dragged to the bottom: the
+    // middle shows its last rows, between the header and the live bar.
     let bar_x = f64::from(viewport.view().0 + 2);
-    ui.pointer_moved(bar_x, 4.0);
+    let middle = frame::body_top(Scale::from_quarters(6));
+    ui.pointer_moved(bar_x, f64::from(middle));
     assert!(ui.pointer_pressed(Button::Left));
     assert!(ui.pointer_moved(bar_x, f64::from(h)));
     assert!(ui.pointer_released(Button::Left));
+    let scrolled = viewport.content().1 - viewport.view().1;
+    ui.pointer_moved(0.0, f64::from(middle));
+    assert_eq!(ui.at().1, middle + scrolled);
     ui.pointer_moved(0.0, 0.0);
-    assert_eq!(ui.at().1, viewport.content().1 - viewport.view().1);
+    assert_eq!(ui.at().1, 0, "the header is where it was");
+    ui.pointer_moved(0.0, f64::from(viewport.view().1 - 1));
+    assert_eq!(ui.at().1, viewport.content().1 - 1, "and the footer");
 }
 
 #[test]
@@ -351,9 +361,14 @@ fn every_shortcut_a_menu_shows_runs_its_command() {
             let written = shown.replace("Cmd+", "Ctrl+");
             for (key, modifiers) in written.split(", ").filter_map(written_key) {
                 // Perform's triggers are held, read before the shortcuts.
-                if let Command::Perform(trigger) = command {
+                let held = match command {
+                    Command::Perform(trigger) => Some(PerformControl::Trigger(*trigger)),
+                    Command::Stutter(stutter) => Some(PerformControl::Stutter(*stutter)),
+                    _ => None,
+                };
+                if held.is_some() {
                     assert!(modifiers.shift, "{written}");
-                    assert_eq!(perform_key(key), Some(PerformControl::Trigger(*trigger)), "{written}");
+                    assert_eq!(perform_key(key), held, "{written}");
                     checked += 1;
                     continue;
                 }

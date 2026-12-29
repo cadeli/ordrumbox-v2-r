@@ -10,14 +10,9 @@ use crate::scale::Scale;
 use crate::theme::Look;
 use crate::{font, menu, theme};
 
-/// The hover bubble over a note: centered above `cell`, kept in the window.
-pub fn draw_tooltip(canvas: &mut Canvas, text: &str, cell: Rect, scale: Scale) {
-    draw_tooltip_lines(canvas, &[text], cell, scale);
-}
-
 /// A bubble of several lines over `cell`: above it, or below it when there
 /// is no room above, kept in the window.
-pub fn draw_tooltip_lines<S: AsRef<str>>(canvas: &mut Canvas, lines: &[S], cell: Rect, scale: Scale) {
+pub fn draw_tooltip<S: AsRef<str>>(canvas: &mut Canvas, lines: &[S], cell: Rect, scale: Scale) {
     let line_h = 10 * scale;
     let widest = lines.iter().map(|l| text_width(l.as_ref(), scale)).max().unwrap_or(0);
     let (w, h) = (widest + 12 * scale, lines.len() as i32 * line_h + 4 * scale);
@@ -34,15 +29,17 @@ pub fn draw_tooltip_lines<S: AsRef<str>>(canvas: &mut Canvas, lines: &[S], cell:
 /// How opaque a toast's background is (0–255): the window shows through.
 pub(super) const TOAST_OPACITY: u8 = 225;
 
+/// The space over and under a toast's text.
+const TOAST_PAD: i32 = 10;
+
 /// Where the toast of `message` goes in a window `width` wide, its lower
 /// edge at `bottom`, and the text it shows.
 pub(super) fn toast_layout(width: i32, message: &str, bottom: i32, scale: Scale) -> (Rect, String) {
-    let big = scale.times(2);
-    let (margin, pad_x, pad_y) = (margin(scale), 24 * scale, 12 * scale);
+    let (margin, pad_x, pad_y) = (margin(scale), 16 * scale, TOAST_PAD * scale);
     let room = width - 2 * margin - 2 * pad_x;
-    let text = fit(message, room, big);
-    let w = (text_width(&text, big) + 2 * pad_x).max((320 * scale).min(width - 2 * margin));
-    let h = font::SIZE * big + 2 * pad_y;
+    let text = fit(message, room, scale);
+    let w = (text_width(&text, scale) + 2 * pad_x).max((200 * scale).min(width - 2 * margin));
+    let h = font::SIZE * scale + 2 * pad_y;
     (Rect::new((width - w) / 2, bottom - h, w, h), text)
 }
 
@@ -58,16 +55,14 @@ pub fn toast_rect(width: i32, message: &str, bottom: i32, scale: Scale) -> Rect 
     toast_layout(width, message, bottom, scale).0
 }
 
-/// A new message as a toast centred over the bottom of the window, in a
-/// larger font, its lower edge at `bottom`: over the rest, so that nothing
+/// A new message as a toast centred over the bottom of the window, its lower edge at `bottom`: over the rest, so that nothing
 /// moves. In the cartoon look, the DJ says it.
 pub fn draw_toast(canvas: &mut Canvas, message: &str, bottom: i32, scale: Scale) {
-    let big = scale.times(2);
-    let (pad_y, border) = (12 * scale, scale.px());
+    let (pad_y, border) = (TOAST_PAD * scale, scale.px());
     let (Rect { x, y, w, h }, text) = toast_layout(canvas.width(), message, bottom, scale);
     if theme::look() == Look::Cartoon {
         panel::draw_speech(canvas, Rect::new(x, y, w, h), toast_gap(scale), scale);
-        canvas.text(x + (w - text_width(&text, big)) / 2, y + pad_y, &text, big, theme::text());
+        canvas.text(x + (w - text_width(&text, scale)) / 2, y + pad_y, &text, scale, theme::text());
         return;
     }
     // Each pixel shaded once, so that the window shows through evenly.
@@ -82,8 +77,8 @@ pub fn draw_toast(canvas: &mut Canvas, message: &str, bottom: i32, scale: Scale)
     for (sx, sy, sw, sh) in edges {
         canvas.shade_rect(sx, sy, sw, sh, theme::toast_edge(), TOAST_OPACITY);
     }
-    let text_x = x + (w - text_width(&text, big)) / 2;
-    canvas.text(text_x, y + pad_y, &text, big, theme::text());
+    let text_x = x + (w - text_width(&text, scale)) / 2;
+    canvas.text(text_x, y + pad_y, &text, scale, theme::text());
 }
 
 /// A panel over the window: a title and lines of text (the key list, about).

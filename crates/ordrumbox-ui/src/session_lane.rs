@@ -157,14 +157,13 @@ impl Session {
 
     /// The bubble over the lane: the value being painted, else the value of
     /// the bar under the pointer; whether one was drawn.
-    pub(super) fn draw_lane_tooltip(&self, canvas: &mut Canvas, scale: Scale) -> bool {
+    pub(super) fn draw_lane_tooltip(&self, canvas: &mut Canvas, size: (i32, i32, Scale)) -> bool {
         if self.chrome.is_covered() {
             return false;
         }
         if self.piano_roll_open() {
-            return self.draw_roll_lane_tooltip(canvas, scale);
+            return self.draw_roll_lane_tooltip(canvas, size);
         }
-        let size = (canvas.width(), canvas.height(), scale);
         let Some((t, LaneOf { layout, steps_per_beat, geometry })) = self.lane_target(size) else { return false };
         let Some(track) = self.track(t) else { return false };
         let (x, y) = self.chrome.widgets.pointer;
@@ -176,8 +175,24 @@ impl Session {
             let Some(note) = note else { return false };
             (prop, editors::note_lane_value(note, prop))
         };
-        draw_lane_value_tooltip(canvas, x, layout.lane_rect(), scale, prop, value);
+        self.draw_lane_value_tooltip(canvas, (x, layout.lane_rect()), size.2, (prop, value));
         true
+    }
+
+    /// The bubble over the lane's `lane` rect at `x`: `value` of `prop`, or that
+    /// the note's lock is off (`None`).
+    pub(super) fn draw_lane_value_tooltip(
+        &self,
+        canvas: &mut Canvas,
+        (x, lane): (i32, Rect),
+        scale: Scale,
+        (prop, value): (&Prop, Option<f64>),
+    ) {
+        let text = match value {
+            Some(value) => format!("{} {}", prop.label, prop.format.value(value, "")),
+            None => format!("{} off", prop.label),
+        };
+        self.draw_tip(canvas, &[text], Rect::new(x, lane.y, 0, lane.h), scale);
     }
 
     /// A right press at `(x, y)` on the lane's bars: its menu opens; whether
@@ -293,23 +308,6 @@ pub(super) fn lane_setting(prop: &Prop, value: f64) -> Option<f64> {
 pub(super) fn lane_value(prop: &Prop, fraction: f64) -> f64 {
     let foot = editors::lane_foot(prop);
     snap(prop, foot + fraction * (prop.max - foot))
-}
-
-/// The bubble over the lane's `lane` rect at `x`: `value` of `prop`, or that
-/// the note's lock is off (`None`).
-pub(super) fn draw_lane_value_tooltip(
-    canvas: &mut Canvas,
-    x: i32,
-    lane: Rect,
-    scale: Scale,
-    prop: &Prop,
-    value: Option<f64>,
-) {
-    let text = match value {
-        Some(value) => format!("{} {}", prop.label, prop.format.value(value, "")),
-        None => format!("{} off", prop.label),
-    };
-    view::draw_tooltip(canvas, &text, Rect::new(x, lane.y, 0, lane.h), scale);
 }
 
 /// `value` on the steps of `prop`, in its range.
@@ -523,7 +521,7 @@ mod tests {
     fn bubble(s: &Session) -> bool {
         let (w, h, scale) = SIZE;
         let mut pixels = vec![0; (w * h) as usize];
-        let drawn = s.draw_lane_tooltip(&mut Canvas::new(&mut pixels, w as usize, h as usize), scale);
+        let drawn = s.draw_lane_tooltip(&mut Canvas::new(&mut pixels, w as usize, h as usize), (w, h, scale));
         assert_eq!(drawn, pixels.iter().any(|p| *p != 0), "it draws what it says");
         drawn
     }

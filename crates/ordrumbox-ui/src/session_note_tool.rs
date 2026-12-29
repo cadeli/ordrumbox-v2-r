@@ -9,13 +9,11 @@ use ordrumbox_logic::humanize::Humanize;
 use ordrumbox_logic::quantize::{Quantize, Scope};
 
 use super::Session;
-use super::session_labels::modal_help;
+use super::session_form::{FormState, SettingsDraft};
+use super::session_labels::settings_help;
 use super::session_overlay::Overlay;
-use super::session_types::RowKey;
 use super::session_zone::zone_label;
-use crate::overlay_key::OverlayKey;
-use crate::scale::Scale;
-use crate::view::{Modal, Press};
+use crate::view::Modal;
 
 /// The grids offered: lines to a beat, and how they are called.
 const GRIDS: [(u32, &str); 4] = [(1, "1/4"), (2, "1/8"), (4, "1/16"), (8, "1/32")];
@@ -40,14 +38,6 @@ impl Tool {
         }
     }
 
-    /// How many values each setting has.
-    fn value_counts(self) -> [usize; 2] {
-        match self {
-            Self::Quantize => [GRIDS.len(), STRENGTHS.len()],
-            Self::Humanize => [SPREADS.len(); 2],
-        }
-    }
-
     /// The values the modal opens with: sixteenths at 100 %; ±10 % and ±10 %.
     fn defaults(self) -> [usize; 2] {
         match self {
@@ -69,9 +59,6 @@ impl Tool {
     }
 }
 
-/// The rows of settings; then Cancel, and the button that runs the tool.
-const SETTINGS: usize = 2;
-
 /// The modal's state: which tool, which notes, and how.
 #[derive(Debug, Clone)]
 pub(super) struct Draft {
@@ -80,7 +67,7 @@ pub(super) struct Draft {
     /// What the scope is, for the modal and the message.
     what: String,
     values: [usize; 2],
-    row: usize,
+    state: FormState,
 }
 
 impl Draft {
@@ -92,9 +79,11 @@ impl Draft {
         let share = |index: usize| f64::from(SPREADS[index]) / 100.0;
         Humanize { shift_steps: share(self.values[0]), velocity_share: share(self.values[1]) }
     }
+}
 
+impl SettingsDraft for Draft {
     /// The modal: the notes, the two settings, Cancel and the tool's button.
-    pub(super) fn modal(&self) -> Modal {
+    fn modal(&self) -> Modal {
         let [(first, first_options), (second, second_options)] = self.tool.settings();
         Modal::new(self.tool.title())
             .text("Notes", &self.what)
@@ -102,15 +91,22 @@ impl Draft {
             .choice(second, second_options, self.values[1])
             .button("Cancel", false)
             .button(self.tool.title(), true)
-            .help(modal_help(&[("Left/Right", "change"), ("Enter", "run")]))
-            .focus(self.row)
+            .help(settings_help(self.tool.title()))
+            .focus(self.state.row())
     }
 
-    /// The value of the focused setting that `press` leads to.
-    fn change(&mut self, press: Press) {
-        let Some(count) = self.tool.value_counts().get(self.row).copied() else { return };
-        let value = &mut self.values[self.row];
-        *value = press.index(*value, count);
+    fn state(&self) -> FormState {
+        self.state
+    }
+
+    fn state_mut(&mut self) -> &mut FormState {
+        &mut self.state
+    }
+
+    fn choose(&mut self, setting: usize, option: usize) {
+        if let Some(value) = self.values.get_mut(setting) {
+            *value = option;
+        }
     }
 }
 
@@ -123,7 +119,7 @@ impl Session {
         }
         let (scope, what) = self.note_tool_scope();
         let values = tool.defaults();
-        self.chrome.overlay = Some(Overlay::NoteTool(Draft { tool, scope, what, values, row: 0 }));
+        self.chrome.overlay = Some(Overlay::NoteTool(Draft { tool, scope, what, values, state: FormState::default() }));
     }
 
     /// The notes a tool takes, and how the modal calls them: those of the zone
@@ -143,34 +139,8 @@ impl Session {
         }
     }
 
-    /// A key while the modal is open; whether it was.
-    pub(super) fn note_tool_key(&mut self, key: &OverlayKey) -> bool {
-        let Some(Overlay::NoteTool(draft)) = &self.chrome.overlay else { return false };
-        let action = key.row_key(draft.row, SETTINGS);
-        self.note_tool_action(None, action);
-        true
-    }
-
-    /// A click while the modal is open: outside it leaves it, on a control
-    /// presses it; whether it was open.
-    pub(super) fn note_tool_click(&mut self, width: i32, height: i32, scale: Scale, x: i32, y: i32) -> bool {
-        let Some(Overlay::NoteTool(draft)) = &self.chrome.overlay else { return false };
-        let (focus, action) = RowKey::from_hit(draft.modal().hit((width, height), scale, (x, y)), SETTINGS);
-        self.note_tool_action(focus, action);
-        true
-    }
-
-    /// `action` on the modal, `focus` focused first.
-    fn note_tool_action(&mut self, focus: Option<usize>, action: RowKey) {
-        let Some(Overlay::NoteTool(draft)) = &mut self.chrome.overlay else { return };
-        match action.apply(focus, draft, |d| &mut d.row, Draft::change) {
-            RowKey::Close => self.chrome.overlay = None,
-            RowKey::Run => self.apply_note_tool(),
-            _ => {}
-        }
-    }
-
-    fn apply_note_tool(&mut self) {
+    /// The tool run on its notes, as the dialog says.
+    pub(super) fn apply_note_tool(&mut self) {
         let Some(Overlay::NoteTool(draft)) = self.chrome.overlay.take() else { return };
         self.undoable(|s| {
             let (changed, done) = match draft.tool {

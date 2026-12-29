@@ -23,10 +23,9 @@ pub struct KitView<'a> {
     pub samples: Vec<&'a str>,
     /// The instrument each sample plays, else its file's name: its character in the cartoon look.
     pub instruments: Vec<&'a str>,
-    /// The pattern's tracks that play each sample, by name (empty: none).
+    /// The pattern's tracks that play each sample, by name (empty: none):
+    /// the sample has the colour of the first.
     pub users: Vec<Vec<String>>,
-    /// The first of those tracks, by its place in the pattern: the sample has its colour.
-    pub tracks: Vec<Option<usize>>,
     /// The level of each sample (linear peak): the loudest of the tracks
     /// that play it, 0 when none plays.
     pub levels: Vec<f32>,

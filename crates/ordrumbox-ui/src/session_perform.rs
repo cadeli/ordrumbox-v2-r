@@ -19,6 +19,7 @@ use ordrumbox_logic::generate;
 use super::Session;
 use super::session_stutter::HeldStutter;
 use crate::panel::TriggerLight;
+use crate::play_mode::PlayMode;
 
 /// The ticks of a whole loop, for a cue.
 const WHOLE_LOOP: Range<u32> = 0..u32::MAX;
@@ -270,12 +271,36 @@ impl PerformQueue {
 }
 
 impl Session {
-    /// Whether a Perform control acts: only while a pattern plays (not a
-    /// song). Else what it would do, `refusal`, is said with how to start one.
+    /// What is heard: a pattern or a song, whatever the mode chosen; `None`
+    /// while nothing plays.
+    pub(super) fn play_mode_heard(&self) -> Option<PlayMode> {
+        self.playback.mode_heard()
+    }
+
+    /// Whether the moves have no pattern to play on: the song mode is
+    /// chosen, or a song is heard. Their buttons and pads are then greyed out.
+    pub(super) fn are_moves_off(&self) -> bool {
+        self.is_song_mode() || self.play_mode_heard() == Some(PlayMode::Song)
+    }
+
+    /// Whether a Perform control acts now: a pattern plays, not a song.
+    pub(super) fn can_perform(&self) -> bool {
+        self.is_playing() && !self.are_moves_off()
+    }
+
+    /// Whether a Perform control acts ([`Self::can_perform`]). Else what it
+    /// would do, `refusal`, is said with how to start a pattern.
     pub(super) fn is_perform_live(&mut self, refusal: impl FnOnce() -> String) -> bool {
-        let is_live = self.is_playing() && !self.is_song_mode();
+        let is_live = self.can_perform();
         if !is_live {
-            self.say(format!("{} (Space plays)", refusal()));
+            let way_out = if self.is_song_mode() {
+                "PATT leaves the song mode"
+            } else if self.are_moves_off() {
+                "the song plays: Space stops it"
+            } else {
+                "Space plays"
+            };
+            self.say(format!("{} ({way_out})", refusal()));
         }
         is_live
     }
@@ -295,7 +320,8 @@ impl Session {
             Press::Stopped => format!("{label} stops on the next beat"),
             Press::CalledOff => format!("{label} called off"),
         };
-        self.say(said);
+        // The button lights: the footer is enough.
+        self.say_seen(said);
     }
 
     /// Whether the pattern plays in Perform mode by itself.

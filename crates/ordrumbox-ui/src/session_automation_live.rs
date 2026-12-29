@@ -204,16 +204,6 @@ impl Session {
         MuteSolo { mute: shown(Switch::Mute), solo: shown(Switch::Solo) }
     }
 
-    /// Every track's [`Self::shown_switch`] while the song plays; empty
-    /// otherwise (the views show the tracks' own).
-    pub(super) fn shown_switches(&self) -> Vec<MuteSolo> {
-        if self.playing_position().is_none() {
-            return Vec::new();
-        }
-        let count = self.pattern().map_or(0, |pattern| pattern.tracks.len());
-        (0..count).map(|t| self.shown_switch(t)).collect()
-    }
-
     /// A switch (mute or solo: `target`) of track `t` switched from what
     /// is shown (the mixer, the grid, M, S, 1-9): written to its lane while
     /// the song plays and records automation, else its lane taken back.

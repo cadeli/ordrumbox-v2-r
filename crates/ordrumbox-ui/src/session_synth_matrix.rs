@@ -99,9 +99,11 @@ mod tests {
     use crate::session::Session;
     use crate::session::session_song::tests::type_entry;
     use crate::synth_fields::field_item;
-    use crate::test_support::SIZE;
     use ordrumbox_core::Library;
     use ordrumbox_engine::{SynthPresets, synth_model as model};
+
+    /// The window the program opens: in a lower one, the live bar covers the matrix.
+    const SIZE: (i32, i32, Scale) = (1280, 864, Scale::ONE);
 
     /// A session on the synth editor, preset "b" with eight routes.
     fn session() -> Session {

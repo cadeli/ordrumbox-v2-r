@@ -7,8 +7,8 @@ use crate::canvas::Canvas;
 use crate::character::{Character, outline_width};
 use crate::note_look::{PLAYING_LIGHT, draw_ghost, draw_note_shape, note_gradient};
 use crate::panel::Rect;
-use crate::theme::{self, Look, Rgb};
-use crate::view::note_slice;
+use crate::theme::{self, Look, Rgb, TrackColor};
+use crate::view::{note_slice, silent_color};
 use ordrumbox_core::steps::absolute_step;
 use ordrumbox_core::{Note, RetriggerSpacing, Track};
 
@@ -24,15 +24,22 @@ const MIN_RADIUS: f64 = 6.0;
 /// What the notes of a track look like.
 #[derive(Debug, Clone, Copy)]
 pub(in crate::view) struct NoteLook {
-    track_index: usize,
+    colors: TrackColor,
     /// The shape of its notes in the cartoon look.
     character: Option<Character>,
+    /// Its notes pale: the track is not heard.
+    is_silent: bool,
 }
 
 impl NoteLook {
-    pub(in crate::view) fn new(track: &Track, track_index: usize) -> Self {
+    pub(in crate::view) fn new(track: &Track) -> Self {
         let character = (theme::look() == Look::Cartoon).then(|| Character::of(&track.name));
-        Self { track_index, character }
+        Self { colors: TrackColor::of(&track.name), character, is_silent: false }
+    }
+
+    /// The look of a track not heard when it `is_silent`: its notes pale.
+    pub(super) fn silent(self, is_silent: bool) -> Self {
+        Self { is_silent, ..self }
     }
 
     /// The look of the `count` notes stacked in `cell`: all blocks when the
@@ -54,7 +61,7 @@ impl NoteLook {
     /// A note in its cell: its colour fades with its velocity but in the cartoon look.
     pub(in crate::view) fn draw_note(self, canvas: &mut Canvas, cell: Rect, note: &Note, gap: i32) {
         let velocity = note.velocity.clamp(0.0, 1.0);
-        let color = theme::note(note_color(note, self.track_index), velocity);
+        let color = silent_color(theme::note(note_color(note, self.colors), velocity), theme::cell(), self.is_silent);
         if let Some((character, radius)) = self.shape(cell) {
             let size = MIN_SHAPE + (1.0 - MIN_SHAPE) * velocity;
             return character.draw(canvas, middle(cell), radius * size, color);
@@ -72,12 +79,16 @@ impl NoteLook {
         }
     }
 
-    /// A note or a repeat in `color` while its step plays: its cell lit, and
-    /// its character at its biggest.
+    /// A note or a repeat in `color` while its step plays: its cell white, and
+    /// its character at its biggest, or its block whole; lit in the flat look.
     fn draw_playing(self, canvas: &mut Canvas, cell: Rect, color: Rgb, gap: i32) {
         if let Some((character, radius)) = self.shape(cell) {
             canvas.fill_rect(cell.x, cell.y, cell.w, cell.h, theme::WHITE);
             return character.draw(canvas, middle(cell), radius, color);
+        }
+        if theme::look() == Look::Cartoon {
+            canvas.fill_rect(cell.x - gap, cell.y - 2 * gap, cell.w + 2 * gap, cell.h + 4 * gap, theme::WHITE);
+            return draw_note_shape(canvas, cell, note_gradient(color, false), 2 * gap);
         }
         let flash = theme::mix(color, theme::WHITE, PLAYING_LIGHT);
         let glow = theme::mix(flash, theme::bg(), 0.5);
@@ -108,10 +119,10 @@ pub(crate) fn flat_note_color(note: &Note) -> Rgb {
     marked_color(note).unwrap_or(theme::LIVE)
 }
 
-/// Base colour of a note of track `track` in the grid and in Orbit: that of
+/// Base colour of a note of a track of `colors` in the grid and in Orbit: that of
 /// [`flat_note_color`], but a plain one has its track's in the cartoon look.
-pub(crate) fn note_color(note: &Note, track: usize) -> Rgb {
-    marked_color(note).unwrap_or_else(|| theme::row_step_note(track, theme::LIVE))
+pub(crate) fn note_color(note: &Note, colors: TrackColor) -> Rgb {
+    marked_color(note).unwrap_or_else(|| colors.step_note(theme::LIVE))
 }
 
 /// A ring round note `n`: round its share of the cell when notes are stacked.
@@ -154,11 +165,11 @@ pub(super) fn flash_playing(
     }
     let (cell, gap) = (grid.cell(current), grid.gap());
     if notes.is_empty() {
-        return grid.look.draw_playing(canvas, cell, theme::row_note(grid.look.track_index, theme::cell()), gap);
+        return grid.look.draw_playing(canvas, cell, grid.look.colors.face(theme::cell()), gap);
     }
     let look = grid.look.stacked(cell, notes.len(), gap);
     for (i, note) in notes.iter().enumerate() {
-        let color = theme::note(note_color(note, grid.look.track_index), note.velocity);
+        let color = theme::note(note_color(note, grid.look.colors), note.velocity);
         look.draw_playing(canvas, note_slice(cell, i, notes.len(), gap), color, gap);
     }
 }

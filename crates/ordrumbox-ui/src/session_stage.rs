@@ -18,7 +18,7 @@ use crate::panel::{Id, Item, JamControl, Kind, Rect, TriggerLight};
 use crate::scale::Scale;
 use crate::stage_view::{self, Grip, Performer, Player, SENDS, StageGround, StageLayout, StageSpot, StageView};
 use crate::ui_input::PointerShape;
-use crate::view::{self, MuteSolo, Spot};
+use crate::view::{MuteSolo, Spot};
 use crate::{editors, frame};
 use ordrumbox_core::json::Value;
 use ordrumbox_core::steps::TICK;
@@ -169,7 +169,7 @@ impl Session {
             Item::new(Some(Id::Jam(control)), rect, Kind::Nav { label: label.into(), active }).on_card()
         };
         [
-            panel(JamControl::Pads, strip.pads, "PADS", panels.has_pads),
+            panel(JamControl::Pads, strip.pads, "JAM", panels.has_pads),
             panel(JamControl::List, strip.list, "LIST", panels.is_list_shown()),
             button(Id::Command(Command::Binaural), strip.binaural, "BINAURAL", self.output_panel.is_binaural()),
             button(Id::Jam(JamControl::Learn), strip.learn, "LEARN", panels.learn.is_some()),
@@ -381,7 +381,7 @@ impl Session {
         let row = layout.list().and_then(|list| list.row(t)).filter(|row| row.contains(x, y));
         let rect = row.unwrap_or_else(|| layout.player_box(player));
         let lines = editors::track_tooltip(track, &self.track_sound_label(t));
-        view::draw_tooltip_lines(canvas, &lines, rect, self.chrome.panel_size.2);
+        self.draw_tip(canvas, &lines, rect, self.chrome.panel_size.2);
     }
 
     /// The pointer's shape over the stage: a player and its grips move, as does the surface.

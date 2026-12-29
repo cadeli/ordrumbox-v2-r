@@ -1,11 +1,11 @@
 //! The song in the cartoon look: each row a pale band with its pattern's name
 //! on a card of its colour, each clip a card with its pattern's notes in
-//! miniature, and the DJ's head where the song is. All in the place of the
+//! miniature. All in the place of the
 //! flat ones.
 
 use super::draw::{Page, draw_clip_name, draw_repeats};
 use super::*;
-use crate::character::{Character, Mood, draw_eyes, outline_width};
+use crate::character::{Character, Mood, outline_width};
 use crate::panel::{fill_framed, fill_rounded};
 use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
 use ordrumbox_core::pattern_engine::played_steps;
@@ -22,8 +22,6 @@ const NOTES_MEASURE: i32 = 16;
 const NOTES_MARGIN: i32 = 2;
 /// The lines the notes of a clip are on, from the highest instruments down.
 const NOTE_LINES: i32 = 4;
-/// The DJ's beanie.
-const BEANIE: Rgb = 0x00B2_1FC4;
 
 /// A card in `color`, ringed in ink when `is_marked`.
 fn draw_card(canvas: &mut Canvas, r: Rect, color: Rgb, is_marked: bool, s: Scale) {
@@ -50,7 +48,7 @@ pub(super) fn draw_row(
     let height = cell.h - 2 * s.px();
     let band = Rect::new(cell.x, y, layout.label_width() + page.body_w, height);
     fill_rounded(canvas, band, band_color(), CARD_RADIUS * s);
-    let color = if row.orphan { ORPHAN } else { theme::track(k) };
+    let color = if row.orphan { ORPHAN } else { theme::in_turn(k) };
     let color = if is_hovered { theme::mix(color, theme::WHITE, 0.25) } else { color };
     let card = Rect::new(cell.x, y, cell.w - 4 * s, height);
     draw_card(canvas, card, color, view.current_pattern == Some(row.id.as_str()), s);
@@ -156,23 +154,6 @@ fn track_hits(track: &Track, beat_count: i32) -> impl Iterator<Item = (f64, f64,
 pub(super) fn draw_lane_face(canvas: &mut Canvas, r: Rect, name: &str, color: Rgb) {
     let half = f64::from(r.w) / 2.0;
     Character::of(name).draw_face(canvas, r.exact_center(), half - outline_width(half), color, Mood::Idle);
-}
-
-/// The DJ's head over the song's cursor at `x`, on the ruler whose top is `top`.
-pub(super) fn draw_dj_head(canvas: &mut Canvas, x: i32, top: i32, s: Scale) {
-    let u = f64::from(HEADER_HEIGHT * s) / 18.0;
-    let (cx, foot, ink) = (f64::from(x), f64::from(top) + 17.0 * u, theme::ink());
-    let outline = f64::from(s.px());
-    let face =
-        [(cx - 3.6 * u, foot - 9.0 * u), (cx + 3.6 * u, foot - 9.0 * u), (cx + 5.6 * u, foot), (cx - 5.6 * u, foot)];
-    let hat = ((cx - 2.6 * u, foot - 10.4 * u), (cx + 2.6 * u, foot - 10.4 * u));
-    let pompom = (cx, foot - 14.6 * u);
-    for (grown, face_color, hat_color) in [(outline, ink, ink), (0.0, theme::WHITE, BEANIE)] {
-        canvas.fill_polygon(&face, u + grown, face_color);
-        canvas.fill_disc(pompom, 1.6 * u + grown, (hat_color, hat_color));
-        canvas.fill_capsule(hat.0, hat.1, 2.8 * u + grown, hat_color);
-    }
-    draw_eyes(canvas, (cx, foot - 4.6 * u), 2.4 * u, theme::WHITE, Mood::Idle);
 }
 
 #[cfg(test)]

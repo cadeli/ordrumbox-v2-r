@@ -22,7 +22,7 @@ use crate::steps::{TICK, absolute_step};
 use crate::{Note, Pattern, Track};
 
 pub use stutter::Stutter;
-pub use trigger::{Cue, Trigger};
+pub use trigger::{Cue, Trigger, TriggerReach};
 
 /// What a [`Move`] does to its track.
 #[derive(Debug, Clone, Copy, PartialEq)]

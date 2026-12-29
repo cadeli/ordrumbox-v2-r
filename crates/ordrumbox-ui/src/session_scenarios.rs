@@ -217,7 +217,7 @@ fn in_song_mode_the_grid_and_the_roll_show_the_pattern_playing() {
     s.toggle_play();
     run(&mut s, &mut audio, measure / 2);
     assert_eq!((mode(&s), s.pattern_index), (Mode::Song(0), 0));
-    assert!(s.played_fraction(None).is_some_and(|f| f > 0.4 && f < 0.6), "the playhead in a");
+    assert!(s.played_fraction().is_some_and(|f| f > 0.4 && f < 0.6), "the playhead in a");
     run(&mut s, &mut audio, measure);
     assert_eq!(s.pattern_index, 1, "the grid follows the song into b");
     // The piano roll follows it too.
@@ -258,18 +258,19 @@ fn a_pattern_chosen_while_playing_waits_for_the_loop_to_end_and_says_so() {
     let pass = pass_frames(4.0, 120.0) as usize;
     s.toggle_play();
     run(&mut s, &mut audio, pass / 4);
-    assert_eq!(s.waiting_blink(), None, "nothing waits");
+    assert_eq!(s.waiting(), None, "nothing waits");
     s.step_pattern(1);
     assert_eq!(s.pattern_index(), 1);
     assert_eq!(s.message, "pattern b - next, after a");
     run(&mut s, &mut audio, CALLBACK_FRAMES);
     let at = position(&s).expect("playing");
     assert_eq!((at.pass, s.playback.controller().and_then(|c| c.playing_pattern())), (0, Some(0)));
-    assert!(s.waiting_blink().is_some(), "b waits for a to end its loop");
+    let waiting = s.waiting().expect("b waits for a to end its loop");
+    assert_eq!((waiting.pattern_heard, waiting.beats_left), (0, 3), "a is heard for three beats more");
     run(&mut s, &mut audio, pass);
     let at = position(&s).expect("playing");
     assert_eq!((at.pass, s.playback.controller().and_then(|c| c.playing_pattern())), (1, Some(1)));
-    assert_eq!(s.waiting_blink(), None);
+    assert_eq!(s.waiting(), None);
     s.toggle_play();
 }
 
@@ -529,12 +530,18 @@ mod perform_hold;
 mod playing_on;
 #[path = "session_scenarios/reset_values.rs"]
 mod reset_values;
+#[path = "session_scenarios/right_clicks.rs"]
+mod right_clicks;
+#[path = "session_scenarios/small_window.rs"]
+mod small_window;
 #[path = "session_scenarios/song_arrange.rs"]
 mod song_arrange;
 #[path = "session_scenarios/song_view.rs"]
 mod song_view;
 #[path = "session_scenarios/targets.rs"]
 mod targets;
+#[path = "session_scenarios/toasts.rs"]
+mod toasts;
 #[path = "session_scenarios/track_lfos.rs"]
 mod track_lfos;
 #[path = "session_scenarios/track_names.rs"]

@@ -1,6 +1,7 @@
 //! The track editor's cartridges: their LED, their screen and their arrows.
 
 use super::super::Session;
+use crate::editors::FX_DEFS;
 use crate::panel::{Id, Step};
 use ordrumbox_core::arp::ArpDirection;
 use ordrumbox_core::json;
@@ -15,6 +16,12 @@ fn session() -> Session {
     let presets = json::parse(r#"{"a":{},"b":{},"c":{}}"#).unwrap();
     s.set_asset_synths(SynthPresets::from_json(&presets).unwrap());
     s
+}
+
+/// The LED of the effect `key` turns on.
+fn power(key: &str) -> Id {
+    let place = FX_DEFS.iter().position(|fx| fx.key == key).expect("an effect");
+    Id::FxPower(u8::try_from(place).expect("a few effects"))
 }
 
 /// What the track plays: its synth on, its preset.
@@ -82,7 +89,7 @@ fn an_effect_s_arrows_step_through_its_types() {
     s.activate(Id::TrackSelectStep("reverbType", Step::Previous));
     assert_eq!(reverb(&s).0, "gated", "from the first type, the previous is the last");
     // Off, a type chosen turns it back on at its amount.
-    s.activate(Id::FxPower(0));
+    s.activate(power("reverbMix"));
     assert_eq!(reverb(&s), ("gated", 0.0));
     s.select(Id::TrackSelect("reverbType"), "plate");
     assert_eq!(reverb(&s), ("plate", 0.5));
@@ -169,15 +176,15 @@ fn an_effect_s_led_gives_it_a_type() {
         let track = &s.pattern().unwrap().tracks[0];
         (track.reverb_type.name(), track.reverb_mix)
     };
-    s.activate(Id::FxPower(0));
+    s.activate(power("reverbMix"));
     assert_eq!(reverb(&s), ("room", 0.5));
-    s.activate(Id::FxPower(0));
+    s.activate(power("reverbMix"));
     assert_eq!(reverb(&s), ("room", 0.0));
     // An amount without a type plays nothing: off, and on keeps the amount.
     s.select(Id::TrackSelect("reverbType"), "none");
     let p = s.pattern_index;
     assert!(s.editor.update_track(p, 0, &[("reverbMix", json::Value::from(0.25))], None, UndoStep::Own));
-    s.activate(Id::FxPower(0));
+    s.activate(power("reverbMix"));
     assert_eq!(reverb(&s), ("room", 0.25));
 }
 
@@ -200,9 +207,9 @@ fn the_filter_s_type_is_on_its_screen() {
     s.activate(Id::TrackSelectStep("filterType", Step::Previous));
     assert_eq!(filter(&s).0, FilterType::Notch, "from the first type, the previous is the last");
     // The LED turns it off, then back on at the type it had.
-    s.activate(Id::FxPower(5));
+    s.activate(power("filterType"));
     assert_eq!(filter(&s).0, FilterType::Allpass);
-    s.activate(Id::FxPower(5));
+    s.activate(power("filterType"));
     assert_eq!(filter(&s).0, FilterType::Notch);
 }
 

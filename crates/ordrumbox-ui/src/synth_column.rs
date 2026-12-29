@@ -5,7 +5,7 @@
 use crate::panel::{Id, Item};
 use crate::scale::Scale;
 use crate::synth_card::{Block, Card, HEAD_H, PAD_X, PAD_Y, Source};
-use crate::synth_cells::{Cell, GAP, Place, QUIET_H, push_head, push_row};
+use crate::synth_cells::{Cell, GAP, Place, push_head, push_row};
 use crate::synth_fields::field_cells;
 
 /// The narrow cards and the number of columns their controls take.
@@ -39,13 +39,13 @@ pub(crate) fn column_block(
         by_column[k % columns].push(row);
     }
     for column_rows in by_column {
-        let (pushed, right) = push_column(column_rows, (next, top), s);
+        let (pushed, right) = push_column(column_rows, (next, top), source.row_h, s);
         items.extend(pushed);
         content_right = right;
         next = right + GAP * s;
     }
     let line_count = i32::try_from(row_count.div_ceil(columns).max(1)).unwrap_or(i32::MAX);
-    let (w, h) = (content_right.max(head_right) + x, top + line_count * QUIET_H * s + y);
+    let (w, h) = (content_right.max(head_right) + x, top + line_count * source.row_h * s + y);
     let card = Card::framed(source.draft, group, (w, h), None);
     // The columns move apart to the middle of a widened card.
     Block { controls: Some((x, top)), ..Block::of_card(items, card) }
@@ -72,14 +72,14 @@ fn rows_of(source: &Source<'_, impl Fn(&str) -> Option<f64>>, group: &str) -> Ve
     rows
 }
 
-/// The controls of `rows` at `(x, top)`, one row under the other, each centred
+/// The controls of `rows` at `(x, top)`, each row `row_h` high at scale 1, one row under the other, each centred
 /// in the column; the x right of the column.
-fn push_column(rows: Vec<Vec<Cell>>, (x, top): (i32, i32), s: Scale) -> (Vec<Item>, i32) {
+fn push_column(rows: Vec<Vec<Cell>>, (x, top): (i32, i32), row_h: i32, s: Scale) -> (Vec<Item>, i32) {
     let mut pushed = Vec::new();
     for (row, cells) in (0..).zip(rows) {
         let mut items = Vec::new();
-        let row_top = top + row * QUIET_H * s;
-        let right = push_row(&mut items, cells, (x, row_top), QUIET_H, s);
+        let row_top = top + row * row_h * s;
+        let right = push_row(&mut items, cells, (x, row_top), row_h, s);
         pushed.push((items, right - x));
     }
     let width = pushed.iter().map(|&(_, w)| w).max().unwrap_or(0);
@@ -96,6 +96,7 @@ mod tests {
     use super::*;
     use crate::panel::Rect;
     use crate::synth_card::Family;
+    use crate::synth_cells::QUIET_H;
     use crate::synth_fields::all_fields;
     use crate::synth_fields::field_item;
     use crate::synth_view::{test_build, test_draft};

@@ -1,4 +1,4 @@
-//! JAM's MIDI button: lit, a click on a control of JAM chooses it instead of
+//! JAM's LEARN button: lit, a click on a control of JAM chooses it instead of
 //! playing it, and the next pad hit or knob turned on a MIDI controller is
 //! bound to it. A control bound shows its pad or its knob. Edit > MIDI
 //! controls binds the same controls from a list (`session_controls.rs`).
@@ -14,7 +14,7 @@ use crate::panel::{Id, JamControl, Rect, fill_rounded, stroke};
 use crate::scale::Scale;
 use crate::theme::{self, WHITE};
 
-/// What the MIDI button waits for.
+/// What the LEARN button waits for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Learn {
     /// A click on a control.
@@ -67,19 +67,19 @@ fn short(source: ControlSource) -> String {
 }
 
 impl Session {
-    /// The MIDI button: lit, or no more.
+    /// The LEARN button: lit, or no more.
     pub(super) fn toggle_learn(&mut self) {
         let is_on = self.chrome.stage.learn.is_some();
         self.chrome.stage.learn = (!is_on).then_some(Learn::Control);
         self.say(if is_on {
-            "MIDI: the controls play again"
+            "LEARN: the controls play again"
         } else {
-            "MIDI: click a control, then hit a pad or turn a knob of your controller"
+            "LEARN: click a control, then hit a pad or turn a knob of your controller"
         });
     }
 
-    /// A press on `id` while the MIDI button is lit chooses it; whether it
-    /// did not play (the MIDI button itself, the lists and the header's other
+    /// A press on `id` while the LEARN button is lit chooses it; whether it
+    /// did not play (the LEARN button itself, the lists and the header's other
     /// buttons stay what they are).
     pub(super) fn learn_press(&mut self, id: Id) -> bool {
         if self.chrome.stage.learn.is_none() || !self.is_stage_open() {
@@ -87,7 +87,7 @@ impl Session {
         }
         let Some(control) = control_of(id) else {
             if let Id::Jam(JamControl::Track(t)) = id {
-                self.say(format!("MIDI: track {} is past those a controller moves", t + 1));
+                self.say(format!("LEARN: track {} is past those a controller moves", t + 1));
                 return true;
             }
             return false;
@@ -99,11 +99,11 @@ impl Session {
             Control::Mute(_) => "hit a pad to mute it, turn a knob for its volume",
             _ => "hit a pad",
         };
-        self.say(format!("MIDI, {}: {wanted}", self.control_label(control)));
+        self.say(format!("LEARN, {}: {wanted}", self.control_label(control)));
         true
     }
 
-    /// Over the stage and JAM, while the MIDI button is lit: what the controls are bound to, and the one chosen.
+    /// Over the stage and JAM, while the LEARN button is lit: what the controls are bound to, and the one chosen.
     pub(super) fn draw_learn(&self, canvas: &mut Canvas, layout: &PanelLayout, s: Scale) {
         let Some(learn) = self.chrome.stage.learn.filter(|_| self.is_stage_open()) else { return };
         let controls = layout.items.iter().filter_map(|item| Some((control_of(item.id?)?, item.rect)));

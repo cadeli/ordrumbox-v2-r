@@ -4,6 +4,7 @@
 
 use crate::menu;
 use crate::scale::Scale;
+use crate::shown_part::Bands;
 
 /// Height of a line of the footer, at scale 1.
 pub const LINE_HEIGHT: i32 = 10;
@@ -38,6 +39,19 @@ pub fn body_top(scale: Scale) -> i32 {
 #[must_use]
 pub fn info_line(height: i32, scale: Scale) -> i32 {
     height - margin(scale) - LINE_HEIGHT * scale
+}
+
+/// What stays in place as the middle of a layout `height` high scrolls: the
+/// header, and the footer, or its line alone when it `is_line_alone` (JAM's
+/// pads take the live bar's place, and more).
+#[must_use]
+pub fn fixed_bands(height: i32, scale: Scale, status_count: usize, is_line_alone: bool) -> Bands {
+    let foot_top = if is_line_alone {
+        info_line(height, scale) - margin(scale) / 4
+    } else {
+        panels_bottom(height, scale, status_count)
+    };
+    Bands { head: body_top(scale) - margin(scale) / 2, foot: height - foot_top }
 }
 
 /// `y` is on the footer's line, in a window `height` high.

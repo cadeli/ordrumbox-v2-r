@@ -1,5 +1,5 @@
-//! The colour scheme (`theme.rs`): C cycles through them, and the choice
-//! is kept in `settings.json` (`colorScheme`, the scheme's number).
+//! The colour scheme (`theme.rs`): C cycles through them, Edit > Preferences
+//! lists them, and the choice is kept in `settings.json` (`colorScheme`, the scheme's number).
 
 use ordrumbox_core::json;
 
@@ -35,17 +35,24 @@ impl Session {
     /// C: use the next colour scheme, round again, and save it.
     pub(super) fn next_color_scheme(&mut self) {
         let number = theme::next_scheme(theme::scheme_number());
-        let is_scheme = theme::set_scheme(number);
-        debug_assert!(is_scheme, "next_scheme gives a scheme");
-        self.chrome.color_scheme = number;
+        self.show_color_scheme(number);
         self.message = format!("colour scheme {number}: {}", theme::scheme().name);
-        if let Err(e) = self.saving.save_setting(
-            "colour scheme",
-            COLOR_SCHEME_KEY,
-            json::Value::from(u32::try_from(number).unwrap_or(u32::MAX)),
-        ) {
+        if let Err(e) = self.save_color_scheme() {
             self.message = e;
         }
+    }
+
+    /// Scheme `number`, one of those listed, used and not saved.
+    pub(super) fn show_color_scheme(&mut self, number: usize) {
+        let is_scheme = theme::set_scheme(number);
+        debug_assert!(is_scheme, "a scheme listed");
+        self.chrome.color_scheme = number;
+    }
+
+    /// The scheme in use written in the settings file.
+    pub(super) fn save_color_scheme(&self) -> Result<(), String> {
+        let number = u32::try_from(self.chrome.color_scheme).unwrap_or(u32::MAX);
+        self.saving.save_setting("colour scheme", COLOR_SCHEME_KEY, json::Value::from(number))
     }
 }
 

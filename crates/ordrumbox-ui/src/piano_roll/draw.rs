@@ -8,7 +8,7 @@ use crate::note_lane::{BarColor, LaneBars};
 use crate::note_look::{PLAYING_LIGHT, draw_ghost, note_gradient};
 use crate::theme::Look;
 use crate::view::flat_note_color;
-use crate::{font, zone_grips};
+use crate::{font, playhead, zone_grips};
 
 /// Draw the piano roll; the list beside its title names the track.
 pub fn draw(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
@@ -22,12 +22,6 @@ pub fn draw(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
     draw_ruler(canvas, view, layout);
     draw_rows(canvas, view, layout);
     draw_columns(canvas, view, layout, grid_h);
-    // The step playing: a line over the notes, or its column under them.
-    let playing = view.playhead.filter(|&p| p >= start && p < end);
-    let playing = playing.map(|step| Rect::new(layout.step_x(view, step), layout.grid.y, layout.cell, grid_h));
-    if let Some(r) = playing.filter(|_| theme::look() == Look::Cartoon) {
-        cartoon::draw_playhead(canvas, r);
-    }
     // The loop point.
     if let Some(loop_steps) = view.track.loop_steps.map(i64::from).filter(|&l| l > start && l <= end) {
         canvas.fill_rect(
@@ -59,10 +53,8 @@ pub fn draw(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
         let r = Rect::new(layout.step_x(view, step), layout.row_y(view.top_row, row), layout.cell, layout.row);
         stroke(canvas, r, 2 * s, theme::on_ground(CURSOR));
     }
-    if let Some(r) = playing.filter(|_| theme::look() == Look::Flat) {
-        canvas.fill_rect(r.x, r.y, 2 * s, r.h, PLAYING);
-    }
     draw_lane(canvas, view, layout);
+    draw_playhead(canvas, view, layout, grid_h);
     draw_lane_name(canvas, view, layout);
     if first_row > 0 || view.top_row < ROLL_KEY_COUNT - 1 {
         let hint = format!("{} - {}", key_name(row_midi(view.top_row)), key_name(row_midi(first_row)));
@@ -86,6 +78,19 @@ fn draw_scroll_bar(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
         let x = layout.title.right() - text_width(&beats_shown, s);
         canvas.text(x, layout.title.y, &beats_shown, s, theme::text());
     }
+}
+
+/// The playhead over the ruler, the grid (`grid_h` high) and the lane, while it is on the page.
+fn draw_playhead(canvas: &mut Canvas, view: &RollView, layout: &RollLayout, grid_h: i32) {
+    let (start, end) = view.page_steps();
+    if view.playhead.is_none_or(|step| step < start || step >= end) {
+        return;
+    }
+    let (ruler, s) = (layout.pattern_ruler(view), layout.scale);
+    let (x, top) = (ruler.x_of(view.played_tick), ruler.rect.y);
+    playhead::draw_line(canvas, x, (top, layout.grid.y + grid_h - top), s);
+    playhead::draw_line(canvas, x, (layout.lane.y, layout.lane.h), s);
+    playhead::draw_head(canvas, x, (top, ruler.rect.h), s);
 }
 
 /// The ruler over the grid: the loop and the play cursor, then its beats.

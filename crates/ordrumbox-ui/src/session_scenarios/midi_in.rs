@@ -7,30 +7,25 @@ use super::super::Session;
 use super::{CALLBACK_FRAMES, LIBRARY, RATE, assert_pass_frames, position, run, session};
 use crate::command::Command;
 use crate::overlay_key::OverlayKey;
-use crate::panel::Step;
 
-/// The MIDI controls' modal opened on the control `moves` choices along its
-/// list.
+/// The MIDI controls' list opened on the control `moves` lines down.
 fn open_controls_at(s: &mut Session, moves: usize) {
     s.run(Command::MidiControls);
     assert!(s.overlay_open());
-    for _ in 0..moves {
-        s.overlay_key(OverlayKey::Side(Step::Next));
-    }
+    s.overlay_key(OverlayKey::Move(moves.cast_signed()));
 }
 
-/// Bind controller `controller` (channel 1) to the control `moves` choices
-/// along the modal's list (the master is the first).
+/// Bind controller `controller` (channel 1) to the control `moves` lines down
+/// the list (the master is the first).
 fn learn(s: &mut Session, moves: usize, controller: u8) {
     open_controls_at(s, moves);
-    s.overlay_key(OverlayKey::Move(1));
     s.overlay_key(OverlayKey::Enter);
     assert!(s.midi_control(0, controller, 99), "learning shows");
     assert!(s.message.contains(&format!("CC {controller}, channel 1")), "{}", s.message);
     s.overlay_key(OverlayKey::Escape);
 }
 
-/// The place of the first track's mute in the modal's list.
+/// The place of the first track's mute in the list, nothing bound.
 fn first_mute() -> usize {
     let mute = ControlTrack::new(0).map(Control::Mute);
     Control::all(1).iter().position(|&control| Some(control) == mute).unwrap()
@@ -85,9 +80,9 @@ fn clear_lets_a_knob_go_and_a_bad_setting_is_reported() {
     learn(&mut s, first_mute(), 22);
     s.midi_control(0, 22, 127);
     assert_eq!(s.followed.muted, 1);
-    open_controls_at(&mut s, first_mute());
-    s.overlay_key(OverlayKey::Move(2));
-    s.overlay_key(OverlayKey::Enter);
+    // Bound, it is the first line.
+    open_controls_at(&mut s, 0);
+    s.overlay_key(OverlayKey::Back);
     assert!(s.message.ends_with("mute: let go"), "{}", s.message);
     assert_eq!(s.followed.muted, 0, "unmuted with it");
     assert!(!s.midi_control(0, 22, 127), "bound to nothing");

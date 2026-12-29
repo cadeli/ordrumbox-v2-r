@@ -8,7 +8,7 @@
 //! from the accents of `theme.rs`: no gradient, no glint, nothing is an image.
 
 use super::cartoon;
-use super::shapes::{draw_arrow, draw_label_in, draw_label_under, draw_wave};
+use super::shapes::{choice_room, draw_arrow, draw_label_in, draw_label_under, draw_wave};
 use super::*;
 use crate::canvas::Direction;
 use crate::control::Style;
@@ -274,10 +274,10 @@ pub(super) fn draw_item(canvas: &mut Canvas, item: &Item, s: Scale) -> bool {
         }
         Kind::Toggle { on } => draw_button(canvas, r, if *on { "ON" } else { "OFF" }, *on, s),
         Kind::Button { label, on } => draw_button(canvas, r, label, *on, s),
-        Kind::Trigger { label, light } if theme::look() == Look::Cartoon => {
-            cartoon::draw_trigger(canvas, r, label, *light, s);
+        Kind::Trigger { label, color, light } if theme::look() == Look::Cartoon => {
+            cartoon::draw_trigger(canvas, r, (label, *color), *light, s);
         }
-        Kind::Trigger { label, light } => {
+        Kind::Trigger { label, light, .. } => {
             let colors = match light {
                 TriggerLight::Off => (cards.key, cards.label),
                 // Hollow, in the armed colour: it waits, and sounds nothing yet.
@@ -303,7 +303,7 @@ pub(super) fn draw_item(canvas: &mut Canvas, item: &Item, s: Scale) -> bool {
             }
             draw_screen(canvas, r, s);
             let ty = r.text_top(s);
-            canvas.text(r.x + 4 * s, ty, &fit(label, r.w - 16 * s, s), s, LCD_TEXT);
+            canvas.text(r.x + 4 * s, ty, &fit(label, choice_room(r, s), s), s, LCD_TEXT);
             canvas.text(r.right() - 10 * s, ty, MENU_MARK, s, LCD_DIM);
         }
         _ => return false,

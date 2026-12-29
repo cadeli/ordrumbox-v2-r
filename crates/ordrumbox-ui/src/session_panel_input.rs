@@ -8,7 +8,7 @@ use ordrumbox_logic::UndoStep;
 
 use super::Session;
 use super::session_chrome::{Drag, GridHold};
-use super::session_panel::{control_name, history_label};
+use super::session_panel::history_label;
 use super::session_panel_keys::select_value_at;
 use super::session_perform_hold::{Holder, PerformControl};
 use crate::control::{Spec, Stride, Style};
@@ -29,8 +29,7 @@ impl Session {
 
     /// A press at `(x, y)`; whether the widgets took it.
     pub fn mouse_down(&mut self, size: (i32, i32, Scale), x: i32, y: i32, button: Button, shift: bool) -> bool {
-        self.chrome.panel_size = size;
-        self.chrome.widgets.pointer = (x, y);
+        self.point_at((x, y));
         let (width, height, scale) = size;
         if let Some(dropdown) = self.chrome.widgets.take_dropdown() {
             self.press_dropdown(dropdown, size, (x, y), button);
@@ -40,10 +39,12 @@ impl Session {
             if entry.rect(width, height, scale).contains(x, y) {
                 entry.click(x, y, width, height, scale);
             } else {
-                self.chrome.widgets.close_entry();
+                // What was typed is kept, as a list's choice is; Esc leaves it.
+                self.leave_entry();
             }
             return true;
         }
+        self.chrome.panel_size = size;
         if self.press_beside_lfo_popup(size, (x, y), button) {
             return true;
         }
@@ -169,15 +170,15 @@ impl Session {
                 dropdown.hold_bar(true);
                 dropdown.bar_to(size, y);
             }
-            self.chrome.widgets.open_dropdown(dropdown);
+            self.chrome.widgets.show_dropdown(dropdown);
         } else if let Some(i) = dropdown.option_at(width, height, scale, x, y) {
-            self.chrome.widgets.open_dropdown(dropdown);
+            self.chrome.widgets.show_dropdown(dropdown);
             if left {
                 self.pick(i);
             }
         } else if let Some((menu, i)) = dropdown.parent_at(width, height, scale, x, y) {
             // Back to a menu above: its submenus close, a line of it is picked.
-            self.chrome.widgets.open_dropdown(menu);
+            self.chrome.widgets.show_dropdown(menu);
             if let (true, Some(i)) = (left, i) {
                 self.pick(i);
             }
@@ -257,7 +258,7 @@ impl Session {
 
     /// The mouse moved; whether to redraw.
     pub fn mouse_move(&mut self, size: (i32, i32, Scale), x: i32, y: i32, shift: bool) -> bool {
-        self.chrome.widgets.pointer = (x, y);
+        self.point_at((x, y));
         if let Some(held) = self.held() {
             return self.held_move(held, size, (x, y), shift);
         }
@@ -273,6 +274,16 @@ impl Session {
             return false;
         }
         self.control_drag_move(size, x, y, shift)
+    }
+
+    /// The mouse is at `at`: in the window under an open list or entry, else over the UI.
+    fn point_at(&mut self, at: (i32, i32)) {
+        let is_in_window = self.is_list_or_entry_open();
+        let widgets = &mut self.chrome.widgets;
+        widgets.window_pointer = if is_in_window { at } else { widgets.part.point_in_window(at) };
+        if !is_in_window {
+            widgets.pointer = at;
+        }
     }
 
     /// The mouse moved with a knob, slider, stepper or fader held: its value
@@ -340,8 +351,7 @@ impl Session {
             (ControlAction::Paste, "Paste value"),
         ]
         .map(|(action, label)| (action, label.to_owned()));
-        let (label, _) = control_name(id);
-        let menu = Dropdown::menu(Id::ControlMenu, x, y, label.to_owned(), lines).with_control(id);
+        let menu = Dropdown::menu(Id::ControlMenu, x, y, self.control_title(id), lines).with_control(id);
         self.chrome.widgets.open_dropdown(menu);
     }
 

@@ -11,14 +11,26 @@ use crate::menu::search::SearchLayout;
 use crate::panel::Item;
 use crate::picker::PickerLayout;
 use crate::scale::Scale;
+use crate::shown_part::{Bands, ShownPart};
 use crate::theme::{Ground, Look};
 use crate::view::{MainView, SongLine, View};
-use crate::{action_log, image, menu, picker, theme, view};
+use crate::{action_log, frame, image, menu, picker, theme, view};
 use ordrumbox_core::steps::TICK;
 use ordrumbox_core::{Library, Pattern, Song};
 use ordrumbox_engine::Mode;
 use ordrumbox_engine::pass::song_strips;
 use std::time::Instant;
+
+/// A pattern chosen while another plays: it starts when that one's loop ends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Waiting {
+    /// The pattern heard until then.
+    pub(crate) pattern_heard: usize,
+    /// The beats left to it, the one playing included.
+    pub(crate) beats_left: i32,
+    /// The blink of the marker: on in the first half of each beat.
+    pub(crate) is_lit: bool,
+}
 
 impl Session {
     /// The window split for `size` (a real window size): the main editor
@@ -49,17 +61,20 @@ impl Session {
         }
     }
 
-    /// While the pattern shown waits for the one playing to end its loop:
-    /// the blink of its marker, on in the first half of each beat.
-    pub(crate) fn waiting_blink(&self) -> Option<bool> {
+    /// The wait of the pattern shown while another one plays its loop to the end.
+    pub(crate) fn waiting(&self) -> Option<Waiting> {
         let playing = self.playback.controller()?.playing_pattern()?;
         if playing == self.pattern_index {
             return None;
         }
         let at = self.playback.position()?;
         let beat_count = self.editor.library().patterns.get(playing).map_or(1, |p| p.beat_count());
-        let beat = at.frame as f64 / at.frames.max(1) as f64 * beat_count as f64;
-        Some(beat.fract() < 0.5)
+        let beat = at.frame as f64 / at.frames.max(1) as f64 * f64::from(beat_count);
+        Some(Waiting {
+            pattern_heard: playing,
+            beats_left: (beat_count - beat.floor() as i32).max(1),
+            is_lit: beat.fract() < 0.5,
+        })
     }
 
     /// The window's size and scale (where the lists opened from the menus go).
@@ -77,7 +92,7 @@ impl Session {
         self.note_message();
         let elapsed = self.chrome.frame_elapsed(now);
         self.update_scope(elapsed);
-        self.follow_beats(size, self.played_fraction(self.waiting_blink()));
+        self.follow_beats(size, self.played_fraction());
         if self.piano_roll_open() {
             self.roll_follow_playhead();
         }
@@ -86,8 +101,24 @@ impl Session {
         self.chrome.smooth_levels(&levels, elapsed);
     }
 
-    /// Draw the window as [`Self::update_view`] left it.
+    /// The window shows `part` of the UI.
+    pub(crate) fn set_shown_part(&mut self, part: ShownPart, window: (i32, i32)) {
+        self.chrome.set_part(part, window);
+    }
+
+    /// What stays in place as the middle of the UI, `height` high, scrolls.
+    pub(crate) fn fixed_bands(&self, height: i32, scale: Scale) -> Bands {
+        frame::fixed_bands(height, scale, self.status.len(), self.is_jam_open())
+    }
+
+    /// Draw the window as [`Self::update_view`] left it, when it shows the whole UI.
     pub fn draw(&self, canvas: &mut Canvas, scale: Scale) {
+        self.draw_view(canvas, scale);
+        self.draw_over_view(canvas, (canvas.width(), canvas.height(), scale));
+    }
+
+    /// Draw the UI, without what opens over it.
+    pub(crate) fn draw_view(&self, canvas: &mut Canvas, scale: Scale) {
         // The scheme is per thread (`theme.rs`): set where the frame is drawn.
         // Always one: the settings' number is checked when read (`session_color.rs`).
         let is_scheme = theme::set_scheme(self.chrome.color_scheme);
@@ -104,11 +135,16 @@ impl Session {
         });
         let size = (canvas.width(), canvas.height(), scale);
         let layout = self.panel_layout(size.0, size.1, scale);
-        let played = self.played_fraction(self.waiting_blink());
+        let played = self.played_fraction();
         let shown_beats = self.shown_beats(size);
         let library = self.editor.library();
         let playing = self.playing_song(library).zip(self.playback.tick());
-        let song = song_text(library, playing, self.editor.selected_song());
+        let waited = self.waiting().and_then(|waiting| library.patterns.get(waiting.pattern_heard));
+        let song = match waited {
+            // The grid shows the next one: the name of the one heard.
+            Some(heard) => Some(SongLine { text: format!("PATT {}", heard.display_name()), is_playing: true }),
+            None => song_text(library, playing, self.editor.selected_song()),
+        };
         let preview = self.drag_preview();
         let pattern = preview.as_ref().map(|preview| &preview.pattern).or_else(|| self.pattern());
         // Smoothed per-track levels for the VU meter stripe (peak-hold + decay).
@@ -148,7 +184,7 @@ impl Session {
             note_editor: self.note_editor_shown(),
             levels,
             live_muted: self.followed.muted,
-            switches: self.shown_switches(),
+            switches: self.every_switch(),
             switches_taken_back: self.switches_taken_back(),
             hint: self.hint(),
             hovered_track: self.hovered_track(),
@@ -165,7 +201,8 @@ impl Session {
         let (items, over) = layout.items.split_at(layout.over);
         self.draw_editors(canvas, scale, items, &view.levels);
         self.draw_learn(canvas, &layout, scale);
-        self.draw_over_view(canvas, over, scale);
+        // The LFO popup, beside its control.
+        crate::panel::draw(canvas, over, self.chrome.widgets.focus, scale);
     }
 
     /// The song of `library` playing, if one is.
@@ -241,28 +278,30 @@ impl Session {
         self.draw_spectrum(canvas, scale);
     }
 
-    /// What goes over everything: the LFO popup (`over`), the tooltip, the menus, the open list or
-    /// entry, the toasts and the overlay. JAM has no toast: they would hide
+    /// What goes over everything, on the window's `canvas`, the UI under it
+    /// being of `size`: the toasts, the tooltip, the menus, the open list or
+    /// entry and the overlay. JAM has no toast: they would hide
     /// its scene or its pads, and its footer says the message instead.
-    fn draw_over_view(&self, canvas: &mut Canvas, over: &[Item], scale: Scale) {
-        crate::panel::draw(canvas, over, self.chrome.widgets.focus, scale);
-        self.draw_tooltip(canvas, scale);
+    pub(crate) fn draw_over_view(&self, canvas: &mut Canvas, size: (i32, i32, Scale)) {
+        let scale = size.2;
+        if !self.is_jam_open() {
+            let bottom = self.toast_bottom(size);
+            for (rect, toast) in self.flash.rects(canvas.width(), bottom, scale) {
+                view::draw_toast(canvas, &toast.text, rect.bottom(), scale);
+            }
+        }
+        self.draw_tooltip(canvas, size);
         let menus = self.menus();
         menu::draw(canvas, &menus, self.chrome.menu, scale);
         menu::draw_library(canvas, &menus, &self.project_name(), self.library_state(), scale);
+        self.draw_overlay(canvas, scale);
+        // A list may be a dialog's: over it.
         if let Some(dropdown) = self.chrome.widgets.dropdown() {
             dropdown.draw(canvas, scale);
         }
         if let Some(entry) = self.chrome.widgets.entry() {
             entry.draw(canvas, scale);
         }
-        if !self.is_jam_open() {
-            let bottom = self.toast_bottom((canvas.width(), canvas.height(), scale));
-            for (rect, toast) in self.flash.rects(canvas.width(), bottom, scale) {
-                view::draw_toast(canvas, &toast.text, rect.bottom(), scale);
-            }
-        }
-        self.draw_overlay(canvas, scale);
     }
 
     /// The DJ's pose now (`image::dj`): all of them every `POSE_BEATS` beats played.
@@ -280,8 +319,8 @@ impl Session {
     /// How far the pattern shown has played, from 0 to 1: the pattern's
     /// pass, or the song's clip of it; `None` while it does not play (it
     /// waits for another pattern, or the song plays another).
-    pub(super) fn played_fraction(&self, waiting: Option<bool>) -> Option<f64> {
-        if !self.is_playing() || waiting.is_some() {
+    pub(super) fn played_fraction(&self) -> Option<f64> {
+        if !self.is_playing() || self.waiting().is_some() {
             return None;
         }
         match self.playback.mode() {
@@ -323,16 +362,26 @@ impl Session {
                 let layout = PickerLayout::new(canvas.width(), canvas.height(), scale);
                 picker::draw(canvas, p, &layout);
             }
-            Some(Overlay::Shortcuts { scroll }) => {
-                view::draw_notice_scrolled(canvas, "Keyboard shortcuts", &self.shortcut_lines(), *scroll, scale);
+            Some(Overlay::Shortcuts { scroll, filter }) => {
+                let title = if filter.is_empty() {
+                    "Keyboard shortcuts, type to search".to_owned()
+                } else {
+                    format!("Keyboard shortcuts: {filter}_")
+                };
+                view::draw_notice_scrolled(canvas, &title, &self.shortcut_lines(filter), *scroll, scale);
             }
             Some(Overlay::About(lines)) => {
                 view::draw_notice_with_image(canvas, "About orDrumbox", &image::LOGO, lines, scale);
             }
-            Some(Overlay::Preferences(prefs)) => prefs.modal().draw(canvas, scale),
-            Some(Overlay::Controls(draft)) => draft.modal(&self.controls).draw(canvas, scale),
-            Some(Overlay::NoteTool(draft)) => draft.modal().draw(canvas, scale),
-            Some(Overlay::LoopExport(draft)) => draft.modal().draw(canvas, scale),
+            Some(Overlay::Controls(draft)) => {
+                let layout = draft.layout((canvas.width(), canvas.height(), scale));
+                view::control_list::draw(canvas, &draft.list(&self.controls), &layout);
+            }
+            Some(Overlay::Preferences(_) | Overlay::NoteTool(_) | Overlay::LoopExport(_)) => {
+                if let Some(modal) = self.form_modal() {
+                    modal.draw(canvas, scale);
+                }
+            }
             Some(Overlay::Demos(browser)) => {
                 let layout = DemoLayout::new(canvas.width(), canvas.height(), scale);
                 demo_browser::draw(canvas, browser, &self.demo_styles, &layout);

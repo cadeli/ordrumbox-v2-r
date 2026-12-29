@@ -15,6 +15,7 @@ use super::session_offers::Offers;
 use super::session_perform::{PerformQueue, Place, PressAt};
 use crate::audio_output::{AudioOutput, StartOutput};
 use crate::panel::TriggerLight;
+use crate::play_mode::PlayMode;
 
 /// A trigger is not posted with the next loop, nor started or stopped on a
 /// beat, this close to it, in seconds: the engine, a block of sound ahead of
@@ -171,6 +172,12 @@ impl Playback {
     /// Whether `mode` is what plays now.
     pub(super) fn plays(&self, mode: Mode) -> bool {
         self.is_playing() && self.mode() == Some(mode)
+    }
+
+    /// What is heard: a pattern or a song; `None` while nothing plays.
+    pub(super) fn mode_heard(&self) -> Option<PlayMode> {
+        let heard = if self.is_pattern_mode() { PlayMode::Pattern } else { PlayMode::Song };
+        self.is_playing().then_some(heard)
     }
 
     pub(super) fn position(&self) -> Option<Position> {

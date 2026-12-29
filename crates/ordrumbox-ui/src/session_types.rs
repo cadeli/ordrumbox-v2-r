@@ -1,9 +1,5 @@
 //! The small types the session's modules share: what the window shows, and the keys it reads.
 
-use crate::overlay_key::OverlayKey;
-use crate::panel::Step;
-use crate::view::{ModalHit, Press};
-
 /// What the main editor (top-left) shows under the header. The kit editor
 /// opens over any of them; the track editor (right) stays beside them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,80 +77,4 @@ pub enum WheelMode {
     Plain,
     Zoom,
     Scroll,
-}
-
-/// What a key or a click does in a modal of `settings` rows of controls,
-/// then two buttons: Cancel, and the one that runs the modal.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum RowKey {
-    Close,
-    /// The row to focus.
-    Row(usize),
-    /// The focused setting moved.
-    Change(Press),
-    Run,
-    Ignored,
-}
-
-impl RowKey {
-    /// What pressing control `index` does.
-    const fn pressed(index: usize, press: Press, settings: usize) -> Self {
-        if index < settings {
-            Self::Change(press)
-        } else if index == settings {
-            Self::Close
-        } else {
-            Self::Run
-        }
-    }
-
-    /// What a click that lands as `hit` does: the control it is on, which
-    /// takes the focus, and what it does.
-    pub(super) const fn from_hit(hit: ModalHit, settings: usize) -> (Option<usize>, Self) {
-        match hit {
-            ModalHit::Outside => (None, Self::Close),
-            ModalHit::Inside => (None, Self::Ignored),
-            ModalHit::Control { index, press } => (Some(index), Self::pressed(index, press, settings)),
-        }
-    }
-
-    /// The key or click on `draft`, whose focus `row` gives, `focus` focused
-    /// first: the focus moved, or a setting moved by `change`. What is left
-    /// for the session to do: [`Self::Close`], [`Self::Run`] or nothing.
-    pub(super) fn apply<D>(
-        self,
-        focus: Option<usize>,
-        draft: &mut D,
-        row: fn(&mut D) -> &mut usize,
-        change: fn(&mut D, Press),
-    ) -> Self {
-        if let Some(focus) = focus {
-            *row(draft) = focus;
-        }
-        match self {
-            Self::Row(to) => *row(draft) = to,
-            Self::Change(press) => change(draft, press),
-            Self::Close | Self::Run => return self,
-            Self::Ignored => {}
-        }
-        Self::Ignored
-    }
-}
-
-impl OverlayKey {
-    /// What the key does in a modal of `settings` rows then its two buttons,
-    /// `row` focused: ← → move a setting, or go from one button to the other.
-    pub(super) fn row_key(self, row: usize, settings: usize) -> RowKey {
-        let last = settings + 1;
-        match self {
-            Self::Escape => RowKey::Close,
-            Self::Move(delta) => RowKey::Row(row.saturating_add_signed(delta).min(last)),
-            Self::Edge(edge) => RowKey::Row(edge.index_in(last + 1)),
-            Self::Side(step) if row < settings => RowKey::Change(Press::Step(step)),
-            Self::Side(Step::Previous) => RowKey::Row(settings),
-            Self::Side(Step::Next) => RowKey::Row(last),
-            Self::Enter => RowKey::pressed(row, Press::Activate, settings),
-            Self::Back | Self::Letter(_) => RowKey::Ignored,
-        }
-    }
 }

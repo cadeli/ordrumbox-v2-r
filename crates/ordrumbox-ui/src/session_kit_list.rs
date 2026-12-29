@@ -1,9 +1,14 @@
 //! The kit editor's table of samples: which rows it shows, its scroll bar
-//! (held by the mouse) and the wheel over it.
+//! (held by the mouse), the wheel over it and the menu of a sample.
 
 use super::Session;
+use crate::command::Command;
+use crate::menu;
+use crate::menu_action::KitAction;
+use crate::panel::{Dropdown, Id};
 use crate::scale::Scale;
 use crate::view::KitLayout;
+use ordrumbox_engine::kit::file_name;
 
 /// Where the wheel or the bar left the kit table: the sample selected then,
 /// and the first row shown then.
@@ -74,6 +79,48 @@ impl Session {
         self.kit_editor.list.hold_bar();
         self.kit_bar_to(size, y);
         true
+    }
+
+    /// A right-click at `(x, y)` on a sample of the table: the sample
+    /// selected, and its menu; whether it was on one.
+    pub fn kit_menu(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
+        if !self.is_kit_table_shown() {
+            return false;
+        }
+        let layout = self.kit_layout(size);
+        let Some(sample) = layout.sample_at(self.kit_first(&layout), self.kit_sample_count(), x, y) else {
+            return false;
+        };
+        self.choose_kit_sample(sample);
+        let Some(title) = self.kits.sample(self.kit_index, sample).map(|s| file_name(&s.path).to_owned()) else {
+            return false;
+        };
+        let (lines, shortcuts): (Vec<_>, Vec<_>) = [
+            (KitAction::Hear, "Hear sample", "Enter".to_owned()),
+            (KitAction::Replace, "Replace sample...", menu::shortcut(Command::ReplaceSample).into_owned()),
+            (KitAction::InstrumentFromName, "Instrument from its name", String::new()),
+            (KitAction::Remove, "Remove from the kit...", "Delete".to_owned()),
+        ]
+        .map(|(action, label, key)| ((action, label.to_owned()), key))
+        .into_iter()
+        .unzip();
+        let menu = Dropdown::menu(Id::KitMenu, x, y, title, lines).with_shortcuts(shortcuts);
+        self.chrome.widgets.open_dropdown(menu);
+        true
+    }
+
+    /// A line of a sample's menu picked: it acts on the sample selected.
+    pub(super) fn kit_menu_pick(&mut self, action: KitAction) {
+        match action {
+            KitAction::Hear => self.kit_audition(0.0),
+            KitAction::Replace => self.run(Command::ReplaceSample),
+            KitAction::InstrumentFromName => {
+                if let Some(sample) = self.kit_editor.sample {
+                    self.kit_auto_instrument(sample);
+                }
+            }
+            KitAction::Remove => self.kit_remove(),
+        }
     }
 
     /// The held bar moved to `y`; whether to redraw.

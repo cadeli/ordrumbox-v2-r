@@ -1,6 +1,7 @@
 //! Edit > Preferences: one modal that gathers what the user chooses: the
-//! sound output, the MIDI input, the metronome, the toasts and the text size.
-//! The choices are kept in a draft; OK applies them, Esc leaves them all. The
+//! sound output, the MIDI ports, the colour scheme, the text size and the toasts.
+//! The choices are kept in a draft; OK applies them, Esc leaves them all (the
+//! colour scheme is shown as it is chosen, and put back). The
 //! sound output and the MIDI input are settings (`audioDevice`, `midiInput`):
 //! a new sound output starts the sound again, which reloads the session as
 //! File > Change user data folder does; a new MIDI input is opened by the program.
@@ -10,21 +11,17 @@ use std::path::Path;
 use ordrumbox_core::json::Value;
 
 use super::Session;
-use super::session_labels::modal_help;
+use super::session_form::{FormState, SettingsDraft};
+use super::session_labels::settings_help;
 use super::session_offers::Offers;
 use super::session_overlay::Overlay;
-use super::session_types::RowKey;
 use super::session_user_data::NO_USER_FOLDER;
 use crate::audio_output::{DEVICE_KEY, NameList, device_issue};
 use crate::midi_settings::{CLOCK_IN_KEY, CLOCK_OUT_KEY, MIDI_KEY, MIDI_OUT_KEY, MidiPort, MidiSettings};
-use crate::overlay_key::OverlayKey;
-use crate::scale::Scale;
-use crate::store;
 use crate::text_size::TextSize;
-use crate::view::{Modal, Press};
+use crate::view::Modal;
+use crate::{store, theme};
 
-/// The longest a device's name is shown (the modal keeps its width).
-const NAME_CHARS: usize = 36;
 /// The modal's title.
 const TITLE: &str = "Preferences";
 
@@ -36,9 +33,9 @@ enum Row {
     ClockIn,
     MidiOut,
     ClockOut,
-    Metronome,
-    Toasts,
+    ColorScheme,
     TextSize,
+    Toasts,
 }
 
 /// A setting with a list of values: each is its text in the settings file and its label.
@@ -69,13 +66,13 @@ impl Choice {
         &self.options[self.at].0
     }
 
-    /// The labels of the options, as the modal shows them.
+    /// The labels of the options.
     fn labels(&self) -> Vec<String> {
-        self.options.iter().map(|(_, label)| label.chars().take(NAME_CHARS).collect()).collect()
+        self.options.iter().map(|(_, label)| label.clone()).collect()
     }
 
-    fn change(&mut self, press: Press) {
-        self.at = press.index(self.at, self.options.len());
+    fn choose(&mut self, option: usize) {
+        self.at = option.min(self.options.len().saturating_sub(1));
     }
 }
 
@@ -91,10 +88,6 @@ impl Toggle {
         Self { is_on, was_on: is_on }
     }
 
-    fn flip(&mut self) {
-        self.is_on = !self.is_on;
-    }
-
     fn changed(self) -> bool {
         self.is_on != self.was_on
     }
@@ -104,54 +97,74 @@ impl Toggle {
 #[derive(Debug, Clone)]
 pub(super) struct Prefs {
     rows: Vec<Row>,
-    row: usize,
+    state: FormState,
     audio: Choice,
     midi: Choice,
     midi_out: Choice,
     clock_in: Toggle,
     clock_out: Toggle,
-    metronome: bool,
     toasts: bool,
     text_size: TextSize,
+    /// The number of the colour scheme chosen, and of the one in use when it opened.
+    color_scheme: usize,
+    color_scheme_before: usize,
 }
 
 impl Prefs {
+    /// The colour scheme to come back to when the modal is left.
+    pub(super) const fn color_scheme_before(&self) -> usize {
+        self.color_scheme_before
+    }
+}
+
+impl SettingsDraft for Prefs {
     /// The modal: a row of each setting, then Cancel and OK.
-    pub(super) fn modal(&self) -> Modal {
+    fn modal(&self) -> Modal {
         let sizes: Vec<String> = TextSize::ALL.iter().map(|size| size.label().to_owned()).collect();
         let size_at = self.text_size.index();
+        let schemes: Vec<String> = theme::SCHEMES.iter().map(|scheme| scheme.name.to_owned()).collect();
+        let scheme_at = theme::SCHEMES.iter().position(|scheme| scheme.number == self.color_scheme).unwrap_or(0);
         let modal = self.rows.iter().fold(Modal::new(TITLE), |modal, row| match row {
             Row::Audio => modal.choice("Audio output", self.audio.labels(), self.audio.at),
             Row::Midi => modal.choice("MIDI input", self.midi.labels(), self.midi.at),
             Row::ClockIn => modal.toggle("Follow MIDI clock", self.clock_in.is_on),
             Row::MidiOut => modal.choice("MIDI output", self.midi_out.labels(), self.midi_out.at),
             Row::ClockOut => modal.toggle("Send MIDI clock", self.clock_out.is_on),
-            Row::Metronome => modal.toggle("Metronome", self.metronome),
+            Row::ColorScheme => modal.choice("Colour scheme", schemes.clone(), scheme_at),
             Row::Toasts => modal.toggle("Toasts", self.toasts),
             Row::TextSize => modal.choice("Text size", sizes.clone(), size_at),
         });
-        modal
-            .button("Cancel", false)
-            .button("OK", true)
-            .help(modal_help(&[("Left/Right, Enter", "change")]))
-            .focus(self.row)
+        modal.button("Cancel", false).button("OK", true).help(settings_help("OK")).focus(self.state.row())
     }
 
-    /// The focused setting moved by `press`: a choice stepped, a toggle flipped.
-    fn change(&mut self, press: Press) {
-        let Some(row) = self.rows.get(self.row) else { return };
+    fn state(&self) -> FormState {
+        self.state
+    }
+
+    fn state_mut(&mut self) -> &mut FormState {
+        &mut self.state
+    }
+
+    fn choose(&mut self, setting: usize, option: usize) {
+        let Some(row) = self.rows.get(setting) else { return };
+        let is_on = option > 0;
         match row {
-            Row::Audio => self.audio.change(press),
-            Row::Midi => self.midi.change(press),
-            Row::ClockIn => self.clock_in.flip(),
-            Row::MidiOut => self.midi_out.change(press),
-            Row::ClockOut => self.clock_out.flip(),
-            Row::Metronome => self.metronome = !self.metronome,
-            Row::Toasts => self.toasts = !self.toasts,
-            Row::TextSize => {
-                let sizes = TextSize::ALL;
-                self.text_size = sizes[press.index(self.text_size.index(), sizes.len())];
+            Row::Audio => self.audio.choose(option),
+            Row::Midi => self.midi.choose(option),
+            Row::ClockIn => self.clock_in.is_on = is_on,
+            Row::MidiOut => self.midi_out.choose(option),
+            Row::ClockOut => self.clock_out.is_on = is_on,
+            Row::ColorScheme => {
+                if let Some(scheme) = theme::SCHEMES.get(option) {
+                    self.color_scheme = scheme.number;
+                }
             }
+            Row::TextSize => {
+                if let Some(size) = TextSize::ALL.get(option) {
+                    self.text_size = *size;
+                }
+            }
+            Row::Toasts => self.toasts = is_on,
         }
     }
 }
@@ -214,56 +227,35 @@ impl Session {
         if offers.midi_outputs().is_some() {
             rows.extend([Row::MidiOut, Row::ClockOut]);
         }
-        rows.extend([Row::Metronome, Row::Toasts, Row::TextSize]);
+        rows.extend([Row::ColorScheme, Row::TextSize, Row::Toasts]);
         self.chrome.overlay = Some(Overlay::Preferences(Prefs {
             rows,
-            row: 0,
+            state: FormState::default(),
             audio: chosen.audio,
             midi: chosen.midi,
             midi_out: chosen.midi_out,
             clock_in: Toggle::new(chosen.clock_in),
             clock_out: Toggle::new(chosen.clock_out),
-            metronome: self.transport.is_metronome_on,
             toasts: !self.flash.is_hidden,
             text_size: self.text_size(),
+            color_scheme: self.chrome.color_scheme,
+            color_scheme_before: self.chrome.color_scheme,
         }));
         if !unlisted.is_empty() {
             self.message = format!("preferences: {}", unlisted.join("; "));
         }
     }
 
-    /// A key while the modal is open; whether it was.
-    pub(super) fn prefs_key(&mut self, key: &OverlayKey) -> bool {
-        let Some(Overlay::Preferences(prefs)) = &self.chrome.overlay else { return false };
-        let action = key.row_key(prefs.row, prefs.rows.len());
-        self.prefs_action(None, action);
-        true
-    }
-
-    /// A click while the modal is open: outside it leaves it, on a control
-    /// presses it (OK applies); whether it was open.
-    pub(super) fn prefs_click(&mut self, width: i32, height: i32, scale: Scale, x: i32, y: i32) -> bool {
-        let Some(Overlay::Preferences(prefs)) = &self.chrome.overlay else { return false };
-        let hit = prefs.modal().hit((width, height), scale, (x, y));
-        let (focus, action) = RowKey::from_hit(hit, prefs.rows.len());
-        self.prefs_action(focus, action);
-        true
-    }
-
-    /// `action` on the modal, `focus` focused first.
-    fn prefs_action(&mut self, focus: Option<usize>, action: RowKey) {
-        let Some(Overlay::Preferences(prefs)) = &mut self.chrome.overlay else { return };
-        match action.apply(focus, prefs, |d| &mut d.row, Prefs::change) {
-            RowKey::Close => self.chrome.overlay = None,
-            RowKey::Run => self.apply_preferences(),
-            _ => {}
+    /// The colour scheme chosen in the preferences, if they are open, shown at once.
+    pub(super) fn preview_preferences(&mut self) {
+        if let Some(Overlay::Preferences(prefs)) = &self.chrome.overlay {
+            self.show_color_scheme(prefs.color_scheme);
         }
     }
 
     /// OK: the draft applied. The sound output last: it reloads the session.
-    fn apply_preferences(&mut self) {
+    pub(super) fn apply_preferences(&mut self) {
         let Some(Overlay::Preferences(prefs)) = self.chrome.overlay.take() else { return };
-        self.transport.is_metronome_on = prefs.metronome;
         if prefs.toasts == self.flash.is_hidden {
             self.toggle_toasts();
         }
@@ -271,6 +263,9 @@ impl Session {
         let mut errors = Vec::new();
         if prefs.text_size != self.text_size() {
             errors.extend(self.set_text_size(prefs.text_size).err());
+        }
+        if prefs.color_scheme != prefs.color_scheme_before {
+            errors.extend(self.save_color_scheme().err());
         }
         errors.extend(self.apply_midi_preferences(&prefs));
         if prefs.rows.contains(&Row::Audio) && prefs.audio.changed() {

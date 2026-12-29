@@ -76,7 +76,7 @@ impl Session {
             (GridAction::Track(t, TrackAction::StepsPerBeat(n)), label)
         });
         let title = format!("Steps per beat - {}", track.name);
-        let submenu = Dropdown::submenu(menu, self.chrome.panel_size, Id::GridMenu, title, lines);
+        let submenu = Dropdown::submenu(menu, self.chrome.window_size(), Id::GridMenu, title, lines);
         self.chrome.widgets.open_dropdown(submenu);
     }
 
@@ -87,7 +87,7 @@ impl Session {
         let lines =
             loop_choices(track).into_iter().map(|(n, label)| (GridAction::Track(t, TrackAction::LoopSteps(n)), label));
         let title = format!("Loop length - {}", track.name);
-        let submenu = Dropdown::submenu(menu, self.chrome.panel_size, Id::GridMenu, title, lines);
+        let submenu = Dropdown::submenu(menu, self.chrome.window_size(), Id::GridMenu, title, lines);
         self.chrome.widgets.open_dropdown(submenu);
     }
 

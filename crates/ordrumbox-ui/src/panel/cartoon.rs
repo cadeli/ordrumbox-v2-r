@@ -6,7 +6,7 @@
 pub(super) mod frame;
 mod icons;
 
-use super::shapes::draw_label_in;
+use super::shapes::{choice_room, draw_label_in};
 use super::{Rect, TriggerLight, fill_framed, fill_rounded};
 use crate::canvas::{Canvas, fit};
 use crate::scale::Scale;
@@ -122,11 +122,11 @@ pub(super) fn draw_key(canvas: &mut Canvas, r: Rect, fill: Rgb, s: Scale) {
     fill_rounded(canvas, Rect::new(r.x + t, r.y + t, r.w - 2 * t, r.h - 2 * t - shadow), fill, radius - t);
 }
 
-/// A Perform trigger with `label`: in its own colour, framed in orange while
+/// A Perform trigger with `label`: in its own `color`, framed in orange while
 /// it waits, green framed in white once heard.
-pub(super) fn draw_trigger(canvas: &mut Canvas, r: Rect, label: &str, light: TriggerLight, s: Scale) {
+pub(super) fn draw_trigger(canvas: &mut Canvas, r: Rect, (label, color): (&str, Rgb), light: TriggerLight, s: Scale) {
     let (fill, frame) = match light {
-        TriggerLight::Off => (theme::hue(label), None),
+        TriggerLight::Off => (color, None),
         TriggerLight::Armed => (theme::ink(), Some(theme::ARMED)),
         TriggerLight::Heard => (theme::LIVE, Some(WHITE)),
     };
@@ -144,7 +144,7 @@ pub(super) fn draw_trigger(canvas: &mut Canvas, r: Rect, label: &str, light: Tri
 pub(super) fn draw_select(canvas: &mut Canvas, r: Rect, label: &str, s: Scale) {
     let radius = (r.h / 2).min(8 * s);
     fill_framed(canvas, (r, theme::ink(), radius), s.px(), (theme::cell(), radius - s.px()));
-    canvas.text(r.x + 5 * s, r.text_top(s), &fit(label, r.w - 18 * s, s), s, theme::ink());
+    canvas.text(r.x + 5 * s, r.text_top(s), &fit(label, choice_room(r, s), s), s, theme::ink());
     let (x, y) = (f64::from(r.right() - 8 * s), r.exact_center().1);
     let half = f64::from(3 * s);
     let triangle = [(x - half, y - half * 0.6), (x + half, y - half * 0.6), (x, y + half * 0.8)];

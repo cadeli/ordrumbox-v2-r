@@ -19,10 +19,14 @@ use std::cell::Cell;
 
 pub mod cartoon;
 pub mod family;
+mod move_color;
+mod track_color;
 pub use cartoon::{
-    CARD_OFF, GREEN, Ground, hue, ink, on_accent, on_ground, row_note, row_step_note, screen_grid, screen_veil,
-    selection, set_ground, spectrum_bar, spectrum_peak, synth_card, tooltip,
+    CARD_OFF, GREEN, Ground, hue, ink, on_accent, on_ground, screen_grid, screen_veil, selection, set_ground,
+    spectrum_bar, spectrum_peak, synth_card, tooltip,
 };
+pub use move_color::{STUTTER, trigger_color};
+pub use track_color::TrackColor;
 
 /// A pixel colour, `0x00RRGGBB` (the softbuffer format).
 pub type Rgb = u32;
@@ -365,23 +369,29 @@ pub const TAKEN_BACK: Rgb = ORANGE;
 /// Problems and mutes (a mute from the MIDI controls is dimmed).
 pub const ALERT: Rgb = RED;
 
-/// The track colours: softer than the accents and none of them, so a track
-/// is never taken for a state (the first track pink like a title, say).
-const TRACKS: [Rgb; 6] = [SKY, PEACH, MINT, LAVENDER, GOLD, ORCHID];
+/// How many colours the tracks and what comes in turn have.
+const TURNS: usize = 10;
+/// The track colours of the flat look: softer than the accents and none of
+/// them, so a track is never taken for a state (a track pink like a title, say).
+const TRACKS: [Rgb; TURNS] = [SKY, PEACH, MINT, LAVENDER, GOLD, ORCHID, TEAL, OLIVE, BRICK, STEEL];
 const SKY: Rgb = 0x005A_B8FF;
 const PEACH: Rgb = 0x00FF_A86B;
 const MINT: Rgb = 0x005E_DCA8;
 const LAVENDER: Rgb = 0x00A4_8CFF;
 const GOLD: Rgb = 0x00E8_C25A;
 const ORCHID: Rgb = 0x00E3_9AC8;
+const TEAL: Rgb = 0x003F_A7B5;
+const OLIVE: Rgb = 0x00B4_BF62;
+const BRICK: Rgb = 0x00D9_8878;
+const STEEL: Rgb = 0x0093_A5C4;
 
-/// The colour of track `index` (its stripe, its velocity bars, its notes in
-/// the piano roll): sky, peach, mint, lavender, gold, orchid, round again;
-/// in the cartoon look, that of its row.
-pub fn track(index: usize) -> Rgb {
+/// The colour of the `index`th of things only their order tells apart (a
+/// song's patterns, the demos' styles, the tries), round again after the
+/// last. A track has its instrument's ([`TrackColor`]).
+pub fn in_turn(index: usize) -> Rgb {
     match look() {
         Look::Flat => TRACKS[index % TRACKS.len()],
-        Look::Cartoon => cartoon::row(index),
+        Look::Cartoon => cartoon::ROWS[index % TURNS].0,
     }
 }
 
@@ -424,9 +434,9 @@ mod tests {
     #[test]
     fn track_colours_cycle_and_notes_follow_velocity() {
         assert!(set_scheme(1), "the flat look keeps the scheme's colours");
-        assert_eq!(track(0), SKY);
-        assert_eq!(track(6), SKY);
-        assert_ne!(track(1), track(2));
+        assert_eq!(in_turn(0), SKY);
+        assert_eq!(in_turn(TURNS), SKY);
+        assert_ne!(in_turn(1), in_turn(2));
         assert_eq!(note(PINK, 1.0), PINK);
         assert_eq!(mix(0x000000, 0xFF8040, 0.5), 0x804020);
         assert_ne!(note(PINK, 0.0), cell());

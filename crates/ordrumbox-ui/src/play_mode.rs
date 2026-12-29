@@ -13,9 +13,9 @@ impl PlayMode {
     /// Both modes, in the order of the switch.
     pub const ALL: [Self; 2] = [Self::Pattern, Self::Song];
 
-    /// Its label on the mode switch: what the window edits and plays. The
-    /// mode chosen is also the badge at the right end of the PLAY card's band:
-    /// what PLAY, Space, BPM and REC act on, whatever the view.
+    /// Its label on the mode switch: what the window edits and plays. It is
+    /// also the badge at the right end of the PLAY card's band, for what is
+    /// heard, else for the mode chosen: what PLAY, Space, BPM and REC act on.
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {

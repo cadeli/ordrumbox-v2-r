@@ -59,29 +59,39 @@ pub enum Trigger {
     Sweep,
     Echo,
     Swap,
+    Repeat,
+    Half,
+    Percs,
     Octave,
     Double,
     Shuffle,
-    Percs,
-    Repeat,
-    Half,
     Reverse,
     Gate,
 }
 
+/// The part of the band a trigger plays on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TriggerReach {
+    Drums,
+    BassOrLead,
+    /// Drums and melodic tracks together.
+    Band,
+}
+
 impl Trigger {
+    /// In the order every list and every keyboard shows them: those with a key first.
     pub const ALL: [Self; 13] = [
         Self::Fill,
         Self::Drop,
         Self::Sweep,
         Self::Echo,
         Self::Swap,
+        Self::Repeat,
+        Self::Half,
+        Self::Percs,
         Self::Octave,
         Self::Double,
         Self::Shuffle,
-        Self::Percs,
-        Self::Repeat,
-        Self::Half,
         Self::Reverse,
         Self::Gate,
     ];
@@ -130,6 +140,16 @@ impl Trigger {
             Self::Half => "the drums at half time",
             Self::Reverse => "the steps of a drum played back to front",
             Self::Gate => "the hats and the melodic tracks cut every other sixteenth",
+        }
+    }
+
+    /// The part of the band it plays on.
+    #[must_use]
+    pub const fn reach(self) -> TriggerReach {
+        match self {
+            Self::Fill | Self::Half | Self::Percs | Self::Double | Self::Shuffle | Self::Reverse => TriggerReach::Drums,
+            Self::Swap | Self::Octave => TriggerReach::BassOrLead,
+            Self::Drop | Self::Sweep | Self::Echo | Self::Repeat | Self::Gate => TriggerReach::Band,
         }
     }
 

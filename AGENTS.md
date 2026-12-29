@@ -213,8 +213,10 @@ vendor/           dependencies patched for orDrumbox (DEVELOPMENT.md, "Patched d
   A block that can be empty keeps its place (drawn empty or greyed out); a
   text that varies in length gets a fixed width and is fitted to it.
 - The layout's size (`view::min_window_size`, `TRACK_EDITOR_HEIGHT`) covers
-  the tallest state, not the most common one. A window smaller than it
-  (down to `MIN_WINDOW`, `scroll.rs`) scrolls; the layout never shrinks.
+  the tallest state, not the most common one. In a window smaller than it
+  (down to `MIN_WINDOW`, `scroll.rs`) the middle scrolls, the header and the
+  live bar staying in place; the layout never shrinks. What opens over the
+  layout (dialogs, lists, messages) opens in the part shown (`shown_part.rs`).
   A test that changes the state checks that the rects under it stay put
   (`editors/tests.rs`, `the_rows_stay_put_without_a_sample`).
 

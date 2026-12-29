@@ -1,6 +1,7 @@
 //! The actions of the menus a right-click or a list opens: each menu has its
 //! enum, each line of it holds one action, picked as it is (`Session::pick`).
 
+use crate::view::TrackBox;
 use ordrumbox_core::automation::AutomationTarget;
 use ordrumbox_engine::synth_preset::tags::Facet;
 use ordrumbox_logic::block::StepAt;
@@ -24,6 +25,7 @@ pub enum MenuAction {
     Control(ControlAction),
     Pattern(PatternAction),
     SynthPreset(SynthPresetAction),
+    Kit(KitAction),
 }
 
 /// Each menu's action as a line of an open menu.
@@ -48,6 +50,7 @@ menu_action_from! {
     ControlAction => Control,
     PatternAction => Pattern,
     SynthPresetAction => SynthPreset,
+    KitAction => Kit,
 }
 
 /// An action of a song panel menu: a pattern of the list, a clip, a row's
@@ -59,6 +62,10 @@ pub enum SongAction {
         measure: u32,
         pattern_id: String,
     },
+    /// The song played from this measure (0-based).
+    PlayFrom(u32),
+    /// The clips copied, put from this measure on.
+    PasteClips(u32),
     /// The clip repeated after itself.
     RepeatClip(usize),
     /// The clip of this index removed.
@@ -114,6 +121,8 @@ pub enum RollAction {
     AddNote { step: i64, pitch: f64 },
     /// The track's note of this index deleted.
     DeleteNote(usize),
+    /// The menu of the chords from `root` at step `step`, opened beside.
+    ChordMenu { step: i64, root: f64 },
     /// The notes of `chord` from `root` added at absolute step `step`.
     AddChord { chord: Chord, step: i64, root: f64 },
 }
@@ -210,6 +219,8 @@ pub enum TrackAction {
     Randomize,
     /// Its notes removed.
     Clear,
+    /// A switch of it: mute, solo, evolve, lock.
+    Switch(TrackBox),
     /// The instrument menus that add a track, opened beside.
     AddTrack,
     /// The menu of steps per beat, opened beside.
@@ -222,10 +233,21 @@ pub enum TrackAction {
     LoopSteps(i32),
 }
 
+impl GridAction {
+    /// Whether its line opens a submenu beside the menu.
+    #[must_use]
+    pub const fn opens_submenu(self) -> bool {
+        match self {
+            Self::Track(_, action) => action.opens_submenu(),
+            Self::Step(_, action) => matches!(action, StepAction::ChordMenu),
+        }
+    }
+}
+
 impl TrackAction {
     /// Whether its line opens a submenu beside the track's menu.
     #[must_use]
-    pub const fn opens_submenu(self) -> bool {
+    const fn opens_submenu(self) -> bool {
         matches!(self, Self::Rename | Self::AddTrack | Self::StepsPerBeatMenu | Self::LoopMenu)
     }
 }
@@ -245,8 +267,23 @@ pub enum StepAction {
     AddNote,
     /// A note drawn at random on the step.
     RandomNote,
+    /// The menu of the chords, opened beside.
+    ChordMenu,
     /// The notes of the chord added on the step.
     AddChord(Chord),
+}
+
+/// An action of a sample's menu in the kit editor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KitAction {
+    /// The sample heard.
+    Hear,
+    /// Another file in its place.
+    Replace,
+    /// The instrument its file name gives.
+    InstrumentFromName,
+    /// It taken out of the kit.
+    Remove,
 }
 
 /// A line of the instrument menus.

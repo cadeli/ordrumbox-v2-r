@@ -76,6 +76,7 @@ pub fn written(command: Command) -> Cow<'static, str> {
         C::GenerateBass => "Shift+S",
         C::RandomTrack => "Shift+X",
         C::Perform(trigger) => return trigger_written(trigger),
+        C::Stutter(stutter) => return stutter_written(stutter),
         C::PlayPattern => "Space",
         C::PlaySong => "Shift+Space",
         C::Rewind => "Home",

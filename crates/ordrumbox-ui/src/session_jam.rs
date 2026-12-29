@@ -1,9 +1,9 @@
-//! The session's side of JAM (Ctrl+J, or the stage's PADS button), the drawer
+//! The session's side of JAM (Ctrl+J, or the stage's JAM button), the drawer
 //! under the stage: what the pads, the surface and the live part of the
 //! stage's strip show and do. The pads are the live bar's controls, held the
 //! same way (`session_perform_hold.rs`); the surface moves the filter and the
 //! echo of the whole mix while it is held, on top of the knobs of a MIDI
-//! controller. What the MIDI button does is in `session_jam_learn.rs`.
+//! controller. What the LEARN button does is in `session_jam_learn.rs`.
 
 use ordrumbox_core::pattern_macros::{MACRO_MAX, MACRO_NEUTRAL};
 use ordrumbox_core::{Macro, Stutter, Switch, Trigger, num};
@@ -38,8 +38,9 @@ impl Session {
         let is_open = self.is_jam_open();
         self.set_workspace(Workspace::Stage);
         self.chrome.stage.has_pads = !is_open;
-        if !is_open && self.is_song_mode() {
-            self.say("the pads play a pattern: PATT leaves the song mode");
+        if !is_open && self.are_moves_off() {
+            let way_out = if self.is_song_mode() { "PATT leaves the song mode" } else { "Space stops the song" };
+            self.say(format!("the pads play a pattern: {way_out}"));
         }
     }
 
@@ -81,11 +82,7 @@ impl Session {
 
     /// The live part of the stage's strip as it is now.
     pub(super) fn live_state(&self) -> LiveState {
-        LiveState {
-            played: self.played_fraction(self.waiting_blink()),
-            is_auto: self.is_perform_auto(),
-            is_song: self.is_song_mode(),
-        }
+        LiveState { played: self.played_fraction(), is_auto: self.is_perform_auto(), is_song: self.is_song_mode() }
     }
 
     /// JAM painted, under its controls, when it is shown.
@@ -98,7 +95,7 @@ impl Session {
                 left: 0.0,
                 is_automatic: false,
             }),
-            is_greyed: self.is_song_mode(),
+            is_greyed: self.are_moves_off(),
             surface: self.controls.mix().surface,
             is_surface_held: matches!(self.chrome.grid_hold, Some(GridHold::Surface(_))),
         };
@@ -120,7 +117,7 @@ impl Session {
             return false;
         };
         if self.chrome.stage.learn.is_some() {
-            self.say("MIDI: click FILTER or ECHO, over the surface");
+            self.say("LEARN: click FILTER or ECHO, over the surface");
             return true;
         }
         self.chrome.grid_hold = Some(GridHold::Surface(SurfaceHold { before: self.controls.mix().surface }));

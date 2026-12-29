@@ -506,6 +506,11 @@ mod tests {
         let (x, y) = knob.rect.center();
         s.wheel(SIZE, x, y, 2, false, false);
         assert_eq!(model::number(s.synths.presets.get("b").unwrap().as_object().unwrap(), "vco1.gain"), Some(0.52));
+        // Its right-click menu says which knob it is.
+        s.mouse_down(SIZE, x, y, crate::ui_input::Button::Right, false);
+        let title = s.chrome.widgets.dropdown().and_then(|menu| menu.title().map(str::to_owned));
+        assert_eq!(title, Some(s.synth_field_tip(fi).unwrap()[0].clone()));
+        s.chrome.close_popups();
         // Revert: as it was.
         s.synth_button(SynthButton::Revert);
         assert_eq!(s.synths.presets.get("b").unwrap().to_json(), r#"{"vco1":{"gain":0.5}}"#);

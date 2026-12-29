@@ -30,7 +30,7 @@ use crate::frame;
 use crate::panel::{Item, Rect, Skin};
 use crate::synth_bar::{self, Bar};
 use crate::synth_card::{Block, Card, Family, HEAD_H, PAD_X, PAD_Y, PLOT_GAP, PLOT_W, Plot, Source};
-use crate::synth_cells::{KNOB_H, push_head, push_row};
+use crate::synth_cells::{KNOB_H, QUIET_H, VALUE_H, push_head, push_row};
 use crate::synth_column::{COLUMN_GROUPS, column_block};
 use crate::synth_family::family_block;
 use crate::synth_fields::{all_fields, field_cells};
@@ -38,9 +38,10 @@ use crate::synth_filters::{MERGED_GROUP, filter_block};
 use crate::synth_fold;
 use crate::synth_matrix::MatrixList;
 use crate::synth_rows::{self, Size};
+use crate::view::MIN_STATUS_LINES;
 
 /// The space between two cards (at scale 1).
-const CARD_GAP: i32 = 8;
+const CARD_GAP: i32 = 7;
 /// The height of the scope's plot, at least (at scale 1): its card is square, as
 /// tall as the oscillators' ([`sizes_of`]).
 const SCOPE_H: i32 = 60;
@@ -66,6 +67,9 @@ pub struct SynthLayout {
     /// The line under the preset bar: what the track edited plays.
     pub(crate) track_line: Rect,
     pub(crate) area: Rect,
+    /// The bottom of the area over the status line the layout always has
+    /// room for: what sets the rows' height, so that the line moves nothing.
+    sure_bottom: i32,
 }
 
 impl SynthLayout {
@@ -77,14 +81,15 @@ impl SynthLayout {
         let head_top = top + HEAD_TOP * s;
         let track_line = Rect::new(margin, head_top + 20 * s, (width - 2 * margin).max(0), 14 * s);
         let area_top = top + AREA_TOP * s;
-        let footer = frame::footer_top(height, scale, status_count);
-        let bottom = footer - margin / 2;
+        let bottom_over = |lines: usize| frame::footer_top(height, scale, lines) - margin / 2;
+        let bottom = bottom_over(status_count);
         Self {
             scale,
             panel: Rect::new(0, top, width.max(0), (frame::panels_bottom(height, scale, status_count) - top).max(0)),
             bar: Bar::new(margin, head_top, s),
             track_line,
             area: Rect::new(margin, area_top, (width - 2 * margin).max(0), (bottom - area_top).max(0)),
+            sure_bottom: bottom_over(MIN_STATUS_LINES),
         }
     }
 
@@ -141,17 +146,20 @@ pub fn build(
 
     let groups = model::groups(draft);
     let fields = all_fields(draft);
-    let source = Source { draft, fields: &fields, s, lfo, matrix_first };
     let shown: Vec<(usize, &str)> = groups.iter().enumerate().map(|(gi, group)| (gi, group.as_str())).collect();
-    let blocks = blocks_in_order(&source, &shown);
+    let blocks_of = |row_h| blocks_in_order(&Source { draft, fields: &fields, s, lfo, matrix_first, row_h }, &shown);
+    // The values under the knobs where every card, unfolded, fits with them:
+    // folding one moves nothing in the others.
+    let roomy = blocks_of(VALUE_H);
+    let bottom = place_blocks(&roomy, layout).iter().map(|r| r.bottom()).max().unwrap_or(0);
+    let blocks = if bottom <= layout.sure_bottom { roomy } else { blocks_of(QUIET_H) };
     let keys: Vec<String> = blocks.iter().map(|block| synth_fold::key(block).unwrap_or_default().to_owned()).collect();
     let blocks: Vec<Block> = blocks
         .into_iter()
         .zip(&keys)
         .map(|(block, key)| if folded.contains(key) { synth_fold::fold(block, s) } else { block })
         .collect();
-    let sizes = sizes_of(&blocks);
-    let rects = synth_rows::place(&sizes, layout.area, CARD_GAP * s);
+    let rects = place_blocks(&blocks, layout);
     for (block, rect) in blocks.into_iter().zip(rects) {
         built.place(block, rect, s);
     }
@@ -160,6 +168,11 @@ pub fn build(
         item.skin = if i < bar_count { Skin::Metal } else { Skin::Card };
     }
     built
+}
+
+/// The places of `blocks` in the editor's area.
+fn place_blocks(blocks: &[Block], layout: &SynthLayout) -> Vec<Rect> {
+    synth_rows::place(&sizes_of(blocks), layout.area, CARD_GAP * layout.scale)
 }
 
 /// The family whose card `block` is, if it is one.
@@ -314,6 +327,7 @@ mod tests {
     use super::*;
     use crate::panel::{Id, Kind};
     use crate::synth_fields::field_item;
+    use crate::view::{Body, TRACK_EDITOR_WIDTH};
     use ordrumbox_core::json::Value;
 
     #[test]
@@ -512,19 +526,34 @@ mod tests {
     }
 
     #[test]
-    fn the_knobs_keep_their_value_to_their_tooltip_and_the_noise_mode_is_beside_its_filter_type() {
+    fn the_knobs_write_their_value_where_it_fits_and_the_noise_mode_is_beside_its_filter_type() {
         let d = test_draft();
         let layout = test_layout();
         let built = build(&d, (&["p".to_owned()], "p"), &layout, (0, &[]), &|_| None);
         let fields = all_fields(&d);
         let item = |path: &str| field_item(&built.items, &fields, path);
-        let text = |path: &str| match &item(path).kind {
-            Kind::Value { text, .. } => text.clone(),
+        let quiet = ["fm.amount", "unison.detune", "noise.mix", "lfo.freq", "vco1.detune"];
+        let is_written = |built: &Built, path: &str| match &field_item(&built.items, &fields, path).kind {
+            Kind::Value { text, .. } => !text.is_empty(),
             other => panic!("{path}: {other:?}"),
         };
-        for path in ["fm.amount", "unison.detune", "noise.mix", "lfo.freq", "vco1.detune", "masterVolume"] {
-            assert_eq!(text(path), "", "{path}: continuous");
+        for path in quiet {
+            assert!(!is_written(&built, path), "{path}: no line for it in the smallest window");
         }
+        assert!(is_written(&built, "masterVolume"), "its row has the line");
+        // The window the program opens has it everywhere, every card still
+        // fits, and a status line that comes moves none of them.
+        let roomy = [0, 1].map(|status_count| {
+            let body = Body::new(1280, 864, Scale::ONE, TRACK_EDITOR_WIDTH, status_count, false);
+            let high = SynthLayout::new(body.main_w, body.editor_h, Scale::ONE, status_count);
+            let roomy = build(&d, (&["p".to_owned()], "p"), &high, (0, &[]), &|_| None);
+            for path in quiet {
+                assert!(is_written(&roomy, path), "{path}: written");
+            }
+            assert!(roomy.cards.iter().all(|card| card.rect.bottom() <= high.area.bottom()));
+            roomy.cards.iter().map(|card| card.rect).collect::<Vec<_>>()
+        });
+        assert_eq!(roomy[0], roomy[1], "no card moves");
         assert!(
             matches!(&item("unison.count").kind, Kind::Spin { labels, selected: 0, .. } if labels.first().is_some_and(|l| l == "1")),
             "the unison's layers on a spin"

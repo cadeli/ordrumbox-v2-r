@@ -1,5 +1,5 @@
-//! A zone of the piano roll, drawn by dragging from a cell (Shift+drag from a note too): steps of the
-//! page shown and keys, on the roll's track. Ctrl+C copies its notes (with
+//! A zone of the piano roll, drawn by dragging from a cell (Shift+drag from a note too), or grown from
+//! the cursor (Shift+arrows, Ctrl+click): steps and keys, on the roll's track. Ctrl+C copies its notes (with
 //! no zone: the selected note), Ctrl+X cuts them, Delete clears them; Ctrl+V
 //! pastes them with the zone's top left corner on the roll's cursor,
 //! replacing what was under them. Each edit is one undo step.
@@ -13,6 +13,7 @@ use ordrumbox_logic::roll_block::{RollBlock, RollZone, note_key};
 use super::Session;
 use super::session_labels::{ZoneEdit, placed_message, zone_message};
 use super::session_selection::Clipboard;
+use super::session_types::Move;
 use super::session_zone::beats_label;
 use crate::gesture::is_drag_start;
 use crate::piano_roll::{ROLL_KEYS, RollSpan, RollSpot, key_row, row_key};
@@ -67,6 +68,45 @@ impl Session {
         }
         self.roll_zone_press(step, row, (x, y), false);
         true
+    }
+
+    /// Shift+arrows: the zone grows by a step or a key from the cursor, which
+    /// moves with its far corner; the corner it started from stays.
+    pub fn extend_roll_zone(&mut self, direction: Move) {
+        let start = self.roll_cursor();
+        let anchor = self.roll.zone_anchor.or(start);
+        self.roll_move_cursor(direction);
+        // Without a cursor, the arrow has just placed one: the zone starts there.
+        if let Some(head) = self.roll_cursor() {
+            self.roll_zone_to_cell(anchor.unwrap_or(head), head);
+        }
+    }
+
+    /// A Ctrl+press on the piano roll: on a cell, the zone grows to take it
+    /// in, from its anchor, else from the cursor; elsewhere, a plain press.
+    /// Whether it was the roll's.
+    pub fn roll_control_press(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
+        let layout = self.roll_layout(size);
+        let Some(view) = self.roll_view(&layout) else { return false };
+        let Some(RollSpot::Cell { step, row }) = layout.spot_at(&view, x, y) else {
+            return self.roll_click(size, x, y, Button::Left);
+        };
+        let head = (step, row);
+        let anchor = self.roll.zone_anchor.or(self.roll_cursor()).unwrap_or(head);
+        self.roll.cursor = Some(head);
+        self.roll_zone_to_cell(anchor, head);
+        true
+    }
+
+    /// The zone from the cell `anchor`, which stays its fixed corner, to `head`.
+    fn roll_zone_to_cell(&mut self, anchor: (i64, i32), head: (i64, i32)) {
+        let (Some(t), Some(pattern)) = (self.editor_track(), self.pattern()) else { return };
+        let zone = RollZone::between(pattern, t, (anchor.0, row_key(anchor.1)), (head.0, row_key(head.1)));
+        self.message = zone.as_ref().map_or_else(String::new, |zone| self.roll_zone_label(zone));
+        self.selection.roll_zone = zone;
+        self.roll.zone_anchor = Some(anchor);
+        // The zone, not a note, is what the edits take.
+        self.selection.selected = None;
     }
 
     /// A press on the cell `step`, `row`, which may become a zone; `adds_note`:
@@ -253,6 +293,25 @@ mod tests {
         let mut notes: Vec<_> = track.notes.iter().map(|n| (n.beat, n.step, note_key(n, track))).collect();
         notes.sort_unstable();
         notes
+    }
+
+    #[test]
+    fn shift_and_the_arrows_or_ctrl_click_grow_the_zone_from_the_cursor() {
+        let mut s = session();
+        s.roll.cursor = Some((0, 36));
+        for direction in [Move::Up, Move::Up, Move::Right, Move::Down] {
+            s.extend_roll_zone(direction);
+        }
+        let zone = |s: &Session| s.roll_zone().map(|z| (z.start_units(), z.end_units(), z.low_key(), z.high_key()));
+        assert_eq!(zone(&s), Some((0, 420, -12, -11)), "two steps, C and C#");
+        assert_eq!((s.roll_cursor(), s.selection.selected), (Some((1, 37)), None));
+        let (x, y) = cell(&s, 3, 43);
+        assert!(s.roll_control_press(SIZE, x, y));
+        assert_eq!(zone(&s), Some((0, 840, -12, -5)), "Ctrl+click takes a cell in, from the same corner");
+        assert_eq!(notes(&s).len(), 4, "nothing is added");
+        s.roll_move_cursor(Move::Left);
+        s.extend_roll_zone(Move::Left);
+        assert_eq!(zone(&s), Some((210, 630, -5, -5)), "a plain arrow starts another zone");
     }
 
     #[test]

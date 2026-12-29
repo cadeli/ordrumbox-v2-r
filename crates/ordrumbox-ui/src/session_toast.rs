@@ -1,5 +1,6 @@
-//! The toasts that pop up over the window, the one channel of a message;
-//! the footer takes the message only while they are off (View > Toasts).
+//! The toasts that pop up over the window, the channel of a message; the
+//! footer takes it while they are off (View > Toasts), and what the user
+//! sees happen: an edit under the pointer, a move whose button lights.
 
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
@@ -57,6 +58,13 @@ pub(super) struct Toast {
     pub(super) until: Instant,
 }
 
+/// How an input is made: what it edits is under the pointer, or may be anywhere.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum InputBy {
+    Pointer,
+    Other,
+}
+
 /// The message last shown on the status line, how many times in a row, and
 /// the toasts still on screen, the oldest first.
 #[derive(Debug, Clone, Default)]
@@ -67,8 +75,12 @@ pub(super) struct Flash {
     /// No toast is shown (View > Toasts unchecked); messages go on the status line instead.
     pub(super) is_hidden: bool,
     /// When the footer stops showing the message, and the help comes back;
-    /// `None` while toasts are on: the footer is then the help's alone.
+    /// `None` when the message has a toast: the footer is then the help's alone.
     message_until: Option<Instant>,
+    /// What the last edit said, which needs no toast when it is under the pointer.
+    edit: String,
+    /// What was last said with nothing to add to what the user sees: no toast.
+    seen: String,
 }
 
 impl Flash {
@@ -80,6 +92,13 @@ impl Flash {
         } else {
             self.message_until = None;
         }
+    }
+
+    /// `text` is shown at `now` in the footer alone, with no toast.
+    fn show_in_footer(&mut self, text: &str, now: Instant) {
+        self.repeat_count = 1;
+        text.clone_into(&mut self.text);
+        self.message_until = Some(now + MESSAGE_SHOWN);
     }
 
     /// `text` is shown at `now`: it stands out for [`FLASH`] in a toast of
@@ -123,12 +142,16 @@ impl Flash {
 }
 
 impl Session {
-    /// The lower edge of the toasts: above the live bar and the note editor,
-    /// whose controls they never hide.
+    /// The lower edge of the toasts in the window, the UI under them being
+    /// of `size`: above the live bar and the note editor, whose controls they
+    /// never hide.
     pub(crate) fn toast_bottom(&self, size: (i32, i32, Scale)) -> i32 {
-        let note = self.body(size).note;
-        let top = if note.h > 0 { note.y } else { frame::live_bar_top(size.1, size.2) };
-        top - frame::margin(size.2) / 2
+        let (part, note) = (&self.chrome.widgets.part, self.body(size).note);
+        let live_bar = part.row_in_window(frame::live_bar_top(size.1, size.2)).min(self.chrome.window_over(size).1);
+        let note_top = part.row_in_window(note.y);
+        // Scrolled out of sight, the note editor needs no room.
+        let is_note_shown = note.h > 0 && (part.bands.head..live_bar).contains(&note_top);
+        (if is_note_shown { note_top } else { live_bar }) - frame::margin(size.2) / 2
     }
 
     /// View > Toasts: show or hide the messages that pop up over the window.
@@ -144,11 +167,26 @@ impl Session {
         std::mem::take(&mut self.message)
     }
 
-    /// After an input: a message it gave stands out; without one, `before`
-    /// (from [`Self::input_starts`]) stays as it was.
-    pub(crate) fn input_done(&mut self, before: String) {
+    /// Say `text`, which only words what the user sees: in the footer, with no toast.
+    pub(super) fn say_seen(&mut self, text: String) {
+        self.flash.seen.clone_from(&text);
+        self.message = text;
+    }
+
+    /// Say `text`, what an edit did: no toast when it is made under the pointer.
+    pub(super) fn say_edit(&mut self, text: String) {
+        self.flash.edit.clone_from(&text);
+        self.message = text;
+    }
+
+    /// After an input: a message it gave stands out, unless it tells what the
+    /// user sees; without one, `before` (from [`Self::input_starts`]) stays as it was.
+    pub(crate) fn input_done(&mut self, before: String, by: InputBy) {
+        let is_seen = self.message == self.flash.seen || (by == InputBy::Pointer && self.message == self.flash.edit);
         if self.message.is_empty() {
             self.message = before;
+        } else if is_seen {
+            self.flash.show_in_footer(&self.message, Instant::now());
         } else {
             self.flash.show(&self.message, Instant::now());
         }
@@ -159,6 +197,14 @@ impl Session {
     pub(crate) fn note_message(&mut self) {
         if self.message != self.flash.text {
             self.flash.show(&self.message, Instant::now());
+        }
+    }
+
+    /// After a drag or a turn of the wheel: what it says is under the pointer,
+    /// and needs no toast.
+    pub(crate) fn note_seen(&mut self) {
+        if self.message != self.flash.text {
+            self.flash.show_in_footer(&self.message, Instant::now());
         }
     }
 
@@ -185,14 +231,18 @@ impl Session {
         self.flash.toasts.iter().map(|toast| toast.text.as_str()).collect()
     }
 
-    /// A press at `(x, y)` on a toast hides it at once; whether there was
-    /// one there.
+    /// A press at `(x, y)` on a toast hides it at once, and goes on to what
+    /// is under it; whether there was one there. `size` is the UI's.
     pub(crate) fn toast_click(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
         if self.is_jam_open() {
             return false;
         }
         let bottom = self.toast_bottom(size);
-        let under = self.flash.rects(size.0, bottom, size.2).iter().position(|(rect, _)| rect.contains(x, y));
+        let under = self
+            .flash
+            .rects(self.chrome.window_over(size).0, bottom, size.2)
+            .iter()
+            .position(|(rect, _)| rect.contains(x, y));
         if let Some(index) = under {
             self.flash.toasts.remove(index);
         }

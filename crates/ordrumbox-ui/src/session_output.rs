@@ -1,12 +1,13 @@
 //! The master bus and the shared returns' settings (the mixer shows them),
 //! and whether the tracks are placed for headphones (the stage's button):
 //! sent to the player and to the offline renders as they change, and saved
-//! to `settings.json` half a second after the last change.
+//! to `settings.json` half a second after the last change. A change of the
+//! master or of the returns is an undo step, in the library's history.
 
 use std::sync::Arc;
 use std::time::Instant;
 
-use ordrumbox_core::json::Value;
+use ordrumbox_core::json::{Object, Value};
 use ordrumbox_dsp::{MasterSettings, ReturnSettings};
 use ordrumbox_engine::SampleBank;
 use ordrumbox_engine::offline::{self, RenderSetup};
@@ -95,21 +96,53 @@ impl Session {
         }
     }
 
-    /// Use `master` (clamped), written to `settings.json` soon.
-    pub(super) fn set_master(&mut self, master: MasterSettings) {
-        self.use_master(master);
+    /// Use `master` (clamped), written to `settings.json` soon: an undo step
+    /// named `description`, joined to those of the same `key`.
+    pub(super) fn set_master(&mut self, master: MasterSettings, description: String, key: &str) {
+        self.edit_output(description, key, |s| s.use_master(master));
+    }
+
+    /// Run `edit`, a change of the master or of the returns, as an undo step.
+    fn edit_output(&mut self, description: String, key: &str, edit: impl FnOnce(&mut Self)) {
+        let before = self.output_record();
+        edit(self);
+        self.editor.record_output(description, before, self.output_record(), key);
+        self.saving.output.touch();
+    }
+
+    /// The master and the returns' settings, as an undo step keeps them.
+    fn output_record(&self) -> Value {
+        let mut record = Object::new();
+        record.insert(master::SECTION.name(), master::SECTION.to_json(&self.output_panel.master));
+        record.insert(returns::SECTION.name(), returns::SECTION.to_json(&self.output_panel.returns));
+        Value::from(record)
+    }
+
+    /// After an undo or a redo: the master and the returns' settings it gave back, if it did.
+    pub(super) fn restore_output(&mut self) {
+        let Some(record) = self.editor.take_output() else { return };
+        if let Some(value) = record.get(master::SECTION.name()) {
+            self.use_master(master::SECTION.read_json(value).0);
+        }
+        if let Some(value) = record.get(returns::SECTION.name()) {
+            self.use_returns(returns::SECTION.read_json(value).0);
+        }
         self.saving.output.touch();
     }
 
     /// Setting `key` of the master bus at `value`.
     pub(super) fn set_master_value(&mut self, key: &str, value: f64) {
-        self.set_master(master::SECTION.set(self.output_panel.master, key, value));
+        let param = output::find(key);
+        // The one setting that is no knob is the compressor's switch.
+        let name = param.map_or("compressor", |param| param.label);
+        let master = master::SECTION.set(self.output_panel.master, key, value);
+        self.set_master(master, format!("Set master {name}"), key);
         let shown = master::SECTION.get(&self.output_panel.master, key);
-        self.not_undoable(&match output::find(key) {
-            Some(param) => format!("master: {} {}", param.label, param.format.value(shown, param.unit)),
-            // The one setting that is no knob.
-            None => format!("master: compressor {}", if shown == 0.0 { "on" } else { "off" }),
-        });
+        let shown = match param {
+            Some(param) => param.format.value(shown, param.unit),
+            None => if shown == 0.0 { "on" } else { "off" }.to_owned(),
+        };
+        self.message = format!("master: {name} {shown}");
     }
 
     /// The shared returns at `returns` (clamped), for playback and the
@@ -124,10 +157,10 @@ impl Session {
         }
     }
 
-    /// The shared returns at `returns` (clamped), written to `settings.json` soon.
-    pub(super) fn set_returns(&mut self, returns: ReturnSettings) {
-        self.use_returns(returns);
-        self.saving.output.touch();
+    /// The shared returns at `returns` (clamped), written to `settings.json`
+    /// soon: an undo step named `description`, joined to those of the same `key`.
+    pub(super) fn set_returns(&mut self, returns: ReturnSettings, description: String, key: &str) {
+        self.edit_output(description, key, |s| s.use_returns(returns));
     }
 
     /// The offline renders' setup on `bank` and `kit`, with the returns the
@@ -147,10 +180,13 @@ impl Session {
 
     /// Setting `key` of the returns at `value`.
     pub(super) fn set_returns_value(&mut self, key: &str, value: f64) {
-        self.set_returns(returns::SECTION.set(self.output_panel.returns, key, value));
-        let shown = returns::SECTION.get(&self.output_panel.returns, key);
-        if let Some(param) = output::find_return(key) {
-            self.not_undoable(&format!("{} {}", param.help[0], param.format.value(shown, param.unit)));
+        let returns = returns::SECTION.set(self.output_panel.returns, key, value);
+        let param = output::find_return(key);
+        let name = param.map_or(key, |param| param.help[0]);
+        self.set_returns(returns, format!("Set {name}"), key);
+        if let Some(param) = param {
+            let shown = returns::SECTION.get(&self.output_panel.returns, key);
+            self.message = format!("{name} {}", param.format.value(shown, param.unit));
         }
     }
 

@@ -279,7 +279,9 @@ impl Session {
             level: self.mixer.level,
             spectrum: self.spectrum.bins(),
         };
-        let view = MixerView { levels, edited: self.editor_track(), master };
+        let tracks = self.pattern().map_or(&[][..], |p| p.tracks.as_slice());
+        let colors: Vec<_> = tracks.iter().map(|t| theme::TrackColor::of(&t.name).color()).collect();
+        let view = MixerView { colors: &colors, levels, edited: self.editor_track(), master };
         let (body, top) = (self.body(size), frame::body_top(scale));
         let metal = Rect::new(0, top, body.main_w, body.panels_bottom - top);
         mixer::draw(canvas, &view, &layout, metal);
@@ -304,15 +306,16 @@ fn fader(items: &mut Vec<Item>, item: Item, text: &str, scale: Scale) {
 fn master_items(settings: &MasterSettings, mixer: &MixerLayout, scale: Scale, items: &mut Vec<Item>) {
     let strip = &mixer.master;
     items.push(Item::text(strip.name.x, strip.name.y, "MASTER", theme::on_ground(theme::ACCENT), scale));
-    let item = |param: &Param, rect: Rect| {
+    let item = |param: &Param, label: &str, rect: Rect| {
         let value = master::SECTION.get(settings, param.key);
         let text = param.format.value(value, param.unit);
-        let kind = knob(param.spec, value, param.label, text.clone());
+        let kind = knob(param.spec, value, label, text.clone());
         (Item::new(Some(Id::Master(param.key)), rect, kind).skinned(Skin::Card), text)
     };
     let knobs = [&output::PRE_GAIN].into_iter().chain(&output::COMPRESSOR).chain(&output::FILTERS);
-    items.extend(knobs.zip(strip.knobs).map(|(param, rect)| item(param, rect).0));
-    let (volume, text) = item(&output::VOLUME, strip.fader);
+    items.extend(knobs.zip(strip.knobs).map(|(param, rect)| item(param, param.label, rect).0));
+    // Alone on its card, away from the master's: it says whose volume it is.
+    let (volume, text) = item(&output::VOLUME, "Master", strip.fader);
     fader(items, volume, &text, scale);
     // The compressor's on/off button (lit: on), named above it.
     let comp = Item::text(strip.bypass.x, strip.bypass.y - COMP_LABEL_RISE * scale, "Comp", theme::muted(), scale);

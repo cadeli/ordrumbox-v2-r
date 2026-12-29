@@ -7,8 +7,9 @@ use super::super::session_transport::LoopSpan;
 use super::{BEAT_FRAMES, CALLBACK_FRAMES, KICKS, LIBRARY, LOOP_FRAMES, listen, playing_in_auto_mode, run, session};
 use crate::command::Command;
 use crate::menu_action::LoopTarget;
-use crate::panel::{Id, TriggerLight};
+use crate::panel::{Id, Kind, TriggerLight};
 use crate::play_mode::PlayMode;
+use crate::test_support::SIZE;
 use ordrumbox_core::steps::TICK;
 use ordrumbox_core::{Library, Trigger, json};
 use ordrumbox_engine::AudioSide;
@@ -336,4 +337,34 @@ fn a_note_recorded_while_another_pattern_waits_goes_in_the_one_heard() {
     assert_eq!(s.message, "recording: \"a\" plays, it has no CHH");
     assert_eq!((steps(&s, 0, 0), steps(&s, 0, 1)), (vec![4], vec![4]));
     assert!(steps(&s, 1, 0).is_empty() && steps(&s, 1, 1).is_empty());
+}
+
+#[test]
+fn a_song_played_in_pattern_mode_is_told_and_its_moves_are_greyed_out_in_place() {
+    /// The rect of every button of a move, and whether it is greyed out.
+    fn moves(s: &Session) -> Vec<(crate::panel::Rect, bool)> {
+        let is_move = |id| matches!(id, Id::Command(Command::Perform(_)) | Id::Stutter(_));
+        let items = s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items;
+        let moves = items.into_iter().filter(|item| item.id.is_some_and(is_move));
+        moves.map(|item| (item.rect, matches!(item.kind, Kind::Disabled { .. }))).collect()
+    }
+    let (mut s, mut audio) = session(TWO_SONGS);
+    let stopped = moves(&s);
+    assert!(!stopped.is_empty() && stopped.iter().all(|&(_, is_greyed)| !is_greyed));
+
+    // Shift+Space plays the song without leaving the pattern mode.
+    s.toggle_play_song();
+    run(&mut s, &mut audio, CALLBACK_FRAMES);
+    assert!(!s.is_song_mode());
+    assert_eq!(s.play_mode_heard(), Some(PlayMode::Song), "the badge says what is heard");
+    let greyed = moves(&s);
+    assert!(greyed.iter().all(|&(_, is_greyed)| is_greyed));
+    let rects = |moves: &[(crate::panel::Rect, bool)]| moves.iter().map(|&(rect, _)| rect).collect::<Vec<_>>();
+    assert_eq!(rects(&stopped), rects(&greyed), "greyed out where they are");
+
+    s.run(Command::Perform(Trigger::Fill));
+    assert!(s.message().contains("Space stops it"), "{}", s.message());
+    assert_eq!(s.trigger_light(Trigger::Fill), TriggerLight::Off, "refused, not armed for ever");
+    s.toggle_play_song();
+    assert_eq!(moves(&s), stopped);
 }

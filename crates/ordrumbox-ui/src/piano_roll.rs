@@ -150,6 +150,8 @@ pub struct RollView<'a> {
     pub(crate) cursor: Option<(i64, i32)>,
     /// The step playing, while playing.
     pub(crate) playhead: Option<i64>,
+    /// The tick it is at then.
+    pub(crate) played_tick: u32,
     /// Sub-positions of each note.
     pub(crate) subs: Vec<Vec<SubPosition>>,
     /// The zone drawn with Shift+drag.
@@ -529,7 +531,7 @@ mod tests {
     fn view(track: &Track, first_beat: i32, top_row: i32) -> RollView<'_> {
         RollView {
             track,
-            color: theme::track(0),
+            color: theme::TrackColor::of(&track.name).color(),
             beat_count: 6,
             first_beat,
             shown_beats: 4,
@@ -537,6 +539,7 @@ mod tests {
             selected: Some(1),
             cursor: Some((3, 40)),
             playhead: Some(16),
+            played_tick: 4 * ordrumbox_core::steps::TICK,
             ruler_marks: RulerMarks::default(),
             subs: vec![Vec::new(); 3],
             zone: Some(RollSpan { start_step: 2, end_step: 20, low_row: 30, high_row: 44 }),

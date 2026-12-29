@@ -7,7 +7,7 @@
 
 use std::collections::VecDeque;
 
-use ordrumbox_core::json::Object;
+use ordrumbox_core::json::{Object, Value};
 use ordrumbox_core::{Library, Pattern, Song};
 
 /// What undo and redo act on.
@@ -16,6 +16,8 @@ pub struct Target<'a> {
     pub library: &'a mut Library,
     /// The selected song.
     pub selected_song: &'a mut usize,
+    /// The output settings a step gives back ([`Change::Output`]), for the caller to use.
+    pub output: &'a mut Option<Value>,
 }
 
 /// Steps kept; the oldest goes when one more comes.
@@ -45,6 +47,9 @@ pub enum Change {
     Info { before: Object, after: Object },
     /// The synth presets saved with the library, before and after.
     Synths { before: Option<Object>, after: Option<Object> },
+    /// The master bus and the shared returns, which the library does not hold:
+    /// their settings as the caller writes them, before and after.
+    Output { before: Value, after: Value },
 }
 
 /// Which way a step is walked.
@@ -66,7 +71,7 @@ impl Way {
 
 impl Change {
     fn apply(&self, target: Target<'_>, way: Way) {
-        let Target { library, selected_song } = target;
+        let Target { library, selected_song, output } = target;
         match self {
             Self::Pattern { index, before, after } => {
                 if let Some(slot) = library.patterns.get_mut(*index) {
@@ -88,12 +93,13 @@ impl Change {
             Self::Kit { before, after } => library.kit = way.side(before, after).clone(),
             Self::Info { before, after } => library.info = way.side(before, after).clone(),
             Self::Synths { before, after } => library.synths = way.side(before, after).clone(),
+            Self::Output { before, after } => *output = Some(way.side(before, after).clone()),
         }
     }
 
     /// Same target: the same pattern for two pattern changes, else the same
     /// kind of change (the pattern list, the songs, the library, the tempo,
-    /// the kit, the header, the synth presets), whose target is unique.
+    /// the kit, the header, the synth presets, the output), whose target is unique.
     fn same_target(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Pattern { index: a, .. }, Self::Pattern { index: b, .. }) => a == b,
@@ -103,7 +109,8 @@ impl Change {
             | (Self::Tempo { .. }, Self::Tempo { .. })
             | (Self::Kit { .. }, Self::Kit { .. })
             | (Self::Info { .. }, Self::Info { .. })
-            | (Self::Synths { .. }, Self::Synths { .. }) => true,
+            | (Self::Synths { .. }, Self::Synths { .. })
+            | (Self::Output { .. }, Self::Output { .. }) => true,
             _ => false,
         }
     }
@@ -119,6 +126,7 @@ impl Change {
             (Self::Kit { after, .. }, Self::Kit { after: next_after, .. }) => *after = next_after,
             (Self::Info { after, .. }, Self::Info { after: next_after, .. }) => *after = next_after,
             (Self::Synths { after, .. }, Self::Synths { after: next_after, .. }) => *after = next_after,
+            (Self::Output { after, .. }, Self::Output { after: next_after, .. }) => *after = next_after,
             _ => {}
         }
     }
@@ -268,15 +276,16 @@ mod tests {
     struct State {
         library: Library,
         selected_song: usize,
+        output: Option<Value>,
     }
 
     impl State {
         fn new(patterns: Vec<Pattern>) -> Self {
-            Self { library: Library { patterns, ..Library::default() }, selected_song: 0 }
+            Self { library: Library { patterns, ..Library::default() }, ..Self::default() }
         }
 
         fn target(&mut self) -> Target<'_> {
-            Target { library: &mut self.library, selected_song: &mut self.selected_song }
+            Target { library: &mut self.library, selected_song: &mut self.selected_song, output: &mut self.output }
         }
     }
 

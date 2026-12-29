@@ -95,7 +95,7 @@ impl Character {
     /// Its outlines at radius 1, and how much they grow to round its corners.
     fn outlines(self) -> (Vec<Outline>, f64) {
         match self {
-            Self::Disc => (vec![around(32, |_| 1.0)], 0.0),
+            Self::Disc => (vec![around(72, |_| 1.0)], 0.0),
             Self::Burst => (vec![star(10, 0.98, 0.68)], 0.07),
             Self::Triangle => (vec![vec![(0.0, -0.85), (0.85, 0.65), (-0.85, 0.65)]], 0.14),
             Self::Dome => {

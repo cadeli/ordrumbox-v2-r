@@ -18,8 +18,8 @@ const MAX_LINE: i32 = 7;
 const MAX_NOTE: i32 = 8;
 
 /// The notes of `pattern` in `r`, its first beats when it is long: a line
-/// per track that has notes, in the colour `color` gives its line.
-pub(super) fn draw_pattern(canvas: &mut Canvas, pattern: &Pattern, r: Rect, color: impl Fn(usize) -> Rgb, s: Scale) {
+/// per track that has notes, in the colour `color` gives the track.
+pub(super) fn draw_pattern(canvas: &mut Canvas, pattern: &Pattern, r: Rect, color: impl Fn(&Track) -> Rgb, s: Scale) {
     let beat_count = pattern.beat_count().clamp(1, MAX_BEATS);
     let tracks: Vec<&Track> = pattern.tracks.iter().filter(|track| !track.notes.is_empty()).collect();
     // As many lines as fit, each at least a scale unit high.
@@ -33,10 +33,10 @@ pub(super) fn draw_pattern(canvas: &mut Canvas, pattern: &Pattern, r: Rect, colo
     let sixteenth_w = r.w / (4 * beat_count);
     let note_w = (sixteenth_w * 3 / 4).clamp(s.px(), MAX_NOTE * s);
     for (line, track) in tracks.into_iter().take(line_count).enumerate() {
-        let y = r.y + line as i32 * line_h;
+        let (y, color) = (r.y + line as i32 * line_h, color(track));
         for beat in note_beats(track, beat_count) {
             let x = r.x + (beat / f64::from(beat_count) * f64::from(r.w)) as i32;
-            canvas.fill_rect(x, y, note_w.min(r.right() - x), line_h - gap, color(line));
+            canvas.fill_rect(x, y, note_w.min(r.right() - x), line_h - gap, color);
         }
     }
 }
@@ -70,7 +70,7 @@ pub(super) fn draw_song(canvas: &mut Canvas, song: &Song, r: Rect, s: Scale) {
         let (left, right) = (x_at(f64::from(clip.start_measure)), x_at(clip.end_measure()));
         let w = right - left - s.px();
         if w > 0 {
-            panel::fill_rounded(canvas, Rect::new(left, r.y, w, r.h), theme::track(index), 2 * s);
+            panel::fill_rounded(canvas, Rect::new(left, r.y, w, r.h), theme::in_turn(index), 2 * s);
         }
     }
 }

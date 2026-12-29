@@ -8,6 +8,7 @@
 use crate::scale::Scale;
 use ordrumbox_core::num;
 
+use super::session_chord_menu::{ADD_CHORD, plays_chords};
 use super::session_chrome::GridHold;
 use super::session_labels::beat_label;
 use super::session_selection::Clipboard;
@@ -18,8 +19,10 @@ use crate::gesture::is_drag_start;
 use crate::menu;
 use crate::menu_action::{GridAction, StepAction, TrackAction};
 use crate::panel::{Dropdown, Id, SUBMENU_MARK};
+use crate::track_state::TrackState;
 use crate::view;
-use crate::view::Spot;
+use crate::view::{Spot, TrackBox};
+use ordrumbox_core::Switch;
 use ordrumbox_logic::block::{StepAt, step_start_units};
 use ordrumbox_logic::composition::{Chord, Voicing};
 use std::time::Instant;
@@ -35,19 +38,6 @@ pub(super) struct TrackDrag {
     is_started: bool,
     /// What it was pressed on; another edit cancels the drag.
     revision: u64,
-}
-
-/// The grid menu's line that adds `chord`.
-const fn chord_label(chord: Chord) -> &'static str {
-    match chord {
-        Chord::Minor => "Add minor chord",
-        Chord::Major => "Add major chord",
-        Chord::Diminished => "Add diminished chord",
-        Chord::Major7 => "Add major7 chord",
-        Chord::Minor7 => "Add minor7 chord",
-        Chord::Sus4 => "Add sus4 chord",
-        Chord::Seventh => "Add seventh chord",
-    }
 }
 
 impl Session {
@@ -93,11 +83,18 @@ impl Session {
     }
 
     /// A track: rename, copy, paste after it, move up or down, duplicate,
-    /// delete, randomize, clear; add a track.
+    /// delete, mute, solo, evolve, lock, randomize, clear; add a track.
     pub(super) fn track_menu(&mut self, t: usize, x: i32, y: i32) {
         let Some(track) = self.track(t) else { return };
         use Command as C;
         let title = track.name.clone();
+        let (state, switches) = (TrackState::of(track), self.shown_switch(t));
+        let is_on = |switch| match switch {
+            TrackBox::Mute => switches.mute,
+            TrackBox::Solo => switches.solo,
+            TrackBox::Auto => state == TrackState::Auto,
+            TrackBox::Lock => state == TrackState::Locked,
+        };
         let count = self.pattern().map_or(0, |p| p.tracks.len());
         let mut items =
             vec![(TrackAction::Rename, "Rename track", None), (TrackAction::Copy, "Copy track", Some(C::CopyTrack))];
@@ -113,6 +110,22 @@ impl Session {
         items.extend([
             (TrackAction::Duplicate, "Duplicate track", None),
             (TrackAction::Delete, "Delete track", Some(C::RemoveTrack)),
+            (TrackAction::Switch(TrackBox::Mute), if is_on(TrackBox::Mute) { "Unmute" } else { "Mute" }, Some(C::Mute)),
+            (
+                TrackAction::Switch(TrackBox::Solo),
+                if is_on(TrackBox::Solo) { "Solo off" } else { "Solo" },
+                Some(C::Solo),
+            ),
+            (
+                TrackAction::Switch(TrackBox::Auto),
+                if is_on(TrackBox::Auto) { "Evolve off" } else { "Evolve" },
+                Some(C::TrackAuto),
+            ),
+            (
+                TrackAction::Switch(TrackBox::Lock),
+                if is_on(TrackBox::Lock) { "Unlock" } else { "Lock" },
+                Some(C::LockTrack),
+            ),
             (TrackAction::StepsPerBeatMenu, "Steps per beat", None),
             (TrackAction::LoopMenu, "Loop length", None),
             (TrackAction::Randomize, "Random notes", Some(C::RandomTrack)),
@@ -124,7 +137,7 @@ impl Session {
     }
 
     /// A step: copy its notes and delete them, or add one when it has none;
-    /// paste on it, add a random note or a chord.
+    /// paste on it, add a random note or, but on a drum, a chord.
     /// Inside the zone drawn, copy, cut and delete take the whole zone.
     pub(super) fn step_menu(&mut self, t: usize, beat: i32, step: i32, x: i32, y: i32) {
         let Some(track) = self.track(t) else { return };
@@ -157,7 +170,9 @@ impl Session {
             items.push((StepAction::DeleteNotes, "Delete notes", Some(C::ClearStep)));
         }
         items.push((StepAction::RandomNote, "Add random note", None));
-        items.extend(Chord::ALL.map(|chord| (StepAction::AddChord(chord), chord_label(chord), None)));
+        if plays_chords(track) {
+            items.push((StepAction::ChordMenu, ADD_CHORD, None));
+        }
         let at = StepAt { track: t, beat, step };
         let lines = items.into_iter().map(|(action, label, key)| (GridAction::Step(at, action), label, key));
         self.open_grid_menu(title, lines, (x, y));
@@ -182,10 +197,7 @@ impl Session {
         let (lines, shortcuts): (Vec<_>, Vec<_>) = lines
             .map(|(action, label, command)| {
                 let key = command.map(menu::shortcut).unwrap_or_default().into_owned();
-                let mark = match action {
-                    GridAction::Track(_, track_action) if track_action.opens_submenu() => SUBMENU_MARK,
-                    _ => "",
-                };
+                let mark = if action.opens_submenu() { SUBMENU_MARK } else { "" };
                 ((action, format!("{label}{mark}")), key)
             })
             .unzip();
@@ -223,6 +235,9 @@ impl Session {
             GridAction::Step(_, StepAction::DeleteNotes) => self.delete_step(),
             GridAction::Step(_, StepAction::AddNote) => self.grid_add_note(cursor),
             GridAction::Step(_, StepAction::RandomNote) => self.add_random_note(t, cursor.beat, cursor.step),
+            GridAction::Step(at, StepAction::ChordMenu) => {
+                self.chord_submenu(menu, |chord| GridAction::Step(at, StepAction::AddChord(chord)));
+            }
             GridAction::Step(_, StepAction::AddChord(chord)) => self.grid_chord(cursor, chord),
             GridAction::Step(_, StepAction::CopyZone | StepAction::CutZone | StepAction::DeleteZone) => {}
         }
@@ -240,6 +255,10 @@ impl Session {
             TrackAction::Delete => self.remove_track(),
             TrackAction::Randomize => self.randomize_track(),
             TrackAction::Clear => self.clear_track(t),
+            TrackAction::Switch(TrackBox::Mute) => self.switch_track(t, Switch::Mute),
+            TrackAction::Switch(TrackBox::Solo) => self.switch_track(t, Switch::Solo),
+            TrackAction::Switch(TrackBox::Auto) => self.toggle_track_state(Some(t), TrackState::Auto),
+            TrackAction::Switch(TrackBox::Lock) => self.toggle_track_state(Some(t), TrackState::Locked),
             TrackAction::AddTrack => self.track_name_submenu(None, menu),
             TrackAction::StepsPerBeatMenu => self.steps_per_beat_submenu(t, menu),
             TrackAction::LoopMenu => self.loop_length_submenu(t, menu),

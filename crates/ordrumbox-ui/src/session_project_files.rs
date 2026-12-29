@@ -108,12 +108,12 @@ impl Session {
         let anchor = self.project_list_anchor();
         self.chrome
             .widgets
-            .open_dropdown(Dropdown::from_actions(Id::SongMenu, anchor, lines, 0).with_title("Open Project"));
+            .show_dropdown(Dropdown::from_actions(Id::SongMenu, anchor, lines, 0).with_title("Open Project"));
     }
 
     /// Where the Open list hangs: the middle of the window under the header.
     pub(super) fn project_list_anchor(&self) -> Rect {
-        let (width, _, scale) = self.chrome.panel_size;
+        let (width, _, scale) = self.chrome.window_size();
         Rect::new(width / 2 - 100 * scale, frame::body_top(scale), 200 * scale, 0)
     }
 

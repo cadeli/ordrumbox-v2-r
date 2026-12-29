@@ -57,8 +57,7 @@ const SONG_HELP: &str = concat!(
     "Delete: the clips selected   F3 or Esc: grid",
 );
 /// The same in the piano roll.
-const ROLL_HELP: &str =
-    "PIANO ROLL   click: add / select   double-click: delete   drag: move   right-click: menu   F4 or Esc: grid";
+const ROLL_HELP: &str = "PIANO ROLL   click: add / select   double-click: delete   drag, Alt+Arrows: move   right-click: menu   F4 or Esc: grid";
 /// The same in the synth editor.
 const SYNTH_HELP: &str = concat!(
     "SYNTH   keyboard: play   Left/Right: octave   Tab: controls   drag, wheel: knobs   ",
@@ -77,7 +76,7 @@ const ORBIT_HELP: &str = concat!(
 /// The same on the stage.
 const STAGE_HELP: &str = concat!(
     "STAGE   drag: pan, volume   its grips: reverb, echo   click a name: mute   ",
-    "Arrows: track   Shift+Arrows: move it   Ctrl+J: pads   Ctrl+6 or Esc: grid",
+    "Arrows: track   Alt+Arrows: move it   Ctrl+J: pads   Ctrl+6 or Esc: grid",
 );
 /// The same in JAM.
 const JAM_HELP: &str = concat!(
@@ -121,6 +120,13 @@ impl SoundLabel {
         let (kit, file) = (folder(path), file_name(path));
         let name = file.rsplit_once('.').map_or(file, |(stem, _)| if stem.is_empty() { file } else { stem });
         Self { source: kit.to_owned(), name: name.to_owned() }
+    }
+}
+
+impl View<'_> {
+    /// Which tracks are heard.
+    fn heard(&self) -> Heard<'_> {
+        Heard { switches: &self.switches, live_muted: self.live_muted }
     }
 }
 
@@ -216,6 +222,7 @@ pub struct View<'a> {
 
 mod beat_window;
 mod body;
+pub(crate) mod control_list;
 mod draw;
 mod grid;
 mod grid_place;
@@ -229,36 +236,36 @@ mod notice;
 mod repeats;
 mod row_colors;
 mod row_window;
+mod silence;
 #[cfg(test)]
 mod tests;
 
 pub use beat_window::{BarHold, BeatWindow};
-pub(crate) use body::NOTE_GAP;
 #[cfg(test)]
 pub use body::TRACK_EDITOR_HEIGHT;
 pub use body::{Body, Shown, TRACK_EDITOR_WIDTH, min_window_size};
+pub(crate) use body::{MIN_STATUS_LINES, NOTE_GAP};
 pub use draw::draw;
 pub(crate) use grid::{flat_note_color, note_color};
 pub use grid_place::GridPlace;
 #[cfg(test)]
 pub use header::SPECTRUM_TITLE;
 pub use header::{
-    GROOVE_AMOUNT_LABEL, HeaderCard, HeaderControls, LOGO_OPACITY, MACROS, SONG_BADGE, WAITING_BADGE, after_badge,
-    badge_chip, header_controls, right_badge_x,
+    GROOVE_AMOUNT_LABEL, HeaderCard, HeaderControls, LOGO_OPACITY, MACROS, SONG_BADGE, after_badge, badge_chip,
+    header_controls, right_badge_x, waiting_badge,
 };
 pub use kit::{KIT_DESC_LINES, KIT_FACTS, KitLayout, KitView};
-#[cfg(test)]
-pub use layout::TrackBox;
-pub use layout::{Layout, Spot, page_beats};
+pub use layout::{Layout, Spot, TrackBox, page_beats};
 pub use live_bar::{
     ARRANGE_TITLE, EVOLVE_LABEL, GATE, GenerateControls, KEEP_LABEL, LiveBar, PERFORM_LABEL, STUTTER_LABEL,
     TRIES_TITLE, TRIGGER_GROUPS, TryControls, generate_title, led_label_x, live_bar,
 };
-pub use modal::{Hit as ModalHit, Modal, Press};
+pub use modal::{Field, Hit as ModalHit, Modal};
 pub use note_cells::{lock_marks, note_slice, slice_at, step_notes};
 pub use notice::{
-    NoticeButton, draw_notice_scrolled, draw_notice_with_image, draw_toast, draw_tooltip, draw_tooltip_lines,
-    notice_rows, toast_gap, toast_rect,
+    NoticeButton, draw_notice_scrolled, draw_notice_with_image, draw_toast, draw_tooltip, notice_rows, toast_gap,
+    toast_rect,
 };
 pub(crate) use repeats::repeats;
 pub use row_window::RowWindow;
+pub use silence::{Heard, silent_color};

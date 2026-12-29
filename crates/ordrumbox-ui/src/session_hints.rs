@@ -34,7 +34,7 @@ const fn song_hint(spot: SongSpot) -> &'static str {
             "LOOP   drag: move this end   right-click: on or off, clear, repeat or delete its measures"
         }
         SongSpot::Clip(_) => {
-            "CLIP   click: select (Shift: more)   double-click: its pattern   drag, Alt+arrows: move   right-click: menu"
+            "CLIP   click: select (Ctrl: more)   double-click: its pattern   drag, Alt+arrows: move   right-click: menu"
         }
         SongSpot::RowSwitch(..) => "M / S   click: mute or solo this row of the song",
         SongSpot::RowName(_) => "ROW   click: show its pattern   drag: move the row   right-click: add, move, delete",

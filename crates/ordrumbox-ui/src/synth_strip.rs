@@ -1,8 +1,7 @@
 //! An oscillator of the synth editor as a strip, the three of them one
 //! under the other in one card (`synth_family.rs`): its power LED and title on
 //! the left, then its controls in one row, each over its label — the wave
-//! on a spin that draws it, the octave and the semitones on spins, the knobs (their values
-//! said in their tooltip, not on the card), oscillator
+//! on a spin that draws it, the octave and the semitones on spins, the knobs, oscillator
 //! 2's sync LED. A control an oscillator lacks leaves no gap.
 
 use ordrumbox_core::json::Object;
@@ -12,7 +11,7 @@ use ordrumbox_engine::synth_preset::{SEMITONE_RANGE, WAVES};
 use crate::panel::{Item, Kind};
 use crate::scale::Scale;
 use crate::synth_card::Family;
-use crate::synth_cells::{Cell, Place, QUIET_H, push_head, push_row, value_tip};
+use crate::synth_cells::{Cell, Place, push_head, push_row, value_tip};
 use crate::synth_control::{field_id, knob_kind};
 
 /// The width of the title, left of the controls (at scale 1).
@@ -48,7 +47,7 @@ fn is_strip(group: &str) -> bool {
     Family::of(group) == Some(Family::Oscillators)
 }
 
-/// The strip of `group` (index `group_index` of the groups) from `(x, top)`;
+/// The strip of `group` (index `group_index` of the groups) from `(x, top)`, `row_h` high at scale 1;
 /// `fields`: every field, as [`crate::synth_fields::all_fields`] names them.
 /// The x right of its last control.
 pub(crate) fn push_strip(
@@ -56,7 +55,7 @@ pub(crate) fn push_strip(
     draft: &Object,
     (group, group_index): (&str, usize),
     fields: &[String],
-    (x, top): (i32, i32),
+    ((x, top), row_h): ((i32, i32), i32),
     s: Scale,
     lfo: &impl Fn(&str) -> Option<f64>,
 ) -> i32 {
@@ -76,7 +75,7 @@ pub(crate) fn push_strip(
         };
         Some(Cell { id, kind, label: (*label).to_owned(), place: Place::Beside })
     });
-    push_row(items, cells, (x + TITLE_W * s, top), QUIET_H, s)
+    push_row(items, cells, (x + TITLE_W * s, top), row_h, s)
 }
 
 /// The whole number at `path` (an octave, semitones) on a spin, ▲▼ through
@@ -175,7 +174,7 @@ mod tests {
     }
 
     #[test]
-    fn the_octave_is_a_spin_and_the_knobs_say_their_value_in_their_tooltip() {
+    fn the_octave_is_a_spin_and_the_knobs_say_their_value() {
         let mut d = test_draft();
         model::set(&mut d, "vco2.octave", Value::from(-2.0));
         let Kind::Spin { values, labels, selected, .. } = whole_spin(&d, "vco2.octave", (-4.0, 4.0)) else {
@@ -186,7 +185,7 @@ mod tests {
         assert_eq!(values[selected], "-2");
         assert_eq!(model::choice_value("vco2.octave", "3"), Value::from(3.0), "a number, as a preset holds it");
         let kind = knob_kind(&d, "vco1.detune", &|_| None);
-        assert!(matches!(&kind, Kind::Value { text, .. } if text.is_empty()), "{kind:?}");
+        assert!(matches!(&kind, Kind::Value { text, .. } if text == "0 ct"), "{kind:?}");
         let [title, _] = tip(&d, "vco1.detune").expect("a tip");
         assert!(title.ends_with("Detune"), "{title}");
         assert_eq!(tip(&d, "vco2.octave"), Some(["VCO2 Octave".to_owned(), "-2 oct".to_owned()]));

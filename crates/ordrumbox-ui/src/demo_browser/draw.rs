@@ -109,7 +109,7 @@ fn style_text(style: &DemoStyle) -> String {
 /// and the notes of its first pattern.
 fn draw_tile(canvas: &mut Canvas, r: Rect, (index, style): (usize, &DemoStyle), chosen: bool, layout: &DemoLayout) {
     let s = layout.scale;
-    let color = theme::track(index);
+    let color = theme::in_turn(index);
     if chosen {
         let ring = r.inset(-3 * s);
         panel::fill_rounded(canvas, ring, FOCUS, 7 * s);
@@ -120,7 +120,10 @@ fn draw_tile(canvas: &mut Canvas, r: Rect, (index, style): (usize, &DemoStyle), 
     panel::fill_rounded(canvas, stripe, color, s.px());
     let (left, room) = (r.x + 12 * s, r.w - 20 * s);
     let name_y = r.y + 7 * s;
-    canvas.text(left, name_y, &fit(style.name(), room, s.title()), s.title(), theme::text());
+    // A long name in the text's size rather than cut.
+    let is_wide = canvas::text_width(style.name(), s.title()) > room;
+    let name_scale = if is_wide { s } else { s.title() };
+    canvas.text(left, name_y, &fit(style.name(), room, name_scale), name_scale, theme::text());
     let counts_y = name_y + layout.line + 2 * s;
     let counts_color = if chosen { theme::text() } else { theme::muted() };
     canvas.small_text(left, counts_y, &canvas::fit_small(&counts(style), room, s), s, counts_color);
@@ -202,7 +205,7 @@ fn draw_items(canvas: &mut Canvas, browser: &DemoBrowser, (index, style): (usize
         if row == browser.row {
             panel::fill_rounded(canvas, r, theme::highlight(), 3 * layout.scale);
         }
-        draw_item(canvas, r, (style, item), (theme::track(index), row == browser.row), layout);
+        draw_item(canvas, r, (style, item), (theme::in_turn(index), row == browser.row), layout);
     }
 }
 
@@ -249,7 +252,13 @@ fn draw_item_sketch(canvas: &mut Canvas, r: Rect, style: &DemoStyle, item: DemoI
         }
         DemoItem::Pattern(i) => {
             if let Some(pattern) = library.patterns.get(i) {
-                sketch::draw_pattern(canvas, pattern, r, theme::track, layout.scale);
+                sketch::draw_pattern(
+                    canvas,
+                    pattern,
+                    r,
+                    |track| theme::TrackColor::of(&track.name).color(),
+                    layout.scale,
+                );
             }
         }
         DemoItem::AllPatterns => {}

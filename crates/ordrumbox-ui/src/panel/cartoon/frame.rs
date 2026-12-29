@@ -9,6 +9,7 @@ use crate::font;
 use crate::panel::shapes::draw_label_in;
 use crate::panel::{Id, Item, Kind, Rect, ViewButton, transport_label};
 use crate::scale::Scale;
+use crate::song_button::SongButton;
 use crate::theme::cartoon::{CYAN, GREEN, ORANGE, PINK, PURPLE, RED, VIOLET, YELLOW};
 use crate::theme::{self, Rgb, WHITE};
 
@@ -46,6 +47,9 @@ fn button_color(id: Id) -> Option<Rgb> {
         Id::Command(Command::TapTempo) | Id::GeneratePattern => YELLOW,
         Id::Command(Command::GenerateBass) => VIOLET,
         Id::Command(Command::GenerateChords) => PURPLE,
+        // The arrangement's groups: the files it writes, the shake-ups.
+        Id::SongButton(button) if SongButton::EXPORTS.contains(&button) => VIOLET,
+        Id::SongButton(button) if SongButton::SHAKE.contains(&button) => YELLOW,
         _ => return None,
     })
 }

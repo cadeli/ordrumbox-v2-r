@@ -2,9 +2,9 @@
 //! state.
 
 use super::shortcut::shortcut;
-use super::{Copied, FocusTrack, Item, Menu, MenuState};
+use super::{Copied, EditedTrack, Item, Menu, MenuState};
 use crate::command::Command;
-use ordrumbox_core::Trigger;
+use ordrumbox_core::{Stutter, Trigger};
 
 /// A line that runs `command`, with its key from the table of shortcuts.
 fn command(label: impl Into<String>, command: Command, enabled: bool) -> Item {
@@ -94,7 +94,7 @@ fn edit_menu(s: &MenuState) -> Menu {
 fn note_edit_items(s: &MenuState) -> Vec<Item> {
     use Command as C;
     let p = s.has_pattern;
-    let track = s.focus_track.is_some();
+    let track = s.edited_track.is_some();
     let zone = s.has_zone;
     vec![
         command(if zone { "Copy zone" } else { "Copy notes" }, C::CopyStep, s.has_cursor || zone),
@@ -167,8 +167,8 @@ fn view_menu(s: &MenuState) -> Menu {
 fn pattern_menu(s: &MenuState) -> Menu {
     use Command as C;
     let p = s.has_pattern;
-    let track = s.focus_track.is_some();
-    let FocusTrack { auto_mode: auto, is_locked: locked, .. } = s.focus_track.unwrap_or_default();
+    let track = s.edited_track.is_some();
+    let EditedTrack { auto_mode: auto, is_locked: locked, .. } = s.edited_track.unwrap_or_default();
     Menu {
         title: "Pattern",
         items: vec![
@@ -206,11 +206,11 @@ fn pattern_menu(s: &MenuState) -> Menu {
 fn generate_menu(s: &MenuState) -> Menu {
     use Command as C;
     let p = s.has_pattern;
-    let track = s.focus_track.is_some();
+    let track = s.edited_track.is_some();
     Menu {
         title: "Generate",
         items: vec![
-            command("Generate the pattern again", C::GeneratePattern, true),
+            command("Make the pattern again", C::GeneratePattern, true),
             command("New pattern in the style", C::NewGeneratedPattern, true),
             Item::Separator,
             command("Generate drums", C::GenerateDrums, p),
@@ -235,10 +235,10 @@ fn live_menu(s: &MenuState) -> Menu {
             Item::Separator,
         ],
     };
-    // The triggers with a key first, in the order of their keys.
-    let unkeyed = Trigger::ALL.into_iter().filter(|t| !Trigger::KEYED.contains(t));
-    let triggers = Trigger::KEYED.into_iter().chain(unkeyed);
-    menu.items.extend(triggers.map(|t| command(on_the_beat(t), C::Perform(t), s.is_pattern_playing)));
+    menu.items.extend(Trigger::ALL.into_iter().map(|t| command(on_the_beat(t), C::Perform(t), s.is_pattern_playing)));
+    menu.items.push(Item::Separator);
+    let stutters = Stutter::ALL.into_iter();
+    menu.items.extend(stutters.map(|x| command(format!("Stutter {}", x.label()), C::Stutter(x), s.is_pattern_playing)));
     menu
 }
 
@@ -252,8 +252,8 @@ fn on_the_beat(trigger: Trigger) -> String {
 fn play_menu(s: &MenuState) -> Menu {
     use Command as C;
     let p = s.has_pattern;
-    let track = s.switched_track.is_some();
-    let FocusTrack { mute, solo, .. } = s.switched_track.unwrap_or_default();
+    let track = s.edited_track.is_some();
+    let EditedTrack { mute, solo, .. } = s.edited_track.unwrap_or_default();
     Menu {
         title: "Play",
         items: vec![
@@ -313,7 +313,7 @@ fn help_menu(s: &MenuState) -> Menu {
             command("Check for updates", C::CheckUpdates, !s.is_checking_updates),
             match &s.newer_release {
                 Some(version) => command(format!("Download orDrumbox {version}..."), C::DownloadPage, true),
-                None => command("Download page...", C::DownloadPage, false),
+                None => command("Download (no newer version found)", C::DownloadPage, false),
             },
             Item::Separator,
             command("Factory reset...", C::FactoryReset, true),
@@ -331,9 +331,9 @@ fn kit_menu(s: &MenuState) -> Menu {
             command("Next kit", C::NextKit, s.kit_count > 1),
             command("Random kit", C::SelectRandomKit, s.kit_count > 1),
             Item::Separator,
-            command("Auto sample on every track", C::AutoAssignAll, p),
-            command("Use synth kit", C::ConvertToSynth, p),
-            command("Random samples on all tracks", C::RandomSamples, p && s.kit_count > 0),
+            command("Synths on every track", C::ConvertToSynth, p),
+            command("Auto samples on every track", C::AutoAssignAll, p),
+            command("Random samples on every track", C::RandomSamples, p && s.kit_count > 0),
             Item::Separator,
             check("Kit editor", C::KitEditor, true, s.is_kit_editor_open),
             command("Try other sounds on the track", C::TryOtherSounds, p && s.kit_count > 0),

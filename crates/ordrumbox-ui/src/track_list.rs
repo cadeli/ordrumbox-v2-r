@@ -10,7 +10,7 @@ use crate::canvas::{Canvas, fit};
 use crate::character::{Character, Mood, outline_width};
 use crate::panel::{Id, Item, Kind, Rect, Skin, hardware};
 use crate::scale::Scale;
-use crate::theme::{self, Look};
+use crate::theme::{self, Look, TrackColor};
 use crate::view::MuteSolo;
 
 /// The width of the list, the space round what is in it, and the height of
@@ -46,7 +46,7 @@ pub fn mood(is_silent: bool, level: f32) -> Mood {
 #[derive(Debug, Clone, Copy)]
 pub struct LineState {
     pub is_focused: bool,
-    pub is_muted: bool,
+    pub is_silent: bool,
     pub level: f32,
 }
 
@@ -143,20 +143,21 @@ impl TrackList {
         let Some(row) = self.row(t) else { return };
         let (s, is_cartoon) = (self.scale, theme::look() == Look::Cartoon);
         let unit = f64::from(s.px());
+        let colors = TrackColor::of(name);
         if state.is_focused {
             let edge = theme::selection();
             crate::panel::fill_rounded(canvas, row, edge, 4 * s);
         }
         let inside = if state.is_focused { row.inset((2 * s).min(row.h / 4)) } else { row };
-        hardware::draw_colored_card(canvas, inside, theme::track(t), None, state.is_muted, s);
+        hardware::draw_colored_card(canvas, inside, colors.color(), None, state.is_silent, s);
         let half = f64::from(row.h.min(MAX_ROW * s)) / 2.0 - 3.0 * unit;
         let center = (f64::from(row.x + (PAD + 10) * s), f64::from(row.y) + f64::from(row.h) / 2.0);
         if is_cartoon {
-            let color = theme::row_note(t, theme::LIVE);
-            let mood = mood(state.is_muted, state.level);
+            let color = colors.face(theme::LIVE);
+            let mood = mood(state.is_silent, state.level);
             Character::of(name).draw_face(canvas, center, half - outline_width(half), color, mood);
         } else {
-            canvas.fill_disc(center, half.min(6.0 * unit), (theme::track(t), flat_color));
+            canvas.fill_disc(center, half.min(6.0 * unit), (colors.color(), flat_color));
         }
         let x = row.x + (PAD + 24) * s;
         let right = self.controls(row).x - (2 * (SWITCH_W + 2) + PAD / 2) * s;

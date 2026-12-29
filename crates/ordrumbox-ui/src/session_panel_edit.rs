@@ -29,7 +29,7 @@ impl Session {
     /// View > Track editor.
     pub fn toggle_track_editor(&mut self) {
         if self.is_jam_open() {
-            return self.say("the pads take the track editor's place: PADS folds them");
+            return self.say("the pads take the track editor's place: JAM folds them");
         }
         self.chrome.panes.toggle(self.track_editor_pane());
         self.chrome.widgets.focus = None;
@@ -277,6 +277,11 @@ impl Session {
                 }
             }
             Id::StyleList => self.choose_style(value),
+            Id::ModalControl(setting) => {
+                if let Some(option) = self.offered(id, value) {
+                    self.choose_form_setting(setting, option);
+                }
+            }
             Id::PatternScale | Id::PatternKey => self.set_harmony(id, value),
             Id::PatternGroove => self.set_pattern_groove(value),
             Id::Beats => {

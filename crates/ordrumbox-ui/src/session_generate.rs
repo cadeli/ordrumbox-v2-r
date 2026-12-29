@@ -13,7 +13,7 @@ use ordrumbox_logic::generate;
 use ordrumbox_logic::generate::MelodicKind;
 
 /// What an action on the focused track says when there is none.
-const NO_TRACK: &str = "select a track first";
+pub(super) const NO_TRACK: &str = "select a track first";
 
 impl Session {
     /// The styles the generation follows now: `styles.json` with what the
@@ -103,17 +103,17 @@ impl Session {
             if on { "evolve: the unlocked tracks get new lines as they play".into() } else { "evolve off".into() };
     }
 
-    /// The focused track locked or unlocked: nothing changes a locked one
+    /// The track shown as edited locked or unlocked: nothing changes a locked one
     /// (generation, Evolve, Perform), so locking takes it out of auto mode.
     pub fn toggle_lock(&mut self) {
-        let track = self.focus_track();
+        let track = self.edited_track();
         self.toggle_track_state(track, TrackState::Locked);
     }
 
-    /// Auto mode of the focused track (Evolve writes it a new line every
+    /// Auto mode of the track shown as edited (Evolve writes it a new line every
     /// loop), which unlocks it.
     pub fn toggle_auto(&mut self) {
-        let track = self.focus_track();
+        let track = self.edited_track();
         self.toggle_track_state(track, TrackState::Auto);
     }
 
@@ -191,9 +191,9 @@ impl Session {
         }
     }
 
-    /// X: random notes on the focused track.
+    /// X: random notes on the track shown as edited.
     pub fn randomize_track(&mut self) {
-        let Some(t) = self.focus_track() else {
+        let Some(t) = self.edited_track() else {
             self.message = NO_TRACK.into();
             return;
         };

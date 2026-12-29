@@ -1,5 +1,4 @@
-//! File > Demos, in the session: the browser opened (also at the first
-//! start), its keys and clicks, and the song, the pattern or all the patterns
+//! File > Demos, in the session: the browser opened, its keys and clicks, and the song, the pattern or all the patterns
 //! chosen copied into the library as one undo step, shown and played.
 
 use ordrumbox_core::wording::count_label;
@@ -25,9 +24,9 @@ impl Session {
 
     /// A key while the browser is open; whether it was.
     pub(super) fn demos_key(&mut self, key: &OverlayKey) -> bool {
+        let (width, height, scale) = self.chrome.window_size();
         let Some(Overlay::Demos(browser)) = &mut self.chrome.overlay else { return false };
         let outcome = browser.key(key, &self.demo_styles);
-        let (width, height, scale) = self.chrome.panel_size;
         browser.follow(&DemoLayout::new(width, height, scale));
         self.demos_outcome(outcome);
         true

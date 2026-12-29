@@ -24,14 +24,16 @@ pub fn note_gradient(color: Rgb, lit: bool) -> (Rgb, Rgb) {
 /// The body of a note in `r`, filled with `gradient`, its corners rounded by
 /// `radius`; outlined in the cartoon look.
 pub fn draw_note_shape(canvas: &mut Canvas, r: Rect, gradient: (Rgb, Rgb), radius: i32) {
-    let edge = radius / 2;
-    if theme::look() == Look::Flat || r.w <= 4 * edge || r.h <= 4 * edge {
+    // Thinner on a narrow note, so that each note of a chord has its outline.
+    let shortest = r.w.min(r.h);
+    let edge = (radius / 2).min(((shortest - 1) / 4).max(1));
+    if theme::look() == Look::Flat || edge < 1 || shortest <= 2 * edge {
         canvas.fill_rounded_gradient(r.x, r.y, r.w, r.h, gradient, radius);
         return;
     }
     canvas.fill_rounded_gradient(r.x, r.y, r.w, r.h, (theme::ink(), theme::ink()), 2 * radius);
     let inside = r.inset(edge);
-    canvas.fill_rounded_gradient(inside.x, inside.y, inside.w, inside.h, gradient, 2 * radius - edge);
+    canvas.fill_rounded_gradient(inside.x, inside.y, inside.w, inside.h, gradient, (2 * radius - edge).max(0));
 }
 
 /// A repeat of a note of `color` in `cell`: a square of half the cell,

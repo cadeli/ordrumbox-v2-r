@@ -3,8 +3,8 @@
 
 use std::borrow::Cow;
 
-use super::Session;
 use super::session_chrome::GridHold;
+use super::{PerformControl, Session};
 use crate::canvas::Canvas;
 use crate::control_help;
 use crate::editors;
@@ -81,19 +81,44 @@ impl Session {
 
     /// The control of the synth editor held, whose tooltip says its value:
     /// its tooltip stays while it is dragged.
-    fn held_control_tip(&self, scale: Scale, size: (i32, i32)) -> Option<([Cow<'static, str>; 2], Rect)> {
+    fn held_control_tip(&self, size: (i32, i32, Scale)) -> Option<([Cow<'static, str>; 2], Rect)> {
         let id = self.chrome.widgets.drag?.id;
         let Id::SynthField(field) = id else { return None };
         let lines = self.synth_field_tip(field)?.map(Into::into);
-        let layout = self.panel_layout(size.0, size.1, scale);
+        let layout = self.panel_layout(size.0, size.1, size.2);
         Some((lines, panel::find(&layout.items, id)?.rect))
+    }
+
+    /// What the tooltip of control `id`, at `rect`, goes over: a pad's goes
+    /// over them all, not over the names of those above it.
+    fn tip_anchor(&self, id: Id, rect: Rect, size: (i32, i32, Scale)) -> Rect {
+        let pads_top = PerformControl::of(id).and_then(|_| Some(self.jam_layout(size)?.pads.first()?.y));
+        match pads_top {
+            Some(top) if rect.y > top => Rect { y: top, ..rect },
+            _ => rect,
+        }
+    }
+
+    /// What was under the pointer let go: the view changed without the mouse
+    /// moving, and its tooltip would be another control's.
+    pub fn forget_hover(&mut self) {
+        self.chrome.hover = None;
+        self.chrome.control_hover = None;
+        self.chrome.hint = None;
+    }
+
+    /// The bubble of `lines` over the UI's `rect`, where the window shows it.
+    pub(super) fn draw_tip<S: AsRef<str>>(&self, canvas: &mut Canvas, lines: &[S], rect: Rect, scale: Scale) {
+        view::draw_tooltip(canvas, lines, self.chrome.widgets.part.rect_in_window(rect), scale);
     }
 
     /// The tooltip of the note under the mouse (the first of its step); over
     /// a control, what it is.
-    pub(super) fn draw_tooltip(&self, canvas: &mut Canvas, scale: Scale) {
-        if let Some((lines, rect)) = self.held_control_tip(scale, (canvas.width(), canvas.height())) {
-            return view::draw_tooltip_lines(canvas, &lines, rect, scale);
+    /// `size` is the UI's, which `canvas`, the window's, may show a part of.
+    pub(super) fn draw_tooltip(&self, canvas: &mut Canvas, size: (i32, i32, Scale)) {
+        let scale = size.2;
+        if let Some((lines, rect)) = self.held_control_tip(size) {
+            return self.draw_tip(canvas, &lines, rect, scale);
         }
         if matches!(self.chrome.grid_hold, Some(GridHold::Stage(_))) {
             // It would hide the players beside the one dragged.
@@ -102,24 +127,23 @@ impl Session {
         if let Some((id, rect)) = self.chrome.control_hover.filter(|_| !self.chrome.is_covered())
             && let Some(lines) = self.control_tip(id)
         {
-            return view::draw_tooltip_lines(canvas, &lines, rect, scale);
+            return self.draw_tip(canvas, &lines, self.tip_anchor(id, rect, size), scale);
         }
-        if self.draw_lane_tooltip(canvas, scale) {
+        if self.draw_lane_tooltip(canvas, size) {
             return;
         }
         if self.is_song_view_open() {
-            return self.draw_song_tooltip(canvas, scale);
+            return self.draw_song_tooltip(canvas, size);
         }
         if self.piano_roll_open() {
-            return self.draw_roll_tooltip(canvas, scale);
+            return self.draw_roll_tooltip(canvas, size);
         }
         let Some(hover) = self.chrome.hover else { return };
         if self.chrome.is_covered() || self.kit_editor.is_open() {
             return;
         }
-        let size = (canvas.width(), canvas.height(), scale);
         if let Some(orbit) = self.orbit_layout(size) {
-            return self.draw_orbit_tooltip(canvas, &orbit);
+            return self.draw_orbit_tooltip(canvas, &orbit, size);
         }
         if let (Some(stage), Spot::Name(t)) = (self.stage_layout(size), hover) {
             return self.draw_stage_tooltip(canvas, &stage, t);
@@ -132,12 +156,12 @@ impl Session {
                 let note = self.grid_note_under(size, (t, beat, step), x).and_then(|n| track.notes.get(n));
                 let Some(note) = note else { return };
                 let Some(cell) = layout.cell_rect(t, beat, step, track) else { return };
-                view::draw_tooltip(canvas, &editors::note_tooltip(note, track.transpose), cell, scale);
+                self.draw_tip(canvas, &[editors::note_tooltip(note, track.transpose)], cell, scale);
             }
             Spot::Name(t) => {
                 let Some(track) = pattern.tracks.get(t) else { return };
                 let lines = editors::track_tooltip(track, &self.track_sound_label(t));
-                view::draw_tooltip_lines(canvas, &lines, layout.name_rect(t), scale);
+                self.draw_tip(canvas, &lines, layout.name_rect(t), scale);
             }
             Spot::Mute(_) | Spot::Solo(_) | Spot::Auto(_) | Spot::Lock(_) | Spot::Row(_) | Spot::AddTrack => {}
         }

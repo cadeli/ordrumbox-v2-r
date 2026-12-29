@@ -4,6 +4,7 @@
 //! touch it.
 
 use crate::gesture::LastClick;
+use crate::shown_part::ShownPart;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -48,8 +49,12 @@ pub(super) struct Widgets {
     popup: Option<Popup>,
     /// The popup of a setting's LFO, under those.
     pub(super) lfo_popup: Option<LfoPopup>,
-    /// The mouse, at its last move or press: where a text entry opens.
+    /// The mouse over the UI, at its last move or press.
     pub(super) pointer: (i32, i32),
+    /// The mouse in the window, there too when a list takes it: where a text entry opens.
+    pub(super) window_pointer: (i32, i32),
+    /// The part of the UI the window shows, beside which a list opens.
+    pub(super) part: ShownPart,
     /// Last click on a widget, for double-clicks.
     pub(super) last_click: LastClick<Id>,
     /// A control's value copied from its right-click menu, to paste on
@@ -103,8 +108,15 @@ impl Widgets {
         }
     }
 
-    /// `dropdown` open, in place of any other popup.
+    /// `dropdown` open, in place of any other popup, where the window shows
+    /// what it is for; a submenu is beside its menu, already in the window.
     pub(super) fn open_dropdown(&mut self, dropdown: Dropdown) {
+        let is_submenu = dropdown.parent().is_some();
+        self.show_dropdown(if is_submenu { dropdown } else { dropdown.shown_in(&self.part) });
+    }
+
+    /// `dropdown` open, placed in the window already.
+    pub(super) fn show_dropdown(&mut self, dropdown: Dropdown) {
         self.popup = Some(Popup::Dropdown(dropdown));
     }
 
@@ -142,7 +154,7 @@ impl Widgets {
         }
     }
 
-    /// The text entry closed; a drop-down list stays open.
+    /// The text entry closed, what it holds left; a drop-down list stays open.
     pub(super) fn close_entry(&mut self) {
         if matches!(self.popup, Some(Popup::Entry(_))) {
             self.popup = None;
@@ -152,7 +164,7 @@ impl Widgets {
     /// Back to the menu above the one open, or none (Escape, Left).
     pub(super) fn dropdown_back(&mut self) {
         if let Some(above) = self.take_dropdown().and_then(Dropdown::back) {
-            self.open_dropdown(above);
+            self.show_dropdown(above);
         }
     }
 
@@ -310,8 +322,10 @@ pub(super) struct Chrome {
     /// The lane's height set by dragging its top edge, in scale units;
     /// `None`: automatic.
     pub(super) lane_height: Option<i32>,
-    /// Window size and scale of the last mouse or key event on the widgets.
+    /// The UI's size and scale at the last mouse or key event on the widgets.
     pub(super) panel_size: (i32, i32, Scale),
+    /// The window's size when it is told apart from the UI's: a smaller one scrolls.
+    window: Option<(i32, i32)>,
     /// The beats of the pattern the grid shows.
     pub(super) beat_window: crate::view::BeatWindow,
     /// The track rows the grid shows, when they do not all fit.
@@ -348,6 +362,7 @@ impl Default for Chrome {
             stage: super::session_stage::StagePanels::default(),
             lane_height: None,
             panel_size: (0, 0, Scale::ONE),
+            window: None,
             beat_window: crate::view::BeatWindow::default(),
             row_window: crate::view::RowWindow::default(),
             last_note_click: LastClick::default(),
@@ -367,6 +382,22 @@ impl Chrome {
         self.panes.toggle_simple_view();
         self.widgets.focus = None;
         self.widgets.close_dropdown();
+    }
+
+    /// The window is `window`, and shows `part` of the UI.
+    pub(super) fn set_part(&mut self, part: ShownPart, window: (i32, i32)) {
+        self.widgets.part = part;
+        self.window = Some(window);
+    }
+
+    /// The size and scale of what opens over the UI: the window's.
+    pub(super) fn window_size(&self) -> (i32, i32, Scale) {
+        self.window_over(self.panel_size)
+    }
+
+    /// The window's size over a UI of `size`, and its scale.
+    pub(super) fn window_over(&self, size: (i32, i32, Scale)) -> (i32, i32, Scale) {
+        self.window.map_or(size, |(width, height)| (width, height, size.2))
     }
 
     /// A menu, a popup or an overlay takes the pointer from the panels under it.

@@ -18,6 +18,11 @@ pub fn modal_help(keys: &[(&str, &str)]) -> String {
         .join("   ")
 }
 
+/// The help line of a dialog of settings, whose ENTER does `run`.
+pub fn settings_help(run: &str) -> String {
+    modal_help(&[("Left/Right", "change"), ("Space", "list"), ("Enter", run)])
+}
+
 /// What an edit of a zone did: `copied 3 notes — tracks 1-2, beats 1-2`,
 /// `deleted 3 notes — …`, with `zone` saying where.
 pub fn zone_message(done: ZoneEdit, count: usize, zone: &str) -> String {

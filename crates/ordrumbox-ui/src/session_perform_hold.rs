@@ -89,6 +89,12 @@ impl Session {
         !released.is_empty()
     }
 
+    /// `stutter` as a click on its button plays it: to the start of the next loop.
+    pub(super) fn tap_stutter(&mut self, stutter: Stutter) {
+        self.hold_stutter(stutter);
+        self.click_stutter(stutter);
+    }
+
     /// `stutter` held: from the next tick of its grid, the stretch heard
     /// last again and again. Refused, with a message, unless a pattern plays.
     fn hold_stutter(&mut self, stutter: Stutter) {

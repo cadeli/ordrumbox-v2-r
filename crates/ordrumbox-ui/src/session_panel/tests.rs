@@ -500,10 +500,7 @@ fn a_pattern_in_the_chosen_style_and_its_drum_track_composed_from_the_gen_tab() 
     assert!(matches!(&hits.kind, Kind::Value { text, .. } if text == "1\u{2192}2*"), "{:?}", hits.kind);
 
     // A locked KICK stays through ♫; the other tracks get new lines.
-    // Without a focused track, Lock has nothing to lock.
-    s.run(Command::LockTrack);
-    assert!(!s.track(0).unwrap().compose_lock);
-    s.selection.put_cursor(ordrumbox_logic::block::StepAt::FIRST);
+    // Without a cursor, Lock acts on the track the track editor shows.
     s.run(Command::LockTrack);
     assert!(s.track(0).unwrap().compose_lock);
     let kick = s.track(0).unwrap().clone();

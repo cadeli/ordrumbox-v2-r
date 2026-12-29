@@ -108,13 +108,13 @@ impl Session {
     pub(super) fn category_submenu(&mut self, id: Id, index: usize, menu: Dropdown, keep: impl Fn(&str) -> bool) {
         let Some((category, ids)) = catalog().categories.get(index) else { return };
         let lines = ids.iter().filter(|id| keep(id)).map(|id| (InstrumentAction::Instrument(id.clone()), id.clone()));
-        let submenu = Dropdown::submenu(menu, self.chrome.panel_size, id, (*category).to_owned(), lines);
+        let submenu = Dropdown::submenu(menu, self.chrome.window_size(), id, (*category).to_owned(), lines);
         self.chrome.widgets.open_dropdown(submenu);
     }
 
     /// The instrument menus beside the grid menu `menu`.
     pub(super) fn track_name_submenu(&mut self, target: Option<usize>, menu: Dropdown) {
-        let size = self.chrome.panel_size;
+        let size = self.chrome.window_size();
         self.track_name_menu(target, |id, title, lines| Dropdown::submenu(menu, size, id, title, lines));
     }
 }

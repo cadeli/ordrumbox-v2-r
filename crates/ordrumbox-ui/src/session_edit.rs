@@ -294,7 +294,7 @@ impl Session {
     }
 
     pub fn next_grid(&mut self) {
-        let Some(t) = self.focus_track() else { return };
+        let Some(t) = self.edited_track() else { return };
         if self.editor.next_steps_per_beat(self.pattern_index, t) {
             self.edited();
             self.clamp_selection();
@@ -302,7 +302,7 @@ impl Session {
     }
 
     pub fn shorten_loop(&mut self) {
-        let Some(t) = self.focus_track() else { return };
+        let Some(t) = self.edited_track() else { return };
         if self.editor.shorten_loop(self.pattern_index, t) {
             self.edited();
         }
@@ -328,9 +328,9 @@ impl Session {
         }
     }
 
-    /// Remove the focused track, never the last one.
+    /// Remove the track shown as edited, never the last one.
     pub fn remove_track(&mut self) {
-        let Some(t) = self.focus_track() else { return };
+        let Some(t) = self.edited_track() else { return };
         match self.editor.can_remove_track(self.pattern_index) {
             Ok(()) => self.undoable(|s| s.remove_track_now(t)),
             Err(e) => self.message = format!("cannot delete the track: {e}"),
@@ -449,8 +449,8 @@ impl Session {
         {
             return self.copy_zone(&zone);
         }
-        let Some(t) = self.focus_track() else { return };
-        let Some(source) = self.track(t).cloned() else { return };
+        let t = if scope == CopyScope::Track { self.edited_track() } else { self.focus_track() };
+        let Some(source) = t.and_then(|t| self.track(t)).cloned() else { return };
         let name = source.name.clone();
         if scope == CopyScope::Track || self.selection.cursor.is_none() {
             self.message = format!("copied track \"{name}\" ({})", count_label(source.notes.len(), "note"));
@@ -474,7 +474,7 @@ impl Session {
         match self.selection.clipboard.clone() {
             None => self.message = "clipboard is empty".into(),
             Some(Clipboard::Track(track)) => {
-                let after = self.focus_track().map(|t| t + 1);
+                let after = self.edited_track().map(|t| t + 1);
                 match self.editor.paste_track(p, after, &track) {
                     Ok(t) => {
                         self.selection.put_cursor(StepAt { track: t, beat: 0, step: 0 });

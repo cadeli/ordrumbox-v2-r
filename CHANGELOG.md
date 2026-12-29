@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### New
-- **JAM** (Ctrl+J, or **PADS** on the stage): a drawer under the stage, to play live. Thirteen large pads and four
+- **JAM** (Ctrl+J, or **JAM** on the stage): a drawer under the stage, to play live. Thirteen large pads and four
   stutters, and a surface for the filter and the echo of the whole mix, with the tracks placed, mixed and muted above them.
 - **The stage**: click a track's name to mute it; pulled forward or back, a track keeps its pan. **LIST** folds the list,
   and the DJ, the drummer and the guitarist take turns at the back.
@@ -28,7 +28,7 @@
 - **The lanes show the LFOs**: the wave of the LFO that moves a lane's setting is drawn lightly over it, under the grid and the
   piano roll, and in the song's automation where the lane sets nothing.
 - **Lanes of two settings**: RETRIG shows the hits and their rate, one band over the other, and four new lanes do the same,
-  ROLL (fade and probability of the repeats), CYCLE (cycle and offset), EUCLID (pulses and rotation) and ARP (range and
+  FADE (fade and probability of the repeats), CYCLE (cycle and offset), EUCLID (pulses and rotation) and ARP (range and
   octaves), under the grid and the piano roll.
 - **LFO rates locked to the tempo**, from 16 measures to 1/16, for tremolos and wobbles: they stopped at half a measure.
 - **A steady low end for the synth's basses**, in two new cards. **Sub**: the sub-oscillator's octave, and **Direct**, which sends it
@@ -38,6 +38,54 @@
   what the song panel's REN does.
 
 ### Changed
+- **One colour per instrument**: a track has the colour of its instrument, the same in every pattern, song and view; it was that
+  of its row, so a snare changed colour from one pattern to the next.
+- **Perform's moves tell what they play on**: red for the drums, violet for the bass or the lead, blue-green for the whole band.
+  They come in one order on the live bar, JAM's pads and the Live menu, and wait (orange) and sound (green) the same everywhere.
+- **The starter song's bass, piano and brass are heard**: they were 12 to 17 dB under the kick. The starter library opens at the
+  song's tempo, 100. A library you already have keeps its own.
+- **The first start opens on the starter library**, ready to play with Space, in the simple view: the Demos window no longer comes
+  first. **File > Demos...** opens it.
+- **The master and the returns are undone** as the other edits: Edit > Undo takes back a volume, the compressor, the echo or the
+  reverb, moved in the mixer or by an MCP client. The kits are still not.
+- **The synth editor writes the value under each knob** when the window is high enough, as the one the program opens; the
+  tooltip said it alone. In a lower window it still does.
+- **The arrows do the same in every view**: Alt+arrows move the note, the player or the clip, Shift+arrows grow the selection
+  (they moved a note in the piano roll and a player on the stage). Ctrl+click adds a clip to the selection of the song, or a
+  note to that of the piano roll.
+- **In the song, the wheel goes through the rows** when they do not all fit, and Shift+wheel through the measures.
+- **The song's scroll bar shows the whole song**, each clip in its colour.
+- **The FX tab lists the effects in the order of the sound**: Filter, EQ, Compressor, Saturation, Room, Delay, Sidechain. **Room**
+  is the track's own reverb, so named to tell it from the mixer's, which every track shares.
+- **Whole words on the live bar**: Groove, Energy, Complex and VARIATION (they were GRV, NRG, CPLX and VAR). QUANT and CLEAR are
+  after the generation's controls, EVOLVE beside PERFORM, ♫ is larger.
+- **SYNTHS**, **AUTO** and **RANDOM** are the names of the three buttons that give every track its sound, and the menu says so.
+- Orbit's rings are paler than their notes in the Cartoon look; the stage names its two grips, REVERB and ECHO; in the song, the exports
+  and the shake-ups have a colour each.
+- A sound's name too long for its row ends with an ellipsis, and in the kit editor **NAME** is lit where the file name gives another
+  instrument than the one set.
+- **A small window keeps its header, its live bar and its status line in place**: only the view between them scrolls. Dialogs, lists
+  and messages open in the part that is seen, and a window cannot be made smaller than 640 × 400.
+- **The first window holds the whole layout** at the scale of the display, as far as the screen does, and a larger text size
+  makes the window grow with it. No word is cut any more at 125 % and 175 %.
+- **Preferences** opens a list for each choice (the sound outputs, the MIDI ports), and holds the **colour scheme**, seen at once;
+  the metronome is left to **CLICK** and F9.
+- **In the dialogs, Enter is the lit button** (it changed the setting it was on), Space opens a list, and a click beside a dialog
+  that was changed no longer loses the changes. A click beside a name being typed keeps the name.
+- **Edit > MIDI controls** is a list of every control with what it is bound to, the bound ones first, each with **LEARN** and **CLEAR**.
+- **The mixer's faders are taller**, the spectrum lower and as wide as the mixer, the master's fader is in the master's strip, and the
+  track strips get a little narrower when that makes them all fit.
+- **A track that is not heard** (muted, or left out by a solo) is pale and asleep in the grid and in Orbit, as on the stage, and
+  the playhead no longer lights it. The lit **M** shows on every colour.
+- **The DJ's head is the playhead** in the grid and the piano roll too, over a dark line. A chord keeps its colours as it sounds.
+- **The pattern list opens on the patterns of the style shown**, the current one lit. A pattern waiting for the one playing to end shows the beats left (NEXT 5).
+- **Right-click menus**: a track's has Mute, Solo, Evolve and Lock; the chords are in **Add chord**, which a drum no longer has; an empty
+  cell of the song also plays from there and pastes the clips copied.
+- **The Live menu has the four stutters**, F1 is searched by typing, and the messages are smaller, let a click through, and say no more what is
+  seen under the pointer.
+- The commands of a track act on the one the track editor shows when no step is selected; some were greyed out.
+- A song played from **PATT** (Shift+Space) says so, and Perform's moves are refused with the reason: they waited for ever.
+- A move refused in the song mode says that **PATT** leaves it, and F1 says what Ctrl+L and the song's arrows do.
 - **The cowbells of the `8bits` and `electro` kits** are tuned to C5: the first a quarter tone lower, the second three and a
   half semitones. Your patterns and kits that use them still find them; a kit you edited keeps its own tuning.
 - **The basses of the synth** have more body and a clearer attack, and answer the velocity: the sine ones (`BASS_SUB`,
@@ -73,7 +121,7 @@
   the mixer, the kit and the song, yellow on the stage), and Orbit's list rings the track edited from the start.
 - In the dark schemes a plain note is green in the piano roll and in the lanes too, as in the grid and in Orbit, and one
   that may not play or repeats has the grid's violet or orange.
-- **PADS** and **LIST** are lit as **TRACK** and **NOTE**, the other panels.
+- **JAM** (it was PADS) and **LIST** are lit as **TRACK** and **NOTE**, the other panels.
 - A message pops up above the note editor; it hid its controls.
 - **PARTS** (it was SWAP, the name of a move of PERFORM) swaps two parts of a song, **LEARN** (it was MIDI, the name of an
   export) binds a controller, and the tooltip of **RANDOM** no longer calls it Shuffle, a move too.

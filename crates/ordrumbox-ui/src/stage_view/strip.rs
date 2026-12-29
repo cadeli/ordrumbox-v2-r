@@ -18,8 +18,9 @@ const BINAURAL_W: i32 = 66;
 const LEARN_W: i32 = 42;
 const PLACES_W: i32 = 112;
 const EVOLVE_W: i32 = 58;
-const VARIATION_LABEL_W: i32 = 30;
-const VARIATION_W: i32 = 124;
+const VARIATION_LABEL_W: i32 = 66;
+const VARIATION_W: i32 = 100;
+const VARIATION_LABEL: &str = "VARIATION";
 /// PERFORM, in the musician's bubble.
 const BUBBLE: (i32, i32) = (76, 20);
 /// How far across the musician's place his bubble starts, beside his head.
@@ -100,7 +101,7 @@ pub(super) fn draw(canvas: &mut Canvas, layout: &StageLayout, state: LiveState) 
     // The slider writes its value in the scheme's own text colour.
     let (ground, text) = hardware::plate_colors();
     fill_rounded(canvas, plate, ground, 6 * s);
-    canvas.text(plate.x + 6 * s, plate.text_top(s), "VAR", s, text);
+    canvas.text(plate.x + 6 * s, plate.text_top(s), VARIATION_LABEL, s, text);
 }
 
 /// What the musician says: PERFORM, its light lit while Perform mode plays by itself.

@@ -31,11 +31,13 @@ pub(super) struct Zoom {
     quarters: i32,
     /// The window's size in physical pixels.
     window: (i32, i32),
+    /// The text size was changed since the window last asked.
+    is_text_changed: bool,
 }
 
 impl Default for Zoom {
     fn default() -> Self {
-        Self { display: Scale::ONE, text: TextSize::Normal, quarters: 0, window: (0, 0) }
+        Self { display: Scale::ONE, text: TextSize::Normal, quarters: 0, window: (0, 0), is_text_changed: false }
     }
 }
 
@@ -72,8 +74,20 @@ impl Session {
     /// A message says the size.
     pub(super) fn set_text_size(&mut self, text: TextSize) -> Result<(), String> {
         self.chrome.zoom.text = text;
+        self.chrome.zoom.is_text_changed = true;
         self.message = format!("text size: {}, zoom x{}", text.label(), self.wanted_scale());
         self.saving.save_setting("text size", text_size::KEY, json::Value::from(text.setting()))
+    }
+
+    /// Whether the text size was changed since the last call: the window grows with it.
+    pub(crate) fn take_text_size_change(&mut self) -> bool {
+        std::mem::take(&mut self.chrome.zoom.is_text_changed)
+    }
+
+    /// The text size `text` chosen, as Preferences does.
+    #[cfg(test)]
+    pub(crate) fn choose_text_size(&mut self, text: TextSize) {
+        self.set_text_size(text).expect("no settings file to write");
     }
 
     /// The zoom and the text size of the settings file, if it has them.

@@ -32,7 +32,7 @@ pub(super) const TRACK_EDITOR_ROUNDING: i32 = 9;
 const EDITORS_WIDTH: i32 = 1280;
 
 /// The footer status lines the smallest window leaves room for.
-pub(super) const MIN_STATUS_LINES: usize = 1;
+pub(crate) const MIN_STATUS_LINES: usize = 1;
 
 /// What the window shows that sets the room the layout needs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

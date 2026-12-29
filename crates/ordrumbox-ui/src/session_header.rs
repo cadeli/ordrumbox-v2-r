@@ -46,7 +46,7 @@ const PANEL_BUTTONS: [(&str, Command); 2] = [("TRACK", Command::TrackEditor), ("
 /// The kit card's buttons: the sound assignment of Shift+H, J and K (a
 /// random kit is in the Kit menu, Shift+G).
 const KIT_BUTTONS: [(&str, Command); 3] =
-    [("SYNTH", Command::ConvertToSynth), ("ASSIGN", Command::AutoAssignAll), ("RANDOM", Command::RandomSamples)];
+    [("SYNTHS", Command::ConvertToSynth), ("AUTO", Command::AutoAssignAll), ("RANDOM", Command::RandomSamples)];
 /// The space between a card's edge and its title (at scale 1).
 pub(super) const TITLE_PAD: i32 = 6;
 
@@ -93,13 +93,14 @@ impl Session {
     /// The cards' titles in their bands, each one what the card holds; the
     /// badges say the rest without renaming a card. With the song card, a SONG
     /// badge before the title of every card that acts on the song; the PLAY
-    /// card's band ends with the mode's badge (what PLAY and Space play,
-    /// whatever the view); the pattern card's with NEXT (blinking) while the
+    /// card's band ends with the badge of what is heard, in the transport's
+    /// green, else of the mode (what PLAY and Space play), whatever the view;
+    /// the pattern card's with NEXT and the beats left (blinking) while the
     /// pattern shown waits for the one playing to end its loop, the list
     /// framed.
     fn card_titles(&self, layout: &mut PanelLayout, c: &HeaderControls, s: Scale) {
         let song_card = self.shows_song_card();
-        let waiting = self.waiting_blink().filter(|_| !song_card);
+        let waiting = self.waiting().filter(|_| !song_card);
         for (r, card) in c.cards.into_iter().zip(HeaderCard::ALL) {
             let y = card_title_y(r.y, s);
             let mut x = c.title_x(card, TITLE_PAD * s);
@@ -115,18 +116,22 @@ impl Session {
             let right = r.right() - TITLE_PAD * s;
             match card {
                 HeaderCard::Transport => {
-                    let word = self.mode.label();
-                    push_badge(layout, (view::right_badge_x(right, word, s), y), word, Some(theme::ACCENT), s);
+                    let heard = self.play_mode_heard();
+                    let word = heard.unwrap_or(self.mode).label();
+                    let fill = if heard.is_some() { theme::LIVE } else { theme::ACCENT };
+                    push_badge(layout, (view::right_badge_x(right, word, s), y), word, Some(fill), s);
                 }
-                HeaderCard::Pattern if waiting.is_some() => {
-                    let word = view::WAITING_BADGE;
-                    let fill = waiting.filter(|on| *on).map(|_| theme::LIVE);
-                    push_badge(layout, (view::right_badge_x(right, word, s), y), word, fill, s);
+                HeaderCard::Pattern => {
+                    if let Some(waiting) = waiting {
+                        let word = view::waiting_badge(waiting.beats_left);
+                        let fill = waiting.is_lit.then_some(theme::LIVE);
+                        push_badge(layout, (view::right_badge_x(right, &word, s), y), &word, fill, s);
+                    }
                 }
                 _ => {}
             }
         }
-        if waiting == Some(true) {
+        if waiting.is_some_and(|waiting| waiting.is_lit) {
             let r = c.pattern;
             let (t, o) = (s.px(), 2 * s.px());
             let sides = [
@@ -309,6 +314,7 @@ mod tests {
     use super::*;
     use crate::canvas::text_width;
     use crate::panel::hardware::CARD_HEAD;
+    use crate::panel::{EditorTab, is_whole};
     use crate::test_support::SIZE;
 
     /// The header's texts in the title band of `card`: their words, left to right.
@@ -331,13 +337,13 @@ mod tests {
         let titles: Vec<&str> = HeaderCard::ALL.iter().map(|card| card.title()).collect();
         for (i, title) in titles.iter().enumerate() {
             assert!(!titles[..i].contains(title), "{title} twice");
-            assert!(![view::WAITING_BADGE, view::SONG_BADGE].contains(title), "{title} is a badge");
+            assert_ne!(*title, view::SONG_BADGE, "{title} is a badge");
             assert!(!PlayMode::ALL.map(PlayMode::label).contains(title), "{title} is a mode");
         }
         for song_view in [false, true] {
             for card in HeaderCard::ALL {
                 let (_, title) = card_head(card, song_view);
-                assert!(![view::WAITING_BADGE, view::SONG_BADGE].contains(&title), "{card:?}: {title}");
+                assert_ne!(title, view::SONG_BADGE, "{card:?}");
             }
         }
     }
@@ -368,7 +374,7 @@ mod tests {
         assert!(!items.iter().any(|item| item.id == Some(Id::Beats)), "not the pattern's controls");
         s.show_mode(PlayMode::Pattern);
         assert_eq!(band_words(&s, c.card(HeaderCard::Pattern)), ["PATTERN"], "the pattern card in pattern mode");
-        assert_eq!(band_words(&s, bar.card), [view::PERFORM_LABEL, view::STUTTER_LABEL, view::EVOLVE_LABEL]);
+        assert_eq!(band_words(&s, bar.card), [view::PERFORM_LABEL, view::EVOLVE_LABEL, view::STUTTER_LABEL]);
         assert_eq!(band_words(&s, bar.generate_card), [view::generate_title()], "generation in pattern mode");
     }
 
@@ -388,7 +394,7 @@ mod tests {
     }
 
     #[test]
-    fn the_header_master_is_the_mixer_master_a_setting_not_an_undo_step() {
+    fn the_header_master_is_the_mixer_master() {
         let mut s = session();
         let rect = crate::panel::find(&s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items, Id::Master("volume"))
             .map(|item| item.rect)
@@ -396,7 +402,8 @@ mod tests {
         assert!(s.wheel(SIZE, rect.x + rect.w / 2, rect.y + 10, -10, false, false));
         assert!((s.output_panel.master().master - 0.9).abs() < 1e-6, "one value, the mixer's");
         assert!(s.saving.output.is_pending(), "saved with the master settings");
-        assert!(s.message.ends_with("(not undoable)"), "a setting, as in the mixer: {}", s.message);
+        s.undo();
+        assert_eq!(s.output_panel.master().master, 1.0, "an undo step, as in the mixer");
     }
 
     #[test]
@@ -414,9 +421,8 @@ mod tests {
             assert!(view::after_badge(x, view::SONG_BADGE, s) > chip.right(), "scale {s}");
             // Right badges, clear of the titles they share a band with.
             let modes = PlayMode::ALL.map(PlayMode::label);
-            for (card, words) in
-                [(HeaderCard::Transport, &modes[..]), (HeaderCard::Pattern, &[view::WAITING_BADGE][..])]
-            {
+            let waiting = view::waiting_badge(MAX_BEAT_COUNT);
+            for (card, words) in [(HeaderCard::Transport, &modes[..]), (HeaderCard::Pattern, &[waiting.as_str()][..])] {
                 let r = c.card(card);
                 let title_end = c.title_x(card, TITLE_PAD * s) + text_width(card.title(), s);
                 for word in words {
@@ -435,29 +441,37 @@ mod tests {
         }
     }
 
+    /// The words drawn whole at ×1 are whole at every scale: in the header
+    /// and the live bar, all of them; in the editors, on every tab.
     #[test]
-    fn no_label_of_the_header_or_the_live_bar_is_cut_short_at_any_scale() {
-        let mut s = session();
-        for song_view in [true, false] {
-            if !song_view {
-                s.toggle_song_view();
-            }
+    fn no_word_is_cut_short_at_a_scale_that_is_whole_at_another() {
+        let at = |s: &Session, quarters: i32| {
+            let scale = Scale::from_quarters(quarters);
+            let (w, h) = view::min_window_size(scale, view::Shown::all());
+            (s.panel_layout(w, h, scale).items, scale, h)
+        };
+        let check = |s: &Session, what: &str| {
+            let (first, one, height) = at(s, Scale::ONE.quarters());
+            let bars = [crate::frame::body_top(one), view::live_bar(0, height, one).metal.y];
             for quarters in Scale::ONE.quarters()..=Scale::MAX.quarters() {
-                let scale = Scale::from_quarters(quarters);
-                let (w, h) = view::min_window_size(scale, view::Shown::all());
-                let bottom = view::live_bar(w, h, scale).metal;
-                let items = s.panel_layout(w, h, scale).items;
-                let bars = items.iter().filter(|i| i.rect.y < crate::frame::body_top(scale) || i.rect.y >= bottom.y);
-                for item in bars {
-                    let label = match &item.kind {
-                        Kind::Button { label, .. } | Kind::Nav { label, .. } | Kind::Trigger { label, .. } => label,
-                        _ => continue,
-                    };
-                    let room = item.rect.w;
-                    assert!(text_width(label, scale) <= room, "song view {song_view}, x{scale}: {label} in {room}");
+                let (items, scale, _) = at(s, quarters);
+                assert_eq!(items.len(), first.len());
+                for (item, first) in items.iter().zip(&first) {
+                    let is_list = matches!(item.kind, Kind::Select { .. });
+                    let is_on_bar = (first.rect.y < bars[0] || first.rect.y >= bars[1]) && !is_list;
+                    let must_fit = is_on_bar || is_whole(first, one);
+                    assert!(!must_fit || is_whole(item, scale), "{what}, x{scale}: {item:?}");
                 }
             }
+        };
+        let mut s = session();
+        check(&s, "pattern");
+        for tab in EditorTab::ALL {
+            s.editors.tab = tab;
+            check(&s, "a tab of the track editor");
         }
+        s.toggle_song_view();
+        check(&s, "song view");
     }
 
     #[test]

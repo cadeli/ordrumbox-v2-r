@@ -53,7 +53,7 @@ impl Session {
         let current = self.synth_preset_shown(control);
         let at = keys.iter().position(|key| Some(*key) == current.as_deref());
         let lines = keys.iter().map(|key| (SynthPresetAction::Preset((*key).to_owned()), (*key).to_owned()));
-        let size = self.chrome.panel_size;
+        let size = self.chrome.window_size();
         let submenu =
             Dropdown::submenu(menu, size, Id::SynthPresetMenu, title, lines).with_control(control).with_highlight(at);
         self.chrome.widgets.open_dropdown(submenu);

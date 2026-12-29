@@ -285,6 +285,8 @@ pub enum Id {
     RollTrack,
     /// Its right-click menus.
     RollMenu,
+    /// The menu of a sample of the kit editor.
+    KitMenu,
     // Grid.
     TrackVolume(usize),
     /// A row's mark of effect `i` of `editors::FX_DEFS`, under its volume

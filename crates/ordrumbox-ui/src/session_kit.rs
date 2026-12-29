@@ -174,9 +174,14 @@ impl Session {
         if !self.kit_editor.is_open() {
             return;
         }
+        self.choose_kit_sample(sample);
+        self.kit_audition(0.0);
+    }
+
+    /// Sample `sample` of the list is the one shown and edited.
+    pub(super) fn choose_kit_sample(&mut self, sample: usize) {
         self.kit_editor.sample = Some(sample);
         self.update_analysis();
-        self.kit_audition(0.0);
     }
 
     /// Enter: the selected sample, as it is; a key of the keyboard plays it
@@ -275,8 +280,8 @@ impl Session {
         for (row, (i, (s, detected))) in rows.enumerate() {
             let choice = instrument_choice(s.key.as_deref());
             items.push(Item::new(Some(Id::KitSampleInstrument(i)), layout.instrument_rect(row), choice.kind()));
-            // Lit while the instrument is the one its file name gives.
-            let on = detected.is_some() && s.key == *detected;
+            // Lit where it has something to do: the file name gives another instrument.
+            let on = detected.is_some() && s.key != *detected;
             let auto = Kind::Button { label: "NAME".into(), on };
             items.push(Item::new(Some(Id::KitAutoInstrument(i)), layout.auto_rect(row), auto));
         }
@@ -371,30 +376,27 @@ impl Session {
             _ => None,
         };
         // Which tracks of the pattern play each sample, and how loud.
-        let paths: Vec<(usize, String, String, f32)> = (0..self.pattern().map_or(0, |p| p.tracks.len()))
+        let paths: Vec<(String, String, f32)> = (0..self.pattern().map_or(0, |p| p.tracks.len()))
             .filter_map(|t| {
                 let level = levels.get(t).copied().unwrap_or(0.0);
-                Some((t, self.track_sample_path(t)?, self.track(t)?.name.clone(), level))
+                Some((self.track_sample_path(t)?, self.track(t)?.name.clone(), level))
             })
             .collect();
         let (users, sample_levels) = kit
             .samples
             .iter()
             .map(|s| {
-                let players = paths.iter().filter(|(_, path, ..)| *path == s.path);
+                let players = paths.iter().filter(|(path, ..)| *path == s.path);
                 let level = players.clone().map(|&(.., level)| level).fold(0.0, f32::max);
-                (players.map(|(_, _, name, _)| name.clone()).collect::<Vec<_>>(), level)
+                (players.map(|(_, name, _)| name.clone()).collect::<Vec<_>>(), level)
             })
             .unzip();
-        let first_player = |s: &KitSample| paths.iter().find(|(_, path, ..)| *path == s.path).map(|&(t, ..)| t);
-        let tracks = kit.samples.iter().map(first_player).collect();
         Some(KitView {
             kit: &kit.name,
             folder: self.kit_editor.files.0.clone(),
             samples,
             instruments,
             users,
-            tracks,
             levels: sample_levels,
             selected: sample,
             first,
@@ -647,10 +649,6 @@ mod tests {
         let mut s = session_with_tracks(library, &[("KICK", "real/kick.wav"), ("WEIRD", "real/x.wav")]);
         s.toggle_kit_editor();
         let view = s.kit_view(0, &[0.25, 0.75, 0.5]).unwrap();
-        for (users, track) in view.users.iter().zip(&view.tracks) {
-            let name = track.and_then(|t| s.track(t)).map(|t| &t.name);
-            assert_eq!(name, users.first(), "the colour of the first track that plays it");
-        }
         // The kit has no snare: the SNARE plays the kick too.
         assert_eq!(view.users, [vec!["KICK".to_owned(), "KICK".to_owned(), "SNARE".to_owned()], vec![]]);
         assert_eq!(view.levels, [0.75, 0.0], "the loudest of the three; x.wav played by none");
@@ -734,10 +732,10 @@ mod tests {
             s.chrome.control_hover.and_then(|(id, _)| s.control_tip(id)).map(|[title, _]| title).as_deref(),
             Some("From name")
         );
-        assert!(!name_lit(&s, 0), "SNARE is not what kick.wav gives");
+        assert!(name_lit(&s, 0), "SNARE is not what kick.wav gives");
         click(&mut s, x, y);
         assert_eq!(s.kits.sample(0, 0).and_then(|k| k.key.as_deref()), Some("KICK"), "kick.wav");
-        assert!(name_lit(&s, 0), "KICK is");
+        assert!(!name_lit(&s, 0), "KICK is");
         click(&mut s, x, y);
         assert_eq!(s.message, "already KICK");
         // x.wav names no instrument: the sample keeps its own.

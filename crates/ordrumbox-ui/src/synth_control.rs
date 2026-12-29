@@ -6,6 +6,7 @@ use ordrumbox_engine::synth_model as model;
 
 use crate::control::{Spec, Style};
 use crate::panel::{Id, Kind};
+use crate::synth_cells::value_text;
 
 /// The knob of a numeric control of `draft`.
 fn knob_spec(draft: &Object, meta: &model::Meta) -> Spec {
@@ -17,8 +18,8 @@ fn knob_spec(draft: &Object, meta: &model::Meta) -> Spec {
 
 /// The knob of numeric field `path`, at the value an LFO gives it now if
 /// one moves it; greyed out where it does nothing ([`model::is_inert`]). It
-/// says its value in its tooltip ([`crate::synth_cells::field_tip`]), not
-/// under it.
+/// writes its value under it where its row has a line for it
+/// ([`crate::synth_cells::VALUE_H`]), and says it in its tooltip everywhere.
 pub(crate) fn knob_kind(draft: &Object, path: &str, lfo: &impl Fn(&str) -> Option<f64>) -> Kind {
     let meta = model::find_meta(path);
     let label = model::field_label(path);
@@ -31,7 +32,7 @@ pub(crate) fn knob_kind(draft: &Object, path: &str, lfo: &impl Fn(&str) -> Optio
     let spec = meta.map_or_else(|| Spec::knob(0.0, 1.0, 0.01, 0.0), |meta| knob_spec(draft, meta));
     let value = lfo(path).map_or(base, |m| m.clamp(spec.min, spec.max));
     let lfo_on = model::is_lfo_targeted(draft, path);
-    Kind::Value { spec, value, label: Some(label), text: String::new(), lfo: lfo_on }
+    Kind::Value { spec, value, label: Some(label), text: value_text(path, value), lfo: lfo_on }
 }
 
 /// The id of control `path`, by its place in `fields` (`all_fields`).

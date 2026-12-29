@@ -81,9 +81,9 @@ fn the_master_s_compressor_and_filters_read_as_a_track_s() {
     }
     type_in(&mut s, Id::Master("attack"), "15");
     assert_eq!(shown(&s, Id::Master("attack")), ("15 ms".to_owned(), 15.0));
-    assert_eq!(s.message, "master: Attack 15 ms (not undoable)");
+    assert_eq!(s.message, "master: Attack 15 ms");
     s.set_returns_value("echoFeedback", 0.55);
-    assert_eq!(s.message, "Echo feedback 55 % (not undoable)");
+    assert_eq!(s.message, "Echo feedback 55 %");
 }
 
 #[test]

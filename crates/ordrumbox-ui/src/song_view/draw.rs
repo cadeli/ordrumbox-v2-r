@@ -1,6 +1,7 @@
 //! Drawing the song view: the arrangement grid and its scroll bars.
 
 use super::*;
+use crate::playhead;
 use crate::scale::Scale;
 use crate::theme::Look;
 use ordrumbox_core::automation::STEPS_PER_MEASURE;
@@ -103,12 +104,14 @@ pub(super) fn draw_moving(canvas: &mut Canvas, view: &SongView, layout: &SongLay
         .contains(&page.cursor_measure)
     {
         let x = layout.measure_x(page.cursor_measure, page.first_measure);
-        let color = theme::on_ground(if view.playing { CURSOR } else { CURSOR_IDLE });
         let top = layout.ruler_top();
-        canvas.fill_rect(x - s.px(), top, 2 * s, layout.body_top() - top + page.body_h.max(layout.row_height()), color);
-        if theme::look() == Look::Cartoon {
-            super::cartoon::draw_dj_head(canvas, x, top, s);
+        let height = layout.body_top() - top + page.body_h.max(layout.row_height());
+        if view.playing {
+            playhead::draw_line(canvas, x, (top, height), s);
+        } else {
+            canvas.fill_rect(x - s.px(), top, 2 * s, height, theme::on_ground(CURSOR_IDLE));
         }
+        playhead::draw_head(canvas, x, (top, HEADER_HEIGHT * s), s);
     }
     draw_scroll_bars(canvas, view, layout, &page);
     super::add_buttons::draw_add_buttons(canvas, view, layout);
@@ -190,7 +193,7 @@ const SILENT_DIM: f64 = 0.35;
 /// when `is_lit` by the pointer, faint when `is_silent`, its row muted or
 /// left out by a solo.
 pub(super) fn clip_color(row: usize, is_lit: bool, is_silent: bool) -> Rgb {
-    let color = theme::track(row);
+    let color = theme::in_turn(row);
     let color = if is_lit { theme::mix(color, theme::WHITE, 0.25) } else { color };
     if is_silent { theme::mix(theme::panel(), color, SILENT_DIM) } else { color }
 }
@@ -272,6 +275,27 @@ fn draw_row_drop(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, page
     }
 }
 
+/// How far (scale units) the overview's clips stay from the bar's edges, and the space after each.
+const OVERVIEW_INSET: i32 = 4;
+
+/// The whole song along the measures' bar `r`: its clips, each in its row's
+/// colour and at its row's height, so that the bar tells where its thumb goes.
+fn draw_overview(canvas: &mut Canvas, view: &SongView, r: Rect, grid_measures: u32, s: Scale) {
+    let Some(song) = view.song else { return };
+    let (top, h) = (r.y + OVERVIEW_INSET * s, r.h - 2 * OVERVIEW_INSET * s);
+    let (rows, total) = (i32::try_from(view.rows.len()).unwrap_or(i32::MAX).max(1), f64::from(grid_measures.max(1)));
+    let mark_h = (h / rows).max(2 * s.px()).min(h);
+    let x_of = |measure: f64| r.x + (measure / total * f64::from(r.w)) as i32;
+    for (i, clip) in song.clips.iter().enumerate() {
+        let row = view.rows.iter().position(|row| row.id == clip.pattern_id).unwrap_or(0);
+        let (start, length) = view.shown_span(i, clip);
+        let (left, right) = (x_of(f64::from(start)), x_of(f64::from(start) + length));
+        let y = top + (h - mark_h) * i32::try_from(row).unwrap_or(0) / (rows - 1).max(1);
+        let color = clip_color(row, false, song.is_row_silent(&clip.pattern_id));
+        canvas.fill_rect(left, y, (right - left - s.px()).max(s.px()), mark_h, color);
+    }
+}
+
 /// The scroll bars: what is shown, over the whole song.
 fn draw_scroll_bars(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, page: &Page) {
     let s = layout.scale;
@@ -285,7 +309,10 @@ fn draw_scroll_bars(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, p
         let (start, len) = layout.bar_thumb(view, axis);
         let color = if total > shown { theme::muted() } else { theme::line() };
         match axis {
-            Axis::Horizontal => canvas.fill_rect(start, r.y + s.px(), len, r.h - 2 * s, color),
+            Axis::Horizontal => {
+                canvas.fill_rect(start, r.y + s.px(), len, r.h - 2 * s, color);
+                draw_overview(canvas, view, r, page.grid_measures, s);
+            }
             Axis::Vertical => canvas.fill_rect(r.x + s.px(), start, r.w - 2 * s, len, color),
         }
     }

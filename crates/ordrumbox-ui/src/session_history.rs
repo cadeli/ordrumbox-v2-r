@@ -28,7 +28,8 @@ impl Session {
         self.refresh_synths();
         self.follow_kit();
         if let Some(description) = self.editor.history().next_undo() {
-            self.message = done_message::done(description);
+            let done = done_message::done(description);
+            self.say_edit(done);
         }
     }
 
@@ -80,6 +81,7 @@ impl Session {
     /// before it (a new pattern undone); what was held or open
     /// is dropped, and the zones when its tracks are not the same.
     pub(super) fn after_history(&mut self, shown: Option<&(String, usize)>) {
+        self.restore_output();
         self.drop_targets();
         if let Some((id, _)) = shown
             && let Some(index) = self.editor.library().pattern_index(id).or_else(|| self.pattern_before())

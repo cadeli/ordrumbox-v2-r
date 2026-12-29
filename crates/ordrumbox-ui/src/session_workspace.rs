@@ -104,7 +104,7 @@ impl Session {
         if self.mode == mode {
             return;
         }
-        let is_pattern_playing = self.playback.is_pattern_mode() && self.is_playing();
+        let is_pattern_playing = self.play_mode_heard() == Some(PlayMode::Pattern);
         let song_tempo = self.tempo_song().map(|_| self.tempo()).filter(|_| !is_pattern_playing);
         self.set_play_mode(mode);
         if let (PlayMode::Pattern, Some(bpm)) = (mode, song_tempo) {

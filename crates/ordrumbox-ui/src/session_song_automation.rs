@@ -292,7 +292,7 @@ impl Session {
                 let lines = AutomationTarget::ALL.map(|target| {
                     (AutomationAction::AddLane { target, instrument: instrument.clone() }, target.label().to_owned())
                 });
-                let size = self.chrome.panel_size;
+                let size = self.chrome.window_size();
                 let submenu = Dropdown::submenu(menu, size, Id::AutomationMenu, instrument, lines);
                 self.chrome.widgets.open_dropdown(submenu);
             }

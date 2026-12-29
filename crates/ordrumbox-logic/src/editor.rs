@@ -111,6 +111,8 @@ pub struct Editor {
     is_song_linked: bool,
     /// What the generations made of each pattern (`editor/tries.rs`).
     tries: Tries,
+    /// The output settings the last undo or redo gave back, until they are taken.
+    output: Option<Value>,
 }
 
 impl Editor {
@@ -125,6 +127,7 @@ impl Editor {
             batching: false,
             is_song_linked: false,
             tries: Tries::default(),
+            output: None,
         }
     }
 
@@ -223,18 +226,38 @@ impl Editor {
 
     /// Undo the last step; what it did.
     pub fn undo(&mut self) -> Option<String> {
-        let description =
-            self.history.undo(Target { library: &mut self.library, selected_song: &mut self.selected_song })?;
+        let description = self.history.undo(Target {
+            library: &mut self.library,
+            selected_song: &mut self.selected_song,
+            output: &mut self.output,
+        })?;
         self.revision += 1;
         Some(description)
     }
 
     /// Redo the last undone step; what it does.
     pub fn redo(&mut self) -> Option<String> {
-        let description =
-            self.history.redo(Target { library: &mut self.library, selected_song: &mut self.selected_song })?;
+        let description = self.history.redo(Target {
+            library: &mut self.library,
+            selected_song: &mut self.selected_song,
+            output: &mut self.output,
+        })?;
         self.revision += 1;
         Some(description)
+    }
+
+    /// Record a change of the output (the master bus, the shared returns), made
+    /// and kept outside the library: `before` and `after`, as the caller writes
+    /// them; those with the same `key` join, as a knob's drag does.
+    pub fn record_output(&mut self, description: String, before: Value, after: Value, key: &str) {
+        if before != after {
+            self.record(description, Change::Output { before, after }, Some(format!("output:{key}")));
+        }
+    }
+
+    /// The output settings the last undo or redo gave back, once.
+    pub fn take_output(&mut self) -> Option<Value> {
+        self.output.take()
     }
 
     /// Run `edit` on pattern `p` and record it when it changed something.
