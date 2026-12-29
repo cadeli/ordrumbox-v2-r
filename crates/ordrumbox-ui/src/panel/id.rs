@@ -187,7 +187,7 @@ pub enum Id {
     Transport,
     /// REC: the mixer writes the song's automation while it plays.
     RecordAutomation,
-    /// PANIC: every voice cut now, the transport untouched.
+    /// PANIC: every sound cut now, the transport untouched.
     Panic,
     Bpm,
     Beats,

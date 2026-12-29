@@ -11,7 +11,6 @@ pub enum Command {
     Orbit,
     Stage,
     /// Ctrl+J: the stage's side to play live, or back.
-    Jam,
     /// The effects of the track edited as pedals, in the stage's place, or back.
     Pedals,
     SongView,
@@ -97,7 +96,7 @@ pub enum Command {
     /// F9: a click on every beat.
     Metronome,
     Binaural,
-    /// Every voice cut now, without stopping the transport.
+    /// F10: every sound cut now, without stopping the transport.
     Panic,
     /// Shift+F5–F9: a Perform trigger, from the next beat or on the next loop.
     Perform(ordrumbox_core::Trigger),

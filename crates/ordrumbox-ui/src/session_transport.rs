@@ -61,13 +61,13 @@ impl Session {
         self.playback.is_playing()
     }
 
-    /// PANIC: every voice cut now, the transport and the pass untouched
-    /// (effect tails ring out).
+    /// PANIC: every sound cut now, the echoes and reverbs too, the transport and
+    /// the pass untouched.
     pub fn panic(&mut self) {
         if let Some(controller) = self.playback.controller_mut() {
             controller.panic();
         }
-        self.message = "panic: every voice cut".into();
+        self.message = "panic: every sound cut".into();
     }
 
     // ─── Transport ───────────────────────────────────────────────────────────

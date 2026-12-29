@@ -1,4 +1,4 @@
-//! The session's side of JAM (Ctrl+J, or the stage's JAM button), the drawer
+//! The session's side of JAM, the pads and the surface
 //! under the stage: what the pads, the surface and the live part of the
 //! stage's strip show and do. The pads are the live bar's controls, held the
 //! same way (`session_perform_hold.rs`); the surface moves the filter and the
@@ -12,12 +12,11 @@ use ordrumbox_engine::Surface;
 use super::Session;
 use super::session_chrome::GridHold;
 use super::session_panel::PanelLayout;
-use super::session_types::Workspace;
 use crate::canvas::Canvas;
 use crate::command::Command;
 use crate::control::{Spec, Style};
 use crate::jam_view::{self, JamLayout, JamView, PADS, PadState};
-use crate::panel::{Id, Item, JamControl, Kind};
+use crate::panel::{Id, Item, JamControl, Kind, StageFace};
 use crate::scale::Scale;
 use crate::stage_view::{LiveState, LiveStrip};
 
@@ -28,20 +27,9 @@ pub(super) struct SurfaceHold {
 }
 
 impl Session {
-    /// JAM is shown: the stage is, over its drawer of pads.
+    /// JAM is shown: the stage is, over its pads, not the pedals.
     pub(crate) fn is_jam_open(&self) -> bool {
-        self.is_stage_open() && self.chrome.stage.has_pads
-    }
-
-    /// View > Jam: the stage over its pads, or the pads folded.
-    pub fn toggle_jam(&mut self) {
-        let is_open = self.is_jam_open();
-        self.set_workspace(Workspace::Stage);
-        self.chrome.stage.has_pads = !is_open;
-        if !is_open && self.are_moves_off() {
-            let way_out = if self.is_song_mode() { "PATT leaves the song mode" } else { "Space stops the song" };
-            self.say(format!("the pads play a pattern: {way_out}"));
-        }
+        self.is_stage_open() && self.chrome.stage.face == StageFace::Tracks
     }
 
     /// Where JAM's parts are in a window of `size`, when it is shown.
@@ -51,11 +39,11 @@ impl Session {
     }
 
     /// The places the pads and the surface are painted in, and the live part of the stage's `strip`.
-    pub(super) fn jam_items(&self, layout: &mut PanelLayout, size: (i32, i32, Scale), strip: Option<LiveStrip>) {
+    pub(super) fn jam_items(&self, layout: &mut PanelLayout, size: (i32, i32, Scale), strip: LiveStrip) {
         let Some(jam) = self.jam_layout(size) else { return };
         let drawn = |id: Id, rect| Item::new(Some(id), rect, Kind::Drawn);
         // The song plays, not a pattern: nothing to make evolve.
-        if let Some(strip) = strip.filter(|_| !self.is_song_mode()) {
+        if !self.is_song_mode() {
             layout.items.extend(self.live_strip_items(strip).into_iter().map(Item::on_card));
             layout.items.push(drawn(Id::Command(Command::PerformAuto), strip.bubble));
         }
@@ -151,9 +139,7 @@ impl Session {
             JamControl::Track(t) => self.switch_track(t, Switch::Mute),
             JamControl::Learn => self.toggle_learn(),
             JamControl::Filter | JamControl::Echo => self.say("drag on the surface: the filter across, the echo up"),
-            JamControl::Pads => self.toggle_jam(),
-            JamControl::Pedals => self.toggle_pedals(),
-            JamControl::List => self.toggle_stage_list(),
+            JamControl::Face(face) => self.show_stage_face(face),
         }
     }
 

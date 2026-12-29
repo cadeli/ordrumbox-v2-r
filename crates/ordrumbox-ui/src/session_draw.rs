@@ -169,7 +169,7 @@ impl Session {
             MainEditor::Mixer => Some(MainView::Mixer),
             MainEditor::Orbit => Some(MainView::Orbit),
             MainEditor::Stage if self.is_pedals_open() => Some(MainView::Pedals),
-            MainEditor::Stage => Some(MainView::Stage { has_pads: self.is_jam_open() }),
+            MainEditor::Stage => Some(MainView::Stage),
             MainEditor::Grid => None,
         };
         let view = View {

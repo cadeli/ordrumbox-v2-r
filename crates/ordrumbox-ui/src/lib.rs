@@ -71,6 +71,7 @@ mod song_view;
 mod sound_map;
 mod spectrum;
 mod spectrum_bars;
+mod stage_face;
 mod stage_view;
 mod startup_error;
 mod store;

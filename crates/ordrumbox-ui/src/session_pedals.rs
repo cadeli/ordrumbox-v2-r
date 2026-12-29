@@ -12,7 +12,7 @@ use crate::editors::{self, FX_DEFS, FxDef};
 use crate::frame;
 use crate::mixer::TrackKnob;
 use crate::output;
-use crate::panel::{Id, Item, JamControl, Kind, Rect, Skin};
+use crate::panel::{Id, Item, JamControl, Kind, Rect, Skin, StageFace};
 use crate::pedal_view::{self, PedalLayout, PedalView, Player};
 use crate::scale::Scale;
 use crate::stage_view::SENDS;
@@ -23,20 +23,16 @@ use ordrumbox_core::Switch;
 const DUCKER_KEY: &str = "sidechainSource";
 
 impl Session {
-    /// The pedals are shown: the stage is, on its other face, its pads folded.
+    /// The pedals are shown: the stage is, on its other face.
     pub(crate) fn is_pedals_open(&self) -> bool {
-        self.is_stage_open() && self.chrome.stage.has_pedals && !self.chrome.stage.has_pads
+        self.is_stage_open() && self.chrome.stage.face == StageFace::Pedals
     }
 
     /// View > Pedals: the pedals in the place of the stage, or the stage again.
     pub fn toggle_pedals(&mut self) {
-        let is_open = self.is_pedals_open();
+        let face = if self.is_pedals_open() { StageFace::Tracks } else { StageFace::Pedals };
         self.set_workspace(Workspace::Stage);
-        let panels = &mut self.chrome.stage;
-        (panels.has_pads, panels.has_pedals) = (false, !is_open);
-        // Its button is the stage's.
-        panels.learn = None;
-        self.chrome.widgets.focus = None;
+        self.show_stage_face(face);
     }
 
     /// Where the pedals are in a window of `size`, when they are shown.
@@ -56,8 +52,7 @@ impl Session {
     /// pedals' and the speaker's.
     pub(super) fn pedal_items(&self, layout: &mut PanelLayout, size: (i32, i32, Scale)) {
         let Some(places) = self.pedal_layout(size) else { return };
-        let toggle = Kind::Nav { label: "PEDALS".into(), active: true };
-        layout.items.push(Item::new(Some(Id::Jam(JamControl::Pedals)), places.toggle, toggle).on_card());
+        layout.items.extend(Self::face_items(places.faces));
         let tracks = places.tracks.iter().enumerate();
         layout.items.extend(tracks.map(|(t, &rect)| Item::new(Some(Id::MixerName(t)), rect, Kind::Drawn)));
         for (tank, params) in places.tanks.iter().zip(output::return_controls()) {

@@ -1,4 +1,4 @@
-//! The strip at the top of the stage: its buttons and, over the pads, what a
+//! The strip at the top of the stage: its buttons and what a
 //! set needs: the places of the loop, Evolve, the variation, and Perform in the
 //! musician's bubble.
 
@@ -12,10 +12,7 @@ use crate::view::PERFORM_LABEL;
 // Sizes, at scale 1.
 const GAP: i32 = 6;
 pub(super) const STRIP_H: i32 = 16;
-const PADS_W: i32 = 44;
-const LIST_W: i32 = 40;
 const BINAURAL_W: i32 = 66;
-const PEDALS_W: i32 = 56;
 const LEARN_W: i32 = 42;
 const PLACES_W: i32 = 112;
 const EVOLVE_W: i32 = 58;
@@ -32,15 +29,10 @@ const PLACE_COUNT: usize = 8;
 /// The controls over the stage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Strip {
-    /// The buttons of the drawer of pads, of the list, of the binaural sound and of MIDI.
-    pub pads: Rect,
-    pub list: Rect,
+    /// The buttons of the binaural sound and of MIDI.
     pub binaural: Rect,
-    /// The button of the pedals, in the stage's place.
-    pub pedals: Rect,
     pub learn: Rect,
-    /// What is there while the pads take the live bar's place.
-    pub live: Option<LiveStrip>,
+    pub live: LiveStrip,
 }
 
 /// What the live bar has and the pads have not.
@@ -67,35 +59,29 @@ pub struct LiveState {
 
 impl Strip {
     /// The strip at the top of `stage`, under its line of text, round the `musician`.
-    pub(super) fn new(stage: Rect, musician: Rect, has_pads: bool, s: Scale) -> Self {
+    pub(super) fn new(stage: Rect, musician: Rect, s: Scale) -> Self {
         let place = |x: i32, w: i32| Rect::new(x, stage.y + TEXT_LINE * s, w * s, STRIP_H * s);
         let after = |rect: Rect, w: i32| place(rect.right() + GAP * s, w);
-        let pads = place(stage.x + GAP * s, PADS_W);
-        let list = after(pads, LIST_W);
-        let binaural = after(list, BINAURAL_W);
-        let pedals = after(binaural, PEDALS_W);
+        let binaural = place(stage.x + GAP * s, BINAURAL_W);
         let learn = place(stage.right() - (GAP + LEARN_W) * s, LEARN_W);
-        let live = has_pads.then(|| {
-            let places = after(pedals, PLACES_W);
-            let plate_w = VARIATION_LABEL_W + VARIATION_W;
-            let variation_plate = place(learn.x - (GAP + plate_w) * s, plate_w);
-            let bubble_x = musician.x + (f64::from(musician.w) * BUBBLE_ACROSS) as i32;
-            LiveStrip {
-                places,
-                evolve: after(places, EVOLVE_W),
-                variation_plate,
-                variation: place(variation_plate.x + VARIATION_LABEL_W * s, VARIATION_W),
-                bubble: Rect::new(bubble_x, places.y, BUBBLE.0 * s, BUBBLE.1 * s),
-            }
-        });
-        Self { pads, list, binaural, pedals, learn, live }
+        let places = after(binaural, PLACES_W);
+        let plate_w = VARIATION_LABEL_W + VARIATION_W;
+        let variation_plate = place(learn.x - (GAP + plate_w) * s, plate_w);
+        let bubble_x = musician.x + (f64::from(musician.w) * BUBBLE_ACROSS) as i32;
+        let live = LiveStrip {
+            places,
+            evolve: after(places, EVOLVE_W),
+            variation_plate,
+            variation: place(variation_plate.x + VARIATION_LABEL_W * s, VARIATION_W),
+            bubble: Rect::new(bubble_x, places.y, BUBBLE.0 * s, BUBBLE.1 * s),
+        };
+        Self { binaural, learn, live }
     }
 }
 
 /// Paint what of the strip is no control of the panel's.
 pub(super) fn draw(canvas: &mut Canvas, layout: &StageLayout, state: LiveState) {
-    let Some(live) = layout.strip.live else { return };
-    let s = layout.scale;
+    let (live, s) = (layout.strip.live, layout.scale);
     draw_places(canvas, state.played, live.places, s);
     if state.is_song {
         return;

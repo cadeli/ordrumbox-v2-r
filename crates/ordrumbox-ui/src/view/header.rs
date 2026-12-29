@@ -139,7 +139,7 @@ pub struct HeaderControls {
     /// REC beside PLAY: records the notes played, in song mode the mixer's
     /// moves into the song's automation.
     pub record: Rect,
-    /// In the PLAY card's band, after its title: PANIC (every voice cut now),
+    /// In the PLAY card's band, after its title: PANIC (every sound cut now),
     /// the metronome, tap tempo. The same rects in every view and mode.
     pub panic: Rect,
     pub metronome: Rect,

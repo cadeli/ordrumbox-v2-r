@@ -1,7 +1,8 @@
 //! The session's side of the stage (Ctrl+6): the tracks placed by their pan
 //! and their volume, their reverb and echo sends pulled from their halo and
 //! their ghosts. It sets what the mixer sets, the song's lanes included. The
-//! drawer of pads under it is JAM (`session_jam.rs`).
+//! pads under it are JAM (`session_jam.rs`), and its other face the pedals
+//! (`session_pedals.rs`).
 
 use super::session_automation_live::MixerMove;
 use super::session_chrome::GridHold;
@@ -15,9 +16,9 @@ use crate::command::Command;
 use crate::editors;
 use crate::gesture::is_drag_start;
 use crate::mixer::TrackKnob;
-use crate::panel::{Id, Item, JamControl, Kind, TriggerLight};
+use crate::panel::{Id, Item, JamControl, Kind, Rect, StageFace, TriggerLight};
 use crate::scale::Scale;
-use crate::stage_view::{self, Grip, Performer, Player, SENDS, StageGround, StageLayout, StageSpot, StageView};
+use crate::stage_view::{self, Grip, Performer, Player, SENDS, StageLayout, StageSpot, StageView};
 use crate::ui_input::PointerShape;
 use crate::view::{MuteSolo, Spot};
 use ordrumbox_core::json::Value;
@@ -48,31 +49,12 @@ pub(super) struct StageDrag {
     held_pan: Option<f64>,
 }
 
-/// What the stage shows round its players, and its MIDI button.
-#[derive(Debug, Clone, Copy)]
+/// Which face the stage shows, and its MIDI button.
+#[derive(Debug, Clone, Copy, Default)]
 pub(super) struct StagePanels {
     /// The MIDI button is lit: a control clicked is bound, not played.
     pub(super) learn: Option<Learn>,
-    /// The drawer of pads is open.
-    pub(super) has_pads: bool,
-    /// The pedals are in its place, unless its pads are open.
-    pub(super) has_pedals: bool,
-    /// The list is shown, and is while the drawer is open.
-    pub(super) has_list: bool,
-    pub(super) has_list_over_pads: bool,
-}
-
-impl Default for StagePanels {
-    fn default() -> Self {
-        Self { learn: None, has_pads: false, has_pedals: false, has_list: true, has_list_over_pads: false }
-    }
-}
-
-impl StagePanels {
-    /// Whether the list is shown, the drawer as it is.
-    const fn is_list_shown(self) -> bool {
-        if self.has_pads { self.has_list_over_pads } else { self.has_list }
-    }
+    pub(super) face: StageFace,
 }
 
 /// The settings of `player` that `grip` moves.
@@ -97,27 +79,23 @@ impl Session {
         self.set_workspace(if open { Workspace::Grid } else { Workspace::Stage });
     }
 
-    /// The LIST button: the list folded, or shown again; over the pads and without them apart.
-    pub(super) fn toggle_stage_list(&mut self) {
-        let panels = &mut self.chrome.stage;
-        let shown = if panels.has_pads { &mut panels.has_list_over_pads } else { &mut panels.has_list };
-        *shown = !*shown;
+    /// A tab of the switch: the tracks on the stage, or the pedals in their place.
+    pub(super) fn show_stage_face(&mut self, face: StageFace) {
+        // LEARN is a button of the tracks' face.
+        self.chrome.stage = StagePanels { learn: self.chrome.stage.learn.filter(|_| face == StageFace::Tracks), face };
         self.chrome.widgets.focus = None;
     }
 
-    /// The stage in the main editor's region of a window of `size`, or over
-    /// the pads, when it is shown.
+    /// The tabs of the switch between the faces, the one shown lit.
+    pub(super) fn face_items(tabs: [Rect; 2]) -> impl Iterator<Item = Item> {
+        let id = |face| Id::Jam(JamControl::Face(face));
+        StageFace::ALL.into_iter().zip(tabs).map(move |(face, tab)| Item::new(Some(id(face)), tab, Kind::Drawn))
+    }
+
+    /// The stage over its pads in a window of `size`, when it is shown.
     pub(super) fn stage_layout(&self, size: (i32, i32, Scale)) -> Option<StageLayout> {
-        let pattern = self.pattern().filter(|_| self.is_stage_open() && !self.is_pedals_open())?;
-        let scale = size.2;
-        let editor = self.stage_area(size);
-        let jam = self.jam_layout(size);
-        let ground = StageGround {
-            area: jam.as_ref().map_or(editor, |jam| jam.scene),
-            has_list: self.chrome.stage.is_list_shown(),
-            has_pads: jam.is_some(),
-        };
-        Some(StageLayout::new(ground, (pattern.tracks.len(), self.chrome.row_window.first()), scale))
+        let (pattern, jam) = (self.pattern()?, self.jam_layout(size)?);
+        Some(StageLayout::new(jam.scene, (pattern.tracks.len(), self.chrome.row_window.first()), size.2))
     }
 
     /// Track `t` on the stage, as the song's lanes set it while it plays.
@@ -156,25 +134,19 @@ impl Session {
         });
         layout.items.extend(plates);
         layout.items.extend(self.stage_strip_items(&stage));
+        layout.items.extend(Self::face_items(stage.faces));
         self.jam_items(layout, size, stage.strip.live);
     }
 
     /// The buttons of the stage's strip.
-    fn stage_strip_items(&self, stage: &StageLayout) -> [Item; 5] {
-        let (strip, panels) = (&stage.strip, self.chrome.stage);
+    fn stage_strip_items(&self, stage: &StageLayout) -> [Item; 2] {
         let button = |id: Id, rect, label: &str, on: bool| {
             Item::new(Some(id), rect, Kind::Button { label: label.into(), on }).on_card()
         };
-        // Lit as TRACK and NOTE in the header: a panel that is shown.
-        let panel = |control, rect, label: &str, active: bool| {
-            Item::new(Some(Id::Jam(control)), rect, Kind::Nav { label: label.into(), active }).on_card()
-        };
+        let (strip, is_learning) = (&stage.strip, self.chrome.stage.learn.is_some());
         [
-            panel(JamControl::Pads, strip.pads, "JAM", panels.has_pads),
-            panel(JamControl::List, strip.list, "LIST", panels.is_list_shown()),
             button(Id::Command(Command::Binaural), strip.binaural, "BINAURAL", self.output_panel.is_binaural()),
-            panel(JamControl::Pedals, strip.pedals, "PEDALS", false),
-            button(Id::Jam(JamControl::Learn), strip.learn, "LEARN", panels.learn.is_some()),
+            button(Id::Jam(JamControl::Learn), strip.learn, "LEARN", is_learning),
         ]
     }
 
@@ -216,7 +188,7 @@ impl Session {
         matches!(self.stage_spot_at(size, x, y), Some(StageSpot::Player(_, Grip::Halo | Grip::Ghost)))
     }
 
-    /// A press at `(x, y)`: a track is selected, heard and held (a drag
+    /// A press at `(x, y)`: a track is selected and held (a drag
     /// places it, a second press mutes it), as is a grip of the selected one
     /// (a second press sets its send to 0); the musician plays or stops. While
     /// MIDI is lit, it is chosen instead. Whether it was on one.
@@ -232,7 +204,7 @@ impl Session {
         }
         let (track, grip) = match spot {
             Some(StageSpot::Line(t)) => {
-                self.pick_player(t);
+                self.select_track(t);
                 self.open_roll_on_second_press(t);
                 return true;
             }
@@ -248,7 +220,7 @@ impl Session {
             return true;
         }
         if grip == Grip::Body {
-            self.pick_player(track);
+            self.select_track(track);
         }
         let (Some(layout), Some(player)) = (self.stage_layout(size), self.standing(track)) else { return true };
         let (grip_x, grip_y) = layout.grip(player, grip);
@@ -257,15 +229,6 @@ impl Session {
         self.editor.start_gesture();
         self.chrome.grid_hold = Some(GridHold::Stage(drag));
         true
-    }
-
-    /// Track `t` selected, and heard, but over the pads: a set plays there.
-    fn pick_player(&mut self, t: usize) {
-        if self.is_jam_open() {
-            self.select_track(t);
-        } else {
-            self.click(Spot::Name(t));
-        }
     }
 
     /// A second press on `grip` of track `t`: it goes to sleep or wakes up, or its send closes.
@@ -358,7 +321,7 @@ impl Session {
     /// The wheel over the stage's list scrolls it when its tracks do not all fit; whether it was over it.
     pub fn stage_wheel(&mut self, size: (i32, i32, Scale), (x, y): (i32, i32), lines: isize, mode: WheelMode) -> bool {
         let Some(layout) = self.stage_layout(size) else { return false };
-        let Some(list) = layout.list() else { return false };
+        let list = layout.list();
         let (tracks, total) = (list.tracks(), list.track_count());
         if lines == 0 || mode != WheelMode::Plain || tracks.len() == total || !list.contains(x, y) {
             return false;
@@ -380,7 +343,7 @@ impl Session {
     pub(super) fn draw_stage_tooltip(&self, canvas: &mut Canvas, layout: &StageLayout, t: usize) {
         let (x, y) = self.chrome.widgets.pointer;
         let (Some(track), Some(player)) = (self.track(t), self.standing(t)) else { return };
-        let row = layout.list().and_then(|list| list.row(t)).filter(|row| row.contains(x, y));
+        let row = layout.list().row(t).filter(|row| row.contains(x, y));
         let rect = row.unwrap_or_else(|| layout.player_box(player));
         let lines = editors::track_tooltip(track, &self.track_sound_label(t));
         self.draw_tip(canvas, &lines, rect, self.chrome.panel_size.2);

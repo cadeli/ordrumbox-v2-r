@@ -17,7 +17,7 @@ pub enum Workspace {
     /// Orbit (Ctrl+2): the pattern on a record, a ring a track.
     Orbit,
     /// The stage (Ctrl+6): the tracks placed by their pan and volume, over
-    /// JAM (Ctrl+J), its drawer of pads, when it is open.
+    /// the pads of JAM; the pedals are its other face.
     Stage,
 }
 

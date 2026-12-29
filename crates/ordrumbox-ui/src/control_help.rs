@@ -8,7 +8,7 @@ use crate::editors;
 use crate::menu;
 use crate::panel::{
     BreedControl, ChordControl, EditorTab, GenerationTab, Id, JamControl, LfoControl, LfoParam, MapControl,
-    OrbitControl, Step, SynthButton, ViewButton,
+    OrbitControl, StageFace, Step, SynthButton, ViewButton,
 };
 use crate::play_mode::PlayMode;
 use crate::song_button::SongButton;
@@ -166,7 +166,7 @@ pub fn help(id: Id) -> Option<Help> {
         }
         Id::Master(key) => crate::output::find(key)?.help,
         Id::Returns(key) => crate::output::find_return(key)?.help,
-        Id::Panic => ["Panic", "every voice cut at once, the notes held let go"],
+        Id::Panic => ["Panic", "every sound cut at once, the echoes and reverbs too"],
         Id::PatternList => ["Pattern", "the pattern shown, by style; typing searches every pattern by name"],
         Id::Bpm => ["Tempo", "beats per minute: every pattern's; the song's in song mode or while it plays"],
         Id::Beats => ["Beats", "the pattern's length, in beats"],
@@ -241,9 +241,10 @@ const fn song_button_help(button: SongButton) -> Help {
 
 const fn jam_help(control: JamControl) -> Help {
     match control {
-        JamControl::Pads => ["Pads", "the pads and the surface to play live, under the stage, or folded"],
-        JamControl::Pedals => ["Pedals", "the effects of the track as pedals, in the place of the stage, or back"],
-        JamControl::List => ["List", "a line per track beside the stage: mute, solo, echo and reverb"],
+        JamControl::Face(StageFace::Tracks) => ["Stage", "the tracks where they are heard, over the pads to play live"],
+        JamControl::Face(StageFace::Pedals) => {
+            ["Pedals", "the effects of the track as pedals, in the place of the stage"]
+        }
         JamControl::Track(_) => ["The track", "click: mute it (it sleeps), or wake it up"],
         JamControl::Learn => ["MIDI learn", "lit: click a control, then hit a pad or turn a knob of your controller"],
         JamControl::Filter => ["Filter", "the filter of the whole mix: drag across the surface"],

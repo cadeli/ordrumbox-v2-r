@@ -58,11 +58,10 @@ struct Case {
     edit: fn(&mut Session),
 }
 
-const CASES: [Case; 12] = [
+const CASES: [Case; 11] = [
     Case { open: |_| {}, editor: MainEditor::Grid, edit: |s| s.switch_track(0, Switch::Mute) },
     Case { open: |s| s.run(Command::Orbit), editor: MainEditor::Orbit, edit: |s| s.switch_track(0, Switch::Mute) },
     Case { open: |s| s.run(Command::Stage), editor: MainEditor::Stage, edit: |s| s.stage_nudge((-1.0, 0.0)) },
-    Case { open: |s| s.run(Command::Jam), editor: MainEditor::Stage, edit: |s| s.switch_track(0, Switch::Mute) },
     Case { open: |s| s.run(Command::Pedals), editor: MainEditor::Stage, edit: |s| s.activate(Id::FxPower(0)) },
     Case { open: |s| s.run(Command::Mixer), editor: MainEditor::Mixer, edit: |s| s.switch_track(0, Switch::Solo) },
     Case {

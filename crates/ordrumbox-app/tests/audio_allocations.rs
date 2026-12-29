@@ -101,7 +101,7 @@ fn play(path: &Path) {
         player.run(command, 100);
     }
     // JAM's surface held: the filter and the echo of the whole mix.
-    player.session.run(Command::Jam);
+    player.session.run(Command::Stage);
     for at in [(1100, 900), (1300, 700)] {
         assert!(player.session.surface_press((1500, 1000, Scale::ONE), at), "the surface is at {at:?}");
         player.render("the surface", 50, None);

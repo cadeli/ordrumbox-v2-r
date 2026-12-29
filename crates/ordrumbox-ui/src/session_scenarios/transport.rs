@@ -125,9 +125,10 @@ fn panic_cuts_the_sound_and_the_pass_plays_on() {
     assert!(run(&mut s, &mut audio, 128) > 0.0, "the note sounds");
     let before = position(&s).expect("playing");
     s.panic();
-    assert_eq!(s.message, "panic: every voice cut");
+    assert_eq!(s.message, "panic: every sound cut");
     assert!(s.is_playing(), "the transport is untouched");
-    assert_eq!(run(&mut s, &mut audio, 2048), 0.0, "silent at once");
+    run(&mut s, &mut audio, 256);
+    assert_eq!(run(&mut s, &mut audio, 2048), 0.0, "silent within a few milliseconds");
     assert!(position(&s).expect("still playing").frame > before.frame, "the pass plays on");
 }
 

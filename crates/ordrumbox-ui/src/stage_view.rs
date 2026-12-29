@@ -1,8 +1,8 @@
 //! The stage: the tracks as players standing in front of the listener, from
 //! left to right by their pan, from the back to the front by their volume,
 //! in a halo as large as their reverb and with ghosts as far as their echo;
-//! beside it, unless it is folded, a line per track with its switches and its
-//! two sends. Over the drawer of pads (`jam_view.rs`) it is the same stage, lower.
+//! beside it, a line per track with its switches and its
+//! two sends. The pads are under it (`jam_view.rs`).
 
 use crate::canvas::{fit, text_width};
 use crate::control::Style;
@@ -10,6 +10,7 @@ use crate::image;
 use crate::mixer::TrackKnob;
 use crate::panel::{Id, Item, Kind, Rect, Skin};
 use crate::scale::Scale;
+use crate::stage_face;
 use crate::track_list::TrackList;
 use crate::view::MuteSolo;
 
@@ -96,21 +97,13 @@ pub struct Place {
     pub radius: f64,
 }
 
-/// What the stage is laid out in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct StageGround {
-    pub area: Rect,
-    /// The list is shown at the left of the stage.
-    pub has_list: bool,
-    /// The drawer of pads is open under it.
-    pub has_pads: bool,
-}
-
 /// Where the stage's parts are.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StageLayout {
     scale: Scale,
-    list: Option<TrackList>,
+    list: TrackList,
+    /// The switch between the stage and the pedals, over the list.
+    pub faces: [Rect; 2],
     stage: Rect,
     pub strip: Strip,
     /// The middle, and how far from it a pan goes.
@@ -124,11 +117,10 @@ pub struct StageLayout {
 }
 
 impl StageLayout {
-    /// The stage and its list in `ground`, the list on the tracks from `first_track` on.
+    /// The stage and its list in `area`, the list on the tracks from `first_track` on.
     #[must_use]
-    pub fn new(ground: StageGround, (track_count, first_track): (usize, usize), scale: Scale) -> Self {
-        let split = ground.has_list.then(|| TrackList::split(ground.area, scale));
-        let (list, stage) = split.map_or((None, ground.area), |(list, stage)| (Some(list), stage));
+    pub fn new(area: Rect, (track_count, first_track): (usize, usize), scale: Scale) -> Self {
+        let (list, stage) = TrackList::split(area, scale);
         let px = |units: i32| f64::from(units * scale);
         let (w, h) = (f64::from(stage.w), f64::from(stage.h));
         let crowd = (CROWD / (track_count.max(1) as f64)).sqrt().min(1.0);
@@ -139,9 +131,10 @@ impl StageLayout {
         let middle = f64::from(stage.x) + w / 2.0;
         Self {
             scale,
-            list: list.map(|area| TrackList::new(area, (track_count, first_track), track_count, scale)),
+            list: TrackList::new(list, (track_count, first_track), track_count, scale),
+            faces: stage_face::tabs(area, scale),
             stage,
-            strip: Strip::new(stage, musician_place(stage, radius, scale), ground.has_pads, scale),
+            strip: Strip::new(stage, musician_place(stage, radius, scale), scale),
             middle,
             half: (w / 2.0 - reach).max(1.0),
             back,
@@ -150,10 +143,9 @@ impl StageLayout {
         }
     }
 
-    /// The list, unless it is folded.
     #[must_use]
-    pub const fn list(&self) -> Option<&TrackList> {
-        self.list.as_ref()
+    pub const fn list(&self) -> &TrackList {
+        &self.list
     }
 
     /// How much further down than in the middle the back is at `pan`.
@@ -242,7 +234,7 @@ impl StageLayout {
     /// What is at `(x, y)`: the grips of the focused player first, then what is the furthest in front.
     #[must_use]
     pub fn spot_at(&self, players: &[Player], focused: Option<usize>, (x, y): (i32, i32)) -> Option<StageSpot> {
-        if let Some(t) = self.list().and_then(|list| list.track_at(x, y)) {
+        if let Some(t) = self.list.track_at(x, y) {
             return Some(StageSpot::Line(t));
         }
         let within = |(cx, cy): (f64, f64), reach: f64| (f64::from(x) - cx).hypot(f64::from(y) - cy) <= reach;
@@ -275,7 +267,7 @@ impl StageLayout {
     #[must_use]
     pub fn items(&self, players: &[Player], switches: &[MuteSolo]) -> Vec<Item> {
         let mut items = Vec::new();
-        let Some(list) = self.list() else { return items };
+        let list = &self.list;
         for t in list.tracks() {
             let (Some(row), Some(player)) = (list.row(t), players.get(t)) else { continue };
             list.push_switches(&mut items, (t, row), switches.get(t).copied().unwrap_or_default());
@@ -283,15 +275,15 @@ impl StageLayout {
                 let Some(knob) = TrackKnob::of(key) else { continue };
                 let spec = knob.spec.styled(Style::Slider);
                 let kind = Kind::Value { spec, value, label: None, text: String::new(), lfo: false };
-                items.push(Item::new(Some(Id::MixerKnob(t, key)), self.send(list, row, i), kind).skinned(Skin::Card));
+                items.push(Item::new(Some(Id::MixerKnob(t, key)), self.send(row, i), kind).skinned(Skin::Card));
             }
         }
         items
     }
 
     /// The slider of send `i` in the line `row` of the list.
-    fn send(&self, list: &TrackList, row: Rect, i: usize) -> Rect {
-        let room = list.controls(row);
+    fn send(&self, row: Rect, i: usize) -> Rect {
+        let room = self.list.controls(row);
         let w = (room.w - GAP * self.scale) / 2;
         let x = if i == 0 { room.x } else { room.right() - w };
         Rect::new(x, room.y, w, room.h)

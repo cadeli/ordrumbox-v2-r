@@ -33,7 +33,6 @@ fn control_of(id: Id) -> Option<Control> {
         Id::Command(Command::TapTempo) => Action::TapTempo,
         Id::Command(Command::Record) => Action::Record,
         Id::Command(Command::Metronome) => Action::Metronome,
-        Id::Jam(JamControl::Pads) => Action::Jam,
         Id::Stutter(stutter) => Action::Stutter(stutter),
         Id::AutoAll => Action::Evolve,
         Id::Macro(Macro::Variation) => Action::Variation,

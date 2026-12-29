@@ -46,14 +46,33 @@ pub enum OrbitControl {
     Turn(Step),
 }
 
+/// What the stage shows of the tracks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum StageFace {
+    /// Where each one stands, over the pads.
+    #[default]
+    Tracks,
+    /// The effects of the one edited.
+    Pedals,
+}
+
+impl StageFace {
+    pub const ALL: [Self; 2] = [Self::Tracks, Self::Pedals];
+
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Tracks => "STAGE",
+            Self::Pedals => "PEDALS",
+        }
+    }
+}
+
 /// A control of the stage or of JAM that is none of the header's or the live bar's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum JamControl {
-    /// The buttons of the drawer of pads and of the stage's list.
-    Pads,
-    List,
-    /// The pedals in the stage's place, or back.
-    Pedals,
+    /// A tab of the switch between the stage and the pedals.
+    Face(StageFace),
     /// The name of a track on the stage: muted, or heard again.
     Track(usize),
     /// The MIDI button: a control clicked is bound to a controller.

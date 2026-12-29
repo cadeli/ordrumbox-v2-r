@@ -29,10 +29,10 @@ impl Session {
     /// View > Track editor.
     pub fn toggle_track_editor(&mut self) {
         if self.is_jam_open() {
-            return self.say("the pads take the track editor's place: JAM folds them");
+            return self.say("the list and the pads take the track editor's place on the stage");
         }
         if self.is_pedals_open() {
-            return self.say("the pedals take the track editor's place: PEDALS goes back to the stage");
+            return self.say("the pedals take the track editor's place: their knobs are its FX tab");
         }
         self.chrome.panes.toggle(self.track_editor_pane());
         self.chrome.widgets.focus = None;

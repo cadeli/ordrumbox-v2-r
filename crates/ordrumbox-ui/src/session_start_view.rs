@@ -14,7 +14,6 @@ enum StartView {
     PianoRoll,
     Orbit,
     Stage,
-    Jam,
     Pedals,
     Song,
     Synth,
@@ -32,12 +31,11 @@ enum StartView {
 
 impl StartView {
     /// The names `ORDRUMBOX_VIEW` takes, with what each shows.
-    const NAMES: [(&str, Self); 15] = [
+    const NAMES: [(&str, Self); 14] = [
         ("grid", Self::Grid),
         ("roll", Self::PianoRoll),
         ("orbit", Self::Orbit),
         ("stage", Self::Stage),
-        ("jam", Self::Jam),
         ("pedals", Self::Pedals),
         ("song", Self::Song),
         ("synth", Self::Synth),
@@ -80,7 +78,6 @@ impl Session {
                 self.toggle_orbit();
             }
             StartView::Stage => self.toggle_stage(),
-            StartView::Jam => self.toggle_jam(),
             StartView::Pedals => self.toggle_pedals(),
             StartView::Song => self.toggle_song_view(),
             StartView::Synth => self.toggle_synth(),
@@ -144,7 +141,7 @@ mod tests {
         assert_eq!(
             s.status,
             [
-                "ORDRUMBOX_VIEW=rol: not a view (grid, roll, orbit, stage, jam, pedals, song, synth, breed, kit, sounds, gen, bands, lfo, reset)"
+                "ORDRUMBOX_VIEW=rol: not a view (grid, roll, orbit, stage, pedals, song, synth, breed, kit, sounds, gen, bands, lfo, reset)"
             ]
         );
         assert_eq!(s.message(), "", "not the line of an action");

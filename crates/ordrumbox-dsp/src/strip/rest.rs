@@ -1,10 +1,24 @@
 //! The stages of a strip that are off for a block, put at rest: a stage
-//! turned back on starts from silence, or released.
+//! turned back on starts from silence, or released; and the whole strip silenced.
 
 use super::blocks::FilterBlock;
-use super::{Dispersion, Strip, Svf};
+use super::{DelayLine, Dispersion, Eq, SaturationState, Strip, Svf};
 
 impl Strip {
+    /// Forget every sound held, the tails of the reverb and of the delay
+    /// included (a PANIC). It writes over the whole of their memories: once, not per block.
+    pub fn silence(&mut self) {
+        self.filter = [Svf::default(); 2];
+        self.filter_steep = [Svf::default(); 2];
+        self.eq = Eq::default();
+        self.saturation = SaturationState::default();
+        self.rest_shaping(false, false, false);
+        self.rest_reverb(false);
+        self.delay.iter_mut().for_each(DelayLine::clear);
+        self.delay_filter = [0.0; 2];
+        self.duck_envelope = 0.0;
+    }
+
     /// The filter's stages that `block` does not run.
     pub(super) fn rest_filter(&mut self, block: &FilterBlock) {
         if !block.on {

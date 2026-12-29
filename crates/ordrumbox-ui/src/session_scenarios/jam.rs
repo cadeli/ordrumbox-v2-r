@@ -22,7 +22,7 @@ const SCALE: crate::scale::Scale = crate::scale::Scale::ONE;
 /// JAM on [`LIBRARY`], in the smallest window.
 fn jam() -> (Ui, AudioSide) {
     let (mut s, audio) = session(LIBRARY);
-    s.run(Command::Jam);
+    s.run(Command::Stage);
     let mut ui = Ui::new(s);
     size_to(&mut ui, Shown::grid_alone());
     (ui, audio)
@@ -122,7 +122,7 @@ fn each_button_of_jam_answers_a_controller() {
     hit(s, 4);
     assert_eq!(s.pattern_index, 0);
     hit(s, 5);
-    assert!(s.is_stage_open() && !s.is_jam_open());
+    assert!(s.is_grid_shown());
 
     let knob = |controller| ControlSource::Knob(ordrumbox_engine::Knob { channel: 0, controller });
     s.controls.bind(knob(1), Control::Action(Action::Variation));
@@ -194,11 +194,10 @@ fn the_keys_of_the_rows_hold_the_pads_and_mute_no_track() {
     key(&mut ui, Key::Digit(9), true);
     assert!(ui.session.is_perform_auto() && ui.session.is_pattern_auto());
     assert!(ui.session.every_switch().iter().all(|switch| !switch.mute));
-    // The pads folded, 1 mutes the first track.
+    // Back on the grid, 1 mutes the first track.
     key(&mut ui, Key::Escape, true);
     key(&mut ui, Key::Digit(1), true);
-    assert!(ui.session.is_stage_open() && !ui.session.is_jam_open());
-    assert!(ui.session.every_switch()[0].mute);
+    assert!(ui.session.is_grid_shown() && ui.session.every_switch()[0].mute);
 }
 
 #[test]
@@ -257,17 +256,4 @@ fn a_player_takes_a_pad_for_its_mute_and_a_knob_for_its_volume() {
     assert!(player(&ui, 0).1 < low, "it goes back with the knob");
     ui.session.midi_pad(pad(40), 100);
     assert_eq!(ui.session.followed.muted, 1);
-}
-
-#[test]
-fn midi_binds_the_live_bar_too_while_the_pads_are_folded() {
-    let (mut ui, mut audio) = jam();
-    ui.session.run(Command::Jam);
-    size_to(&mut ui, Shown::all());
-    ui.session.toggle_play();
-    run(&mut ui.session, &mut audio, CALLBACK_FRAMES);
-    learn(&mut ui, Id::Command(Command::Perform(Trigger::Drop)), pad(36));
-    assert_eq!(ui.session.trigger_light(Trigger::Drop), TriggerLight::Off, "chosen, not played");
-    ui.session.midi_pad(pad(36), 100);
-    assert_ne!(ui.session.trigger_light(Trigger::Drop), TriggerLight::Off);
 }

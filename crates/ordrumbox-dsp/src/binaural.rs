@@ -295,15 +295,19 @@ impl Binaural {
         self.place = None;
     }
 
-    /// Coming in from off, forget the sound held from before it went off.
-    fn clear_before_coming_in(&mut self, is_on: bool) {
-        if !is_on || self.mix > 0.0 {
-            return;
-        }
+    /// Forget the sound held: the reflections still to come are not heard (a PANIC).
+    pub fn silence(&mut self) {
         self.middle.clear();
         self.sides.clear();
         self.shades = [Shade::default(); 2];
         self.walls = [0.0; 2];
+    }
+
+    /// Coming in from off, forget the sound held from before it went off.
+    fn clear_before_coming_in(&mut self, is_on: bool) {
+        if is_on && self.mix <= 0.0 {
+            self.silence();
+        }
     }
 
     /// Place a block (of [`MAX_BLOCK`] frames at most) at `target`, in

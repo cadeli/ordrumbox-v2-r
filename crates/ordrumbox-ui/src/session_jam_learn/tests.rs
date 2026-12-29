@@ -1,11 +1,12 @@
 use super::super::session_song::tests::session;
 use super::*;
+use crate::panel::StageFace;
 use crate::test_support::SIZE;
 
 #[test]
 fn every_control_of_jam_can_be_bound_to_a_controller() {
     let mut s = session();
-    s.toggle_jam();
+    s.toggle_stage();
     let layout = s.panel_layout(SIZE.0, SIZE.1, SIZE.2);
     let ids: Vec<Id> = layout.items.iter().filter_map(|item| item.id).collect();
     let of_the_header = [
@@ -27,7 +28,8 @@ fn every_control_of_jam_can_be_bound_to_a_controller() {
     let own: Vec<Id> = own.collect();
     assert!(own.len() >= 24, "{own:?}");
     // What the window shows, and how it is listened to, is no control of a set.
-    let of_the_window = [JamControl::Learn, JamControl::List, JamControl::Pedals].map(Id::Jam);
+    let of_the_window =
+        [JamControl::Learn, JamControl::Face(StageFace::Tracks), JamControl::Face(StageFace::Pedals)].map(Id::Jam);
     let of_the_window = [&of_the_window[..], &[Id::Command(Command::Binaural)]].concat();
     for id in own {
         assert_eq!(control_of(id).is_none(), of_the_window.contains(&id), "{id:?}");

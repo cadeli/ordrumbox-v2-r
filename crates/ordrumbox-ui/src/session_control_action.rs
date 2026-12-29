@@ -57,7 +57,7 @@ impl Session {
             Action::Metronome => s.run(Command::Metronome),
             Action::PreviousKit => s.run(Command::PreviousKit),
             Action::NextKit => s.run(Command::NextKit),
-            Action::Jam => s.toggle_jam(),
+            Action::Jam => s.toggle_stage(),
             // Held, or set by a value.
             Action::Trigger(_) | Action::Stutter(_) | Action::Variation | Action::Tempo => {}
         });

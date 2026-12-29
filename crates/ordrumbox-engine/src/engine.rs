@@ -27,6 +27,7 @@ use crate::pass::{Event, Pass, Sound};
 use crate::strip_settings::StripLock;
 
 use clock_out::ClockSender;
+use landing::Landing;
 use returns::Returns;
 
 /// Sample voices playing at once; the oldest is cut when a new one needs a slot.
@@ -222,6 +223,8 @@ pub struct Engine {
     /// The tracks are placed round a listener on headphones, not panned.
     is_binaural: bool,
     master: MasterBus,
+    /// The way to silence of what a PANIC cut.
+    landing: Landing,
     master_current: MasterSettings,
     master_target: MasterSettings,
     /// The live mix (the MIDI controls' knobs, the stems' split).
@@ -285,6 +288,7 @@ impl Engine {
             returns: Returns::new(sample_rate),
             is_binaural: false,
             master: MasterBus::new(sample_rate),
+            landing: Landing::new(sample_rate),
             master_current: MasterSettings::default(),
             master_target: MasterSettings::default(),
             host: HostMix::default(),
@@ -570,10 +574,10 @@ impl Engine {
         self.end_notes(None);
     }
 
-    /// Cut every voice now (a PANIC), without touching the pass: the sample
-    /// and synth voices stop, the live notes queued wait no more, and the
-    /// MIDI notes held are ended, the master bus's filters
-    /// forget the cut sound. The effect tails ring on.
+    /// Cut every sound now (a PANIC), without touching the pass: the sample
+    /// and synth voices stop, the live notes queued wait no more, the MIDI
+    /// notes held are ended, and the strips, the returns and the master bus
+    /// forget what they hold, the tails of the echoes and reverbs included.
     pub fn panic(&mut self) {
         for voice in &mut self.voices {
             voice.silence();
@@ -584,6 +588,14 @@ impl Engine {
         self.end_notes(None);
         self.live.clear();
         self.live_next = 0;
+        // A strip idle holds nothing: it has been silent for longer than its delay.
+        let idle_quanta = self.idle_quanta;
+        for channel in self.channels[..self.strip_count].iter_mut().filter(|c| c.idle <= idle_quanta) {
+            channel.strip.silence();
+            channel.binaural.silence();
+        }
+        self.returns.silence();
+        self.landing.start();
         // The bus's low cut would turn the drop to silence into a thump.
         self.mix_filter.clear();
         self.master.clear();
@@ -656,6 +668,7 @@ impl Engine {
 mod clock_out;
 mod follow;
 mod host;
+mod landing;
 mod render;
 mod returns;
 #[cfg(test)]

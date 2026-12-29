@@ -5,8 +5,8 @@ use super::body::Body;
 use super::grid::draw_grid;
 use super::kit::{KitLayout, draw_kit};
 use super::{
-    BREED_HELP, HELP, JAM_HELP, KIT_HELP, MAP_HELP, MIXER_HELP, MainView, ORBIT_HELP, PEDALS_HELP, PLAYING, ROLL_HELP,
-    SONG_HELP, STAGE_HELP, SYNTH_HELP, View,
+    BREED_HELP, HELP, KIT_HELP, MAP_HELP, MIXER_HELP, MainView, ORBIT_HELP, PEDALS_HELP, PLAYING, ROLL_HELP, SONG_HELP,
+    STAGE_HELP, SYNTH_HELP, View,
 };
 use crate::canvas::{Canvas, chars_width, fit};
 use crate::frame::{LINE_HEIGHT, footer_top, info_line, live_bar_top, margin};
@@ -39,12 +39,7 @@ pub fn draw(canvas: &mut Canvas, view: &View, scale: Scale) {
             draw_kit(canvas, kit, &layout);
         }
         // Painted by the session (`draw_synth`, `draw_mixer`, `draw_orbit`, `draw_stage`, `draw_jam`, `draw_pedals`).
-        MainView::Synth
-        | MainView::Breed
-        | MainView::Mixer
-        | MainView::Orbit
-        | MainView::Stage { .. }
-        | MainView::Pedals => {}
+        MainView::Synth | MainView::Breed | MainView::Mixer | MainView::Orbit | MainView::Stage | MainView::Pedals => {}
         MainView::PianoRoll(roll) => {
             let steps_per_beat = roll.track.steps_per_beat();
             let layout = RollLayout::new(
@@ -76,7 +71,7 @@ const SONG_CHARS: usize = 36;
 /// off, the last message while it is news), and the song at the right.
 fn draw_footer(canvas: &mut Canvas, view: &View, scale: Scale) {
     let margin = margin(scale);
-    let is_jam = matches!(view.main, MainView::Stage { has_pads: true });
+    let is_jam = matches!(view.main, MainView::Stage);
     let mut footer_y = if is_jam {
         bands_top(canvas.height(), scale, view.status.len())
     } else {
@@ -110,8 +105,7 @@ fn draw_footer(canvas: &mut Canvas, view: &View, scale: Scale) {
             MainView::Breed => BREED_HELP,
             MainView::Mixer => MIXER_HELP,
             MainView::Orbit => ORBIT_HELP,
-            MainView::Stage { has_pads: false } => STAGE_HELP,
-            MainView::Stage { has_pads: true } => JAM_HELP,
+            MainView::Stage => STAGE_HELP,
             MainView::Pedals => PEDALS_HELP,
             MainView::Grid => HELP,
         });

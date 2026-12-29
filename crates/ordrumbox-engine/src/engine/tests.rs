@@ -168,11 +168,35 @@ fn panic_cuts_every_voice_and_the_pass_plays_on() {
     engine.panic();
     let after = render(&mut engine, 1000);
     assert_eq!(engine.voices.iter().filter(|v| v.is_active()).count(), 0);
-    // The strip filter rings under a millisecond after the cut, then nothing.
-    let ring = 64;
-    assert!(peak(&after[ring..]) < 1e-6, "silent at once: {}", peak(&after[ring..]));
+    assert_eq!(peak(&after[LANDING_FRAMES..]), 0.0, "silent at once");
     assert!(engine.is_playing(), "the pass is untouched");
     assert_eq!(engine.position().map(|p| p.pass), Some(0));
+}
+
+/// The frames a sound cut by a PANIC takes to land on 0: 5 ms.
+const LANDING_FRAMES: usize = 240;
+
+#[test]
+fn panic_cuts_the_tails_of_every_echo_and_reverb_without_a_click() {
+    let room = StripSettings { reverb_mix: 0.8, ..StripSettings::default() };
+    let delay = StripSettings { delay_mix: 0.8, delay_feedback: 0.9, ..StripSettings::default() };
+    let echo = StripSettings { echo_send: 1.0, ..StripSettings::default() };
+    let reverb = StripSettings { reverb_send: 1.0, ..StripSettings::default() };
+    for (strip, is_binaural) in [(room, false), (delay, false), (echo, false), (reverb, false), (delay, true)] {
+        let mut engine = engine();
+        engine.set_binaural(is_binaural);
+        engine.play(Arc::new(second_pass(vec![sample_event(0)], vec![strip])));
+        render(&mut engine, 1000);
+        engine.stop();
+        // The note is over: what is heard is the tail (the echo comes after 0.75 s).
+        let tail = render(&mut engine, 60_000);
+        assert!(peak(&tail[1000..]) > 1e-4, "a tail: {strip:?}");
+        engine.panic();
+        let after = render(&mut engine, 96_000);
+        assert_eq!(peak(&after[LANDING_FRAMES..]), 0.0, "{strip:?}");
+        let last = tail[tail.len() - 1];
+        assert!((after[0] - last).abs() <= last.abs() / LANDING_FRAMES as f32 * 1.01, "no step: {last} {}", after[0]);
+    }
 }
 
 #[test]

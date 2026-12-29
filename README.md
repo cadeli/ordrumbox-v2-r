@@ -61,11 +61,12 @@ checks a download.
 | **Space**, **Home** | play / stop, back to the start |
 | **F5**, **F4**, **F3** | grid, piano roll, song view |
 | **F6**, **F12**, **Ctrl K** | synth editor, mixer, kit editor |
-| **Ctrl 2**, **Ctrl 6**, **Ctrl J** | Orbit (the pattern on a record), stage (the mix seen from the listener's place), JAM (pads to play live) |
+| **Ctrl 2**, **Ctrl 6** | Orbit (the pattern on a record), stage (the mix seen from the listener's place, over pads to play live) |
 | **F2**, **F7** | track editor, note editor, shown or folded |
 | **Ctrl 1** to **Ctrl 8** | the views in the order of the header's buttons: grid, Orbit, roll, synth, mixer, stage, kit, song |
 | **Ctrl 9**, **Ctrl Shift N** | track editor, note editor |
 | **1**–**9**, **Q**–**P** | mute a track (**Shift**: solo), hear a track |
+| **F10** | panic: cut every sound at once |
 | **Ctrl R**, **F9**, **F8** | record notes, metronome, tap tempo |
 | **Shift F1**–**F4**, **Shift F5**–**F9** | stutter, Perform triggers |
 | **[** **]**, **-** **=** | previous / next pattern, tempo |

@@ -107,8 +107,10 @@ impl Ui {
         if event.repeat && matches!(code, Key::Enter | Key::NumpadEnter | Key::F(10)) {
             return false;
         }
-        if code == Key::F(10) {
-            return self.toggle_menu();
+        // The sound is cut from wherever the focus is, a menu or a dialog open.
+        if shortcut(code, Modifiers::default()) == Some(Command::Panic) {
+            self.session.panic();
+            return true;
         }
         let shift = self.modifiers.shift;
         let control = self.modifiers.command();
@@ -445,7 +447,6 @@ fn stage_key(s: &mut Session, key: Key, alt: bool) -> bool {
         (Some(Move::Right | Move::Down), false) => {
             s.select_neighbour(1);
         }
-        (None, _) if key == Key::Escape && s.is_jam_open() => s.toggle_jam(),
         (None, _) if key == Key::Escape && s.is_pedals_open() => s.toggle_pedals(),
         (None, _) if key == Key::Escape => s.toggle_stage(),
         (None, _) => return false,

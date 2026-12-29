@@ -108,7 +108,6 @@ fn control_shortcut(code: Key, shift: bool) -> Option<Command> {
         // The views in the order of the header's buttons, then the track editor.
         Key::Digit(n @ 1..=8) => ViewButton::ALL[usize::from(n) - 1].command(),
         Key::Digit(9) => C::TrackEditor,
-        Key::Letter('J') => C::Jam,
         Key::Letter('B') if shift => C::NewGeneratedPattern,
         Key::Letter('Q') | Key::Letter('W') => C::Quit,
         _ => return None,
@@ -154,6 +153,7 @@ fn plain_shortcut(code: Key, shift: bool) -> Option<Command> {
         Key::F(11) => C::Fullscreen,
         Key::F(12) => C::Mixer,
         Key::F(9) => C::Metronome,
+        Key::F(10) => C::Panic,
         Key::BracketLeft if shift => C::PreviousSong,
         Key::BracketRight if shift => C::NextSong,
         Key::BracketLeft | Key::PageUp => C::PreviousPattern,

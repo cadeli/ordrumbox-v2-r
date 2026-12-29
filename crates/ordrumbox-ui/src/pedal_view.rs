@@ -9,15 +9,15 @@ use crate::editors::FX_COUNT;
 use crate::output;
 use crate::panel::{KNOB_SIZE, Rect};
 use crate::scale::Scale;
+use crate::stage_face;
 
 mod draw;
 pub use draw::{PedalView, Player, draw};
 
 // Sizes, at scale 1.
 /// The row of the tracks, over the floor.
-const HEAD_H: i32 = 20;
+const HEAD_H: i32 = stage_face::SWITCH_H;
 const HEAD_GAP: i32 = 6;
-const TOGGLE_W: i32 = 56;
 /// A track's place in the row at most, and the gap between two.
 const TRACK_W: i32 = 92;
 const TRACK_GAP: i32 = 3;
@@ -123,8 +123,8 @@ impl Tank {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PedalLayout {
     pub(crate) scale: Scale,
-    /// The PEDALS button.
-    pub toggle: Rect,
+    /// The switch between the stage and the pedals.
+    pub faces: [Rect; 2],
     /// A place per track of the pattern.
     pub tracks: Vec<Rect>,
     pub(crate) floor: Rect,
@@ -146,8 +146,9 @@ impl PedalLayout {
     /// The pedals in `area`, over a row of `track_count` tracks.
     #[must_use]
     pub fn new(area: Rect, track_count: usize, s: Scale) -> Self {
-        let toggle = Rect::new(area.x, area.y, TOGGLE_W * s, HEAD_H * s);
-        let floor_top = toggle.bottom() + HEAD_GAP * s;
+        let tracks_x = area.x + (stage_face::SWITCH_W + 8) * s;
+        let tracks = Rect::new(tracks_x, area.y, area.right() - tracks_x, HEAD_H * s);
+        let floor_top = tracks.bottom() + HEAD_GAP * s;
         let floor = Rect::new(area.x, floor_top, area.w, (area.bottom() - floor_top).max(1));
         let tank_w = (f64::from(floor.w) * TANK_SHARE) as i32;
         let controls = output::return_controls();
@@ -172,12 +173,8 @@ impl PedalLayout {
         let knob_w = (speaker.w - 8 * s) / 2;
         Self {
             scale: s,
-            toggle,
-            tracks: track_places(
-                Rect::new(toggle.right() + 8 * s, area.y, area.right() - toggle.right() - 8 * s, toggle.h),
-                track_count,
-                s,
-            ),
+            faces: stage_face::tabs(area, s),
+            tracks: track_places(tracks, track_count, s),
             floor,
             tanks,
             board: Rect::new(row.x - 8 * s, row.y - 12 * s, row.w + 16 * s, row.h + 34 * s),

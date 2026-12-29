@@ -527,7 +527,7 @@ impl Controller {
         lock(&self.link.inbox).keymap = Some(keymap);
     }
 
-    /// Cut every voice now, leaving the transport and the pass alone (a PANIC).
+    /// Cut every sound now, the echoes and reverbs too, leaving the transport and the pass alone (a PANIC).
     pub fn panic(&mut self) {
         lock(&self.link.inbox).panic = true;
     }

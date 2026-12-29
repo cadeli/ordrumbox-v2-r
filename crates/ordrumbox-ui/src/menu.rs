@@ -3,7 +3,7 @@
 //!
 //! Drawn by the app itself (no native menus: the app has no GUI toolkit).
 //! Mouse: a click opens a menu, moving over the titles switches menus, a
-//! click runs a command. Keyboard: F10 or Alt opens the first menu, arrows
+//! click runs a command. Keyboard: Alt opens the first menu, arrows
 //! move, Enter runs, Escape closes.
 
 use std::borrow::Cow;
@@ -128,7 +128,6 @@ pub struct MenuState {
     pub is_mixer_open: bool,
     pub is_orbit_open: bool,
     pub is_stage_open: bool,
-    pub is_jam_open: bool,
     pub is_pedals_open: bool,
     /// A folder to save projects in (Save project).
     pub can_save_project: bool,

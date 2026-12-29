@@ -166,32 +166,19 @@ fn a_player_pulled_forward_keeps_its_pan_and_one_near_the_middle_is_centred() {
 }
 
 #[test]
-fn the_list_folds_apart_with_and_without_the_pads_and_all_comes_back_at_the_next_start() {
+fn the_list_and_the_pads_are_always_there_whatever_an_older_version_kept() {
     let dir = ordrumbox_test_support::scratch_dir("stage-panels");
     let path = dir.join("settings.json");
-    let mut s = session();
-    s.open_settings(Some(path.clone()));
-    let has_list = |s: &Session| s.stage_layout(SIZE).unwrap().list().is_some();
-    let press = |s: &mut Session, control| {
-        let (x, y) = rect(s, Id::Jam(control)).center();
-        crate::test_support::click(s, x, y);
-    };
-    assert!(has_list(&s));
-    press(&mut s, JamControl::Pads);
-    assert!(s.is_jam_open() && !has_list(&s), "folded over the pads");
-    press(&mut s, JamControl::List);
-    assert!(has_list(&s));
-    press(&mut s, JamControl::Pads);
-    press(&mut s, JamControl::List);
-    assert!(!s.is_jam_open() && !has_list(&s));
-    press(&mut s, JamControl::Pads);
-    s.save_resume();
-    let mut again = session();
-    again.open_settings(Some(path));
-    again.load_resume();
-    assert!(again.is_jam_open() && has_list(&again), "{:?}", again.status);
-    again.toggle_jam();
-    assert!(again.is_stage_open() && !has_list(&again));
+    std::fs::write(&path, r#"{"resume":{"view":"stage","stagePads":false,"stageList":false}}"#).unwrap();
+    let mut s = Session::for_tests(session().editor.library().clone());
+    s.open_settings(Some(path));
+    s.load_resume();
+    assert_eq!(s.status, Vec::<String>::new());
+    assert!(s.is_jam_open() && !s.is_track_editor_shown());
+    let items = s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items;
+    for id in [Id::MixerToggle(1, Switch::Solo), Id::Command(Command::Perform(Trigger::Fill))] {
+        assert!(panel::find(&items, id).is_some(), "{id:?}");
+    }
 }
 
 #[test]

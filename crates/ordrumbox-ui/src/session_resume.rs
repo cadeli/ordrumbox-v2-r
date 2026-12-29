@@ -10,6 +10,7 @@ use std::path::Path;
 use super::Session;
 use super::session_chrome::EditorPane;
 use super::session_types::Workspace;
+use crate::panel::StageFace;
 use crate::play_mode::PlayMode;
 use crate::store;
 use ordrumbox_core::json::{Object, Value};
@@ -55,25 +56,12 @@ enum EditorPanel {
     SongTrack,
     Note,
     Kit,
-    /// Of the stage: its pads, its list, and its list while the pads are open.
-    StagePads,
-    StageList,
-    StageListOverPads,
-    /// The pedals in its place.
+    /// The pedals in the stage's place.
     StagePedals,
 }
 
 impl EditorPanel {
-    const ALL: [Self; 8] = [
-        Self::Track,
-        Self::SongTrack,
-        Self::Note,
-        Self::Kit,
-        Self::StagePads,
-        Self::StageList,
-        Self::StageListOverPads,
-        Self::StagePedals,
-    ];
+    const ALL: [Self; 5] = [Self::Track, Self::SongTrack, Self::Note, Self::Kit, Self::StagePedals];
 
     /// Its key in `resume`.
     const fn key(self) -> &'static str {
@@ -82,9 +70,6 @@ impl EditorPanel {
             Self::SongTrack => "songTrackEditor",
             Self::Note => "noteEditor",
             Self::Kit => "kitEditor",
-            Self::StagePads => "stagePads",
-            Self::StageList => "stageList",
-            Self::StageListOverPads => "stageListOverPads",
             Self::StagePedals => "stagePedals",
         }
     }
@@ -160,10 +145,7 @@ impl Session {
                     EditorPanel::SongTrack => self.chrome.panes.toggle(EditorPane::SongTrack),
                     EditorPanel::Note => self.chrome.panes.toggle(EditorPane::Note),
                     EditorPanel::Kit => self.toggle_kit_editor(),
-                    EditorPanel::StagePads => self.chrome.stage.has_pads = shown,
-                    EditorPanel::StageList => self.chrome.stage.has_list = shown,
-                    EditorPanel::StageListOverPads => self.chrome.stage.has_list_over_pads = shown,
-                    EditorPanel::StagePedals => self.chrome.stage.has_pedals = shown,
+                    EditorPanel::StagePedals => self.chrome.stage.face = StageFace::ALL[usize::from(shown)],
                 }
             }
         }
@@ -217,10 +199,7 @@ impl Session {
             EditorPanel::SongTrack => self.chrome.panes.is_shown(EditorPane::SongTrack),
             EditorPanel::Note => self.chrome.panes.is_shown(EditorPane::Note),
             EditorPanel::Kit => self.kit_editor.is_open(),
-            EditorPanel::StagePads => self.chrome.stage.has_pads,
-            EditorPanel::StageList => self.chrome.stage.has_list,
-            EditorPanel::StageListOverPads => self.chrome.stage.has_list_over_pads,
-            EditorPanel::StagePedals => self.chrome.stage.has_pedals,
+            EditorPanel::StagePedals => self.chrome.stage.face == StageFace::Pedals,
         }
     }
 
@@ -293,7 +272,7 @@ mod tests {
         assert_eq!((again.pattern_index, again.editor.selected_song()), (2, 1));
         assert_eq!((again.workspace, again.mode), (Workspace::Grid, PlayMode::Song));
         let panels = EditorPanel::ALL.map(|panel| again.panel_shown(panel));
-        assert_eq!(panels, [true, false, false, false, false, true, false, false]);
+        assert_eq!(panels, [true, false, false, false, false]);
     }
 
     #[test]

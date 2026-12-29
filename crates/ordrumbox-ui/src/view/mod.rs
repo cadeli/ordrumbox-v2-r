@@ -48,7 +48,7 @@ const SOLO_ON: Rgb = theme::VALUE;
 /// The key help line under the grid (every command is in the menus, with
 /// its shortcut; Help > Keyboard shortcuts lists them all).
 const HELP: &str = concat!(
-    "F1: all keys   F10 or Alt: menus   Arrows: cursor   Enter or click: add / select   double-click: delete   ",
+    "F1: all keys   Alt: menus   F10: panic   Arrows: cursor   Enter or click: add / select   double-click: delete   ",
     "Shift+Arrows: select   Alt+Arrows: nudge   Tab: track editor",
 );
 /// The same in the song panel.
@@ -75,13 +75,8 @@ const ORBIT_HELP: &str = concat!(
 );
 /// The same on the stage.
 const STAGE_HELP: &str = concat!(
-    "STAGE   drag: pan, volume   its grips: reverb, echo   click a name: mute   ",
-    "Arrows: track   Alt+Arrows: move it   Ctrl+J: pads   Ctrl+6 or Esc: grid",
-);
-/// The same in JAM.
-const JAM_HELP: &str = concat!(
-    "JAM   pads 1-7, Q-Y: hold or tap   U-P: stutter   8: perform   9: evolve   surface: drag   ",
-    "a player: drag   its name: mute   Ctrl+J or Esc: fold the pads",
+    "STAGE   pads 1-7, Q-Y: hold or tap   U-P: stutter   8: perform   9: evolve   surface: drag   ",
+    "a player: drag   its name: mute   Ctrl+6 or Esc: grid",
 );
 /// The same on the pedals.
 const PEDALS_HELP: &str = concat!(
@@ -158,10 +153,8 @@ pub enum MainView<'a> {
     Mixer,
     /// The pattern on a record (the session paints it).
     Orbit,
-    /// The tracks on a stage, over its drawer of pads or not (the session paints it).
-    Stage {
-        has_pads: bool,
-    },
+    /// The tracks on a stage, over its pads (the session paints it).
+    Stage,
     /// The effects of a track as pedals (the session paints them).
     Pedals,
     Grid,

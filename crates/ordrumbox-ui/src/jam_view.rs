@@ -1,4 +1,4 @@
-//! JAM, the stage's drawer to play live: under the scene, in the place of the
+//! JAM, the part of the stage to play live: under the scene, in the place of the
 //! editors and of the live bar, large pads for Perform's moves and stutters,
 //! and a surface for the filter and the echo of the whole mix. This file
 //! places them; `jam_view/` paints them.

@@ -58,6 +58,7 @@ impl Engine {
         let target = MasterSettings { master: self.master_target.master * self.host.gain, ..self.master_target };
         self.master_current.approach(&target, keep_fx);
         self.master.process(&self.master_current, out_left, out_right);
+        self.landing.process(out_left, out_right);
         self.clock += n as u64;
     }
 

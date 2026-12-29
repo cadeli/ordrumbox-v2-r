@@ -49,6 +49,12 @@ fn press(ui: &mut Ui, key: Key) {
     assert!(press_with(ui, key, Modifiers::default()), "{key:?} does nothing");
 }
 
+/// The menus opened with Alt alone.
+fn open_menus(ui: &mut Ui) {
+    press_with(ui, Key::Alt, Modifiers::default());
+    assert!(ui.session.open_menu().is_some(), "Alt opens the menus");
+}
+
 /// The energy heard over the next `frames`.
 fn heard(ui: &mut Ui, audio: &mut AudioSide, frames: usize) -> f64 {
     super::run(&mut ui.session, audio, frames)
@@ -66,7 +72,7 @@ fn the_menus_are_walked_and_a_command_run() {
         let Open { menu, item } = ui.session.open_menu().unwrap();
         ui.session.menus()[menu].items[item.expect("an item")].label().unwrap().to_owned()
     };
-    press(&mut ui, Key::F(10));
+    open_menus(&mut ui);
     let first = title(&ui);
     press(&mut ui, Key::ArrowRight);
     assert_ne!(title(&ui), first);
@@ -254,7 +260,7 @@ fn a_wav_dropped_on_the_window_joins_the_kit_or_replaces_with_shift() {
     let buffer = SampleBuffer::mono((0..800).map(|i| 0.5 * (i as f32 * 0.3).sin()).collect(), RATE as u32);
     fs::write(&file, wav::encode_float(&buffer).unwrap()).unwrap();
     // A menu open is closed by the drop.
-    press(&mut ui, Key::F(10));
+    open_menus(&mut ui);
     assert!(ui.drop_path(&file));
     assert_eq!(ui.session.kit_list(), Some((4, 5)), "added, and shown: {}", ui.session.message());
     ui.session.kit_click(4);
@@ -307,4 +313,30 @@ fn the_help_line_leaves_with_the_view_it_was_about() {
     assert!(on_clip.is_some(), "a clip is shown");
     press_with(&mut ui, Key::F(12), Modifiers::NONE);
     assert!(ui.session.hint().is_none_or(|hint| !hint.starts_with("CLIP ")), "{:?}", ui.session.hint());
+}
+
+/// PANIC cuts the sound whatever is open over the view, which stays open.
+#[test]
+fn f10_cuts_the_sound_from_anywhere() {
+    let (mut ui, mut audio, _dir) = ui("keys-panic");
+    let mut cut = |ui: &mut Ui, from: &str| {
+        // From a stop, so that the kick of the first beat sounds.
+        ui.session.toggle_play();
+        assert!(heard(ui, &mut audio, 1024) > 0.0, "{from}: the kick");
+        press(ui, Key::F(10));
+        assert_eq!(ui.session.message(), "panic: every sound cut", "{from}");
+        heard(ui, &mut audio, 512);
+        assert_eq!(heard(ui, &mut audio, 1024), 0.0, "{from}: silent");
+        assert!(ui.session.is_playing(), "{from}: it plays on");
+        ui.session.toggle_play();
+        heard(ui, &mut audio, 4096);
+    };
+    cut(&mut ui, "the grid");
+    open_menus(&mut ui);
+    cut(&mut ui, "a menu");
+    assert!(ui.session.open_menu().is_some(), "the menu stays");
+    press(&mut ui, Key::Escape);
+    ui.session.run(Command::SearchMenus);
+    cut(&mut ui, "a dialog");
+    assert!(ui.session.overlay_open(), "the dialog stays");
 }

@@ -3,13 +3,13 @@
 ## Unreleased
 
 ### New
-- **JAM** (Ctrl+J, or **JAM** on the stage): a drawer under the stage, to play live. Thirteen large pads and four
+- **JAM**, the pads under the stage (Ctrl+6), to play live, in the place of the track editor. Thirteen large pads and four
   stutters, and a surface for the filter and the echo of the whole mix, with the tracks placed, mixed and muted above them.
-- **Pedals** (**PEDALS** on the stage, or **View > Pedals**): the effects of a track as seven pedals, in the order its sound goes
-  through them, asleep while they are off. Over them, the shared echo and reverb with the tracks that send to them; the track
+- **Pedals** (the switch **STAGE | PEDALS** at the top left of the stage, or **View > Pedals**): the effects of a track as
+  seven pedals, in the order its sound goes through them, asleep while they are off. Over them, the shared echo and reverb with the tracks that send to them; the track
   that ducks this one holds it on a leash.
-- **The stage**: click a track's name to mute it; pulled forward or back, a track keeps its pan. **LIST** folds the list,
-  and the DJ, the drummer and the guitarist take turns at the back.
+- **The stage**: click a track's name to mute it; pulled forward or back, a track keeps its pan. The list of the
+  tracks is always beside it, and the DJ, the drummer and the guitarist take turns at the back.
 - **Everything in JAM from a MIDI controller**: light **LEARN**, click a control, hit a pad or turn a knob. **Edit > MIDI
   controls** lists the same controls, and now binds pads as well as knobs: the moves and stutters, PERFORM, EVOLVE, the
   variation, the transport, recording, the metronome, the patterns and kits, the tempo, and the filter and echo of the mix.
@@ -41,6 +41,9 @@
   what the song panel's REN does.
 
 ### Changed
+- **PANIC cuts the echoes and the reverbs too**: it cut the notes alone, and the tails rang on. The pattern or the song still
+  plays on; STOP still lets the tails ring out. **F10** is its key, from anywhere, a menu or a dialog open; the menus open
+  with **Alt** alone, no longer with F10.
 - **One colour per instrument**: a track has the colour of its instrument, the same in every pattern, song and view; it was that
   of its row, so a snare changed colour from one pattern to the next.
 - **Perform's moves tell what they play on**: red for the drums, violet for the bass or the lead, blue-green for the whole band.
@@ -113,8 +116,8 @@
 - A loop's length is in steps in the track editor too, as in Orbit and as it is typed (it read `16.4` for 64 steps).
 - A value copied from a knob is pasted on another as it reads.
 - **Ctrl+1** to **Ctrl+8** show the views in the order of the header's buttons (grid, Orbit, roll, synth, mixer, stage, kit,
-  song), and the View menu lists them so; **Ctrl+9** is the track editor, **Ctrl+Shift+N** the note editor. The F keys,
-  **Ctrl+K** and **Ctrl+J** are as they were. Orbit was Ctrl+8, the stage Ctrl+9, the others had the number of their F key.
+  song), and the View menu lists them so; **Ctrl+9** is the track editor, **Ctrl+Shift+N** the note editor. The F keys
+  and **Ctrl+K** are as they were. Orbit was Ctrl+8, the stage Ctrl+9, the others had the number of their F key.
 - A view's header button pressed again goes back to the grid, as its key does; the help line of each view names that key.
 - What a menu, a message or Undo takes away is **deleted** (tracks and songs were removed in one place, deleted in another);
   a kit's sample is removed, as its file stays.
@@ -124,7 +127,6 @@
   the mixer, the kit and the song, yellow on the stage), and Orbit's list rings the track edited from the start.
 - In the dark schemes a plain note is green in the piano roll and in the lanes too, as in the grid and in Orbit, and one
   that may not play or repeats has the grid's violet or orange.
-- **JAM** (it was PADS) and **LIST** are lit as **TRACK** and **NOTE**, the other panels.
 - A message pops up above the note editor; it hid its controls.
 - **PARTS** (it was SWAP, the name of a move of PERFORM) swaps two parts of a song, **LEARN** (it was MIDI, the name of an
   export) binds a controller, and the tooltip of **RANDOM** no longer calls it Shuffle, a move too.

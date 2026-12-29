@@ -128,6 +128,12 @@ impl Returns {
         }
     }
 
+    /// Forget the echoes and the reverb still to come (a PANIC).
+    pub(super) fn silence(&mut self) {
+        self.echo.strip.silence();
+        self.reverb.strip.silence();
+    }
+
     /// A track's `left`, `right` sent to the echo at the level `settings` has.
     #[inline]
     pub(super) fn send_to_echo(&mut self, settings: &StripSettings, left: &[f32], right: &[f32]) {

@@ -14,7 +14,8 @@ use crate::font;
 use crate::image::ScaledCache;
 use crate::mixer::TrackKnob;
 use crate::note_look::note_gradient;
-use crate::panel::{Rect, fill_rounded, hardware};
+use crate::panel::{Rect, StageFace, fill_rounded, hardware};
+use crate::stage_face;
 use crate::theme::{self, Look, Rgb, TrackColor, WHITE, cartoon};
 use crate::track_list::{LineState, TrackList, mood};
 use crate::view::{Heard, MuteSolo, silent_color};
@@ -84,9 +85,8 @@ pub fn draw(canvas: &mut Canvas, view: &StageView, layout: &StageLayout) {
     }
     painter.draw_texts(canvas);
     strip::draw(canvas, layout, view.live);
-    if let Some(list) = layout.list() {
-        painter.draw_list(canvas, list);
-    }
+    painter.draw_list(canvas, layout.list());
+    stage_face::draw(canvas, layout.faces, StageFace::Tracks, layout.scale);
 }
 
 /// The colour of the floor, `share` of the way from the back to the front.
@@ -317,7 +317,7 @@ impl Painter<'_> {
         }
         let head: Rect = list.head();
         for (i, knob) in SENDS.iter().filter_map(|key| TrackKnob::of(key)).enumerate() {
-            let column = self.layout.send(list, head, i);
+            let column = self.layout.send(head, i);
             let w = knob.label.chars().count() as i32 * small_char_width(s);
             canvas.small_text(column.x + (column.w - w) / 2, column.text_top(s), knob.label, s, theme::text());
         }

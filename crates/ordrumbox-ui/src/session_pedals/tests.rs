@@ -104,16 +104,18 @@ fn solo_leaves_the_track_of_the_pedals_alone_and_moves_nothing() {
 }
 
 #[test]
-fn the_pedals_the_stage_and_the_pads_take_turns() {
+fn the_switch_stays_put_from_the_stage_to_the_pedals_and_back() {
     let mut s = session();
+    let tabs = StageFace::ALL.map(|face| Id::Jam(JamControl::Face(face)));
+    let places = |s: &Session| tabs.map(|tab| rect(s, tab));
+    let before = places(&s);
     assert!(s.is_pedals_open() && s.stage_layout(window()).is_none() && !s.is_track_editor_shown());
-    press(&mut s, Id::Jam(JamControl::Pedals));
-    assert!(s.is_stage_open() && !s.is_pedals_open());
-    press(&mut s, Id::Jam(JamControl::Pedals));
-    s.run(Command::Jam);
-    assert!(s.is_jam_open() && !s.is_pedals_open());
-    s.run(Command::Jam);
-    assert!(s.is_pedals_open(), "back under the pads");
+    // A tab shows its face, and the one shown stays.
+    for (tab, is_pedals) in [(tabs[1], true), (tabs[0], false), (tabs[0], false), (tabs[1], true)] {
+        press(&mut s, tab);
+        assert_eq!((s.is_pedals_open(), s.is_jam_open()), (is_pedals, !is_pedals));
+        assert_eq!(places(&s), before);
+    }
     let mut ui = Ui::new(s);
     let (w, h, scale) = window();
     ui.set_size(w, h, scale);
