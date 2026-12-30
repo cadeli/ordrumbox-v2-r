@@ -507,7 +507,7 @@ their place whatever they show: in song mode, or without a pattern, the cards th
 empty.</p>
 <table>
 <tr><th>Card</th><th>Control</th><th>What it does</th></tr>
-<tr><td rowspan="5"><strong>PLAY</strong></td><td><strong>PATT</strong> <strong>SONG</strong></td><td>The mode: what <strong>PLAY</strong> and <kbd>Space</kbd> play, one pattern in a loop or the song, its patterns one after another. The mode shown is lit, and its name ends the PLAY card's title band (<strong>PATT</strong> or <strong>SONG</strong>) in every view. Only the switch chooses the mode: opening the song view (<kbd>F3</kbd>, the header's <strong>SONG</strong>) shows it without changing the mode, and a pattern playing plays on. The other views and their keys leave it as it is. In song mode the grid, Orbit and the piano roll show the pattern the song is playing, with its playhead (the pattern stays while you hold a note or a control, or have a menu, a text or a window open); back from the song to the pattern, the pattern keeps the song's tempo. In song mode, a change to a track (volume, pan, mute, solo, sound, effects, any setting) is made to the track of the same instrument in every pattern of the song, in one undo step; the notes and the track's lengths stay each pattern's own. <strong>EVOLVE</strong> goes to the same tracks of those patterns too.</td></tr>
+<tr><td rowspan="5"><strong>PLAY</strong></td><td><strong>PATT</strong> <strong>SONG</strong></td><td>The mode: what <strong>PLAY</strong> and <kbd>Space</kbd> play, one pattern in a loop or the song, its patterns one after another. The mode shown is lit, and its name ends the PLAY card's title band (<strong>PATT</strong> or <strong>SONG</strong>) in every view. Only the switch chooses the mode: opening the song view (<kbd>F3</kbd>, the header's <strong>SONG</strong>) shows it without changing the mode, and a pattern playing plays on. The other views and their keys leave it as it is. In song mode the grid, Orbit and the piano roll show the pattern the song is playing, with its playhead (the pattern stays while you hold a note or a control, or have a menu, a text or a window open); the track selected stays the same instrument's from one pattern to the next, and one a pattern lacks is selected again in the next pattern that has it; back from the song to the pattern, the pattern keeps the song's tempo. In song mode, a change to a track (volume, pan, mute, solo, sound, effects, any setting) is made to the track of the same instrument in every pattern of the song, in one undo step; the notes and the track's lengths stay each pattern's own. <strong>EVOLVE</strong> goes to the same tracks of those patterns too.</td></tr>
 <tr><td><strong>PLAY / STOP</strong></td><td>Start / stop the pattern, or the song in song mode (lit while playing).</td></tr>
 <tr><td><strong>REC</strong></td><td>In pattern mode, record notes (<kbd>Ctrl</kbd>+<kbd>R</kbd>). In song mode, record automation: while the song plays, the mixer's controls write their lanes (<a href="#automation">section 11</a>). Same as <strong>Play › Record automation</strong>.</td></tr>
 <tr><td><strong>BPM</strong> knob, 20–300</td><td>The session's tempo, which every pattern plays at; in song mode, or while a song plays, the song's.</td></tr>
@@ -720,7 +720,9 @@ while off.</p>
 <h3>Track list</h3>
 <p>In the title band of the sound card: the track edited, with what it plays (<code>KICK - matt/KICK</code>). It chooses
 the track to edit: the tracks of the pattern shown, or in song mode those of every pattern of the song. A track the
-pattern shown does not have opens the first pattern of the song that has it. The sound is only told here: the
+pattern shown does not have opens the first pattern of the song that has it. While the song goes through a pattern
+without the instrument selected, the track editor is greyed out and says so (<em>not in this pattern</em>): only this list
+answers, until a pattern has the instrument again, or you select another track or press <kbd>Esc</kbd>. The sound is only told here: the
 <strong>Sound</strong> tab changes it.</p>
 
 <h3>Sample bar</h3>
@@ -885,7 +887,8 @@ The live bar's VARIATION slider scales them.</p>
 <h2 id="note-editor">9. Note editor</h2>
 <p>A strip under the grid, Orbit and the piano roll, the views that edit notes (<kbd>F7</kbd> shows or folds it).
 It shows the selected note (a click in the grid or the piano roll), else the step under the
-cursor, else the track's first note. Everything is on one screen, in the synth editor's look: a card for the note's
+cursor, else the track's first note. In song mode, it is greyed out with the <a href="#track-editor">track editor</a> while the
+pattern shown has no track of the instrument selected. Everything is on one screen, in the synth editor's look: a card for the note's
 knobs, then a card for each group of settings. A whole number or a choice is a spinner (▲ and ▼ step, a click on its
 screen opens the list, a drag up or down on it steps through it, finer with Shift, the wheel turns it); a value that runs on is a vertical fader.</p>
 <figure>

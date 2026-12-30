@@ -538,6 +538,8 @@ mod right_clicks;
 mod small_window;
 #[path = "session_scenarios/song_arrange.rs"]
 mod song_arrange;
+#[path = "session_scenarios/song_track.rs"]
+mod song_track;
 #[path = "session_scenarios/song_view.rs"]
 mod song_view;
 #[path = "session_scenarios/targets.rs"]

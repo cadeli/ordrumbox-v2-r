@@ -12,6 +12,9 @@ const KNOB_MIN_DOTS: i32 = 24;
 /// A knob's inner disc, as a fraction of its radius.
 const KNOB_DISC: f64 = 0.62;
 
+/// How much a veil hides what it greys out (0-255).
+const VEIL_OPACITY: u8 = 185;
+
 /// A disc of radius `r` centred on `(cx, cy)`, filled with `color`.
 fn fill_circle(canvas: &mut Canvas, cx: i32, cy: i32, r: i32, color: Rgb) {
     for dy in -r..=r {
@@ -86,6 +89,7 @@ fn draw_item(canvas: &mut Canvas, item: &Item, scale: Scale) {
         Kind::Swing { path, from, to } => lfo::draw_swing(canvas, r, *path, (*from, *to), scale),
         Kind::LfoTag => lfo::draw_lfo_tag(canvas, r, scale),
         Kind::Curve { points, playhead, lit } => lfo::draw_curve(canvas, r, points, *playhead, *lit, scale),
+        Kind::Veil => canvas.shade_rect(r.x, r.y, r.w, r.h, theme::panel(), VEIL_OPACITY),
         Kind::Popup => super::draw_popup_frame(canvas, r, scale),
         Kind::Field { text, is_typed: true } => super::draw_field(canvas, r, text, true, scale),
         Kind::Field { text, is_typed: false } => {

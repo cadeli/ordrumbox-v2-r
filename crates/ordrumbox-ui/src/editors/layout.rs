@@ -418,6 +418,54 @@ pub fn track_editor(view: &TrackView, state: &EditorState, area: Rect, scale: Sc
     cards
 }
 
+/// What the cards of the track editor in the column `area` cover.
+#[must_use]
+pub fn track_editor_cards(area: Rect, scale: Scale) -> Rect {
+    let (pad, top) = (CARD_PAD * scale, CARD_TOP_PAD * scale);
+    Rect::new(area.x - pad, area.y - top, area.w + 2 * pad, area.h + top + 2 * scale)
+}
+
+/// The `items` of the track editor or the note editor, whose cards cover
+/// `cards`, greyed out, as the pattern shown has no track of instrument
+/// `name`: none takes a click or a key but the list of tracks, which chooses
+/// another; a plate says why.
+#[must_use]
+pub fn without_instrument(mut items: Vec<Item>, name: &str, cards: Rect, scale: Scale) -> Vec<Item> {
+    /// The widest the plate is, its height, and the room beside it (at scale 1).
+    const PLATE: (i32, i32) = (280, 36);
+    const PLATE_MARGIN: i32 = 16;
+    let s = scale;
+    let list = items.iter().find(|item| item.id == Some(Id::TrackList)).cloned();
+    // The values, the choices and the waveform are another track's: not shown.
+    grey_out(items.iter_mut().filter(|item| matches!(item.kind, Kind::Value { .. })));
+    for item in &mut items {
+        match &mut item.kind {
+            Kind::Envelope { points, overlay } => {
+                points.clear();
+                *overlay = None;
+            }
+            Kind::Spin { labels, curve, .. } => {
+                labels.clear();
+                curve.clear();
+            }
+            _ => {}
+        }
+    }
+    let mut greyed: Vec<Item> = items.into_iter().map(|item| Item { id: None, ..item }).collect();
+    greyed.push(Item::new(None, cards, Kind::Veil));
+    greyed.extend(list);
+    let (cx, cy) = cards.center();
+    let (w, h) = ((PLATE.0 * s).min(cards.w - 2 * PLATE_MARGIN * s), PLATE.1 * s);
+    let plate = Rect::new(cx - w / 2, cy - h / 2, w, h);
+    greyed.push(Item::new(None, plate, Kind::Popup));
+    let lines = [(name, theme::text(), -12), ("not in this pattern", theme::muted(), 4)];
+    greyed.extend(lines.map(|(text, color, dy)| {
+        let text = fit(text, plate.w - 8 * s, s);
+        Item::text(cx - text_width(&text, s) / 2, cy + dy * s, text, color, s)
+    }));
+    greyed
+}
+
 /// The track editor in `area` without a track: one card that says so.
 pub fn empty_track_editor(area: Rect, scale: Scale) -> Vec<Item> {
     let mut items = Vec::new();

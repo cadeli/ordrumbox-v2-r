@@ -193,6 +193,8 @@ pub enum Kind {
         playhead: Option<f64>,
         lit: bool,
     },
+    /// What is under it greyed out: shown, not used.
+    Veil,
     /// The ground of a popup.
     Popup,
     /// A number to type: the value until a key is typed, highlighted, then
@@ -321,6 +323,7 @@ impl Item {
                     | Kind::LfoTag
                     | Kind::Curve { .. }
                     | Kind::Popup
+                    | Kind::Veil
                     | Kind::Field { .. }
             )
             && !matches!(self.id, Some(Id::Row(_)))

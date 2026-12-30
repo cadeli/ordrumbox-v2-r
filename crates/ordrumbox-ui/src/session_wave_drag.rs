@@ -69,6 +69,10 @@ impl Session {
                 return Some(Wave { kit: self.kit_index, sample, rect: screen_inside(screen, size.2) });
             }
         }
+        if self.missing_instrument().is_some() {
+            // The track editor is greyed out.
+            return None;
+        }
         let (width, height, scale) = size;
         let layout = self.panel_layout(width, height, scale);
         let item = layout.items.iter().find(|i| matches!(i.kind, Kind::Envelope { .. }) && i.rect.contains(x, y))?;

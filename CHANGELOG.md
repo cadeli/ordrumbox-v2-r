@@ -41,6 +41,9 @@
   what the song panel's REN does.
 
 ### Changed
+- **In song mode, the track selected stays the same** from one pattern to the next, by its instrument. In a pattern without it
+  nothing is selected and the track and note editors are greyed out, so that no other track is edited by mistake; the
+  track is selected again in the next pattern that has it. It went back to the first track.
 - **PANIC cuts the echoes and the reverbs too**: it cut the notes alone, and the tails rang on. The pattern or the song still
   plays on; STOP still lets the tails ring out. **F10** is its key, from anywhere, a menu or a dialog open; the menus open
   with **Alt** alone, no longer with F10.

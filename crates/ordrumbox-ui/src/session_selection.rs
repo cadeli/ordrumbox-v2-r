@@ -61,6 +61,9 @@ pub(super) struct Selection {
     /// The default note the note editor shows for a track without notes
     /// (edits stay in it).
     pub(super) detached: Option<DetachedNote>,
+    /// In song mode, the instrument selected that the pattern shown lacks:
+    /// its track is selected again in the next pattern that has it.
+    pub(super) missing_instrument: Option<String>,
 }
 
 /// A note the note editor edits that is in no track yet.
@@ -72,10 +75,11 @@ pub(super) struct DetachedNote {
 }
 
 impl Selection {
-    /// No cursor, no note selected, no zone.
+    /// No cursor, no note selected, no zone, no instrument to find again.
     pub(super) fn clear(&mut self) {
         self.cursor = None;
         self.selected = None;
+        self.missing_instrument = None;
         self.drop_zones();
     }
 

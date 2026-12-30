@@ -187,14 +187,19 @@ impl Session {
     }
 
     /// Pattern `index` is the one shown, from its first beat, nothing
-    /// selected; what was held or open for another is dropped.
+    /// selected but, in song mode, the track of the same instrument; what was
+    /// held or open for another is dropped.
     pub(super) fn set_shown_pattern(&mut self, index: usize) {
+        let instrument = self.is_song_mode().then(|| self.current_instrument()).flatten();
         if index != self.pattern_index {
             self.drop_targets();
             self.note_pattern_left();
         }
         self.pattern_index = index;
         self.deselect();
+        if let Some(name) = instrument {
+            self.select_instrument(name);
+        }
         self.chrome.beat_window.rewind();
     }
 

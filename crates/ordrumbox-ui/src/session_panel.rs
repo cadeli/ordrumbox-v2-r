@@ -8,7 +8,7 @@
 //! `session_panel_dispatch.rs` sends each control to what it does, and
 //! `session_panel_edit.rs` makes the edits.
 
-use ordrumbox_core::Pattern;
+use ordrumbox_core::{Note, Pattern};
 
 use super::Session;
 use super::session_chrome::EditorPane;
@@ -89,7 +89,7 @@ impl Session {
     /// The track the track commands act on (M, S, copy, delete, lock...): the
     /// focused one, else the one the view shows as edited; `None` when nothing on screen says which.
     pub(super) fn edited_track(&self) -> Option<usize> {
-        let is_named = self.is_track_editor_shown()
+        let is_named = (self.is_track_editor_shown() && self.missing_instrument().is_none())
             || matches!(self.workspace, Workspace::PianoRoll | Workspace::Mixer | Workspace::Stage);
         self.focus_track().or_else(|| self.editor_track().filter(|_| is_named))
     }
@@ -162,6 +162,10 @@ impl Session {
             Some(view) => editors::track_editor(&view, &self.editors, area, scale),
             None => editors::empty_track_editor(area, scale),
         };
+        let items = match self.missing_instrument() {
+            Some(name) => editors::without_instrument(items, name, editors::track_editor_cards(area, scale), scale),
+            None => items,
+        };
         // The controls in the cards' look, as the header's; the texts keep
         // their own colours.
         layout.items.extend(items.into_iter().map(Item::on_card));
@@ -178,7 +182,12 @@ impl Session {
             Some(t) => self.note_view(t),
             None => editors::NoteView::none("No note"),
         };
-        layout.items.extend(editors::note_editor(&view, r, scale));
+        let Some(name) = self.missing_instrument() else {
+            return layout.items.extend(editors::note_editor(&view, r, scale));
+        };
+        // A default note: the one of another track is not shown.
+        let view = editors::NoteView { title: format!("Note: {name}"), note: Some(Note::default()), ..view };
+        layout.items.extend(editors::without_instrument(editors::note_editor(&view, r, scale), name, r, scale));
     }
 
     /// The kit editor in the main region: its controls, on the shared row.
