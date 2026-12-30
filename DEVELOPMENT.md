@@ -357,6 +357,9 @@ snapshots it rewrote, or "No snapshot changed". A change of the interface alone 
 `CHANGELOG.md`, the code says how it works. An entry says what was true when it was written; when a later change undoes
 part of it, that part is taken out of it, so that no two entries contradict each other.
 
+The fade of the sound a PANIC cuts (5 ms) takes only the room a sound started meanwhile leaves under full scale: added after the
+master's limit, it could go over it. Alone, it is as it was. No snapshot changed.
+
 A track in auto sample whose kit has neither its instrument nor a variant of it, and with no synth preset of its name, plays a
 catalog substitute of the selected kit (`subst`, in its order) before another kit's sample of its instrument, where it was the
 other way round. A melodic track takes only a melodic substitute there. 368 rows of `assign_tests/data.rs` were rewritten. The

@@ -27,13 +27,14 @@ impl Landing {
     }
 
     /// Add the rest of the way, if any, to the block `left`, `right`, and note its last frame.
+    /// It comes after the master's limit: it takes only the room a new sound leaves under full scale.
     pub(super) fn process(&mut self, left: &mut [f32], right: &mut [f32]) {
         if self.level > 0.0 {
             let [from_left, from_right] = self.from;
             for (l, r) in left.iter_mut().zip(right.iter_mut()) {
                 self.level = (self.level - self.step).max(0.0);
-                *l += from_left * self.level;
-                *r += from_right * self.level;
+                *l += from_left * self.level * (1.0 - l.abs());
+                *r += from_right * self.level * (1.0 - r.abs());
             }
         }
         if let (Some(&l), Some(&r)) = (left.last(), right.last()) {

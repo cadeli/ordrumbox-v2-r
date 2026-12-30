@@ -201,6 +201,20 @@ fn panic_cuts_the_tails_of_every_echo_and_reverb_without_a_click() {
 }
 
 #[test]
+fn a_loud_sound_started_again_right_after_a_panic_stays_under_full_scale() {
+    let mut engine = long_sample_engine();
+    // Four notes at once: the master's limit holds them.
+    let loud = Arc::new(second_pass(vec![choke_note(0, 0, None); 4], vec![StripSettings::default()]));
+    engine.play(loud.clone());
+    let before = render(&mut engine, 512);
+    assert!(before[before.len() - 1].abs() > 0.9, "a loud sound is cut: {}", before[before.len() - 1]);
+    engine.panic();
+    engine.play(loud);
+    let after = peak(&render(&mut engine, 512));
+    assert!(after > 0.9 && after <= 1.0, "peak {after}");
+}
+
+#[test]
 fn a_key_a_solo_silences_is_not_heard_on_the_strip_an_audition_opens() {
     let mut engine = engine();
     let key = Event { is_key_only: true, ..sample_event(5000) };
