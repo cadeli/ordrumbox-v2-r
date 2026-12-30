@@ -234,18 +234,11 @@ const STABS: &str = "chord stabs whose level goes from one pad to another by 25 
 
 /// The tracks of the demos, melodic or an effect, that keep a synth preset though a kit holds their instrument:
 /// the start of the pattern's id, the track and why. Any other is in auto sample.
-const FIXED_SOUNDS: [(&str, &str, &str); 55] = [
+const FIXED_SOUNDS: [(&str, &str, &str); 47] = [
     ("amapiano-", "SYNTHPAD", HELD),
     ("ambient-pads", "SYNTHPAD", HELD),
-    ("bass-acid-squelch", "BASS", SUBJECT),
-    ("bass-dnb-wobble", "BASS", SUBJECT),
-    ("bass-electro-fm", "BASS", SUBJECT),
-    ("bass-house-pluck", "BASS", SUBJECT),
-    ("bass-reggae-sub", "BASS", SUBJECT),
     ("blues-organ", "ORGAN", HELD),
-    ("chiptune-arp", "BASS", SUBJECT),
     ("chiptune-arp", "SYNTHLEAD", SUBJECT),
-    ("chiptune-demoscene", "BASS", SUBJECT),
     ("chiptune-demoscene", "ORGAN", SUBJECT),
     ("chiptune-demoscene", "SYNTHLEAD", SUBJECT),
     ("concrete-objets-", "CROMAPERC", SUBJECT),
@@ -281,7 +274,6 @@ const FIXED_SOUNDS: [(&str, &str, &str); 55] = [
     ("rockers-dub-", "SYNTHLEAD", SUBJECT),
     ("steppers-dub-", "SYNTHLEAD", SUBJECT),
     ("synthwave-lead", "SYNTHLEAD", SUBJECT),
-    ("techno-acid", "BASS", SUBJECT),
     ("trance-supersaw", "SYNTHLEAD", SUBJECT),
     ("bossa-pizz", "STRINGS", SUBJECT),
     ("concrete-objets-b", "SYNTHEFFECT", SUBJECT),
@@ -325,6 +317,36 @@ fn a_track_of_the_demos_follows_the_kit_but_for_a_reason() {
     assert!(unexplained.is_empty(), "a fixed sound, not in FIXED_SOUNDS: {unexplained:#?}");
     let outdated: Vec<_> = FIXED_SOUNDS.iter().filter(|f| !fixed.iter().any(|t| is_named(f, t))).collect();
     assert!(outdated.is_empty(), "in FIXED_SOUNDS, but in auto sample: {outdated:#?}");
+}
+
+/// The kit a demo's description recommends, at its end.
+fn recommended_kit(description: &str) -> Option<&str> {
+    description.strip_suffix('.')?.rsplit_once("Recommended kit: ").map(|(_, kit)| kit)
+}
+
+#[test]
+fn every_demo_recommends_a_kit_that_has_its_melodic_sounds() {
+    // The two whose sounds are all their own: no kit changes them.
+    const NO_KIT: [&str; 2] = ["marimba-phasing", "objets-sonores"];
+    let library = library();
+    let kits = kits();
+    let in_a_song = |p: &Pattern| library.songs.iter().any(|s| s.clips.iter().any(|c| c.pattern_id == p.id));
+    let songs = library.songs.iter().map(|song| {
+        let played = library.patterns.iter().filter(|p| song.clips.iter().any(|c| c.pattern_id == p.id));
+        (&song.id, &song.description, played.collect::<Vec<_>>())
+    });
+    let alone = library.patterns.iter().filter(|p| !in_a_song(p)).map(|p| (&p.id, &p.description, vec![p]));
+    let mut faults = Vec::new();
+    for (id, description, patterns) in songs.chain(alone).filter(|(id, ..)| !NO_KIT.contains(&id.as_str())) {
+        let Some(kit) = recommended_kit(description).and_then(|name| kits.iter().find(|k| k.name == name)) else {
+            faults.push(format!("{id}: no known kit recommended"));
+            continue;
+        };
+        let has = |name: &str| kit.samples.iter().any(|s| s.key.as_deref() == Some(name));
+        let tracks = patterns.iter().flat_map(|p| &p.tracks).filter(|t| !t.use_synth && balance::is_melodic(&t.name));
+        faults.extend(tracks.filter(|t| !has(&t.name)).map(|t| format!("{id}: {} has no {}", kit.name, t.name)));
+    }
+    assert!(faults.is_empty(), "{faults:#?}");
 }
 
 #[test]

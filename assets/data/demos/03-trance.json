@@ -8,7 +8,7 @@
     {
       "id": "psytrance",
       "name": "Psytrance",
-      "description": "A psytrance song in E phrygian at 145 BPM: intro, drive, break, climax and outro on the four Psytrance patterns. The bass's filter opens over the intro; in the drive the open hats come in after four measures and the riff after eight; kick and bass drop out for the last two beats before the break, the riff's filter opens over the break and its echo runs away into the climax; the climax throws the riff's last beat into the echo at the end of each phrase, and over the outro the bass fades out.",
+      "description": "A psytrance song in E phrygian at 145 BPM: intro, drive, break, climax and outro on the four Psytrance patterns. The bass's filter opens over the intro; in the drive the open hats come in after four measures and the riff after eight; kick and bass drop out for the last two beats before the break, the riff's filter opens over the break and its echo runs away into the climax; the climax throws the riff's last beat into the echo at the end of each phrase, and over the outro the bass fades out. Recommended kit: punch_synth.",
       "bpm": 145,
       "loopMeasures": 56,
       "clips": [

@@ -8,7 +8,7 @@
     {
       "id": "lofi-hiphop",
       "name": "Lo-fi Hip-Hop",
-      "description": "A lo-fi hip-hop song in C at 84 BPM, swung: intro, verse, hook, verse, hook, bridge, hook and outro on the four Lo-fi Hip-Hop patterns, over Dm9, G13, Cmaj9 and Am7. The piano's filter opens over the intro; the drums drop out for the last beat before each hook; the bell throws into the echo at the end of the last hook, and over the outro the piano fades into the dust.",
+      "description": "A lo-fi hip-hop song in C at 84 BPM, swung: intro, verse, hook, verse, hook, bridge, hook and outro on the four Lo-fi Hip-Hop patterns, over Dm9, G13, Cmaj9 and Am7. The piano's filter opens over the intro; the drums drop out for the last beat before each hook; the bell throws into the echo at the end of the last hook, and over the outro the piano fades into the dust. Recommended kit: cr78_like.",
       "bpm": 84,
       "loopMeasures": 52,
       "clips": [
@@ -670,7 +670,7 @@
       "id": "rap",
       "name": "Boom Bap",
       "bpm": 100,
-      "description": "Boom bap, 1 measure: kick on 1, 1&, 2&, 3& and 3a, snare on 2, 2a, 3e and 4e, 8th hats with 32nd figures every 3 to 6 passes, open hat on each &; clap rolls on 2 and 4 every 2 and 4 passes.",
+      "description": "Boom bap, 1 measure: kick on 1, 1&, 2&, 3& and 3a, snare on 2, 2a, 3e and 4e, 8th hats with 32nd figures every 3 to 6 passes, open hat on each &; clap rolls on 2 and 4 every 2 and 4 passes. Recommended kit: punch_synth.",
       "tags": [
         "hiphop"
       ],
@@ -897,7 +897,7 @@
       "id": "soul-keys",
       "name": "Neo Soul Keys",
       "bpm": 84,
-      "description": "Neo soul over the boom bap drums, 4 measures: electric piano on Cmaj7, Am7, Dm7 and G7, a long chord on 1 and a pushed one on 2a and 3e with the top notes softer.",
+      "description": "Neo soul over the boom bap drums, 4 measures: electric piano on Cmaj7, Am7, Dm7 and G7, a long chord on 1 and a pushed one on 2a and 3e with the top notes softer. Recommended kit: ghost.",
       "tags": [
         "hiphop",
         "soul",
@@ -1480,7 +1480,7 @@
       "name": "Hip-Hop",
       "beatCount": 8,
       "bpm": 110,
-      "description": "Hip-hop, 2 measures: kick on 1a, 2& and 3&, snare on 2 and 4 with a 4& 4a pickup at the end, swung 16th hats, open hat on each a, clap on 2e and around 4.",
+      "description": "Hip-hop, 2 measures: kick on 1a, 2& and 3&, snare on 2 and 4 with a 4& 4a pickup at the end, swung 16th hats, open hat on each a, clap on 2e and around 4. Recommended kit: punch_synth.",
       "tags": [
         "hiphop"
       ],
@@ -1718,7 +1718,7 @@
       "id": "slowtrap",
       "name": "Trap Half-Time",
       "bpm": 100,
-      "description": "Trap with a half-time snare on 3, 1 measure: kick on 1 and 2& with a roll on 3& every 2 passes, clap with the snare, 8th hats with 16th rolls on 3 and 4, open hat and crash on 4&; tom roll every 8 passes.",
+      "description": "Trap with a half-time snare on 3, 1 measure: kick on 1 and 2& with a roll on 3& every 2 passes, clap with the snare, 8th hats with 16th rolls on 3 and 4, open hat and crash on 4&; tom roll every 8 passes. Recommended kit: trap_808.",
       "tags": [
         "hiphop",
         "trap"

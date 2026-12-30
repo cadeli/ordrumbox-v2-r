@@ -200,9 +200,26 @@ track's default pan is `drum_taxonomy.rs`'s). It is edited by hand; `ordrumbox-c
   | `metallic`, `formant`, `industrial`, `glitch` | `MTL_*`, `VOX_*`, `IND_*`, `GLT_*` |
   | `modal`, `fm`, `zap`, `ghost`, `drone` | `MOD_*`, `FM_*`, `ZAP_*`, `GHO_*`, `DRN_*` |
 
-  Three files are rendered from the presets of the melodic instruments instead: `vintage60/strings-c4.wav` from
-  `STRINGS_ENSEMBLE` (`--gate 4`), `modal/pizzicato-c4.wav` from `STRINGS_PIZZ` (`--gate 1`) and `zap/siren-c4.wav` from
-  `DUB_SIREN` (`--gate 4`). They are played at C4 and tuned an octave down (`transpose`), so that high notes last.
+  Their melodic samples are rendered from the presets of the melodic instruments instead, those the demos that recommend the
+  kit had ("Demos"): at C3 for a bass (`bass-c3.wav`), else at C4 and tuned an octave down (`transpose` −12), so that high notes
+  last (`cr78_like/skank-bb3.wav` at A#3, −10, where its pitch is clear). The note is held (`--gate`) for as long as the demos hold it.
+
+  | Preset | Kits |
+  |---|---|
+  | `BASS_TOUCH` | `minimal`, `modal`, `ghost` |
+  | `BASS_ANALOG` | `808_like`, `606_like`, `punch_synth`, `simmons_like` |
+  | `BASS_SUB` | `cr78_like`, `drone`, `glitch` |
+  | `BASS_PLUCK`, `BASS_WOBBLE`, `BASS_FM` | `909_like` and `trap_808` (`pluck-c4.wav`, a `PIANO`), `industrial`, `fm` |
+  | `PIANO_EPIANO` | `minimal`, `909_like`, `cr78_like`, `simmons_like` |
+  | `ELEC_RHODES`, `PIANO_KEYBELL` | `vintage60` and `ghost`, `808_like` |
+  | `PIANO_CLAV` | `modal` (`piano-c4.wav`, and `guitar-c4.wav`, shorter) |
+  | `CROMAPERC_BELL`, `CROMAPERC_MARIMBA` | `minimal`, `punch_synth`, `trap_808` and `cr78_like`; `vintage60`, `808_like` and `glitch` |
+  | `SYNTHLEAD_SQUARE`, `SYNTHLEAD_SAW` | `minimal` and `trap_808`; `808_like`, `punch_synth` and `ghost` |
+  | `SYNTHLEAD_SUPERSAW`, `SYNTHLEAD_SYNC` | `909_like`, `606_like` |
+  | `SYNTHPAD_WARM` | `909_like`, `trap_808` |
+  | `ORGAN_DRAWBAR`, `ORGAN_PERC` | `vintage60` and `modal`, `trap_808` and `cr78_like` |
+  | `BRASS_STAB`, `DUB_SKANK` | `808_like`, `modal` and `ghost`; `cr78_like` |
+  | `STRINGS_ENSEMBLE`, `STRINGS_PIZZ`, `DUB_SIREN` | `vintage60`, `modal`, `zap` |
 
   The recipe:
 
@@ -254,11 +271,14 @@ track's default pan is `drum_taxonomy.rs`'s). It is edited by hand; `ordrumbox-c
   kit and one other, each kit in its turn, and every demo song with the first kit.
 - **A demo's tracks follow the kit**: auto sample, no `samplePath`, no `useSynth`, so that changing the kit while a
   demo plays changes its sounds. A drum track always does, a melodic one or an effect unless there is a reason: notes held longer
-  than the kits' samples, legato notes that glide, a sound the demo is about (an acid bass, a marimba piece), chord stabs that
+  than the kits' samples, legato notes that glide, a sound the demo is about (a chiptune lead, a marimba piece), chord stabs that
   a pad of another kind would swallow, held strings that could come out plucked. Each exception is in `FIXED_SOUNDS` with
   its reason (`shipped.rs`: `a_track_of_the_demos_follows_the_kit_but_for_a_reason`,
   `no_drum_track_of_the_demos_has_a_fixed_sound`). A sound no kit holds keeps its preset. A melodic track in auto sample plays, in
   a kit without its instrument, a synth preset of its name drawn at each play.
+- **A demo recommends a kit** at the end of its description (`Recommended kit: fm.`): a song, or a pattern no song plays. The
+  kit has a sample of each melodic track in auto sample (`every_demo_recommends_a_kit_that_has_its_melodic_sounds`); `matt` for the
+  acoustic drums. *Marimba Phasing* and *Objets sonores* have none: their sounds are all fixed. The app does not select it.
 - **`10-rock_pop.json` holds a set of parts to assemble**, tagged `rock grooves`, `rock breaks` and `rock fills`: each has
   the same tracks at the same settings, and a fill is one measure (`shipped.rs`: `the_rock_parts_fit_together`). They
   are not tagged `rock`, so that their fills and breaks do not teach the rock style its everyday beats.
@@ -337,14 +357,20 @@ snapshots it rewrote, or "No snapshot changed". A change of the interface alone 
 `CHANGELOG.md`, the code says how it works. An entry says what was true when it was written; when a later change undoes
 part of it, that part is taken out of it, so that no two entries contradict each other.
 
-238 melodic tracks of the demos and the starter library (basses, pianos, organs, brass, guitars, leads, bells, marimbas, a few pads) are in auto
+246 melodic tracks of the demos and the starter library (basses, pianos, organs, brass, guitars, leads, bells, marimbas, a few pads) are in auto
 sample, where they had a synth preset or, in Feature Demo, a fixed sample ("Demos"). The volume of the dub guitars, of the
-Reggaeton piano and of the basses of Minimal Deep Tech and Dub Digital Riddim was lowered to match. A user's library keeps its
+Reggaeton piano and of the basses of Minimal Deep Tech, Dub Digital Riddim and Acid Squelch was lowered to match. A user's library keeps its
 own copies as they are. No snapshot changed.
 
 Five kits have a melodic percussion (`CROMAPERC`), which none had, rendered from five new presets: a marimba in `latin_perc`
 (`LAT_MARIMBA`), a vibraphone in `modal` (`MOD_VIBES`), a bell in `metallic` (`MTL_BELL`), a glass bell in `fm` (`FM_BELL`) and
 a chip bell in `8bits` (`CHIP_BELL`). `assign_tests/data.rs` has no such track, no row changed. No snapshot changed.
+
+Fifteen kits have 47 more melodic samples (basses, pianos, organs, leads, pads, bells, marimbas, brass, guitars), rendered from the
+presets the demos had ("Kits": the table of the presets). A melodic track in auto sample plays them in those kits, where it drew a synth
+preset, and a guitar track borrows one of two more guitars in the others: their rows of `assign_tests/data.rs` were rewritten, and
+those of an unknown name, which can draw any sample. The dub guitars and the warm pads of Future Bass and Trance Supersaw are a little
+louder, the lead of Electro-Punk Loop softer. No snapshot changed.
 
 `vintage60` has a string ensemble and `modal` a pizzicato (`STRINGS`), `zap` a dub siren (`SYNTHEFFECT`), which no kit had, rendered
 from `STRINGS_ENSEMBLE`, `STRINGS_PIZZ` and `DUB_SIREN`. The sirens of the demos are in auto sample: they play that sample, borrowed

@@ -8,7 +8,7 @@
     {
       "id": "amapiano",
       "name": "Amapiano",
-      "description": "An amapiano / afro house song in D minor at 113 BPM: intro, groove, break, afro house and outro on the four Amapiano patterns, over Dm9, Gm9, B flat maj9 and Am7. The piano's filter opens over the intro and a beat of silence lets the log drum drop in; the log drum's climb at the end of each phrase is thrown into the echo; the afro house part brings the marimba in after four measures, and over the outro the piano fades away.",
+      "description": "An amapiano / afro house song in D minor at 113 BPM: intro, groove, break, afro house and outro on the four Amapiano patterns, over Dm9, Gm9, B flat maj9 and Am7. The piano's filter opens over the intro and a beat of silence lets the log drum drop in; the log drum's climb at the end of each phrase is thrown into the echo; the afro house part brings the marimba in after four measures, and over the outro the piano fades away. Recommended kit: 808_like.",
       "bpm": 113,
       "loopMeasures": 56,
       "clips": [
@@ -936,7 +936,7 @@
     {
       "id": "afrobeat",
       "name": "Afrobeat",
-      "description": "An afrobeat song in D dorian at 110 BPM: intro, groove, break, horns and outro on the four Afrobeat patterns, over Dm7 and G7. The bell comes in after two measures; in the groove the organ joins the guitar after four measures; the break leaves the bass and the congas with the drums; the horns' last phrase throws into the echo each time, and over the outro the hats thin out.",
+      "description": "An afrobeat song in D dorian at 110 BPM: intro, groove, break, horns and outro on the four Afrobeat patterns, over Dm7 and G7. The bell comes in after two measures; in the groove the organ joins the guitar after four measures; the break leaves the bass and the congas with the drums; the horns' last phrase throws into the echo each time, and over the outro the hats thin out. Recommended kit: modal.",
       "bpm": 110,
       "loopMeasures": 56,
       "clips": [
@@ -1300,7 +1300,7 @@
     {
       "id": "reggaeton",
       "name": "Reggaeton",
-      "description": "A reggaeton song in A minor at 95 BPM on Am F C G: intro, verse, chorus, break, verse, chorus and the intro to close, on the four Reggaeton patterns.",
+      "description": "A reggaeton song in A minor at 95 BPM on Am F C G: intro, verse, chorus, break, verse, chorus and the intro to close, on the four Reggaeton patterns. Recommended kit: trap_808.",
       "bpm": 95,
       "loopMeasures": 44,
       "clips": [
@@ -1346,7 +1346,7 @@
     {
       "id": "mambofst",
       "name": "Latin House",
-      "description": "Latin house, 1 measure: four-on-the-floor kick, snare on every & with a 4e-&-a run, syncopated clap over 2 beats, open hat on each &; low cowbell roll every 8 passes, pitched crash accents every 4.",
+      "description": "Latin house, 1 measure: four-on-the-floor kick, snare on every & with a 4e-&-a run, syncopated clap over 2 beats, open hat on each &; low cowbell roll every 8 passes, pitched crash accents every 4. Recommended kit: vintage60.",
       "tags": [
         "latin"
       ],
@@ -1538,7 +1538,7 @@
       "id": "salsa",
       "name": "Son Clave",
       "bpm": 80,
-      "description": "Latin, 1 measure: 3-2 son clave on the clap over a four-on-the-floor kick, snare on 1&, 1a, 3e and 3&, closed hat on each &; pitched 16th toms on 4 every 6 passes.",
+      "description": "Latin, 1 measure: 3-2 son clave on the clap over a four-on-the-floor kick, snare on 1&, 1a, 3e and 3&, closed hat on each &; pitched 16th toms on 4 every 6 passes. Recommended kit: vintage60.",
       "tags": [
         "latin",
         "salsa"
@@ -1767,7 +1767,7 @@
       "id": "salsagroovy",
       "name": "Salsa",
       "bpm": 79,
-      "description": "Salsa, 1 measure: congas and low congas in a tumbao, syncopated snare and cowbell, 16th tambourine, open hat pairs, kick on 1, 2&, 3 and 4&, mono bass on 1, 1a, 2&, 3, 3a and 4&.",
+      "description": "Salsa, 1 measure: congas and low congas in a tumbao, syncopated snare and cowbell, 16th tambourine, open hat pairs, kick on 1, 2&, 3 and 4&, mono bass on 1, 1a, 2&, 3, 3a and 4&. Recommended kit: vintage60.",
       "tags": [
         "latin",
         "salsa"
@@ -2212,7 +2212,7 @@
       "id": "bossa",
       "name": "Bossa Nova",
       "bpm": 60,
-      "description": "Bossa nova, 1 measure: kick on 1, 2& and 3, snare on 2, 3& and 4&, cowbell on 1, 2&, 3 and 4, 8th hats, toms on 3& and 4&; 16th tom pickup on 1 every 4 passes.",
+      "description": "Bossa nova, 1 measure: kick on 1, 2& and 3, snare on 2, 3& and 4&, cowbell on 1, 2&, 3 and 4, 8th hats, toms on 3& and 4&; 16th tom pickup on 1 every 4 passes. Recommended kit: vintage60.",
       "tags": [
         "latin",
         "bossa"
@@ -2413,7 +2413,7 @@
       "id": "bossa-pizz",
       "name": "Bossa Pizzicato",
       "bpm": 60,
-      "description": "Bossa nova, 4 measures: plucked strings comping Cmaj7, Dm7, G7 and Cmaj7 on 1, 2& and 3&, the top note softer than the root.",
+      "description": "Bossa nova, 4 measures: plucked strings comping Cmaj7, Dm7, G7 and Cmaj7 on 1, 2& and 3&, the top note softer than the root. Recommended kit: vintage60.",
       "tags": [
         "latin",
         "bossa",
@@ -2972,7 +2972,7 @@
       "name": "Bossa Nova Clave",
       "bpm": 72,
       "beatCount": 8,
-      "description": "Bossa nova, 2 measures: kick on 1, 2&, 3 and 4& (a dotted quarter and an eighth), cross-stick on the bossa clave 3-2 (1, 2&, 4 | 2, 3&), 8th hats with the off-beats soft, pedal hat on 2 and 4.",
+      "description": "Bossa nova, 2 measures: kick on 1, 2&, 3 and 4& (a dotted quarter and an eighth), cross-stick on the bossa clave 3-2 (1, 2&, 4 | 2, 3&), 8th hats with the off-beats soft, pedal hat on 2 and 4. Recommended kit: vintage60.",
       "tags": [
         "latin",
         "bossa"
@@ -3106,7 +3106,7 @@
       "name": "Bossa Nova Shaker",
       "bpm": 72,
       "beatCount": 8,
-      "description": "Bossa nova, 2 measures: kick on 1, 2&, 3 and 4&, cross-stick on the bossa clave 2-3 (2, 3& | 1, 2&, 4), 16th shaker accented on the beat and its a, pedal hat on 2 and 4.",
+      "description": "Bossa nova, 2 measures: kick on 1, 2&, 3 and 4&, cross-stick on the bossa clave 2-3 (2, 3& | 1, 2&, 4), 16th shaker accented on the beat and its a, pedal hat on 2 and 4. Recommended kit: vintage60.",
       "tags": [
         "latin",
         "bossa"
@@ -7917,7 +7917,7 @@
       "id": "batuc",
       "name": "Batucada",
       "bpm": 100,
-      "description": "Samba batucada, 1 measure: kick on each beat and its a, snare and clap syncopations over 2 beats, 16th hats with a gap on 2 and 4, open hat on 2 and 4; cowbell pickup on 4 every 4 to 8 passes.",
+      "description": "Samba batucada, 1 measure: kick on each beat and its a, snare and clap syncopations over 2 beats, 16th hats with a gap on 2 and 4, open hat on 2 and 4; cowbell pickup on 4 every 4 to 8 passes. Recommended kit: vintage60.",
       "tags": [
         "samba"
       ],
@@ -8108,7 +8108,7 @@
       "id": "samba-groove",
       "name": "Samba Groove",
       "bpm": 100,
-      "description": "Samba on a drum kit, 1 measure: kick on each beat and its a, the beats 2 and 4 louder (the surdo), rimshot on the teleco-teco (1, 1&, 2e, 2a, 3e, 4, 4&), 16th hats accented on the beat.",
+      "description": "Samba on a drum kit, 1 measure: kick on each beat and its a, the beats 2 and 4 louder (the surdo), rimshot on the teleco-teco (1, 1&, 2e, 2a, 3e, 4, 4&), 16th hats accented on the beat. Recommended kit: vintage60.",
       "tags": [
         "samba"
       ],
@@ -8236,7 +8236,7 @@
       "name": "Samba Escola",
       "bpm": 100,
       "beatCount": 8,
-      "description": "Samba school, 2 measures: low surdo on 2 and 4 with a soft pickup on the a before, higher surdo on 1 and 3, caixa in 16ths pushing on the a, tamborim on the teleco-teco, a two-tone agogo on it, 16th ganza accented on the beat.",
+      "description": "Samba school, 2 measures: low surdo on 2 and 4 with a soft pickup on the a before, higher surdo on 1 and 3, caixa in 16ths pushing on the a, tamborim on the teleco-teco, a two-tone agogo on it, 16th ganza accented on the beat. Recommended kit: vintage60.",
       "tags": [
         "samba"
       ],

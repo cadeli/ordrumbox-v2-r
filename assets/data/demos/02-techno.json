@@ -8,7 +8,7 @@
     {
       "id": "industrial-techno",
       "name": "Industrial Techno",
-      "description": "An industrial techno song in D minor at 138 BPM: intro, main, break, peak and outro on the four Industrial Techno patterns. The hats fill in over the intro and the kick's rumble opens up; the bass's filter opens and resonates over the main part, kick and rumble drop out for the last measure before the break; the drone gets crushed over the break while the snare's echo runs away; the clangs throw into the echo at the end of each phrase of the peak; over the outro the rumble fades out and the hats thin out.",
+      "description": "An industrial techno song in D minor at 138 BPM: intro, main, break, peak and outro on the four Industrial Techno patterns. The hats fill in over the intro and the kick's rumble opens up; the bass's filter opens and resonates over the main part, kick and rumble drop out for the last measure before the break; the drone gets crushed over the break while the snare's echo runs away; the clangs throw into the echo at the end of each phrase of the peak; over the outro the rumble fades out and the hats thin out. Recommended kit: industrial.",
       "bpm": 138,
       "loopMeasures": 56,
       "clips": [
@@ -4478,7 +4478,7 @@
     {
       "id": "minimal-techno",
       "name": "Minimal Techno",
-      "description": "A minimal techno song in G minor at 128 BPM, on the five Minimal Techno patterns: a dry kick, a two-note bass, loops of 3, 5, 7 and 12 steps drifting against the beat and a single synth motif, which the automation keeps moving. The percussions come in one by one over the intro and the hats fill in; the groove adds the bass, then the motif, its filter closed, then the clap and the open hat, and the filter opens all along; kick and bass drop out for the last two beats before the break, where the motif's echo runs away; the ride waits for the second third of the peak, the brightest part of the song, and the rimshot is thrown into the echo; over the outro the percussions leave one by one, the hats thin out and the bass closes down.",
+      "description": "A minimal techno song in G minor at 128 BPM, on the five Minimal Techno patterns: a dry kick, a two-note bass, loops of 3, 5, 7 and 12 steps drifting against the beat and a single synth motif, which the automation keeps moving. The percussions come in one by one over the intro and the hats fill in; the groove adds the bass, then the motif, its filter closed, then the clap and the open hat, and the filter opens all along; kick and bass drop out for the last two beats before the break, where the motif's echo runs away; the ride waits for the second third of the peak, the brightest part of the song, and the rimshot is thrown into the echo; over the outro the percussions leave one by one, the hats thin out and the bass closes down. Recommended kit: minimal.",
       "bpm": 128,
       "loopMeasures": 88,
       "clips": [
@@ -11899,7 +11899,7 @@
       "id": "techno",
       "name": "Techno",
       "bpm": 130,
-      "description": "Techno, 1 measure: four-on-the-floor kick, open hat on each &, 16th closed hats around it, clap on 2 and 4, syncopated rimshots on 1a, 2&, 3a and 4e; crash every 8 passes.",
+      "description": "Techno, 1 measure: four-on-the-floor kick, open hat on each &, 16th closed hats around it, clap on 2 and 4, syncopated rimshots on 1a, 2&, 3a and 4e; crash every 8 passes. Recommended kit: 909_like.",
       "tags": [
         "techno"
       ],
@@ -12030,7 +12030,7 @@
       "id": "bass-acid-squelch",
       "name": "Acid Squelch",
       "bpm": 130,
-      "description": "Acid techno, 1 measure: four-on-the-floor over a 16-step squelchy bass (octave jumps, a minor third and a seventh, accents on the jumps) through a resonant low-pass swept over 8 seconds.",
+      "description": "Acid techno, 1 measure: four-on-the-floor over a 16-step squelchy bass (octave jumps, a minor third and a seventh, accents on the jumps) through a resonant low-pass swept over 8 seconds. Recommended kit: electro.",
       "tags": [
         "techno",
         "acid",
@@ -12161,10 +12161,8 @@
         {
           "name": "BASS",
           "loopLength": 16,
-          "volume": 0.6,
-          "useSynth": true,
+          "volume": 0.2,
           "mono": true,
-          "synthPreset": "BASS_ACID",
           "filterType": "lowpass",
           "filterCutoff": 350,
           "filterQ": 14,
@@ -12305,7 +12303,7 @@
       "id": "techno-polymeter",
       "name": "Techno Polymeter",
       "bpm": 130,
-      "description": "Techno, 1 measure: four-on-the-floor kick, clap on 2 and 4, open hat on each &, closed hats accented every 3 steps, rimshot every 5 steps with a dotted-8th delay, tom every 7 steps drifting in pitch on an LFO; high-pass on the hats swept over 4 measures, crash every 16 passes.",
+      "description": "Techno, 1 measure: four-on-the-floor kick, clap on 2 and 4, open hat on each &, closed hats accented every 3 steps, rimshot every 5 steps with a dotted-8th delay, tom every 7 steps drifting in pitch on an LFO; high-pass on the hats swept over 4 measures, crash every 16 passes. Recommended kit: 909_like.",
       "tags": [
         "techno"
       ],
@@ -12449,7 +12447,7 @@
       "id": "techno-rumble",
       "name": "Techno Rumble",
       "bpm": 128,
-      "description": "Techno, 1 measure: four-on-the-floor kick in a hall, a low-passed reverb kick on every e, & and a for the rumble with its cutoff on a slow LFO, clap on 2 and 4 with a dotted-8th delay, 16th hats gated by probability, ride on each &; 32nd snare roll on 4 every 8 passes, crash every 8.",
+      "description": "Techno, 1 measure: four-on-the-floor kick in a hall, a low-passed reverb kick on every e, & and a for the rumble with its cutoff on a slow LFO, clap on 2 and 4 with a dotted-8th delay, 16th hats gated by probability, ride on each &; 32nd snare roll on 4 every 8 passes, crash every 8. Recommended kit: 909_like.",
       "tags": [
         "techno"
       ],
@@ -12621,7 +12619,7 @@
       "id": "techno-acid",
       "name": "Techno Acid",
       "bpm": 134,
-      "description": "Acid techno, 1 measure: four-on-the-floor kick, clap on 2 and 4, open hat on each &, 16th hats gated by probability, synth bass arpeggio (0, 3, 7, 10, 12 up and down) on a 7-of-16 euclidean rhythm through a resonant low-pass swept over 4 measures, euclidean cowbell (3 of 8); snare build from 16ths to 32nds on 4 every 8 passes.",
+      "description": "Acid techno, 1 measure: four-on-the-floor kick, clap on 2 and 4, open hat on each &, 16th hats gated by probability, synth bass arpeggio (0, 3, 7, 10, 12 up and down) on a 7-of-16 euclidean rhythm through a resonant low-pass swept over 4 measures, euclidean cowbell (3 of 8); snare build from 16ths to 32nds on 4 every 8 passes. Recommended kit: electro.",
       "tags": [
         "techno"
       ],
@@ -12702,7 +12700,6 @@
           "name": "BASS",
           "loopLength": 16,
           "volume": 0.6,
-          "useSynth": true,
           "mono": true,
           "filterType": "lowpass",
           "filterCutoffLfo": {
@@ -12716,7 +12713,6 @@
           "filterQ": 12,
           "delayBeats": 0.75,
           "delayMix": 0.15,
-          "synthPreset": "BASS_ANALOG",
           "noteKeys": [
             "velocity",
             "arp",

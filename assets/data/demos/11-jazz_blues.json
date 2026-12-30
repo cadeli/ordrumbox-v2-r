@@ -8,7 +8,7 @@
     {
       "id": "blues-shuffle",
       "name": "Blues Shuffle",
-      "description": "A 12 measure blues shuffle in A at 90 BPM, in triplets: the turnaround as intro, three choruses of measures 1-4, 5-8 and 9-12, then the ending. The drums come in after two measures; in the second chorus the piano takes a solo over a softer organ; in the third the organ comes back up, and the last chord rings into the reverb.",
+      "description": "A 12 measure blues shuffle in A at 90 BPM, in triplets: the turnaround as intro, three choruses of measures 1-4, 5-8 and 9-12, then the ending. The drums come in after two measures; in the second chorus the piano takes a solo over a softer organ; in the third the organ comes back up, and the last chord rings into the reverb. Recommended kit: vintage60.",
       "bpm": 90,
       "loopMeasures": 44,
       "clips": [
@@ -214,7 +214,7 @@
     {
       "id": "altered-states-avenue",
       "name": "Altered States Avenue",
-      "description": "A jazz-rock song at 108 BPM around E minor, a chord a measure and hardly a plain one: 9ths, 11ths and 13ths, lydian majors, altered dominants. Intro, theme and chorus twice, a break in threes, a solo, the break again, the theme, the chorus and an ending.",
+      "description": "A jazz-rock song at 108 BPM around E minor, a chord a measure and hardly a plain one: 9ths, 11ths and 13ths, lydian majors, altered dominants. Intro, theme and chorus twice, a break in threes, a solo, the break again, the theme, the chorus and an ending. Recommended kit: ghost.",
       "bpm": 108,
       "loopMeasures": 80,
       "clips": [
@@ -305,7 +305,7 @@
       "id": "blues-12-8",
       "name": "Blues 12/8",
       "bpm": 60,
-      "description": "Slow blues in 12/8, 1 measure: closed hats on every triplet accented on the beat, kick on 1, the last triplet of 2 and 3, snare on 2 and 4; triplet tom fill on 4 every 4 passes, crash on 1 every 8.",
+      "description": "Slow blues in 12/8, 1 measure: closed hats on every triplet accented on the beat, kick on 1, the last triplet of 2 and 3, snare on 2 and 4; triplet tom fill on 4 every 4 passes, crash on 1 every 8. Recommended kit: ghost.",
       "tags": [
         "blues"
       ],
@@ -438,7 +438,7 @@
       "id": "blues-organ",
       "name": "Blues Organ 12 Bar",
       "bpm": 60,
-      "description": "Slow 12/8 blues, 12 measures: drawbar organ on the 12-bar form in C (C7 x4, F7 x2, C7 x2, G7, F7, C7, G7), chords on 1 and 3 with a short pickup on the last triplet.",
+      "description": "Slow 12/8 blues, 12 measures: drawbar organ on the 12-bar form in C (C7 x4, F7 x2, C7 x2, G7, F7, C7, G7), chords on 1 and 3 with a short pickup on the last triplet. Recommended kit: vintage60.",
       "tags": [
         "blues",
         "organ",
@@ -1601,7 +1601,7 @@
       "id": "jazz-swing",
       "name": "Jazz Swing",
       "bpm": 140,
-      "description": "Jazz swing on a triplet grid, 1 measure: ride on 1, 2, the last triplet of 2, 3, 4 and the last triplet of 4, hi-hat foot on 2 and 4, feathered kick on every beat, snare comping on the last triplets every 2 to 4 passes.",
+      "description": "Jazz swing on a triplet grid, 1 measure: ride on 1, 2, the last triplet of 2, 3, 4 and the last triplet of 4, hi-hat foot on 2 and 4, feathered kick on every beat, snare comping on the last triplets every 2 to 4 passes. Recommended kit: ghost.",
       "tags": [
         "jazz"
       ],
@@ -1734,7 +1734,7 @@
       "id": "shuffle",
       "name": "Shuffle",
       "bpm": 80,
-      "description": "Shuffle on a triplet grid, 1 measure: kick on 1 and 3 with a last-triplet pickup, snare on 2 and 4, shuffled closed hats, open hat on each &; triplet snare fills every 4 passes.",
+      "description": "Shuffle on a triplet grid, 1 measure: kick on 1 and 3 with a last-triplet pickup, snare on 2 and 4, shuffled closed hats, open hat on each &; triplet snare fills every 4 passes. Recommended kit: ghost.",
       "tags": [
         "swing"
       ],
@@ -1944,7 +1944,7 @@
       "id": "jazz",
       "name": "Swing 16ths",
       "bpm": 60,
-      "description": "Swung 16ths, 1 measure: kick on 1, 2&, 3 and 4&, snare and clap together on 1& and 2e of every 2 beats, 16th open hats, closed hat every 3 beats; tom and cowbell figures every 2 to 8 passes.",
+      "description": "Swung 16ths, 1 measure: kick on 1, 2&, 3 and 4&, snare and clap together on 1& and 2e of every 2 beats, 16th open hats, closed hat every 3 beats; tom and cowbell figures every 2 to 8 passes. Recommended kit: ghost.",
       "tags": [
         "swing"
       ],

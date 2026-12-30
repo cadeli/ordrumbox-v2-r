@@ -11,7 +11,7 @@
     {
       "id": "demo",
       "name": "Funk Song",
-      "description": "A funk song in E minor: intro, verse, chorus, verse, chorus, break, chorus and outro, on the five Funk Song patterns, with automation: the clavinet's filter opens over the intro, the clap waits for the middle of the first chorus, the clavinet pans across the second verse, the snare throws an echo into each chorus, the bass goes under water for the break, and over the outro the bass fades out, the hats thin out and the brass rings into the reverb.",
+      "description": "A funk song in E minor: intro, verse, chorus, verse, chorus, break, chorus and outro, on the five Funk Song patterns, with automation: the clavinet's filter opens over the intro, the clap waits for the middle of the first chorus, the clavinet pans across the second verse, the snare throws an echo into each chorus, the bass goes under water for the break, and over the outro the bass fades out, the hats thin out and the brass rings into the reverb. Recommended kit: modal.",
       "bpm": 100,
       "loopMeasures": 52,
       "clips": [
@@ -9039,7 +9039,7 @@
     {
       "id": "basrock",
       "name": "Rock Basic",
-      "description": "Basic rock on an 8th grid, 1 measure: kick on 1, 3 and 3&, snare on 2 and 4, 8th hats with an open hat on 4&; snare pickup on 4& every 4 passes, crash every 4.",
+      "description": "Basic rock on an 8th grid, 1 measure: kick on 1, 3 and 3&, snare on 2 and 4, 8th hats with an open hat on 4&; snare pickup on 4& every 4 passes, crash every 4. Recommended kit: matt.",
       "tags": [
         "rock"
       ],
@@ -9214,7 +9214,7 @@
     {
       "id": "house",
       "name": "House",
-      "description": "House, 1 measure: four-on-the-floor kick, snare and swung clap on 2 and 4, closed hats on 1, e and a, open hat on each &; 32nd snare roll on 4 and 16th cowbell every 3 to 8 passes.",
+      "description": "House, 1 measure: four-on-the-floor kick, snare and swung clap on 2 and 4, closed hats on 1, e and a, open hat on each &; 32nd snare roll on 4 and 16th cowbell every 3 to 8 passes. Recommended kit: 909_like.",
       "tags": [
         "house"
       ],
@@ -9465,7 +9465,7 @@
       "name": "Hip-Hop",
       "beatCount": 8,
       "bpm": 110,
-      "description": "Hip-hop, 2 measures: kick on 1a, 2& and 3&, snare on 2 and 4 with a 4& 4a pickup at the end, swung 16th hats, open hat on each a, clap on 2e and around 4.",
+      "description": "Hip-hop, 2 measures: kick on 1a, 2& and 3&, snare on 2 and 4 with a 4& 4a pickup at the end, swung 16th hats, open hat on each a, clap on 2e and around 4. Recommended kit: punch_synth.",
       "tags": [
         "hiphop"
       ],
@@ -9703,7 +9703,7 @@
       "id": "techno",
       "name": "Techno",
       "bpm": 130,
-      "description": "Techno, 1 measure: four-on-the-floor kick, open hat on each &, 16th closed hats around it, clap on 2 and 4, syncopated rimshots on 1a, 2&, 3a and 4e; crash every 8 passes.",
+      "description": "Techno, 1 measure: four-on-the-floor kick, open hat on each &, 16th closed hats around it, clap on 2 and 4, syncopated rimshots on 1a, 2&, 3a and 4e; crash every 8 passes. Recommended kit: 909_like.",
       "tags": [
         "techno"
       ],
@@ -9834,7 +9834,7 @@
       "id": "bossa",
       "name": "Bossa Nova",
       "bpm": 60,
-      "description": "Bossa nova, 1 measure: kick on 1, 2& and 3, snare on 2, 3& and 4&, cowbell on 1, 2&, 3 and 4, 8th hats, toms on 3& and 4&; 16th tom pickup on 1 every 4 passes.",
+      "description": "Bossa nova, 1 measure: kick on 1, 2& and 3, snare on 2, 3& and 4&, cowbell on 1, 2&, 3 and 4, 8th hats, toms on 3& and 4&; 16th tom pickup on 1 every 4 passes. Recommended kit: vintage60.",
       "tags": [
         "latin",
         "bossa"
@@ -10035,7 +10035,7 @@
       "id": "reggae-one-drop",
       "name": "Reggae One Drop",
       "bpm": 76,
-      "description": "Reggae one drop, 1 measure: kick and cross-stick together on 3 only, nothing on 1, swung 8th hats accented on the &, open hat on 4& every 4 passes; snare fill on 4e, 4& and 4a every 8.",
+      "description": "Reggae one drop, 1 measure: kick and cross-stick together on 3 only, nothing on 1, swung 8th hats accented on the &, open hat on 4& every 4 passes; snare fill on 4e, 4& and 4a every 8. Recommended kit: cr78_like.",
       "tags": [
         "reggae"
       ],

@@ -8,7 +8,7 @@
     {
       "id": "future-bass",
       "name": "Future Bass",
-      "description": "A future bass song in A minor at 150 BPM: intro, build, drop, intro, build and drop on the three Future Bass patterns. The pad's filter opens over each build, and the drop's chords open up over its last eight measures.",
+      "description": "A future bass song in A minor at 150 BPM: intro, build, drop, intro, build and drop on the three Future Bass patterns. The pad's filter opens over each build, and the drop's chords open up over its last eight measures. Recommended kit: trap_808.",
       "bpm": 150,
       "loopMeasures": 56,
       "clips": [
@@ -1105,7 +1105,7 @@
       "name": "Drift Phonk",
       "beatCount": 16,
       "bpm": 130,
-      "description": "Drift phonk at 130 BPM in C# minor, 4 measures: the riff on a distorted, pitched cowbell, a gliding 808 under a syncopated kick, claps on 2 and 4 and hats that roll in 32nds.",
+      "description": "Drift phonk at 130 BPM in C# minor, 4 measures: the riff on a distorted, pitched cowbell, a gliding 808 under a syncopated kick, claps on 2 and 4 and hats that roll in 32nds. Recommended kit: 808_like.",
       "tags": [
         "phonk",
         "trap",
@@ -1866,7 +1866,7 @@
           "beatCount": 16,
           "loopLength": 64,
           "autoAssign": true,
-          "volume": 0.16,
+          "volume": 0.24,
           "filterType": "lowpass",
           "filterCutoff": 2500,
           "reverbType": "hall",
@@ -2572,7 +2572,7 @@
           "beatCount": 16,
           "loopLength": 64,
           "autoAssign": true,
-          "volume": 0.16,
+          "volume": 0.24,
           "filterType": "lowpass",
           "filterCutoff": 2500,
           "reverbType": "hall",
@@ -4809,7 +4809,7 @@
       "name": "Hyperpop",
       "beatCount": 8,
       "bpm": 160,
-      "description": "Hyperpop at 160 BPM in D major, 2 measures: a chiptune lead jumping by octaves, a bitcrushed 808 that follows the kick, a clipped kick and a clap, hats that stutter in 32nds.",
+      "description": "Hyperpop at 160 BPM in D major, 2 measures: a chiptune lead jumping by octaves, a bitcrushed 808 that follows the kick, a clipped kick and a clap, hats that stutter in 32nds. Recommended kit: 8bits.",
       "tags": [
         "hyperpop",
         "chiptune",
@@ -5296,7 +5296,7 @@
       "name": "IDM Glitch",
       "beatCount": 16,
       "bpm": 112,
-      "description": "IDM at 112 BPM, 4 measures, every part on a loop of its own: a kick of five beats against the four of the snare, hats in triplet 16ths with stuttered repeats, a crushed perc that plays when it likes, and a marimba line of seven 16ths in D dorian over a sub.",
+      "description": "IDM at 112 BPM, 4 measures, every part on a loop of its own: a kick of five beats against the four of the snare, hats in triplet 16ths with stuttered repeats, a crushed perc that plays when it likes, and a marimba line of seven 16ths in D dorian over a sub. Recommended kit: glitch.",
       "tags": [
         "idm",
         "experimental",

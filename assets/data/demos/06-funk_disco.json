@@ -8,7 +8,7 @@
     {
       "id": "demo",
       "name": "Funk Song",
-      "description": "A funk song in E minor: intro, verse, chorus, verse, chorus, break, chorus and outro, on the five Funk Song patterns, with automation: the clavinet's filter opens over the intro, the clap waits for the middle of the first chorus, the clavinet pans across the second verse, the snare throws an echo into each chorus, the bass goes under water for the break, and over the outro the bass fades out, the hats thin out and the brass rings into the reverb.",
+      "description": "A funk song in E minor: intro, verse, chorus, verse, chorus, break, chorus and outro, on the five Funk Song patterns, with automation: the clavinet's filter opens over the intro, the clap waits for the middle of the first chorus, the clavinet pans across the second verse, the snare throws an echo into each chorus, the bass goes under water for the break, and over the outro the bass fades out, the hats thin out and the brass rings into the reverb. Recommended kit: modal.",
       "bpm": 100,
       "loopMeasures": 52,
       "clips": [
@@ -2146,7 +2146,7 @@
     {
       "id": "discofl",
       "name": "Disco Toms",
-      "description": "Disco, 1 measure: four-on-the-floor kick, 16th closed hats, open hat on each e, tom figure on 1-2 and a tom fill on 4, no snare; clap on 3& and 4 every 2 passes, crashes every 8.",
+      "description": "Disco, 1 measure: four-on-the-floor kick, 16th closed hats, open hat on each e, tom figure on 1-2 and a tom fill on 4, no snare; clap on 3& and 4 every 2 passes, crashes every 8. Recommended kit: matt.",
       "tags": [
         "disco"
       ],
@@ -2361,7 +2361,7 @@
       "id": "discobrk",
       "name": "Disco Upbeat",
       "bpm": 115,
-      "description": "Disco, 1 measure: four-on-the-floor kick, snare on every & with 2a, clap on 2 and 4, closed hats on 1, e and a, open hat on each &; pitched toms on 3-4 every 4 passes.",
+      "description": "Disco, 1 measure: four-on-the-floor kick, snare on every & with 2a, clap on 2 and 4, closed hats on 1, e and a, open hat on each &; pitched toms on 3-4 every 4 passes. Recommended kit: matt.",
       "tags": [
         "disco"
       ],
@@ -2581,7 +2581,7 @@
     {
       "id": "disco",
       "name": "Disco",
-      "description": "Disco, 1 measure: four-on-the-floor kick, snare on 2 and 4, closed hats on 1, e and a, open hat on each &; tom, clap and cowbell figures every 2 to 8 passes.",
+      "description": "Disco, 1 measure: four-on-the-floor kick, snare on 2 and 4, closed hats on 1, e and a, open hat on each &; tom, clap and cowbell figures every 2 to 8 passes. Recommended kit: matt.",
       "tags": [
         "disco"
       ],
@@ -2809,7 +2809,7 @@
       "id": "disco-strings-brass",
       "name": "Disco Strings and Brass",
       "bpm": 118,
-      "description": "Disco, 4 measures: an ensemble of strings holding Am7, Dm7, G7 and Cmaj7, and brass stabs an octave up on 1, 1a, 2& and 3&.",
+      "description": "Disco, 4 measures: an ensemble of strings holding Am7, Dm7, G7 and Cmaj7, and brass stabs an octave up on 1, 1a, 2& and 3&. Recommended kit: modal.",
       "tags": [
         "disco",
         "strings",
@@ -3522,7 +3522,7 @@
       "name": "Disco Groove",
       "beatCount": 8,
       "bpm": 80,
-      "description": "Disco groove, 2 measures: four-on-the-floor kick, snare on every & doubled to &-a at the end of measure 1, 16th hats, open hat on each &, clap on 1 and 3, syncopated cowbell, 16th toms through measure 2.",
+      "description": "Disco groove, 2 measures: four-on-the-floor kick, snare on every & doubled to &-a at the end of measure 1, 16th hats, open hat on each &, clap on 1 and 3, syncopated cowbell, 16th toms through measure 2. Recommended kit: matt.",
       "tags": [
         "disco"
       ],
@@ -3744,7 +3744,7 @@
     {
       "id": "funk",
       "name": "Funk",
-      "description": "Funk, 1 measure: kick on 1, 3& and 4a every 4 passes, snare on 2, 2a, 3e and 4 with ghost fills on 4e-&-a, clap on every beat, 8th hats; crash on 4& every 6.",
+      "description": "Funk, 1 measure: kick on 1, 3& and 4a every 4 passes, snare on 2, 2a, 3e and 4 with ghost fills on 4e-&-a, clap on every beat, 8th hats; crash on 4& every 6. Recommended kit: matt.",
       "tags": [
         "funk"
       ],
@@ -3926,7 +3926,7 @@
       "id": "bass-funk-touch",
       "name": "Funk Slap Bass",
       "bpm": 100,
-      "description": "Funk with a slap bass, 1 measure: E minor pentatonic in 16ths, accented root on 1, octave pops on 1e and 3a, ghost notes at low velocity between, a run G A B on beat 4.",
+      "description": "Funk with a slap bass, 1 measure: E minor pentatonic in 16ths, accented root on 1, octave pops on 1e and 3a, ghost notes at low velocity between, a run G A B on beat 4. Recommended kit: modal.",
       "tags": [
         "funk",
         "bass",
@@ -4217,7 +4217,7 @@
       "name": "Funk Slow",
       "beatCount": 8,
       "bpm": 60,
-      "description": "Slow funk, 2 measures: syncopated kick with soft ghosts, snare on 4e, 6& and 8e, clap on 2, 3e, 3a, 4, 6, 7e and 8, broken 8th and 16th hats; snare fill on 8 every 4 passes.",
+      "description": "Slow funk, 2 measures: syncopated kick with soft ghosts, snare on 4e, 6& and 8e, clap on 2, 3e, 3a, 4, 6, 7e and 8, broken 8th and 16th hats; snare fill on 8 every 4 passes. Recommended kit: matt.",
       "tags": [
         "funk"
       ],
@@ -4565,7 +4565,7 @@
       "id": "funk-clav",
       "name": "Funk Clav Riff",
       "bpm": 60,
-      "description": "Funk Slow with a clavinet, 2 measures: staccato 16th stabs on E minor 7 for the first measure and A7 for the second, accents on 1 and 3, one ghost chord on 3.",
+      "description": "Funk Slow with a clavinet, 2 measures: staccato 16th stabs on E minor 7 for the first measure and A7 for the second, accents on 1 and 3, one ghost chord on 3. Recommended kit: modal.",
       "tags": [
         "funk",
         "clavinet",
@@ -5240,7 +5240,7 @@
       "id": "funkfill",
       "name": "Funk Fill",
       "bpm": 100,
-      "description": "Funk fill, 1 measure: kick thickening from quarters to 16ths across the measure, snare on 2, 3, 4, 4& and 4a, quarter hats, toms on every &; 16th clap fill from 2& every 6 passes.",
+      "description": "Funk fill, 1 measure: kick thickening from quarters to 16ths across the measure, snare on 2, 3, 4, 4& and 4a, quarter hats, toms on every &; 16th clap fill from 2& every 6 passes. Recommended kit: matt.",
       "tags": [
         "funk"
       ],

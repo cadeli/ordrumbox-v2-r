@@ -8,7 +8,7 @@
     {
       "id": "dubstep",
       "name": "Dubstep",
-      "description": "A dubstep song in F minor at 140 BPM: intro, drop, break, second drop and outro on the four Dubstep patterns. The pad's filter opens over the intro and the snare waits for its last measure to roll into the drop; a beat of silence comes before each drop; the last snare of each phrase of the drops is thrown into the echo, the second drop saturates the wobble harder, and over the outro the snare stays out and the pad fades away.",
+      "description": "A dubstep song in F minor at 140 BPM: intro, drop, break, second drop and outro on the four Dubstep patterns. The pad's filter opens over the intro and the snare waits for its last measure to roll into the drop; a beat of silence comes before each drop; the last snare of each phrase of the drops is thrown into the echo, the second drop saturates the wobble harder, and over the outro the snare stays out and the pad fades away. Recommended kit: punch_synth.",
       "bpm": 140,
       "loopMeasures": 56,
       "clips": [
@@ -1052,7 +1052,7 @@
     {
       "id": "uk-garage",
       "name": "UK Garage",
-      "description": "A UK garage song in G minor at 132 BPM, swung hard: intro, main, break, main 2 and outro on the four UK Garage patterns, over Gm9, Gm9, E flat maj7 and F. The organ's filter opens over the intro and it stops for the last beat before the main part; kick and bass drop out for the last two beats before the break; the break's bell hook runs into the echo; in the second main part the rimshot throws into the echo at the end of each phrase, and over the outro the organ fades away.",
+      "description": "A UK garage song in G minor at 132 BPM, swung hard: intro, main, break, main 2 and outro on the four UK Garage patterns, over Gm9, Gm9, E flat maj7 and F. The organ's filter opens over the intro and it stops for the last beat before the main part; kick and bass drop out for the last two beats before the break; the break's bell hook runs into the echo; in the second main part the rimshot throws into the echo at the end of each phrase, and over the outro the organ fades away. Recommended kit: trap_808.",
       "bpm": 132,
       "loopMeasures": 56,
       "clips": [
@@ -2094,7 +2094,7 @@
       "name": "Breakbeat",
       "beatCount": 8,
       "bpm": 100,
-      "description": "Breakbeat, 2 measures: busy syncopated kick, snare on 2 and 4 with 3e, 4& and 4a, 16th hats; open hats every 2 and 3 passes.",
+      "description": "Breakbeat, 2 measures: busy syncopated kick, snare on 2 and 4 with 3e, 4& and 4a, 16th hats; open hats every 2 and 3 passes. Recommended kit: punch_synth.",
       "tags": [
         "breakbeat"
       ],
@@ -2360,7 +2360,7 @@
       "name": "Break Roller",
       "beatCount": 8,
       "bpm": 136,
-      "description": "Breakbeat, 2 measures: syncopated kick, snare on 2 and 4 with probability ghosts, 16th hats looping every 3 steps against the beat, open hat every 6 steps, flammed snare on 4 of measure 2; 32nd snare roll every 2 passes, descending tom arpeggio every 4, swept high-pass on the hats.",
+      "description": "Breakbeat, 2 measures: syncopated kick, snare on 2 and 4 with probability ghosts, 16th hats looping every 3 steps against the beat, open hat every 6 steps, flammed snare on 4 of measure 2; 32nd snare roll every 2 passes, descending tom arpeggio every 4, swept high-pass on the hats. Recommended kit: matt.",
       "tags": [
         "breakbeat"
       ],
@@ -2606,7 +2606,7 @@
       "id": "break-euclid",
       "name": "Break Euclid",
       "bpm": 132,
-      "description": "Breakbeat, 1 measure: euclidean kick (3 pulses over 1, 1a and 2&) then 3&, snare on 2 and 4 with a 64th stutter on 4a every 2 passes, 16th hats gated by probability, rimshot every 5 steps and open hat every 7 across the measure, pitched euclidean toms (5 of 16), 16th clap burst on 2 every 4 passes.",
+      "description": "Breakbeat, 1 measure: euclidean kick (3 pulses over 1, 1a and 2&) then 3&, snare on 2 and 4 with a 64th stutter on 4a every 2 passes, 16th hats gated by probability, rimshot every 5 steps and open hat every 7 across the measure, pitched euclidean toms (5 of 16), 16th clap burst on 2 every 4 passes. Recommended kit: matt.",
       "tags": [
         "breakbeat"
       ],
@@ -2819,7 +2819,7 @@
       "id": "drum-and-bass",
       "name": "Drum and Bass",
       "bpm": 172,
-      "description": "Drum and bass two-step, 1 measure: kick on 1 and 3&, snare on 2 and 4 with soft ghosts on 2a and 4a, 8th hats, open hat on 4&; extra kick on 3a every 4 passes, crash every 8.",
+      "description": "Drum and bass two-step, 1 measure: kick on 1 and 3&, snare on 2 and 4 with soft ghosts on 2a and 4a, 8th hats, open hat on 4&; extra kick on 3a every 4 passes, crash every 8. Recommended kit: matt.",
       "tags": [
         "drumandbass"
       ],
@@ -2946,7 +2946,7 @@
       "id": "bass-dnb-wobble",
       "name": "DnB Wobble Bass",
       "bpm": 172,
-      "description": "Drum and bass with a wobble bass, 1 measure: F then A flat held bass notes with a short syncopated kick-bass answer, filter wobbled in 8th notes (5.7 Hz at 172 BPM).",
+      "description": "Drum and bass with a wobble bass, 1 measure: F then A flat held bass notes with a short syncopated kick-bass answer, filter wobbled in 8th notes (5.7 Hz at 172 BPM). Recommended kit: industrial.",
       "tags": [
         "drumandbass",
         "bass",
@@ -3073,9 +3073,7 @@
           "name": "BASS",
           "loopLength": 16,
           "volume": 0.8,
-          "useSynth": true,
           "mono": true,
-          "synthPreset": "BASS_WOBBLE",
           "filterCutoff": 250,
           "filterQ": 8,
           "filterCutoffLfo": {

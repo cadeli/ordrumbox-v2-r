@@ -8,7 +8,7 @@
     {
       "id": "rock-anthem",
       "name": "Rock Anthem",
-      "description": "The rock parts put together, drums only, at 124 BPM: intro, two verses and choruses, a break, a half-time bridge, a last chorus and an ending, a fill before each part.",
+      "description": "The rock parts put together, drums only, at 124 BPM: intro, two verses and choruses, a break, a half-time bridge, a last chorus and an ending, a fill before each part. Recommended kit: matt.",
       "bpm": 124,
       "loopMeasures": 70,
       "clips": [
@@ -122,7 +122,7 @@
     {
       "id": "rock-shuffle-road",
       "name": "Rock Shuffle Road",
-      "description": "The shuffle parts put together, drums only, at 116 BPM: a groove, its fills and a break, each on 3 steps to a beat.",
+      "description": "The shuffle parts put together, drums only, at 116 BPM: a groove, its fills and a break, each on 3 steps to a beat. Recommended kit: matt.",
       "bpm": 116,
       "loopMeasures": 31,
       "clips": [
@@ -176,7 +176,7 @@
     {
       "id": "punk-sprint",
       "name": "Punk Sprint",
-      "description": "The fast parts put together, drums only, at 180 BPM: punk verses, a tom groove, a half-time breakdown and back.",
+      "description": "The fast parts put together, drums only, at 180 BPM: punk verses, a tom groove, a half-time breakdown and back. Recommended kit: matt.",
       "bpm": 180,
       "loopMeasures": 43,
       "clips": [
@@ -253,7 +253,7 @@
       "id": "mambo",
       "name": "Pop",
       "bpm": 80,
-      "description": "Pop, 1 measure: kick on 1, 2&, 3 and 4&, snare on 2, a soft 4 and 4&, clap on 1, 8th hats.",
+      "description": "Pop, 1 measure: kick on 1, 2&, 3 and 4&, snare on 2, a soft 4 and 4&, clap on 1, 8th hats. Recommended kit: vintage60.",
       "tags": [
         "pop"
       ],
@@ -382,7 +382,7 @@
       "id": "synthwave-lead",
       "name": "Synthwave Lead",
       "bpm": 104,
-      "description": "Synthwave over the pop drums, 4 measures: a saw lead singing an A minor theme over Am, F, C and G, and an analog bass pulsing the root in 8ths with an octave on the last.",
+      "description": "Synthwave over the pop drums, 4 measures: a saw lead singing an A minor theme over Am, F, C and G, and an analog bass pulsing the root in 8ths with an octave on the last. Recommended kit: simmons_like.",
       "tags": [
         "pop",
         "synthwave",
@@ -913,7 +913,7 @@
       "id": "rock",
       "name": "Rock",
       "beatCount": 8,
-      "description": "Rock, 2 measures: syncopated kick, snare backbeat with ghost fills, 16th closed hats with an open hat on each &; cowbell 8ths every 6 passes, crash every 4.",
+      "description": "Rock, 2 measures: syncopated kick, snare backbeat with ghost fills, 16th closed hats with an open hat on each &; cowbell 8ths every 6 passes, crash every 4. Recommended kit: matt.",
       "tags": [
         "rock"
       ],
@@ -1211,7 +1211,7 @@
       "id": "slrock",
       "name": "Rock Ghost Notes",
       "bpm": 115,
-      "description": "Rock, 1 measure: kick on 1 and 3&, snare backbeat with ghosts on 2a and 3e, 8th hats; snare pickup on 4& 4a every 4 passes, crash every 4.",
+      "description": "Rock, 1 measure: kick on 1 and 3&, snare backbeat with ghosts on 2a and 3e, 8th hats; snare pickup on 4& 4a every 4 passes, crash every 4. Recommended kit: matt.",
       "tags": [
         "rock"
       ],
@@ -1372,7 +1372,7 @@
     {
       "id": "smrock",
       "name": "Rock Alternating",
-      "description": "Rock, 1 measure: kick alternating between two figures from pass to pass, snare on 2 and 4, 8th hats; tom pickup every 4 passes, open hat on 4& every 2.",
+      "description": "Rock, 1 measure: kick alternating between two figures from pass to pass, snare on 2 and 4, 8th hats; tom pickup every 4 passes, open hat on 4& every 2. Recommended kit: matt.",
       "tags": [
         "rock"
       ],
@@ -1560,7 +1560,7 @@
     {
       "id": "rockcow",
       "name": "Rock Clap Fill",
-      "description": "Rock, 1 measure: kick on 1, 2& and a soft 3, snare on 2 and 4, 8th hats; clap on 3 every 4 passes, 16th clap fill on 4 every 8, cowbell roll every 3.",
+      "description": "Rock, 1 measure: kick on 1, 2& and a soft 3, snare on 2 and 4, 8th hats; clap on 3 every 4 passes, 16th clap fill on 4 every 8, cowbell roll every 3. Recommended kit: matt.",
       "tags": [
         "rock"
       ],
@@ -1771,7 +1771,7 @@
     {
       "id": "basrock",
       "name": "Rock Basic",
-      "description": "Basic rock on an 8th grid, 1 measure: kick on 1, 3 and 3&, snare on 2 and 4, 8th hats with an open hat on 4&; snare pickup on 4& every 4 passes, crash every 4.",
+      "description": "Basic rock on an 8th grid, 1 measure: kick on 1, 3 and 3&, snare on 2 and 4, 8th hats with an open hat on 4&; snare pickup on 4& every 4 passes, crash every 4. Recommended kit: matt.",
       "tags": [
         "rock"
       ],
@@ -1947,7 +1947,7 @@
       "id": "chiptune-arp",
       "name": "Chiptune Arp",
       "bpm": 150,
-      "description": "Chiptune, 4 measures: kick, snare and hats of the basic rock, a square lead arpeggiating Dm, B flat, F and C in 16ths and a square bass in octave 8ths.",
+      "description": "Chiptune, 4 measures: kick, snare and hats of the basic rock, a square lead arpeggiating Dm, B flat, F and C in 16ths and a square bass in octave 8ths. Recommended kit: 8bits.",
       "tags": [
         "rock",
         "chiptune",
@@ -2520,8 +2520,6 @@
           "name": "BASS",
           "loopLength": 64,
           "volume": 0.6,
-          "useSynth": true,
-          "synthPreset": "BASS_SQUARE",
           "mono": true,
           "noteKeys": [
             "velocity",
@@ -2762,7 +2760,7 @@
     {
       "id": "16beats",
       "name": "Rock Syncopated",
-      "description": "Rock, 1 measure: kick on 1, 2& and 3, snare on 2 and 4 with a ghost on 3e, 8th hats; snare pickup on 4& 4a every 4 passes, open hat on 3a every 2.",
+      "description": "Rock, 1 measure: kick on 1, 2& and 3, snare on 2 and 4 with a ghost on 3e, 8th hats; snare pickup on 4& 4a every 4 passes, open hat on 3a every 2. Recommended kit: matt.",
       "tags": [
         "rock"
       ],
@@ -2925,7 +2923,7 @@
       "id": "hard",
       "name": "Rock Fast",
       "bpm": 130,
-      "description": "Rock, 1 measure: kick on 1, 1&, 3 and 3a, snare on 2 and 4, 8th hats, open hat on 4&; tom pickup on 4e and 4a every 4 passes.",
+      "description": "Rock, 1 measure: kick on 1, 1&, 3 and 3a, snare on 2 and 4, 8th hats, open hat on 4&; tom pickup on 4e and 4a every 4 passes. Recommended kit: matt.",
       "tags": [
         "rock"
       ],
@@ -3054,7 +3052,7 @@
       "id": "metal",
       "name": "Rock Polyrhythm",
       "bpm": 130,
-      "description": "Rock, 1 measure: kick on 1 and 3a, snare on 2 and 4, closed hat on each a, open hat every 3 steps across the beat; 16th tom fill on 4 every 4 and 8 passes, crash every 6.",
+      "description": "Rock, 1 measure: kick on 1 and 3a, snare on 2 and 4, closed hat on each a, open hat every 3 steps across the beat; 16th tom fill on 4 every 4 and 8 passes, crash every 6. Recommended kit: matt.",
       "tags": [
         "rock"
       ],
@@ -3200,7 +3198,7 @@
     {
       "id": "smurf",
       "name": "Rock Variations",
-      "description": "Rock, 1 measure: kick on 1 and 3&, snare on 2 and 4 with ghosts on 2& and 3e every 2 passes, 8th hats; tom, open hat, cowbell, crash and a 16th clap fill every 4 to 16 passes.",
+      "description": "Rock, 1 measure: kick on 1 and 3&, snare on 2 and 4 with ghosts on 2& and 3e every 2 passes, 8th hats; tom, open hat, cowbell, crash and a 16th clap fill every 4 to 16 passes. Recommended kit: matt.",
       "tags": [
         "rock"
       ],
@@ -3409,7 +3407,7 @@
       "id": "sweet",
       "name": "Rock Open Hats",
       "bpm": 90,
-      "description": "Rock, 1 measure: kick on 1, 3 and 3&, snare on 2 with ghosts on 2a, 4 and 4a, 8th open hats and no closed hat; cowbell on 4& 4a every 6 passes, crash every 8.",
+      "description": "Rock, 1 measure: kick on 1, 3 and 3&, snare on 2 with ghosts on 2a, 4 and 4a, 8th open hats and no closed hat; cowbell on 4& 4a every 6 passes, crash every 8. Recommended kit: matt.",
       "tags": [
         "rock"
       ],
@@ -3594,7 +3592,7 @@
       "name": "Pop Song",
       "beatCount": 16,
       "bpm": 100,
-      "description": "Pop on a sextuplet grid, 4 measures: electric piano triads on every swung offbeat, C, Bb, Gm, F and G then C, Bb, Gm, G and back to C, with a bass that moves on the same offbeats and a synth tom fill falling from D to C.",
+      "description": "Pop on a sextuplet grid, 4 measures: electric piano triads on every swung offbeat, C, Bb, Gm, F and G then C, Bb, Gm, G and back to C, with a bass that moves on the same offbeats and a synth tom fill falling from D to C. Recommended kit: simmons_like.",
       "tags": [
         "pop",
         "bass",
@@ -4618,7 +4616,7 @@
       "id": "rock-intro-hats",
       "name": "Rock Intro Hats",
       "beatCount": 8,
-      "description": "Intro, 2 measures: 8th hats alone over a kick on each 1, opening on the last 4&.",
+      "description": "Intro, 2 measures: 8th hats alone over a kick on each 1, opening on the last 4&. Recommended kit: matt.",
       "tags": [
         "rock grooves"
       ],
@@ -5620,7 +5618,7 @@
       "id": "rock-verse-cross-stick",
       "name": "Rock Verse Cross-Stick",
       "beatCount": 8,
-      "description": "Quiet verse, 2 measures: rimshot in place of the snare, soft 8th hats, a sparse kick.",
+      "description": "Quiet verse, 2 measures: rimshot in place of the snare, soft 8th hats, a sparse kick. Recommended kit: matt.",
       "tags": [
         "rock grooves"
       ],
@@ -5863,7 +5861,7 @@
       "id": "rock-verse-16th-hats",
       "name": "Rock Verse 16th Hats",
       "beatCount": 8,
-      "description": "Verse, 2 measures: 16th hats in both hands, the snare taking 2 and 4, a kick that leans on the 16ths.",
+      "description": "Verse, 2 measures: 16th hats in both hands, the snare taking 2 and 4, a kick that leans on the 16ths. Recommended kit: matt.",
       "tags": [
         "rock grooves"
       ],
@@ -6181,7 +6179,7 @@
       "id": "rock-cowbell",
       "name": "Rock Cowbell",
       "beatCount": 8,
-      "description": "Groove, 2 measures: quarter cowbell in front, open and loose hats, kick on 1, 2& and 3.",
+      "description": "Groove, 2 measures: quarter cowbell in front, open and loose hats, kick on 1, 2& and 3. Recommended kit: matt.",
       "tags": [
         "rock grooves"
       ],
@@ -6442,7 +6440,7 @@
       "id": "rock-motorik",
       "name": "Rock Motorik",
       "beatCount": 8,
-      "description": "Driving groove, 2 measures: kick on every 8th but the backbeat, snare on 2 and 4, straight 8th hats. Made to loop for long.",
+      "description": "Driving groove, 2 measures: kick on every 8th but the backbeat, snare on 2 and 4, straight 8th hats. Made to loop for long. Recommended kit: matt.",
       "tags": [
         "rock grooves"
       ],
@@ -8701,7 +8699,7 @@
       "id": "rock-ballad-12-8",
       "name": "Rock Ballad 12-8",
       "beatCount": 8,
-      "description": "Ballad in 12/8, 2 measures, 3 steps to a beat: ride on every triplet, kick on 1 and 3, snare on 2 and 4. Slow, 60 to 80 BPM.",
+      "description": "Ballad in 12/8, 2 measures, 3 steps to a beat: ride on every triplet, kick on 1 and 3, snare on 2 and 4. Slow, 60 to 80 BPM. Recommended kit: matt.",
       "tags": [
         "rock grooves"
       ],
@@ -9222,7 +9220,7 @@
       "id": "rock-break-kick-hats",
       "name": "Rock Break Kick & Hats",
       "beatCount": 8,
-      "description": "Break, 2 measures: the snare drops out, quarter kicks and 8th hats keep the time under a riff.",
+      "description": "Break, 2 measures: the snare drops out, quarter kicks and 8th hats keep the time under a riff. Recommended kit: matt.",
       "tags": [
         "rock breaks"
       ],
@@ -9449,7 +9447,7 @@
       "id": "rock-break-stop-time",
       "name": "Rock Break Stop-Time",
       "beatCount": 8,
-      "description": "Break, 2 measures: the band hits 1 and 2&, then silence; the second time the snare calls everyone back.",
+      "description": "Break, 2 measures: the band hits 1 and 2&, then silence; the second time the snare calls everyone back. Recommended kit: matt.",
       "tags": [
         "rock breaks"
       ],
@@ -9950,7 +9948,7 @@
       "id": "rock-break-linear",
       "name": "Rock Break Linear",
       "beatCount": 8,
-      "description": "Linear break, 2 measures: 16ths shared between kick, snare and hats, never two at once.",
+      "description": "Linear break, 2 measures: 16ths shared between kick, snare and hats, never two at once. Recommended kit: matt.",
       "tags": [
         "rock breaks"
       ],
@@ -10233,7 +10231,7 @@
       "id": "rock-break-tom-solo",
       "name": "Rock Break Tom Solo",
       "beatCount": 8,
-      "description": "Tom solo, 2 measures: phrases that go round the toms over quarter kicks, and end on the snare.",
+      "description": "Tom solo, 2 measures: phrases that go round the toms over quarter kicks, and end on the snare. Recommended kit: matt.",
       "tags": [
         "rock breaks"
       ],
@@ -10935,7 +10933,7 @@
       "id": "rock-break-stomp",
       "name": "Rock Break Stomp",
       "beatCount": 8,
-      "description": "Sing-along break, 2 measures: two kicks and a rimshot, over and over, the room for the crowd.",
+      "description": "Sing-along break, 2 measures: two kicks and a rimshot, over and over, the room for the crowd. Recommended kit: matt.",
       "tags": [
         "rock breaks"
       ],
@@ -11392,7 +11390,7 @@
     {
       "id": "rock-fill-pickup",
       "name": "Rock Fill Pickup",
-      "description": "Fill of half a beat, 1 measure: the straight groove, two snare 16ths on 4& and 4a.",
+      "description": "Fill of half a beat, 1 measure: the straight groove, two snare 16ths on 4& and 4a. Recommended kit: matt.",
       "tags": [
         "rock fills"
       ],
@@ -12800,7 +12798,7 @@
     {
       "id": "rock-fill-flams",
       "name": "Rock Fill Flams",
-      "description": "Full measure fill: snare flams on 2, 3 and 3&, then a run of 16ths. A flam's grace note plays just before its hit.",
+      "description": "Full measure fill: snare flams on 2, 3 and 3&, then a run of 16ths. A flam's grace note plays just before its hit. Recommended kit: matt.",
       "tags": [
         "rock fills"
       ],
@@ -13189,7 +13187,7 @@
     {
       "id": "rock-fill-kick-toms",
       "name": "Rock Fill Kick & Toms",
-      "description": "Fill of 2 beats, 1 measure: a pattern of three (two toms, a kick) rolling in 16ths over the last half.",
+      "description": "Fill of 2 beats, 1 measure: a pattern of three (two toms, a kick) rolling in 16ths over the last half. Recommended kit: matt.",
       "tags": [
         "rock fills"
       ],
@@ -13509,7 +13507,7 @@
     {
       "id": "rock-fill-32nd-roll",
       "name": "Rock Fill 32nd Roll",
-      "description": "Fill of 1 beat, 1 measure: the straight groove, then a 32nd snare roll on 4 that swells.",
+      "description": "Fill of 1 beat, 1 measure: the straight groove, then a 32nd snare roll on 4 that swells. Recommended kit: matt.",
       "tags": [
         "rock fills"
       ],
@@ -14445,7 +14443,7 @@
     {
       "id": "rock-fill-ballad",
       "name": "Rock Fill Ballad",
-      "description": "Fill of 2 beats for a 12/8 ballad, 1 measure, 3 steps to a beat: ride and snare, then slow triplets down the toms.",
+      "description": "Fill of 2 beats for a 12/8 ballad, 1 measure, 3 steps to a beat: ride and snare, then slow triplets down the toms. Recommended kit: matt.",
       "tags": [
         "rock fills"
       ],

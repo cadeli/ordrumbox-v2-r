@@ -9,7 +9,7 @@
       "id": "merengue",
       "name": "Polyrhythm Kick",
       "bpm": 75,
-      "description": "Polyrhythm, 1 measure: kick every 3 steps across the 4/4, snare on 2 and 4, open hat on each beat, syncopated closed hats; 16th clap fill on 4 every 2 passes, cowbell on 2& 2a every 4.",
+      "description": "Polyrhythm, 1 measure: kick every 3 steps across the 4/4, snare on 2 and 4, open hat on each beat, syncopated closed hats; 16th clap fill on 4 every 2 passes, cowbell on 2& 2a every 4. Recommended kit: matt.",
       "tags": [
         "experimental"
       ],
@@ -199,7 +199,7 @@
       "id": "polyrythm",
       "name": "Melodic Toms",
       "bpm": 60,
-      "description": "Pitched toms, 1 measure: toms rising 3, 5 and 7 semitones on 2-4 with a 5-hit ruff on 1, syncopated kick on a 32nd grid, snare on 2 and 4, closed and open hats together on every beat.",
+      "description": "Pitched toms, 1 measure: toms rising 3, 5 and 7 semitones on 2-4 with a 5-hit ruff on 1, syncopated kick on a 32nd grid, snare on 2 and 4, closed and open hats together on every beat. Recommended kit: matt.",
       "tags": [
         "experimental"
       ],
@@ -360,7 +360,7 @@
     {
       "id": "variations",
       "name": "Feature Demo",
-      "description": "Feature demo, 1 measure: kick on every beat with pickups, snare on every & with doubles, probability-gated toms and claps, cowbell arpeggios, 8th hats, open hat on each e, piano on every beat.",
+      "description": "Feature demo, 1 measure: kick on every beat with pickups, snare on every & with doubles, probability-gated toms and claps, cowbell arpeggios, 8th hats, open hat on each e, piano on every beat. Recommended kit: electro.",
       "tags": [
         "experimental"
       ],
@@ -831,7 +831,7 @@
       "id": "ambient-pads",
       "name": "Ambient Pads",
       "bpm": 70,
-      "description": "Ambient without drums, 8 measures: a warm pad changing chord every 2 measures (Cmaj7, Am(add7), Fmaj7, G6/9), a sweeping pad drone and a few bell notes from the C pentatonic.",
+      "description": "Ambient without drums, 8 measures: a warm pad changing chord every 2 measures (Cmaj7, Am(add7), Fmaj7, G6/9), a sweeping pad drone and a few bell notes from the C pentatonic. Recommended kit: metallic.",
       "tags": [
         "ambient",
         "pad",
@@ -1108,7 +1108,7 @@
       "id": "march",
       "name": "March",
       "bpm": 90,
-      "description": "March, 1 measure: kick on 1 and 3, snare on 2 and 4 with a 16th roll on 4 building over 4 passes, closed hats around the backbeat, open hats on 1 and 3; 32nd tom figures on 3-4 every 4 to 8 passes.",
+      "description": "March, 1 measure: kick on 1 and 3, snare on 2 and 4 with a 16th roll on 4 building over 4 passes, closed hats around the backbeat, open hats on 1 and 3; 32nd tom figures on 3-4 every 4 to 8 passes. Recommended kit: matt.",
       "tags": [
         "march"
       ],
@@ -1318,7 +1318,7 @@
       "id": "tango",
       "name": "Stomp",
       "bpm": 70,
-      "description": "Stomp, 1 measure: kick and snare together on every beat, snare pickup on 4& 4a, closed hat on 1-3, clap on 4 and 4&; cowbell on 4& and crash on 4 every 8 passes.",
+      "description": "Stomp, 1 measure: kick and snare together on every beat, snare pickup on 4& 4a, closed hat on 1-3, clap on 4 and 4&; cowbell on 4& and crash on 4 every 8 passes. Recommended kit: matt.",
       "tags": [
         "march"
       ],
@@ -1459,7 +1459,7 @@
       "id": "poly-3-against-2",
       "name": "Poly 3 Against 2",
       "bpm": 100,
-      "description": "Polyrhythm 3 against 2 (hemiola), 1 measure: kick on every beat for the 2, cowbell on quarter-note triplets for the 3, both meeting on 1 and 3, soft 8th-note triplet hats as the shared grid, snare on 2 and 4; crash on 1 every 4 passes.",
+      "description": "Polyrhythm 3 against 2 (hemiola), 1 measure: kick on every beat for the 2, cowbell on quarter-note triplets for the 3, both meeting on 1 and 3, soft 8th-note triplet hats as the shared grid, snare on 2 and 4; crash on 1 every 4 passes. Recommended kit: matt.",
       "tags": [
         "experimental",
         "polyrhythm"
@@ -1570,7 +1570,7 @@
       "id": "poly-3-against-4",
       "name": "Poly 3 Against 4",
       "bpm": 100,
-      "description": "Polyrhythm 3 against 4, 1 measure: kick on every beat for the 4, rimshot on 1, the second triplet of 2 and the third triplet of 3 for the 3, meeting only on 1, soft 8th-note triplet hats as the shared grid, clap on 2 and 4; crash on 1 every 4 passes.",
+      "description": "Polyrhythm 3 against 4, 1 measure: kick on every beat for the 4, rimshot on 1, the second triplet of 2 and the third triplet of 3 for the 3, meeting only on 1, soft 8th-note triplet hats as the shared grid, clap on 2 and 4; crash on 1 every 4 passes. Recommended kit: matt.",
       "tags": [
         "experimental",
         "polyrhythm"
@@ -1683,7 +1683,7 @@
       "name": "Waltz",
       "beatCount": 3,
       "bpm": 96,
-      "description": "Waltz in 3/4, 1 measure: kick on 1, closed hat and soft snare on 2 and 3, open hat on 3 every 2 passes; tom pickup on 3& every 4 passes, crash on 1 every 8.",
+      "description": "Waltz in 3/4, 1 measure: kick on 1, closed hat and soft snare on 2 and 3, open hat on 3 every 2 passes; tom pickup on 3& every 4 passes, crash on 1 every 8. Recommended kit: matt.",
       "tags": [
         "waltz"
       ],
@@ -1817,7 +1817,7 @@
       "name": "Chiptune Demoscene",
       "beatCount": 16,
       "bpm": 150,
-      "description": "8-bit demoscene chiptune, 4 measures in A minor (Am F C G): square-wave lead melody, pulse arpeggio on 16ths, triangle bass, noise hats and synth drums with a tom and snare fill on the last measure.",
+      "description": "8-bit demoscene chiptune, 4 measures in A minor (Am F C G): square-wave lead melody, pulse arpeggio on 16ths, triangle bass, noise hats and synth drums with a tom and snare fill on the last measure. Recommended kit: 8bits.",
       "tags": [
         "chiptune",
         "8bit",
@@ -2242,8 +2242,6 @@
           "loopLength": 64,
           "volume": 0.7,
           "pan": 0,
-          "useSynth": true,
-          "synthPreset": "CHIP_BASS",
           "mono": true,
           "noteKeys": [
             "velocity",

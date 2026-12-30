@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### New
+- **A recommended kit for each demo**, at the end of its description, and the sounds it needs in that kit: fifteen kits have new
+  basses, pianos, organs, leads, pads, bells, marimbas, brass and guitars to play notes with.
 - **Strings and a dub siren in the kits**: a string ensemble in vintage60, a pizzicato in modal, a dub siren in zap, which the
   other kits borrow.
 - **Bells and mallets in the kits**: a marimba in latin_perc, a vibraphone in modal, a bell in metallic, a glass bell in fm
@@ -46,7 +48,7 @@
 
 ### Changed
 - **The demos follow the kit in their melodies too**: their basses, pianos, organs, guitars, brass and leads are in **Auto
-  sample**, as their drums were, but for the sounds a kit cannot give (long pads, gliding basses, an acid line, a chiptune...).
+  sample**, as their drums were, but for the sounds a kit cannot give (long pads, gliding basses, a chiptune lead...).
 - **In song mode, the track selected stays the same** from one pattern to the next, by its instrument. In a pattern without it
   nothing is selected and the track and note editors are greyed out, so that no other track is edited by mistake; the
   track is selected again in the next pattern that has it. It went back to the first track.

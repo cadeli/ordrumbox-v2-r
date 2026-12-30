@@ -8,7 +8,7 @@
     {
       "id": "electroclash",
       "name": "Electroclash",
-      "description": "An electroclash song in D minor at 128 BPM: intro, verse, chorus, verse, chorus, break, last chorus and outro on the five Electroclash patterns, over Dm, Dm, B flat and C. The bass's filter opens over the intro; the riff comes in halfway through the first verse; kick and bass stop for the last beat before each chorus; the riff's echo runs away at the end of the break, and over the outro the bass fades out.",
+      "description": "An electroclash song in D minor at 128 BPM: intro, verse, chorus, verse, chorus, break, last chorus and outro on the five Electroclash patterns, over Dm, Dm, B flat and C. The bass's filter opens over the intro; the riff comes in halfway through the first verse; kick and bass stop for the last beat before each chorus; the riff's echo runs away at the end of the break, and over the outro the bass fades out. Recommended kit: 808_like.",
       "bpm": 128,
       "loopMeasures": 72,
       "clips": [
@@ -1047,7 +1047,7 @@
     {
       "id": "electro-punk",
       "name": "Electro-Punk",
-      "description": "An electro-punk song in E minor at 132 BPM: intro, verse, chorus, verse, chorus, breakdown, chorus and ending on the five Electro-Punk patterns, over E, C, G and D. Every chorus comes in after a beat of silence; the guitar pans across the second verse; the breakdown's bass opens up over its last two measures, and the last chorus crushes the lead harder before the final hit.",
+      "description": "An electro-punk song in E minor at 132 BPM: intro, verse, chorus, verse, chorus, breakdown, chorus and ending on the five Electro-Punk patterns, over E, C, G and D. Every chorus comes in after a beat of silence; the guitar pans across the second verse; the breakdown's bass opens up over its last two measures, and the last chorus crushes the lead harder before the final hit. Recommended kit: 606_like.",
       "bpm": 132,
       "loopMeasures": 56,
       "clips": [
@@ -1910,7 +1910,7 @@
     {
       "id": "post-punk-rant",
       "name": "Post-Punk Rant",
-      "description": "A minimal UK post-punk song in A minor at 100 BPM, bass and drums only, made to rant over: the bass riff alone, the loop, the drums alone, the loop again, the bass alone, the loop a last time and the final hit, on the Post-Punk Rant patterns.",
+      "description": "A minimal UK post-punk song in A minor at 100 BPM, bass and drums only, made to rant over: the bass riff alone, the loop, the drums alone, the loop again, the bass alone, the loop a last time and the final hit, on the Post-Punk Rant patterns. Recommended kit: cr78_like.",
       "bpm": 100,
       "loopMeasures": 58,
       "clips": [
@@ -1956,7 +1956,7 @@
     {
       "id": "electro",
       "name": "Electro",
-      "description": "Electro, 1 measure: kick on every beat with soft 2& and 4&, snare on 2 and 4, syncopated closed and open hats; 16th clap figures from 2e every 3 passes.",
+      "description": "Electro, 1 measure: kick on every beat with soft 2& and 4&, snare on 2 and 4, syncopated closed and open hats; 16th clap figures from 2e every 3 passes. Recommended kit: 808_like.",
       "tags": [
         "electro"
       ],
@@ -2168,7 +2168,7 @@
       "id": "bass-electro-fm",
       "name": "Electro FM Bass",
       "bpm": 118,
-      "description": "Electro with an FM bass, 1 measure: robot-funk line in C minor, root on 1 and 1a, minor third on 2&, fifth with a seventh answer on 3 and 3a, root pushed on 4a.",
+      "description": "Electro with an FM bass, 1 measure: robot-funk line in C minor, root on 1 and 1a, minor third on 2&, fifth with a seventh answer on 3 and 3a, root pushed on 4a. Recommended kit: fm.",
       "tags": [
         "electro",
         "bass",
@@ -2380,9 +2380,7 @@
           "name": "BASS",
           "loopLength": 16,
           "volume": 0.75,
-          "useSynth": true,
           "mono": true,
-          "synthPreset": "BASS_FM",
           "noteKeys": [
             "velocity",
             "beat",
@@ -2455,7 +2453,7 @@
       "id": "electrofunk-talk",
       "name": "Electrofunk Talk",
       "bpm": 106,
-      "description": "Electrofunk, 2 measures in A dorian: a rubbery analog bass jumping octaves on Am7, then D9, with a chromatic walk back to A; synth brass stabs on the offbeats, the D9 pushed a 16th early.",
+      "description": "Electrofunk, 2 measures in A dorian: a rubbery analog bass jumping octaves on Am7, then D9, with a chromatic walk back to A; synth brass stabs on the offbeats, the D9 pushed a 16th early. Recommended kit: 808_like.",
       "tags": [
         "electro",
         "funk",
@@ -3152,7 +3150,7 @@
       "id": "electrofunk-clav",
       "name": "Electrofunk Clav",
       "bpm": 112,
-      "description": "Electrofunk, 2 measures in E minor: a square bass popping octaves on Em9, then Cmaj9 and B7#9 on half a measure each; staccato clavinet 16ths on the same chords, 808 cowbell on the offbeats.",
+      "description": "Electrofunk, 2 measures in E minor: a square bass popping octaves on Em9, then Cmaj9 and B7#9 on half a measure each; staccato clavinet 16ths on the same chords, 808 cowbell on the offbeats. Recommended kit: 808_like.",
       "tags": [
         "electro",
         "funk",
@@ -4062,7 +4060,7 @@
       "id": "electrofunk-slow-jam",
       "name": "Electrofunk Slow Jam",
       "bpm": 96,
-      "description": "Electrofunk slow jam, 4 measures in D minor: Dm9, G9, Bbmaj7 and A7#9 on a warm pad, an analog bass on the root with an octave pop and the fifth on 3&, the last measure climbing back to D through C#.",
+      "description": "Electrofunk slow jam, 4 measures in D minor: Dm9, G9, Bbmaj7 and A7#9 on a warm pad, an analog bass on the root with an octave pop and the fifth on 3&, the last measure climbing back to D through C#. Recommended kit: 808_like.",
       "tags": [
         "electro",
         "funk",
@@ -10038,7 +10036,7 @@
       "name": "Electro-Punk Loop",
       "beatCount": 16,
       "bpm": 100,
-      "description": "Minimal UK electro-punk, 4 measures in E at 100 BPM, made to rant over: a dry, crushed drum machine loop (kick on 1, the a of 2, 3 and the & of 3, a hard snare on 2 and 4, 8th hats), a stubborn overdriven bass riff in 8ths, two measures played twice, and a cheap keyboard stab on the & of 4 every second measure.",
+      "description": "Minimal UK electro-punk, 4 measures in E at 100 BPM, made to rant over: a dry, crushed drum machine loop (kick on 1, the a of 2, 3 and the & of 3, a hard snare on 2 and 4, 8th hats), a stubborn overdriven bass riff in 8ths, two measures played twice, and a cheap keyboard stab on the & of 4 every second measure. Recommended kit: 606_like.",
       "tags": [
         "electropunk",
         "punk",
@@ -10659,7 +10657,7 @@
           "name": "SYNTHLEAD",
           "beatCount": 16,
           "loopLength": 64,
-          "volume": 0.2,
+          "volume": 0.14,
           "pan": -0.3,
           "bitcrush": 0.3,
           "delayType": "tape",
@@ -15847,7 +15845,7 @@
       "name": "Post-Punk Rant Dub",
       "beatCount": 8,
       "bpm": 90,
-      "description": "Minimal UK post-punk gone dub, 2 measures in D minor at 90 BPM: kick on 1, the a of 2 and the & of 3, a rimshot on 3 echoed in tape delay, swung 16th hats, a shaker on the off-beats, and a deep, round bass on D, F, A, then C, D, F, E.",
+      "description": "Minimal UK post-punk gone dub, 2 measures in D minor at 90 BPM: kick on 1, the a of 2 and the & of 3, a rimshot on 3 echoed in tape delay, swung 16th hats, a shaker on the off-beats, and a deep, round bass on D, F, A, then C, D, F, E. Recommended kit: cr78_like.",
       "tags": [
         "postpunk",
         "dub",
@@ -16278,7 +16276,7 @@
       "name": "Post-Punk Rant Stomp",
       "beatCount": 8,
       "bpm": 128,
-      "description": "Fast minimal UK post-punk, 2 measures in E minor at 128 BPM: a crushed drum machine, kick on every beat, a hard snare and a clap on 2 and 4, 8th hats and a tambourine on the off-beats, and an overdriven bass hammering 8ths on E, then C and D, jumping the octave.",
+      "description": "Fast minimal UK post-punk, 2 measures in E minor at 128 BPM: a crushed drum machine, kick on every beat, a hard snare and a clap on 2 and 4, 8th hats and a tambourine on the off-beats, and an overdriven bass hammering 8ths on E, then C and D, jumping the octave. Recommended kit: 606_like.",
       "tags": [
         "postpunk",
         "punk",

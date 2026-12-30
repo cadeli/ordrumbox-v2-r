@@ -8,7 +8,7 @@
     {
       "id": "minimal-house",
       "name": "Minimal House",
-      "description": "A minimal house song in F minor at 124 BPM: intro, groove, break, groove and outro on the four Minimal House patterns. The open hat comes in halfway through the intro, the stab's filter opens over the first groove and throws its last chord into the echo every other phrase, kick and bass drop out for the last two beats before the break, the stab's echo runs away and the clap rises into the second groove, and over the outro the bass fades out and the hats thin out.",
+      "description": "A minimal house song in F minor at 124 BPM: intro, groove, break, groove and outro on the four Minimal House patterns. The open hat comes in halfway through the intro, the stab's filter opens over the first groove and throws its last chord into the echo every other phrase, kick and bass drop out for the last two beats before the break, the stab's echo runs away and the clap rises into the second groove, and over the outro the bass fades out and the hats thin out. Recommended kit: minimal.",
       "bpm": 124,
       "loopMeasures": 56,
       "clips": [
@@ -1382,7 +1382,7 @@
     {
       "id": "detroit-deep-house",
       "name": "Detroit Deep House",
-      "description": "A Detroit techno / deep house song in A minor at 125 BPM: intro, groove, break, peak and outro on the four Detroit Deep patterns, over Am9, Am9, Dm9 and Em9. The bass's filter opens over the intro; the piano comes in after four measures of the groove and its filter opens; kick and bass drop out for the last two beats before the break; the strings swell over the break; in the peak the last stab of each phrase is thrown into the echo, and over the outro the bass fades out.",
+      "description": "A Detroit techno / deep house song in A minor at 125 BPM: intro, groove, break, peak and outro on the four Detroit Deep patterns, over Am9, Am9, Dm9 and Em9. The bass's filter opens over the intro; the piano comes in after four measures of the groove and its filter opens; kick and bass drop out for the last two beats before the break; the strings swell over the break; in the peak the last stab of each phrase is thrown into the echo, and over the outro the bass fades out. Recommended kit: 909_like.",
       "bpm": 125,
       "loopMeasures": 56,
       "clips": [
@@ -3582,7 +3582,7 @@
     {
       "id": "deep-tech-roller",
       "name": "Deep Tech Roller",
-      "description": "A deep tech song in C sharp minor at 125 BPM, led by its bass, on the four Deep Tech Roller patterns: intro, groove, switch, break, switch, groove and outro. The congas come in after two measures; every eight measures the drums stop and leave the bass alone for a measure; the voice is held back for the first eight measures of the groove; the switch brings a second, sliding bass line that gets dirtier; the break is the only place with chords; the switch comes back first and the first bass line last, and the outro strips the drums down to the kick and the congas.",
+      "description": "A deep tech song in C sharp minor at 125 BPM, led by its bass, on the four Deep Tech Roller patterns: intro, groove, switch, break, switch, groove and outro. The congas come in after two measures; every eight measures the drums stop and leave the bass alone for a measure; the voice is held back for the first eight measures of the groove; the switch brings a second, sliding bass line that gets dirtier; the break is the only place with chords; the switch comes back first and the first bass line last, and the outro strips the drums down to the kick and the congas. Recommended kit: 909_like.",
       "bpm": 125,
       "loopMeasures": 80,
       "clips": [
@@ -5414,7 +5414,7 @@
     {
       "id": "minimal-deep-tech",
       "name": "Minimal Deep Tech",
-      "description": "A minimal deep tech house song in B flat minor at 122 BPM, small percussion around a walking bass, on the five Minimal Deep Tech patterns: intro, groove, keys, break, late groove, keys and outro. The bongos and the shaker come in one after the other; the swing deepens over the first groove; the woodblock wanders from side to side; the kick sinks under a filter before the break, where the choir swells; the marimba stays on for the late groove and fades out as the electric piano comes back for the last time; the bass goes first in the outro.",
+      "description": "A minimal deep tech house song in B flat minor at 122 BPM, small percussion around a walking bass, on the five Minimal Deep Tech patterns: intro, groove, keys, break, late groove, keys and outro. The bongos and the shaker come in one after the other; the swing deepens over the first groove; the woodblock wanders from side to side; the kick sinks under a filter before the break, where the choir swells; the marimba stays on for the late groove and fades out as the electric piano comes back for the last time; the bass goes first in the outro. Recommended kit: vintage60.",
       "bpm": 122,
       "loopMeasures": 92,
       "clips": [
@@ -14098,7 +14098,7 @@
     {
       "id": "house",
       "name": "House",
-      "description": "House, 1 measure: four-on-the-floor kick, snare and swung clap on 2 and 4, closed hats on 1, e and a, open hat on each &; 32nd snare roll on 4 and 16th cowbell every 3 to 8 passes.",
+      "description": "House, 1 measure: four-on-the-floor kick, snare and swung clap on 2 and 4, closed hats on 1, e and a, open hat on each &; 32nd snare roll on 4 and 16th cowbell every 3 to 8 passes. Recommended kit: 909_like.",
       "tags": [
         "house"
       ],
@@ -14348,7 +14348,7 @@
       "id": "arp-showcase",
       "name": "Arp Showcase",
       "bpm": 124,
-      "description": "Arpeggiator demo over house drums, 4 measures: one note per half measure that the arpeggiator fans out in 16ths: Am7 up, Fmaj7 down, Cmaj7 up and down, G7 up and down over two octaves.",
+      "description": "Arpeggiator demo over house drums, 4 measures: one note per half measure that the arpeggiator fans out in 16ths: Am7 up, Fmaj7 down, Cmaj7 up and down, G7 up and down over two octaves. Recommended kit: 909_like.",
       "tags": [
         "house",
         "arpeggio",
@@ -14763,7 +14763,7 @@
       "id": "trance-supersaw",
       "name": "Trance Supersaw",
       "bpm": 138,
-      "description": "Trance over the house drums, 4 measures: a supersaw playing 16th arpeggios of Am, F, C and G with an octave jump twice a measure, and a warm pad holding the chords underneath.",
+      "description": "Trance over the house drums, 4 measures: a supersaw playing 16th arpeggios of Am, F, C and G with an octave jump twice a measure, and a warm pad holding the chords underneath. Recommended kit: 909_like.",
       "tags": [
         "house",
         "trance",
@@ -15480,7 +15480,7 @@
         {
           "name": "SYNTHPAD",
           "loopLength": 64,
-          "volume": 0.45,
+          "volume": 0.68,
           "noteKeys": [
             "velocity",
             "beat",
@@ -15580,7 +15580,7 @@
     {
       "id": "house2",
       "name": "House Upbeat",
-      "description": "House, 1 measure: four-on-the-floor kick, clap on every &, open hats on each e and a, tom on 2 and 4, closed-hat pickups on 2& and 4; cowbell and crash accents every 4 to 8 passes.",
+      "description": "House, 1 measure: four-on-the-floor kick, clap on every &, open hats on each e and a, tom on 2 and 4, closed-hat pickups on 2& and 4; cowbell and crash accents every 4 to 8 passes. Recommended kit: 909_like.",
       "tags": [
         "house"
       ],
@@ -15780,7 +15780,7 @@
       "id": "bass-house-pluck",
       "name": "House Pluck Bass",
       "bpm": 124,
-      "description": "House with a plucked bass, 1 measure: C minor on every off-beat 8th with a short 16th pickup, root on 1&, 2& and 3&, E flat and F on 3&-4, the pickup falls to B flat.",
+      "description": "House with a plucked bass, 1 measure: C minor on every off-beat 8th with a short 16th pickup, root on 1&, 2& and 3&, E flat and F on 3&-4, the pickup falls to B flat. Recommended kit: 909_like.",
       "tags": [
         "house",
         "bass",
@@ -15980,9 +15980,7 @@
           "name": "BASS",
           "loopLength": 16,
           "volume": 0.75,
-          "useSynth": true,
           "mono": true,
-          "synthPreset": "BASS_PLUCK",
           "noteKeys": [
             "velocity",
             "beat",
@@ -20287,7 +20285,7 @@
     {
       "id": "danceit",
       "name": "Dance",
-      "description": "Dance, 1 measure: four-on-the-floor kick, clap on 2 and 4, open hat on each &, snare on 1e and 4a, sparse closed hats; tom pickups on 4 every 6 passes.",
+      "description": "Dance, 1 measure: four-on-the-floor kick, clap on 2 and 4, open hat on each &, snare on 1e and 4a, sparse closed hats; tom pickups on 4 every 6 passes. Recommended kit: 909_like.",
       "tags": [
         "house"
       ],

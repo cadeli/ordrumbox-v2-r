@@ -8,7 +8,7 @@
     {
       "id": "dub-techno",
       "name": "Dub Techno",
-      "description": "A dub techno song in C minor at 122 BPM, all on one chord stab: intro, main, deep, main and outro on the three Dub Techno patterns. The stab's filter opens over the first main part; the kick drops out for the last measure before the breakdown; over the breakdown the stab's echo feeds back further and further; over the outro the hats thin out.",
+      "description": "A dub techno song in C minor at 122 BPM, all on one chord stab: intro, main, deep, main and outro on the three Dub Techno patterns. The stab's filter opens over the first main part; the kick drops out for the last measure before the breakdown; over the breakdown the stab's echo feeds back further and further; over the outro the hats thin out. Recommended kit: drone.",
       "bpm": 122,
       "loopMeasures": 56,
       "clips": [
@@ -5026,7 +5026,7 @@
       "name": "Dub Techno Polymeter",
       "beatCount": 16,
       "bpm": 118,
-      "description": "Dub techno at 118 BPM in C minor: a chord loop of three beats against the four of the kick, so the stab falls somewhere new every beat until the two meet again after three measures; a sub on the off-beats.",
+      "description": "Dub techno at 118 BPM in C minor: a chord loop of three beats against the four of the kick, so the stab falls somewhere new every beat until the two meet again after three measures; a sub on the off-beats. Recommended kit: drone.",
       "tags": [
         "dub techno",
         "techno",
