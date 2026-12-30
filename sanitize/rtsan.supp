@@ -1,0 +1,3 @@
+# The audio side gives back the locks it took with `try_lock`: it never waits
+# for one (a `lock` is still reported).
+function-name-matches:pthread_mutex_unlock

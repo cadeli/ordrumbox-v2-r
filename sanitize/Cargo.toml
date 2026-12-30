@@ -1,0 +1,20 @@
+# The window's thread and the audio thread run at the same time under the
+# sanitizers (DEVELOPMENT.md, "Sanitizers"). A workspace of its own: it needs
+# nightly Rust, which the program does not.
+[package]
+name = "ordrumbox-sanitize"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[workspace]
+
+[dependencies]
+ordrumbox-core = { path = "../crates/ordrumbox-core" }
+ordrumbox-engine = { path = "../crates/ordrumbox-engine" }
+ordrumbox-ui = { path = "../crates/ordrumbox-ui" }
+
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
