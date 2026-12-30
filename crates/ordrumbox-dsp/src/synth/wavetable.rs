@@ -4,7 +4,7 @@
 
 use std::sync::OnceLock;
 
-use super::oscillator::{WIDTH_MAX, WIDTH_MIN, cycle_lookup, sine_cycle};
+use super::cycle::{WIDTH_MAX, WIDTH_MIN, cycle_lookup, sine_cycle};
 use crate::lfo::Wave;
 
 mod recipes;

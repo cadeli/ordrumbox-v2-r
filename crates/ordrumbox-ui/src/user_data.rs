@@ -16,7 +16,7 @@ use crate::store;
 pub const FILES: [&str; 5] =
     [store::FILE_NAME, store::KITS_FILE, store::SETTINGS_FILE, store::SYNTHS_FILE, store::OLD_SYNTHS_FILE];
 /// The folders of the user's work, in the user data folder.
-pub const FOLDERS: [&str; 2] = ["samples", "songs"];
+pub const FOLDERS: [&str; 2] = [store::SAMPLES_FOLDER, store::PROJECTS_FOLDER];
 /// Where, in the user data folder, the files moved aside go.
 pub const BACKUPS_DIR: &str = "backups";
 /// The start of the name of a backup's folder.

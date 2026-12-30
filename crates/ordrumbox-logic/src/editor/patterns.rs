@@ -1,8 +1,8 @@
 //! Editing patterns (add, move, rename, length, tags, groove) and the
 //! library's tempo and kit.
 
-use ordrumbox_core::groove::PICKED_GROOVE_AMOUNT;
-use ordrumbox_core::pattern::{GROOVE_AMOUNT_RANGE, free_pattern_id};
+use ordrumbox_core::groove::{GROOVE_AMOUNT_RANGE, PICKED_GROOVE_AMOUNT};
+use ordrumbox_core::pattern::free_pattern_id;
 use ordrumbox_core::song::{DEFAULT_BPM, clamp_bpm};
 use ordrumbox_core::steps::MAX_BEAT_COUNT;
 use ordrumbox_core::{Groove, Pattern, num};

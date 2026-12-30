@@ -5,7 +5,7 @@
 
 use ordrumbox_core::Switch;
 use ordrumbox_core::automation::STEPS_PER_MEASURE;
-use ordrumbox_core::song::shown_measure;
+use ordrumbox_core::song::{shown_measure, whole_measures};
 use ordrumbox_engine::Mode;
 use ordrumbox_logic::editor::SongSettings;
 
@@ -74,7 +74,7 @@ impl Session {
             self.message = "no clip to loop".into();
             return;
         };
-        let total = whole_measures(song.length_measures());
+        let total = song.whole_measures();
         let selected = self.selected_clips();
         let clips = || selected.iter().filter_map(|&c| song.clips.get(c));
         let (first, end) = match clips().map(|c| c.start_measure).min() {
@@ -196,13 +196,6 @@ impl Session {
 pub(super) fn measure_span(first: u32, end: u32) -> String {
     let from = shown_measure(first);
     if end <= first + 1 { format!("measure {from}") } else { format!("measures {from}-{end}") }
-}
-
-/// The whole measures `length_measures` takes, a part of one counted whole.
-fn whole_measures(length_measures: f64) -> u32 {
-    // Song lengths are positive and far under `u32::MAX` measures: the cast
-    // only drops what `ceil` left of the fraction.
-    length_measures.ceil() as u32
 }
 
 #[cfg(test)]

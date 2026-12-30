@@ -4,7 +4,7 @@
 //! amount, energy and complexity (variation is on the live card). In the
 //! song view they act on the pattern selected in the song.
 
-use ordrumbox_core::pattern::GROOVE_AMOUNT_RANGE;
+use ordrumbox_core::groove::GROOVE_AMOUNT_RANGE;
 use ordrumbox_core::pattern_macros::{MACRO_MAX, MACRO_NEUTRAL};
 use ordrumbox_core::scales::OCTAVE;
 use ordrumbox_core::{Pattern, num};

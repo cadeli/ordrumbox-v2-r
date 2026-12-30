@@ -35,19 +35,13 @@ impl Part {
     }
 }
 
-/// The whole measures up to `measures`, a started one whole.
-fn whole_measures(measures: f64) -> u32 {
-    // Positive and far under `u32::MAX` measures.
-    measures.ceil() as u32
-}
-
 impl Song {
     /// The parts of the song, one after the other to its last clip: a new
     /// one starts where the patterns heard change (a silent row counts for
     /// nothing, a clip repeated after itself goes on with its part).
     fn parts(&self) -> Vec<Part> {
         let heard: Vec<_> = self.heard_clips().map(|(_, clip)| clip).collect();
-        let ends = |clip: &super::SongClip| [clip.start_measure, whole_measures(clip.end_measure())];
+        let ends = |clip: &super::SongClip| [clip.start_measure, super::whole_measures(clip.end_measure())];
         let edges: BTreeSet<u32> = heard.iter().copied().flat_map(ends).chain([0]).collect();
         let edges: Vec<u32> = edges.into_iter().collect();
         let mut parts: Vec<Part> = Vec::new();
@@ -125,7 +119,7 @@ impl Song {
     /// already more intense than its step stays. The measures that climb;
     /// `None` when that changes nothing.
     pub fn build_finish(&mut self) -> Option<Range<u32>> {
-        let end = whole_measures(self.content_measures());
+        let end = super::whole_measures(self.content_measures());
         let start = end - end.div_ceil(2).min(FINISH_MEASURES);
         let step = (end - start).div_ceil(FINISH_STEPS).max(1);
         let step_count = (end - start).div_ceil(step);

@@ -16,20 +16,23 @@ fn knob_spec(draft: &Object, meta: &model::Meta) -> Spec {
     if meta.log { spec.log_full_travel() } else { spec }
 }
 
+/// The spec of the knob of numeric field `path`. A field the model has no meta
+/// for (none today; a test checks every knob has one) gets a plain 0–1 knob.
+pub(crate) fn path_spec(draft: &Object, path: &str) -> Spec {
+    model::find_meta(path).map_or_else(|| Spec::knob(0.0, 1.0, 0.01, 0.0), |meta| knob_spec(draft, meta))
+}
+
 /// The knob of numeric field `path`, at the value an LFO gives it now if
 /// one moves it; greyed out where it does nothing ([`model::is_inert`]). It
 /// writes its value under it where its row has a line for it
 /// ([`crate::synth_cells::VALUE_H`]), and says it in its tooltip everywhere.
 pub(crate) fn knob_kind(draft: &Object, path: &str, lfo: &impl Fn(&str) -> Option<f64>) -> Kind {
-    let meta = model::find_meta(path);
     let label = model::field_label(path);
     if model::is_inert(draft, path) {
         return Kind::Disabled { label, style: Style::Knob };
     }
     let base = model::number(draft, path).or_else(|| model::extra_value(draft, path)).unwrap_or(0.0);
-    // A field the model has no meta for (none today; a test checks every
-    // knob has one) gets a plain 0–1 knob.
-    let spec = meta.map_or_else(|| Spec::knob(0.0, 1.0, 0.01, 0.0), |meta| knob_spec(draft, meta));
+    let spec = path_spec(draft, path);
     let value = lfo(path).map_or(base, |m| m.clamp(spec.min, spec.max));
     let lfo_on = model::is_lfo_targeted(draft, path);
     Kind::Value { spec, value, label: Some(label), text: value_text(path, value), lfo: lfo_on }

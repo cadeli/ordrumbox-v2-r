@@ -10,16 +10,16 @@
 //! auto mode, 50 % otherwise); the survivors are shuffled and applied while the
 //! budget bought by the amount slider lasts.
 
+use crate::spans::SpanResolver;
 use std::collections::HashMap;
 
 use crate::arp::spanned;
 use crate::chance::Chance;
 use crate::drum_taxonomy::instrument_family;
-use crate::hit::Hit;
+use crate::hit::{Hit, Hits};
 use crate::json::Value;
 use crate::note::Note;
 use crate::num::round2;
-use crate::pattern_engine::{Hits, SpanResolver};
 use crate::retrigger_spacing::RetriggerSpacing;
 use crate::rng::Rng;
 use crate::scales::Scales;
@@ -283,7 +283,7 @@ pub(crate) fn apply(
                 beat_step: i32::try_from(beat_step).ok()?,
             })
         };
-        let played = played_steps(flat, (track_index, reach), steps_in_loop, pattern_ticks, tick_of);
+        let played = first_hits(flat, (track_index, reach), steps_in_loop, pattern_ticks, tick_of);
         if played.is_empty() {
             continue;
         }
@@ -295,7 +295,7 @@ pub(crate) fn apply(
 /// The steps of a loop where the track plays, with its first note there
 /// (`tick_of` gives the tick of a step of the loop), which plays at most
 /// `reach` ticks off it.
-fn played_steps(
+fn first_hits(
     flat: &Hits,
     (track_index, reach): (usize, u32),
     steps_in_loop: i64,

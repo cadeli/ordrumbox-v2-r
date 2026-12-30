@@ -14,7 +14,6 @@
 //! advance: letters keep their natural spacing.
 
 use std::collections::HashMap;
-use std::path::Path;
 use std::sync::{LazyLock, Mutex, OnceLock};
 
 use fontdue::{Font, FontSettings};
@@ -223,11 +222,11 @@ pub fn load() -> Result<(), String> {
     if FONT.get().is_some() {
         return Ok(());
     }
-    let font = match std::env::var_os(ENV_VAR).filter(|v| !v.is_empty()) {
+    let font = match crate::store::path_variable(ENV_VAR) {
         Some(path) => std::fs::read(&path)
             .map_err(|e| e.to_string())
             .and_then(|bytes| Loaded::from_bytes(&bytes))
-            .map_err(|e| format!("{ENV_VAR}={}: {e}", Path::new(&path).display()))?,
+            .map_err(|e| format!("{ENV_VAR}={}: {e}", path.display()))?,
         None => Loaded::built_in(),
     };
     // Tests load it from several threads at once: the first one stays.

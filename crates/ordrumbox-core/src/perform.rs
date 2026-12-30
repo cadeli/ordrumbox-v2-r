@@ -17,7 +17,7 @@ mod trigger;
 use std::ops::Range;
 
 use crate::automation::{AutomationKind, AutomationTarget};
-use crate::pattern_engine::{pattern_ticks, played_steps};
+use crate::pattern_engine::pattern_ticks;
 use crate::steps::{TICK, absolute_step};
 use crate::{Note, Pattern, Track};
 
@@ -313,7 +313,7 @@ fn played_notes<'a>(pattern: &Pattern, track: &'a Track) -> Vec<(u32, &'a Note)>
         .iter()
         .flat_map(|note| {
             let step = absolute_step(note.beat, note.step, steps_per_beat);
-            played_steps(track, step, ticks).into_iter().filter_map(move |at| Some((u32::try_from(at).ok()?, note)))
+            track.played_steps(step, ticks).into_iter().filter_map(move |at| Some((u32::try_from(at).ok()?, note)))
         })
         .collect()
 }

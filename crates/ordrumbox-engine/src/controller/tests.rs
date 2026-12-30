@@ -605,3 +605,17 @@ fn a_cue_waits_in_the_inbox_while_the_rest_is_taken() {
     audio.render_synced(&mut l, &mut r, host(true));
     assert!(lock(&controller.link.inbox).cue.is_none() && audio.engine.is_playing());
 }
+
+#[test]
+fn a_midi_note_goes_to_the_track_heard() {
+    let (mut controller, _audio) = controller();
+    // The bass has no sound (its synth on, no preset to play): the notes of
+    // its channel play the drum keys.
+    let (library, _) =
+        Library::parse(r#"{"patterns":[{"name":"p","tracks":[{"name":"BASS","useSynth":true},{"name":"KICK"}]}]}"#)
+            .unwrap();
+    let recorded = controller.midi_track(&library, 0, 36);
+    let keymap = controller.keymaps.back().unwrap();
+    let heard = keymap.event(0, 36).map(|(event, _)| keymap.pass().events[event].sound.track());
+    assert_eq!((recorded, heard), (Some((1, 0.0)), Some(1)));
+}

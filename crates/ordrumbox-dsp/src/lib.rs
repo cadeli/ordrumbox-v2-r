@@ -139,6 +139,7 @@ pub(crate) fn wrap(x: f64, period: f64) -> f64 {
 }
 
 pub mod binaural;
+mod compressor;
 mod dc_blocker;
 mod denormal;
 mod knee;

@@ -37,7 +37,7 @@ pub use controls::{
 pub use engine::{Engine, HOST_TRACKS, HostMix, HostTrack, HostTransport, Position, Surface, host_muted};
 pub use kit::{Kit, KitSample, KitsRead, SampleBank, kits_from_json, kits_to_json};
 pub use kit_folders::{KitFolder, kits_from_folders, update_root_notes};
-pub use midi::{BlockNote, KeyMap, MidiNote, PATTERN_CHANNEL, pattern_key};
+pub use midi::{BlockNote, MidiNote, PATTERN_CHANNEL, pattern_key};
 pub use midi_clock::{BlockClock, ClockMessage};
-pub use pass::Pass;
+pub use pass::{KeyMap, Pass};
 pub use synth_preset::SynthPresets;

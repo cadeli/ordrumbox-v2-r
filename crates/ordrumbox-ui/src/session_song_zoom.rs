@@ -7,6 +7,7 @@ use super::session_types::Workspace;
 use crate::edge::Edge;
 use crate::panel::scroll_thumb::Axis;
 use crate::scale::Scale;
+use ordrumbox_core::Song;
 
 /// A notch of Ctrl+wheel: a measure this many times wider (or narrower).
 pub(super) const ZOOM_STEP: f64 = 1.25;
@@ -65,8 +66,8 @@ impl Session {
 
     /// FIT: the whole song and the room after it across, from its first measure.
     pub(super) fn fit_song_zoom(&mut self) {
-        let Some(length) = self.song().map(|song| song.length_measures().ceil()) else { return };
-        let measures = length + f64::from(super::session_song_drag::TAIL_MEASURES);
+        let Some(length) = self.song().map(Song::whole_measures) else { return };
+        let measures = f64::from(length + super::session_song_drag::TAIL_MEASURES);
         let layout = self.song_layout(self.chrome.panel_size);
         self.song_panel.set_zoom(layout.zoom_for(measures));
         self.song_panel.set_first_measure(0);

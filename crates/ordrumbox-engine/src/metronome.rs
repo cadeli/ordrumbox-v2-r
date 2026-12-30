@@ -5,8 +5,7 @@
 //! UI side, on a strip of its own after the tracks' (a synth voice, so no
 //! sample is needed), and the audio thread plays it like any note.
 
-use ordrumbox_core::song::BEATS_PER_MEASURE;
-use ordrumbox_core::steps::TICK;
+use ordrumbox_core::steps::{BEATS_PER_MEASURE, TICK};
 use ordrumbox_core::track::MAX_TRACKS;
 use ordrumbox_dsp::synth::patch::Adsr;
 use ordrumbox_dsp::{StripSettings, SynthPatch};

@@ -1,7 +1,6 @@
 //! The track editor's tabs (FX, sound, loop) as rows; the generation tab is
 //! `generation_tab.rs`, the LFO tab `lfo.rs`.
 
-use ordrumbox_core::pattern_engine::track_loop_steps;
 use ordrumbox_core::{DelayType, Track, num};
 use ordrumbox_engine::strip_settings::delay_beats_used;
 
@@ -258,7 +257,7 @@ fn loop_rows(rows: &mut Rows, view: &TrackView<'_>, props: &[Prop], state: &Edit
             "stepsPerBeat" => (f64::from(steps_per_beat), value_spec(p, default, false), p.format),
             // The loop length ends at the track's length, which is a new track's loop.
             "loopLength" => (
-                (track_loop_steps(track) as f64).min(max_steps),
+                (track.loop_step_count() as f64).min(max_steps),
                 value_spec(&Prop { max: max_steps, ..*p }, max_steps, false),
                 p.format,
             ),

@@ -7,7 +7,7 @@
 //! another song never leaves another clip selected in its place.
 
 use ordrumbox_core::SongClip;
-use ordrumbox_core::song::shown_measure;
+use ordrumbox_core::song::{shown_measure, whole_measures};
 use ordrumbox_core::wording::count_label;
 
 use super::Session;
@@ -135,7 +135,7 @@ impl Session {
                 // The block again from the first whole measure where it has ended.
                 let Some(first) = block.iter().map(|clip| clip.start_measure).min() else { return false };
                 let end = block.iter().map(SongClip::end_measure).fold(0.0, f64::max);
-                self.add_clips(&block, end.ceil().min(f64::from(u32::MAX)) as u32 - first, "repeated");
+                self.add_clips(&block, whole_measures(end) - first, "repeated");
             }
         }
         true

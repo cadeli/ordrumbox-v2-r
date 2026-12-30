@@ -64,7 +64,7 @@ impl SpectrumBars {
     /// The bars in `r`, left to right from the lowest band, on the plots' screen.
     pub fn draw(&self, canvas: &mut Canvas, r: Rect, s: Scale) {
         match theme::look() {
-            Look::Flat => canvas.fill_rect(r.x, r.y, r.w, r.h, theme::screen()),
+            Look::Flat => canvas.fill(r, theme::screen()),
             Look::Cartoon => draw_screen(canvas, r, s),
         }
         let count = BAND_COUNT as i32;

@@ -258,8 +258,10 @@ fn draw_panel_ground(canvas: &mut Canvas, r: Rect, scale: Scale) {
     if theme::look() == Look::Cartoon {
         return draw_bubble(canvas, r, scale);
     }
-    canvas.fill_rect(r.x, r.y, r.w, r.h, theme::line());
-    canvas.fill_rect(r.x + scale.px(), r.y, r.w - 2 * scale, r.h - scale.px(), theme::panel_2());
+    canvas.fill(r, theme::line());
+    // No line at the top: it goes on from the bar.
+    let t = scale.px();
+    canvas.fill_rect(r.x + t, r.y, r.w - 2 * t, r.h - t, theme::panel_2());
 }
 
 /// The ground of the title open or of the command hovered: a pill in the
@@ -267,7 +269,7 @@ fn draw_panel_ground(canvas: &mut Canvas, r: Rect, scale: Scale) {
 fn draw_highlight(canvas: &mut Canvas, r: Rect, scale: Scale) {
     let color = theme::highlight();
     match theme::look() {
-        Look::Flat => canvas.fill_rect(r.x, r.y, r.w, r.h, color),
+        Look::Flat => canvas.fill(r, color),
         Look::Cartoon => {
             let (x, w) = (r.x + 3 * scale, r.w - 6 * scale);
             canvas.fill_rounded_gradient(x, r.y, w, r.h, (color, color), r.h / 2);

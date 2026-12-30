@@ -8,7 +8,7 @@ use ordrumbox_core::midi_keys::{C3_KEY, semitone_ratio};
 use ordrumbox_core::num::ms_to_seconds;
 use ordrumbox_core::pattern_engine::pattern_pass_ticks;
 use ordrumbox_core::song::SECONDS_PER_MINUTE;
-use ordrumbox_core::steps::TICK;
+use ordrumbox_core::steps::{MEASURE_TICKS, TICK};
 use ordrumbox_core::{Hit, Note, Pattern, Rng, Scales, Track, expand_hits, lfo};
 use ordrumbox_dsp::{StripSettings, SynthPatch, VoiceStart};
 
@@ -26,7 +26,7 @@ mod song_strips;
 mod strip_levels;
 
 use keymap::keys_a_heard_strip;
-pub use keymap::{build_keymap, key_strips, keymap_targets};
+pub use keymap::{KeyMap, build_keymap, key_strips};
 pub use song::{HitsCache, SongContext, build_song_pass, build_song_pass_at, song_strips};
 
 /// A synth note to start.
@@ -348,7 +348,7 @@ fn heard_lfos(pattern: &Pattern, first_tick: u64, ticks: u32) -> Vec<StripLfo> {
 }
 
 /// Ticks in one song pass: a measure of four beats.
-pub const SONG_PASS_TICKS: u32 = TICK * 4;
+pub const SONG_PASS_TICKS: u32 = MEASURE_TICKS;
 
 /// Build pass `number` of `pattern` at tempo `bpm` (the library's, or a
 /// followed clock's). Notes of muted tracks are left out, and those of

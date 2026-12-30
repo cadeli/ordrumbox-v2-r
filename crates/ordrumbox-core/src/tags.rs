@@ -2,8 +2,6 @@
 //! which groups the patterns and teaches the styles, or a feature (a bass,
 //! chords, a polyrhythm), which only describes the pattern.
 
-use crate::Pattern;
-
 /// The tags that say what a pattern has, not the style it is in.
 pub const FEATURE_TAGS: [&str; 13] = [
     "bass",
@@ -53,36 +51,9 @@ pub fn to_text(tags: &[String]) -> String {
     tags.join(", ")
 }
 
-/// The patterns grouped by style ([`Pattern::style_tag`]): each style in
-/// alphabetical order with the indices of its patterns, in their order; the
-/// patterns without a style last, under `None`.
-#[must_use]
-pub fn by_style(patterns: &[Pattern]) -> Vec<(Option<&str>, Vec<usize>)> {
-    let mut groups: Vec<(Option<&str>, Vec<usize>)> = Vec::new();
-    for (index, pattern) in patterns.iter().enumerate() {
-        let style = pattern.style_tag();
-        match groups.iter_mut().find(|(g, _)| *g == style) {
-            Some((_, indices)) => indices.push(index),
-            None => groups.push((style, vec![index])),
-        }
-    }
-    // `None` sorts first: the patterns without a style go last.
-    groups.sort_by(|(a, _), (b, _)| a.is_none().cmp(&b.is_none()).then(a.cmp(b)));
-    groups
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn patterns_group_by_their_first_style() {
-        let tagged =
-            |tags: &[&str]| Pattern { tags: tags.iter().map(|t| (*t).to_owned()).collect(), ..Pattern::default() };
-        let patterns = [tagged(&["rock"]), tagged(&["bass", "funk", "rock"]), tagged(&["synth"]), tagged(&["rock"])];
-        assert_eq!(patterns[1].style_tag(), Some("funk"), "a feature first is passed over");
-        assert_eq!(by_style(&patterns), [(Some("funk"), vec![1]), (Some("rock"), vec![0, 3]), (None, vec![2])]);
-    }
 
     #[test]
     fn features_are_told_from_styles() {

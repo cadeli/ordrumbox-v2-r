@@ -6,10 +6,11 @@ use super::{
     CLIP_CEILING, CLIP_DRIVE_DB, CRUSH_BITS_MAX, CRUSH_BITS_MIN, CRUSH_OCTAVES, CRUSH_RATE_HZ, GATE_CLOSE_SECONDS,
     GATE_OPEN_SECONDS, StripSettings,
 };
+use crate::compressor::Compressor;
 use crate::denormal::flush;
 use crate::slope::{self, FilterMode};
 use crate::svf::{self, SvfCoeffs};
-use crate::{db_to_gain, equal_power_pan, gain_to_db, is_on, knee, pole_step};
+use crate::{db_to_gain, equal_power_pan, is_on, knee, pole_step};
 
 /// The filter's stages: one, or two in series for 24 dB/oct.
 #[derive(Debug, Clone, Copy)]
@@ -208,8 +209,6 @@ impl PanBlock {
 const COMP_KNEE_DB: f64 = 6.0;
 /// Share of the gain reduction at 0 dBFS the compressor makes up.
 pub(super) const COMP_MAKEUP_SHARE: f64 = 0.5;
-/// Level the compressor's detector reads as silence, dB.
-const COMP_FLOOR_DB: f64 = -120.0;
 /// Seconds the sidechain's ducking takes to close on a key.
 const DUCK_ATTACK_SECONDS: f64 = 0.002;
 /// Level of the key, linear, at which the ducking is at its full amount.
@@ -219,17 +218,13 @@ const DUCK_FULL_LEVEL: f64 = 0.5;
 /// peak compressor with a soft knee, an automatic make-up gain and a dry/wet
 /// mix.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Compressor {
-    threshold_db: f64,
-    /// [`knee::slope`] of the ratio.
-    slope: f64,
-    attack: f64,
-    release: f64,
+pub(super) struct CompressorBlock {
+    compressor: Compressor,
     makeup: f64,
     mix: f64,
 }
 
-impl Compressor {
+impl CompressorBlock {
     /// The compressor of `s` at `sample_rate`, `None` when it is off.
     pub(super) fn new(s: &StripSettings, sample_rate: f64) -> Option<Self> {
         let mix = f64::from(s.comp_mix);
@@ -237,35 +232,24 @@ impl Compressor {
             return None;
         }
         let threshold_db = f64::from(s.comp_threshold_db);
-        let slope = knee::slope(f64::from(s.comp_ratio));
-        let makeup_db = -threshold_db * slope * COMP_MAKEUP_SHARE;
+        let ratio = f64::from(s.comp_ratio);
+        let makeup_db = -threshold_db * knee::slope(ratio) * COMP_MAKEUP_SHARE;
         Some(Self {
-            threshold_db,
-            slope,
-            attack: pole_step(f64::from(s.comp_attack_seconds), sample_rate),
-            release: pole_step(f64::from(s.comp_release_seconds), sample_rate),
+            compressor: Compressor::new(
+                (threshold_db, ratio, COMP_KNEE_DB),
+                (f64::from(s.comp_attack_seconds), f64::from(s.comp_release_seconds)),
+                sample_rate,
+            ),
             makeup: db_to_gain(makeup_db),
             mix,
         })
-    }
-
-    /// The gain reduction, dB, the gain computer asks for at `level_db`.
-    #[inline]
-    pub(super) fn target_db(&self, level_db: f64) -> f64 {
-        -knee::reduction(level_db - self.threshold_db, self.slope, COMP_KNEE_DB)
     }
 
     /// Compress one frame, moving the gain reduction `reduction_db` toward
     /// what the level `peak` asks for: the frame's own, or a sidechain key's.
     #[inline]
     pub(super) fn process(&self, reduction_db: &mut f64, peak: f64, l: f64, r: f64) -> (f64, f64) {
-        let level_db = if peak > 0.0 { gain_to_db(peak).max(COMP_FLOOR_DB) } else { COMP_FLOOR_DB };
-        let target = self.target_db(level_db);
-        // Deeper reduction is the attack, less is the release.
-        let speed = if target < *reduction_db { self.attack } else { self.release };
-        *reduction_db += speed * (target - *reduction_db);
-        flush(reduction_db);
-        let gain = db_to_gain(*reduction_db) * self.makeup;
+        let gain = self.compressor.gain(reduction_db, peak) * self.makeup;
         let wet = self.mix * gain + (1.0 - self.mix);
         (l * wet, r * wet)
     }

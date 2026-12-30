@@ -423,9 +423,21 @@ pub fn spin_parts(rect: Rect, scale: Scale) -> [Rect; 3] {
 /// Diameter of a knob in a row of knobs (at scale 1).
 pub const KNOB_SIZE: i32 = 26;
 
-/// Diameter of a knob in an item of height `h`.
+/// Where a knob's travel starts, and how far it turns, in degrees (0: right, clockwise).
+const KNOB_START: f64 = 135.0;
+const KNOB_SWEEP: f64 = 270.0;
+/// The height of an item from which its knob is a tall one (at scale 1).
+const TALL_KNOB_H: i32 = 40;
+
+/// Whether the knob of an item in `rect` is a tall one, its name and value
+/// under it; else a row's, its value beside it.
+fn is_tall(rect: Rect, scale: Scale) -> bool {
+    rect.h >= TALL_KNOB_H * scale
+}
+
+/// Diameter of the knob of an item in `rect`.
 fn knob_size(rect: Rect, scale: Scale) -> i32 {
-    if rect.h >= 40 * scale { KNOB_SIZE * scale } else { (rect.h - 2 * scale).max(8 * scale) }
+    if is_tall(rect, scale) { KNOB_SIZE * scale } else { (rect.h - 2 * scale).max(8 * scale) }
 }
 
 /// The first row of a window `shown` rows high, now from `first`, moved

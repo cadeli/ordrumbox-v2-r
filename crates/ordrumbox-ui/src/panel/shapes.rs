@@ -36,7 +36,7 @@ pub fn is_whole(item: &super::Item, s: Scale) -> bool {
             fits(label, label_room(r))
         }
         Kind::Select { labels, selected, .. } => labels.get(*selected).is_none_or(|l| fits(l, choice_room(r, s))),
-        Kind::Value { spec, label, text, .. } if spec.style == crate::control::Style::Knob && r.h >= 40 * s => {
+        Kind::Value { spec, label, text, .. } if spec.style == crate::control::Style::Knob && super::is_tall(r, s) => {
             label.iter().chain([text]).all(|caption| fits(caption, caption_room(r, s)))
         }
         _ => true,
@@ -92,6 +92,12 @@ pub(super) fn draw_mirrored(canvas: &mut Canvas, r: Rect, points: &[f64], (line,
     }
 }
 
+/// `r` in a frame of the line's colour, `t` thick, filled with `inside`.
+pub(super) fn framed(canvas: &mut Canvas, r: Rect, t: i32, inside: Rgb) {
+    canvas.fill(r, theme::line());
+    canvas.fill(r.inset(t), inside);
+}
+
 /// The frame of a panel drawn over the window in `r` (a modal, a list, the
 /// file picker): a shade round it, a line, and the panel's background; an
 /// outlined bubble in the cartoon look.
@@ -100,8 +106,7 @@ pub fn draw_popup_frame(canvas: &mut Canvas, r: Rect, s: Scale) {
         return cartoon::draw_bubble(canvas, r.inset(-4 * s), s);
     }
     canvas.fill_rect(r.x - 4 * s, r.y - 4 * s, r.w + 8 * s, r.h + 8 * s, theme::shade());
-    canvas.fill_rect(r.x, r.y, r.w, r.h, theme::line());
-    canvas.fill_rect(r.x + s.px(), r.y + s.px(), r.w - 2 * s, r.h - 2 * s, theme::panel());
+    framed(canvas, r, s.px(), theme::panel());
 }
 
 /// The ground of an open list in `r`: the panel's in a line; an outlined
@@ -110,6 +115,5 @@ pub(super) fn draw_list_ground(canvas: &mut Canvas, r: Rect, s: Scale) {
     if theme::look() == Look::Cartoon {
         return cartoon::draw_list(canvas, r, s);
     }
-    canvas.fill_rect(r.x, r.y, r.w, r.h, theme::line());
-    canvas.fill_rect(r.x + s.px(), r.y + s.px(), r.w - 2 * s, r.h - 2 * s, theme::panel());
+    framed(canvas, r, s.px(), theme::panel());
 }

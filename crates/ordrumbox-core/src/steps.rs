@@ -8,6 +8,12 @@
 /// Ticks per **beat** (not per step): 32 would round triplets. MIDI files
 /// are written at the same 96 PPQN.
 pub const TICK: u32 = 96;
+/// Beats in one 4/4 measure.
+pub const BEATS_PER_MEASURE: u32 = 4;
+/// Transport ticks in one measure.
+pub const MEASURE_TICKS: u32 = TICK * BEATS_PER_MEASURE;
+/// Beats of a new pattern or track: one measure of 4/4.
+pub const DEFAULT_BEAT_COUNT: i32 = 4;
 /// Beats of the longest pattern or track an edit makes.
 pub const MAX_BEAT_COUNT: i32 = 64;
 /// Loops of a pattern an export (WAV, MIDI) holds at most.
@@ -76,6 +82,28 @@ pub fn step_to_tick(step: i64, steps_per_beat: i32) -> i64 {
 #[must_use]
 pub fn position_to_tick(steps: f64, steps_per_beat: i32) -> i64 {
     (steps * f64::from(TICK) / f64::from(steps_per_beat)).round() as i64
+}
+
+/// Absolute steps where a note written at `step` of a track of
+/// `steps_per_beat` that loops every `loop_steps` plays in a pass of
+/// `pattern_ticks`: none past the pass end ([`crate::Track::played_steps`]).
+pub(crate) fn steps_in_pass(step: i64, loop_steps: i64, steps_per_beat: i32, pattern_ticks: i64) -> Vec<i64> {
+    if step_to_tick(step, steps_per_beat) >= pattern_ticks {
+        return Vec::new();
+    }
+    loop_occurrences(step, loop_steps, steps_per_beat, pattern_ticks)
+}
+
+/// Absolute steps where a note at `step` sounds: repeated every loop when it
+/// sits inside the loop, once otherwise. Each one is turned into a tick from
+/// its own step, so a loop of a fractional tick length (4 steps at 5 a beat,
+/// 76.8 ticks) does not drift.
+fn loop_occurrences(step: i64, loop_steps: i64, steps_per_beat: i32, pattern_ticks: i64) -> Vec<i64> {
+    let tick = |step: i64| step_to_tick(step, steps_per_beat);
+    if step >= loop_steps || loop_steps <= 0 || tick(loop_steps) >= pattern_ticks {
+        return vec![step];
+    }
+    (0..).map(|i| step + i * loop_steps).take_while(|&s| tick(s) < pattern_ticks).collect()
 }
 
 #[cfg(test)]

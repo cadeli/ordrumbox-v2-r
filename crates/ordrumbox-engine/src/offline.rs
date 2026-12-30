@@ -7,7 +7,7 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 use ordrumbox_core::steps::TICK;
-use ordrumbox_core::{Library, LoopVariation, Rng, Scales, song::BEATS_PER_MEASURE, song::playing_bpm};
+use ordrumbox_core::{Library, LoopVariation, Rng, Scales, song::playing_bpm, steps::MEASURE_TICKS};
 
 use crate::controller::{Controller, Mode};
 use crate::engine::{EVERY_TRACK, HostMix};
@@ -133,7 +133,7 @@ fn song_length(library: &Library, index: usize, rate: u32) -> Option<usize> {
         return None; // no playable clip
     }
     let measures = song.length_measures().max(1.0);
-    let ticks = (measures * f64::from(BEATS_PER_MEASURE) * f64::from(TICK)).ceil();
+    let ticks = (measures * f64::from(MEASURE_TICKS)).ceil();
     // Positive and far below `usize::MAX`: the cast is exact.
     Some(exact_frames(ticks, playing_bpm(song.bpm), rate).ceil() as usize)
 }

@@ -1,6 +1,8 @@
 //! A hit: one note to play, and what it sounds like once its track is applied
 //! (stereo position, playback ratio, groove).
 
+use std::collections::BTreeMap;
+
 use crate::groove::Groove;
 use crate::midi_keys::semitone_ratio;
 use crate::track::Track;
@@ -30,6 +32,9 @@ pub struct Hit {
     /// How long it is held, in steps of its track ([`Note::held_steps`]).
     pub length_steps: f64,
 }
+
+/// The hits of one pass (the notes expanded into what plays), by tick (a beat is [`crate::steps::TICK`] ticks).
+pub type Hits = BTreeMap<u32, Vec<Hit>>;
 
 impl Default for Hit {
     /// A hit of the first track on the first step, as written by no note: pitch 0, full velocity, centred, one

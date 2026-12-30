@@ -149,7 +149,7 @@ const PHOSPHOR: Rgb = theme::LIVE;
 /// The compressor's transfer curve: -60 to 0 dB in, -60 to
 /// +12 dB out, the unity line, the threshold, the curve.
 pub fn draw_curve(canvas: &mut Canvas, master: &MasterSettings, r: Rect, s: Scale) {
-    canvas.fill_rect(r.x, r.y, r.w, r.h, theme::panel_2());
+    canvas.fill(r, theme::panel_2());
     let x_px = |db: f64| r.x + ((db - CURVE_X.0) / (CURVE_X.1 - CURVE_X.0) * f64::from(r.w)) as i32;
     let y_px = |db: f64| r.bottom() - ((db - CURVE_Y.0) / (CURVE_Y.1 - CURVE_Y.0) * f64::from(r.h)) as i32;
     // A line at the right edge is drawn just inside it.
@@ -189,7 +189,7 @@ pub fn draw_curve(canvas: &mut Canvas, master: &MasterSettings, r: Rect, s: Scal
 
 /// The spectrum: a grid, then the first [`SPECTRUM_BINS`] bins as a line, louder higher.
 pub fn draw_spectrum(canvas: &mut Canvas, bins: &[u8], r: Rect, s: Scale) {
-    canvas.fill_rect(r.x, r.y, r.w, r.h, theme::screen());
+    canvas.fill(r, theme::screen());
     for i in 1..8 {
         canvas.fill_rect(r.x + r.w * i / 8, r.y, s.px(), r.h, theme::screen_grid());
     }

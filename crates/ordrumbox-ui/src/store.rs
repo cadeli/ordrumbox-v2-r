@@ -20,25 +20,35 @@ pub const SETTINGS_FILE: &str = "settings.json";
 /// The edited kits' file name, in the user data folder.
 pub const KITS_FILE: &str = "kits.json";
 
+/// The folder of the samples added or changed, in the user data folder.
+pub const SAMPLES_FOLDER: &str = "samples";
+/// The folder of the projects, named from the time they were called songs, in
+/// the user data folder.
+pub const PROJECTS_FOLDER: &str = "songs";
+
+/// The path environment variable `name` holds; none when it is empty.
+pub fn path_variable(name: &str) -> Option<PathBuf> {
+    env::var_os(name).filter(|value| !value.is_empty()).map(PathBuf::from)
+}
+
 /// The default user data folder, where the folder chosen in the app is noted:
 /// `%APPDATA%\orDrumbox` (Windows), `~/Library/Application Support/orDrumbox`
 /// (macOS), `$XDG_DATA_HOME/ordrumbox` or `~/.local/share/ordrumbox` (others).
 pub fn default_dir() -> Option<PathBuf> {
-    let var = |name: &str| env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
     if cfg!(windows) {
-        var("APPDATA").map(|d| d.join("orDrumbox"))
+        path_variable("APPDATA").map(|d| d.join("orDrumbox"))
     } else if cfg!(target_os = "macos") {
-        var("HOME").map(|h| h.join("Library").join("Application Support").join("orDrumbox"))
+        path_variable("HOME").map(|h| h.join("Library").join("Application Support").join("orDrumbox"))
     } else {
-        var("XDG_DATA_HOME")
-            .or_else(|| var("HOME").map(|h| h.join(".local").join("share")))
+        path_variable("XDG_DATA_HOME")
+            .or_else(|| path_variable("HOME").map(|h| h.join(".local").join("share")))
             .map(|d| d.join("ordrumbox"))
     }
 }
 
 /// The library file `$ORDRUMBOX_LIBRARY` names, if it is set.
 pub fn env_library() -> Option<PathBuf> {
-    env::var_os(ENV_VAR).filter(|v| !v.is_empty()).map(PathBuf::from)
+    path_variable(ENV_VAR)
 }
 
 /// Where the library is saved: the file `$ORDRUMBOX_LIBRARY` names, else
@@ -159,9 +169,9 @@ pub fn user_dir() -> Option<PathBuf> {
     Some(path()?.parent()?.to_path_buf())
 }
 
-/// Where projects are saved (`songs/`, the folder's name from the time they were called songs).
+/// Where projects are saved ([`PROJECTS_FOLDER`]).
 pub fn projects_dir() -> Option<PathBuf> {
-    Some(user_dir()?.join("songs"))
+    Some(user_dir()?.join(PROJECTS_FOLDER))
 }
 
 /// The longest file name made of a name, in bytes: the systems take 255, an
@@ -331,7 +341,7 @@ pub fn kits_path() -> Option<PathBuf> {
 
 /// Samples added, replaced or normalized, by url (they win over the assets').
 pub fn samples_dir() -> Option<PathBuf> {
-    Some(user_dir()?.join("samples"))
+    Some(user_dir()?.join(SAMPLES_FOLDER))
 }
 
 /// Where a sample url lives under `dir`: `None` for an absolute url or one

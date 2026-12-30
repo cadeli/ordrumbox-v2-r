@@ -22,6 +22,7 @@ use crate::slope::FilterMode;
 use crate::svf::{Svf, SvfCoeffs, tap, tap_weights};
 
 mod cross_mod;
+mod cycle;
 mod drive;
 mod envelope;
 mod filter;
@@ -40,6 +41,8 @@ mod wavetable;
 
 pub use cross_mod::ring;
 use cross_mod::{Moved, cycle_starts, restart};
+use cycle::sine_table;
+pub use cycle::{WIDTH_MAX, WIDTH_MIN};
 use drive::Drive;
 pub use drive::saturate;
 use envelope::{Envelope, FilterEnvelope, Segment};
@@ -51,12 +54,10 @@ use modulation::{
     DETUNE_SLOTS, ENV_SLOTS, GAIN_SLOTS, Late, LateMods, MOD_ENV_SLOTS, Matrix, Mods, Slot, SourceValues, WIDTH_SLOTS,
     is_moved, is_targeted, modulated, modulated_adsr,
 };
-pub use oscillator::{
-    FM_ALGORITHM_COUNT, FM_ALGORITHM_MAX, FM_DEVIATION, WIDTH_MAX, WIDTH_MIN, fm_frequencies, fm_modulators,
-};
+pub use oscillator::{FM_ALGORITHM_COUNT, FM_ALGORITHM_MAX, FM_DEVIATION, fm_frequencies, fm_modulators};
 use oscillator::{
     LFSR_SEED, NOISE_SEED, WaveTables, lfsr_sample, lfsr_step, noise_sample, noise_seed, oscillator, phase_step,
-    sine_table, xorshift32,
+    xorshift32,
 };
 use patch::{Adsr, Filter2Routing, FilterEnvCurve, MatrixSource, MatrixTarget, NoiseMode, SynthLfo, SynthPatch};
 use phase::{DECLICK_SECONDS, Declick};
@@ -75,12 +76,12 @@ const LN2_PER_CENT: f64 = std::f64::consts::LN_2 / CENTS_PER_OCTAVE;
 /// A level, an amount or a depth at or below this does nothing: its stage is skipped.
 pub const SILENT: f64 = 0.001;
 
-/// `x` inside `lo`–`hi`, NaN and `lo > hi` giving `lo` (no panic, and no
-/// NaN into a voice). Not `ordrumbox_core::num::clamp`, which keeps NaN for
-/// the edits to refuse it.
+/// `x` inside `lo`–`hi`, NaN giving `lo` (no panic, and no NaN into a
+/// voice). Not `ordrumbox_core::num::clamp`, which keeps NaN for the edits to
+/// refuse it.
 #[inline]
 fn within(x: f64, lo: f64, hi: f64) -> f64 {
-    x.min(hi).max(lo)
+    x.max(lo).min(hi)
 }
 
 /// The frequency ratio of a detune of `cents`.
@@ -581,6 +582,11 @@ mod tests {
     /// No filter and no amplitude envelope: the oscillators as they are.
     fn raw_bypass() -> SynthBypass {
         SynthBypass { filter: true, env: true, ..SynthBypass::default() }
+    }
+
+    #[test]
+    fn a_value_not_a_number_takes_the_low_bound() {
+        assert_eq!([f64::NAN, -1.0, 0.5, 7.0].map(|x| within(x, 0.0, 1.0)), [0.0, 0.0, 0.5, 1.0]);
     }
 
     #[test]

@@ -8,7 +8,7 @@
 use super::Session;
 use super::session_labels::beat_label;
 use ordrumbox_core::Track;
-use ordrumbox_core::pattern_engine::{loop_restart_step, pattern_pass_ticks, pattern_ticks};
+use ordrumbox_core::pattern_engine::{pattern_pass_ticks, pattern_ticks};
 use ordrumbox_core::steps::{TICK, step_to_beat};
 use ordrumbox_logic::Played;
 
@@ -120,7 +120,7 @@ fn playhead_step(tick: f64, (next, end): (u32, u32), steps_per_beat: i32) -> (i6
 /// `step` of a pass of `pattern_ticks` taken into `track`'s loop when the
 /// track starts over within the pass: written there, every loop plays it.
 fn in_loop(step: i64, track: &Track, pattern_ticks: i64) -> i64 {
-    loop_restart_step(track, pattern_ticks).map_or(step, |loop_steps| step.rem_euclid(loop_steps))
+    track.loop_restart_step(pattern_ticks).map_or(step, |loop_steps| step.rem_euclid(loop_steps))
 }
 
 /// The beat and the step in its beat of absolute `step`, on a grid of `steps_per_beat`.

@@ -1,13 +1,11 @@
 //! An LFO drawn: its curve on a screen, and the range it moves a control
 //! over, along that control.
 
-use super::{LFO, knob_size, theme};
+use super::{KNOB_START, KNOB_SWEEP, LFO, knob_size, theme};
 use crate::canvas::Canvas;
 use crate::rect::Rect;
 use crate::scale::Scale;
 
-/// A knob's travel: where it starts and how far it goes, in degrees (0: right, clockwise).
-const KNOB_TRAVEL: (f64, f64) = (135.0, 270.0);
 /// The shortest range drawn, so an LFO that hardly moves still shows.
 const MIN_SWEEP: f64 = 0.02;
 /// The size of the tag of a control an LFO moves (at scale 1).
@@ -79,11 +77,10 @@ pub(super) fn draw_swing(canvas: &mut Canvas, r: Rect, path: SwingPath, (from, t
             let size = knob_size(r, s);
             let centre = knob_centre(r, s);
             let radius = f64::from(size) / 2.0;
-            let (start, travel) = KNOB_TRAVEL;
             canvas.fill_arc(
                 (f64::from(centre.0), f64::from(centre.1)),
                 (radius + f64::from(s.px()) / 2.0, radius + f64::from(5 * s) / 2.0),
-                (start + travel * low, travel * sweep),
+                (KNOB_START + KNOB_SWEEP * low, KNOB_SWEEP * sweep),
                 color,
             );
         }

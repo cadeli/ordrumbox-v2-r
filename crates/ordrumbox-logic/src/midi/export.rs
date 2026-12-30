@@ -23,8 +23,7 @@ use ordrumbox_core::midi_bytes::{
 };
 use ordrumbox_core::midi_keys::{C3_KEY, DRUM_CHANNEL};
 use ordrumbox_core::num::clamp;
-use ordrumbox_core::song::BEATS_PER_MEASURE;
-use ordrumbox_core::steps::TICK;
+use ordrumbox_core::steps::{BEATS_PER_MEASURE, TICK};
 use ordrumbox_core::{Hit, Pattern, Rng, Scales, Track, expand_hits, lfo};
 
 use super::Roots;

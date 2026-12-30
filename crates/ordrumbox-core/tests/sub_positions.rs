@@ -11,11 +11,11 @@
     reason = "a test: a failed expectation fails the test"
 )]
 
+use ordrumbox_core::spans::SpanResolver;
 use std::fmt::Write as _;
 
 use ordrumbox_core::json;
 use ordrumbox_core::note_positions::{SubKind, sub_positions};
-use ordrumbox_core::pattern_engine::SpanResolver;
 use ordrumbox_core::{Library, Rng, Track};
 use ordrumbox_test_support::TextSnapshot;
 use ordrumbox_test_support::fixture_text;

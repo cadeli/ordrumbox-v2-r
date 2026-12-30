@@ -170,6 +170,23 @@ pub(crate) fn port_names(midi: &impl MidiIO) -> Result<Vec<String>, midir::PortI
     midi.ports().iter().map(|port| midi.port_name(port)).collect()
 }
 
+/// The port of `midi` (an input or an output) that `choice` names, and its
+/// name. `None`: none chosen, or none connected; the port chosen by its name
+/// and not connected is an error.
+pub(crate) fn chosen_port<M: MidiIO>(midi: &M, choice: &MidiPort) -> Result<Option<(M::Port, String)>, String> {
+    let port = match choice {
+        MidiPort::Off => None,
+        MidiPort::First => midi.ports().into_iter().next(),
+        MidiPort::Named(wanted) => {
+            let port = midi.ports().into_iter().find(|p| midi.port_name(p).is_ok_and(|name| name == *wanted));
+            Some(port.ok_or_else(|| format!("\"{wanted}\" not found"))?)
+        }
+    };
+    let Some(port) = port else { return Ok(None) };
+    let name = midi.port_name(&port).map_err(|e| e.to_string())?;
+    Ok(Some((port, name)))
+}
+
 /// An open MIDI input; dropping it closes the port.
 pub struct Input {
     _connection: MidiInputConnection<()>,
@@ -230,23 +247,13 @@ impl Routes {
 /// the port chosen by its name and not connected is an error.
 pub fn open(choice: &MidiPort, routes: Routes) -> Result<Option<Input>, String> {
     let input = MidiInput::new(CLIENT_NAME).map_err(|e| format!("MIDI in: {e}"))?;
-    let ports = input.ports();
-    let port = match choice {
-        MidiPort::Off => return Ok(None),
-        MidiPort::First => ports.first(),
-        MidiPort::Named(wanted) => ports.iter().find(|p| input.port_name(p).is_ok_and(|name| name == *wanted)),
+    let Some((port, name)) = chosen_port(&input, choice).map_err(|e| format!("MIDI in: {e}"))? else {
+        return Ok(None);
     };
-    let Some(port) = port else {
-        return match choice {
-            MidiPort::Named(wanted) => Err(format!("MIDI in: \"{wanted}\" not found")),
-            _ => Ok(None),
-        };
-    };
-    let name = input.port_name(port).map_err(|e| format!("MIDI: {e}"))?;
     let notes = routes.notes.clone();
     let connection = input
         .connect(
-            port,
+            &port,
             "orDrumbox in",
             move |_, message, ()| {
                 // The UI thread is gone when the app quits: nobody to tell.

@@ -210,7 +210,7 @@ fn draw_clip(canvas: &mut Canvas, view: &SongView, song: &Song, layout: &SongLay
     if theme::look() == Look::Cartoon {
         return super::cartoon::draw_clip(canvas, view, layout, (i, r), (color, is_hovered));
     }
-    canvas.fill_rect(r.x, r.y, r.w, r.h, color);
+    canvas.fill(r, color);
     if let Some(row) = view.rows.get(row) {
         draw_repeats(canvas, view, layout, (i, r), (row.repeat_measures, color));
         draw_clip_name(canvas, r, &row.name, color, s);
@@ -305,7 +305,7 @@ fn draw_scroll_bars(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, p
     ];
     for (axis, shown, total) in bars {
         let r = layout.scroll_bar(axis);
-        canvas.fill_rect(r.x, r.y, r.w, r.h, theme::panel_2());
+        canvas.fill(r, theme::panel_2());
         let (start, len) = layout.bar_thumb(view, axis);
         let color = if total > shown { theme::muted() } else { theme::line() };
         match axis {

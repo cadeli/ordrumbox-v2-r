@@ -7,6 +7,7 @@ use super::Session;
 use crate::menu_action::{PatternAction, SongAction};
 use crate::panel::{Dropdown, Id, group_line};
 use crate::rect::Rect;
+use ordrumbox_core::pattern::by_style;
 use ordrumbox_core::tags;
 
 /// What the patterns without a style are listed under.
@@ -65,7 +66,7 @@ impl Session {
     /// pattern's highlighted), or adds one of them to the song at the
     /// playhead (the song's + NEW PATTERN).
     pub(super) fn open_pattern_styles(&mut self, rect: Rect, pick: PatternPick) {
-        let groups = tags::by_style(&self.editor.library().patterns);
+        let groups = by_style(&self.editor.library().patterns);
         let groups_are_empty = groups.is_empty();
         let at = match pick {
             PatternPick::Show => {
@@ -114,7 +115,7 @@ impl Session {
     /// shows it, or adds it to the song.
     fn open_pattern_group(&mut self, group: usize, menu: Dropdown, pick: PatternPick) {
         let patterns = &self.editor.library().patterns;
-        let groups = tags::by_style(patterns);
+        let groups = by_style(patterns);
         let Some((style, indices)) = groups.get(group) else { return };
         let title = style.unwrap_or(NO_STYLE).to_owned();
         let lines = indices.iter().map(|&i| (pick.action(i), patterns[i].display_name().to_owned()));

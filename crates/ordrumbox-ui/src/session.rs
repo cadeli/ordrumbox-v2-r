@@ -187,6 +187,8 @@ mod session_output;
 mod session_overlay;
 #[path = "session_panel.rs"]
 mod session_panel;
+#[path = "session_panel_dispatch.rs"]
+mod session_panel_dispatch;
 #[path = "session_panel_edit.rs"]
 mod session_panel_edit;
 #[path = "session_panel_input.rs"]

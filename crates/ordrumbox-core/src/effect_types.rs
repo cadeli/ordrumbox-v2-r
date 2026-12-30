@@ -4,6 +4,11 @@
 use crate::json::Value;
 use crate::record::JsonField;
 
+/// Lowest frequency a filter cutoff can take, in Hz.
+pub const MIN_FILTER_FREQ: f64 = 20.0;
+/// Highest frequency a filter cutoff can take, in Hz.
+pub const MAX_FILTER_FREQ: f64 = 20_000.0;
+
 /// An enum of named types: its variants, each with the name a file writes,
 /// and its default. A file's unknown name is refused (its `Issue` lists the
 /// names known), so the field keeps its default.

@@ -4,7 +4,7 @@
 //! show them alike.
 
 use ordrumbox_core::note_positions::{SubKind, sub_positions};
-use ordrumbox_core::pattern_engine::{SpanResolver, played_steps};
+use ordrumbox_core::spans::SpanResolver;
 use ordrumbox_core::steps::absolute_step;
 use ordrumbox_core::{Note, Rng, Track};
 
@@ -54,7 +54,7 @@ pub(crate) fn repeats(track: &Track, pattern_ticks: i64) -> Vec<Repeat<'_>> {
     }
     for note in &track.notes {
         let written = absolute_step(note.beat, note.step, track.steps_per_beat());
-        let turns = played_steps(track, written, pattern_ticks).into_iter().filter(|&step| step != written);
+        let turns = track.played_steps(written, pattern_ticks).into_iter().filter(|&step| step != written);
         found.extend(turns.map(|step| Repeat { step, note, cause: Cause::Loop }));
     }
     found

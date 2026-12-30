@@ -5,12 +5,10 @@
 //! the transport is now.
 
 use crate::engine::HostTransport;
-use crate::midi_clock::ClockMessage;
+use crate::midi_clock::{ClockMessage, PULSES_PER_BEAT};
 use ordrumbox_core::num::round_to;
 use ordrumbox_core::song::{SECONDS_PER_MINUTE, bpm_of_beat};
 
-/// Pulses in a beat.
-const PULSES_PER_BEAT: f64 = 24.0;
 /// A song position unit (a sixteenth note), in beats.
 const POSITION_BEATS: f64 = 0.25;
 /// How far a pulse interval pulls the tempo estimate (0 to 1).
@@ -67,7 +65,7 @@ impl ClockFollower {
         }
         self.last_pulse = Some(at);
         if self.running && !std::mem::take(&mut self.awaiting) {
-            self.beat += 1.0 / PULSES_PER_BEAT;
+            self.beat += 1.0 / f64::from(PULSES_PER_BEAT);
         }
     }
 
@@ -76,7 +74,7 @@ impl ClockFollower {
     /// plays from the first pulse after a Start until a Stop, or until the
     /// clock stops coming.
     pub fn transport(&mut self, now: f64, fallback_bpm: f64) -> HostTransport {
-        let raw = self.interval.map_or(fallback_bpm, |interval| bpm_of_beat(interval * PULSES_PER_BEAT));
+        let raw = self.interval.map_or(fallback_bpm, |interval| bpm_of_beat(interval * f64::from(PULSES_PER_BEAT)));
         let bpm = match self.reported_bpm {
             Some(reported) if (reported - raw).abs() <= TEMPO_STEP => reported,
             _ => round_to(raw, 1),

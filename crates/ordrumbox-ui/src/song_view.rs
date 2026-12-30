@@ -150,7 +150,7 @@ impl SongView<'_> {
     /// The measures of the song, a started one whole.
     #[must_use]
     pub fn song_measures(&self) -> u32 {
-        self.song.map_or(0, |song| song.length_measures().ceil() as u32)
+        self.song.map_or(0, Song::whole_measures)
     }
 
     /// The measures the grid spans: the song's and the room after them.

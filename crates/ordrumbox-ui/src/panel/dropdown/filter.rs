@@ -2,6 +2,7 @@
 //! holds it, whatever the case; a menu of submenus searches its every leaf,
 //! flat, instead of its own lines.
 
+use super::super::shapes::framed;
 use super::*;
 use crate::canvas::fit_end;
 
@@ -95,9 +96,8 @@ impl Dropdown {
             self.title.as_ref().map(|_| Rect::new(list.x + scale.px(), list.y + scale.px(), list.w - 2 * scale, row))
         };
         if let Some(field) = field {
-            canvas.fill_rect(field.x, field.y, field.w, field.h, theme::line());
+            framed(canvas, field, scale.px(), theme::panel());
             let inner = field.inset(scale.px());
-            canvas.fill_rect(inner.x, inner.y, inner.w, inner.h, theme::panel());
             let text = format!("{}_", self.filter);
             let text = fit_end(&text, inner.w - 2 * FIELD_INSET * scale, scale);
             canvas.text(inner.x + FIELD_INSET * scale, field.text_top(scale), &text, scale, theme::on_ground(TITLE));

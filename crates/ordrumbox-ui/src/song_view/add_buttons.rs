@@ -65,6 +65,6 @@ fn draw_button(canvas: &mut Canvas, r: Rect, label: &str, layout: &SongLayout) {
         let button = Item::new(None, r, Kind::Button { label: label.into(), on: false }).on_card();
         return panel::draw(canvas, &[button], None, layout.scale);
     }
-    canvas.fill_rect(r.x, r.y, r.w, r.h, theme::line());
+    canvas.fill(r, theme::line());
     draw_label_in(canvas, r, label, theme::text(), layout.scale);
 }

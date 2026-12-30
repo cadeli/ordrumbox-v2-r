@@ -5,9 +5,8 @@ use std::cmp::Ordering;
 use std::collections::VecDeque;
 
 use crate::canvas::{Canvas, text_width};
-use crate::panel;
 use crate::panel::scroll_thumb::{self, MIN_THUMB};
-use crate::rect::Rect;
+use crate::popup_list::PopupList;
 use crate::scale::Scale;
 use crate::theme;
 
@@ -114,29 +113,14 @@ impl ActionLog {
 /// Where the panel and its rows are.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LogLayout {
-    panel: Rect,
-    list_top: i32,
-    row_h: i32,
-    row_count: usize,
+    list: PopupList,
     chars_per_row: usize,
-    scale: Scale,
 }
 
-/// The space around the log's panel in the window (at scale 1).
-const LOG_MARGIN: i32 = 40;
-/// The smallest side of the panel (at scale 1).
-const LOG_MIN_SIDE: i32 = 80;
-/// The height of a line of the log (at scale 1).
-const LOG_ROW: i32 = 12;
-/// The title's band over the list, and the space under it (at scale 1).
+/// The room of the title over the list (at scale 1).
 const LOG_HEAD: i32 = 24;
-const LOG_FOOT: i32 = 20;
 /// The width the margins and the scroll bar take beside the text (at scale 1).
 const LOG_SIDES: i32 = 32;
-/// The text's left margin, the title's top and the hint's from the bottom (at scale 1).
-const LOG_TEXT_X: i32 = 10;
-const LOG_TITLE_Y: i32 = 8;
-const LOG_HINT_Y: i32 = 14;
 /// The scroll bar: its left from the panel's right, and its width (at scale 1).
 const LOG_BAR_X: i32 = 8;
 const LOG_BAR_W: i32 = 3;
@@ -145,22 +129,16 @@ impl LogLayout {
     /// The panel in a window `width` by `height`.
     #[must_use]
     pub fn new(width: i32, height: i32, scale: Scale) -> Self {
-        let margin = LOG_MARGIN * scale;
-        let min_side = LOG_MIN_SIDE * scale;
-        let (w, h) = ((width - 2 * margin).max(min_side), (height - 2 * margin).max(min_side));
-        let (x, y) = ((width - w) / 2, (height - h) / 2);
-        let row = LOG_ROW * scale;
-        let list_top = y + LOG_HEAD * scale;
-        let rows = usize::try_from((y + h - LOG_FOOT * scale - list_top) / row).unwrap_or(0).max(1);
-        let chars_per_row =
-            usize::try_from((w - LOG_SIDES * scale) / text_width("W", scale).max(1)).unwrap_or(0).max(4);
-        Self { panel: Rect { x, y, w, h }, list_top, row_h: row, row_count: rows, chars_per_row, scale }
+        let list = PopupList::new((width, height), LOG_HEAD, scale);
+        let room = list.panel.w - LOG_SIDES * scale;
+        let chars_per_row = usize::try_from(room / text_width("W", scale).max(1)).unwrap_or(0).max(4);
+        Self { list, chars_per_row }
     }
 
     /// Inside the panel.
     #[must_use]
     pub fn contains(&self, x: i32, y: i32) -> bool {
-        self.panel.contains(x, y)
+        self.list.panel.contains(x, y)
     }
 
     /// The largest scroll: the last rows at the bottom of the panel.
@@ -171,35 +149,33 @@ impl LogLayout {
 
     /// The largest scroll for `row_count` rows.
     fn max_scroll_of(&self, row_count: usize) -> usize {
-        row_count.saturating_sub(self.row_count)
+        row_count.saturating_sub(self.list.row_count)
     }
 }
 
 /// The panel, its rows from `scroll` down, with a scroll bar when they do not all fit.
 pub fn draw(canvas: &mut Canvas, log: &ActionLog, scroll: usize, layout: &LogLayout) {
-    let s = layout.scale;
-    let Rect { x, y, w, h } = layout.panel;
-    panel::draw_popup_frame(canvas, layout.panel, s);
-    let text_x = x + LOG_TEXT_X * s;
-    canvas.text(text_x, y + LOG_TITLE_Y * s, "History", s, theme::on_ground(theme::ACCENT));
+    let LogLayout { list, .. } = layout;
+    let s = list.scale;
+    let hint = "wheel, Arrows, PageUp/PageDown, Home/End: scroll   Esc or click outside: close";
+    list.draw(canvas, "History", hint);
+    let text_x = list.text_x();
     let rows = log.rows(layout.chars_per_row);
     if rows.is_empty() {
-        canvas.text(text_x, layout.list_top, "(nothing done yet)", s, theme::muted());
+        canvas.text(text_x, list.top, "(nothing done yet)", s, theme::muted());
     }
     let max_scroll = layout.max_scroll_of(rows.len());
     let scroll = scroll.min(max_scroll);
-    for (i, row) in (0..).zip(rows.iter().skip(scroll).take(layout.row_count)) {
-        canvas.text(text_x, layout.list_top + i * layout.row_h, row, s, theme::text());
+    for (i, row) in (0..).zip(rows.iter().skip(scroll).take(list.row_count)) {
+        canvas.text(text_x, list.top + i * list.row_h, row, s, theme::text());
     }
-    if rows.len() > layout.row_count {
-        let track = (layout.list_top, i32::try_from(layout.row_count).unwrap_or(0) * layout.row_h);
-        let (top, thumb) = scroll_thumb::thumb(track, scroll, layout.row_count, rows.len(), MIN_THUMB * s);
-        let bar_x = x + w - LOG_BAR_X * s;
+    if rows.len() > list.row_count {
+        let track = (list.top, i32::try_from(list.row_count).unwrap_or(0) * list.row_h);
+        let (top, thumb) = scroll_thumb::thumb(track, scroll, list.row_count, rows.len(), MIN_THUMB * s);
+        let bar_x = list.panel.right() - LOG_BAR_X * s;
         canvas.fill_rect(bar_x, track.0, LOG_BAR_W * s, track.1, theme::line());
         canvas.fill_rect(bar_x, top, LOG_BAR_W * s, thumb, theme::ACCENT);
     }
-    let hint = "wheel, Arrows, PageUp/PageDown, Home/End: scroll   Esc or click outside: close";
-    canvas.text(text_x, y + h - LOG_HINT_Y * s, hint, s, theme::muted());
 }
 
 #[cfg(test)]
@@ -264,7 +240,7 @@ mod tests {
         for i in 0..200 {
             log.note(seen(&i.to_string(), 0, 0, None));
         }
-        assert_eq!(layout.max_scroll(&log), 202 - layout.row_count);
+        assert_eq!(layout.max_scroll(&log), 202 - layout.list.row_count);
         assert!(layout.contains(400, 300));
         assert!(!layout.contains(1, 1));
         let mut pixels = vec![0; 800 * 600];

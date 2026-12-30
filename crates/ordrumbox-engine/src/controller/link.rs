@@ -3,8 +3,7 @@
 
 use crate::engine::{HostMix, HostTransport, Position};
 use crate::kit::SampleBank;
-use crate::midi::KeyMap;
-use crate::pass::Pass;
+use crate::pass::{KeyMap, Pass};
 use ordrumbox_dsp::{MasterSettings, ReturnSettings};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering, fence};

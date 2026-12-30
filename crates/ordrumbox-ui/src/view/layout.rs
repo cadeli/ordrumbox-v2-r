@@ -11,6 +11,7 @@ use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::track_switches::TrackBox;
 use ordrumbox_core::num::non_negative;
+use ordrumbox_core::steps::absolute_step;
 use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;
 use ordrumbox_core::{Pattern, Track};
 use ordrumbox_logic::block::{BEAT_UNITS, StepAt, Zone};
@@ -335,7 +336,7 @@ impl Layout {
         if local_beat < 0 || local_beat >= self.beats {
             return None;
         }
-        let at = i64::from(local_beat) * i64::from(steps_per_beat) + i64::from(step);
+        let at = absolute_step(local_beat, step, steps_per_beat);
         Some(self.step_cell(track, at, steps_per_beat))
     }
 

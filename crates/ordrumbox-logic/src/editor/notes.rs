@@ -9,7 +9,7 @@ use crate::{block, roll_block};
 use ordrumbox_core::json::Value;
 use ordrumbox_core::note::{ACCENT_VELOCITY, ACCENTED_VELOCITY, MAX_SHIFT_STEPS};
 use ordrumbox_core::num::round2;
-use ordrumbox_core::steps::step_percent;
+use ordrumbox_core::steps::{absolute_step, step_percent};
 use ordrumbox_core::{Note, Pattern, Rng, Track};
 use std::ops::RangeInclusive;
 
@@ -206,7 +206,7 @@ impl Editor {
         // One step in the pattern's time, wrapping at its length, the cursor's way.
         let steps_per_beat = i64::from(track.steps_per_beat());
         let total = i64::from(self.library.patterns.get(p).map_or(1, |p| p.beat_count())) * steps_per_beat;
-        let position = i64::from(note.beat) * steps_per_beat + i64::from(note.step);
+        let position = absolute_step(note.beat, note.step, track.steps_per_beat());
         let next = (position + if nudge == Nudge::Later { 1 } else { -1 }).rem_euclid(total);
         // Below `total`, itself the steps of an `i32` beat count: it fits.
         let (beat, step) = ((next / steps_per_beat) as i32, (next % steps_per_beat) as i32);

@@ -20,14 +20,14 @@ use ordrumbox_dsp::{
 use ordrumbox_dsp::binaural::{self, Place};
 
 use crate::kit::SampleBank;
-use crate::midi::midi_velocity;
-use crate::midi::{BlockNote, KeyMap, MidiNote, NOTE_COUNT, NoteOut};
+use crate::midi::{BlockNote, MidiNote};
 use crate::midi_clock::BlockClock;
-use crate::pass::{Event, Pass, Sound};
+use crate::pass::{Event, KeyMap, Pass, Sound};
 use crate::strip_settings::StripLock;
 
 use clock_out::ClockSender;
 use landing::Landing;
+use note_out::NoteSender;
 use returns::Returns;
 
 /// Sample voices playing at once; the oldest is cut when a new one needs a slot.
@@ -55,17 +55,6 @@ const _: () = assert!(
 
 /// Notes played live (MIDI in) one block can hold; more are not played.
 pub const LIVE_NOTES_CAPACITY: usize = 256;
-/// MIDI notes (on and off) one block can send; more are not sent. A block
-/// would need hundreds of notes on one frame range to fill it.
-pub const NOTES_OUT_CAPACITY: usize = 1024;
-
-/// Queue a MIDI note on `notes_out`, unless [`NOTES_OUT_CAPACITY`] are waiting already.
-fn push_note_out(notes_out: &mut Vec<NoteOut>, note: NoteOut) {
-    if notes_out.len() < notes_out.capacity() {
-        notes_out.push(note);
-    }
-}
-
 /// Where playback is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Position {
@@ -85,15 +74,6 @@ struct LiveNote {
     note: MidiNote,
     /// 0–1, scaling the event's level.
     velocity: f32,
-}
-
-/// A MIDI note sent and not ended yet.
-#[derive(Debug, Clone, Copy)]
-struct Held {
-    note: MidiNote,
-    /// When it started and when it ends, in clock frames.
-    on: u64,
-    off: u64,
 }
 
 /// Which of a track's values an LFO drives: they ramp at its faster pace.
@@ -245,10 +225,8 @@ pub struct Engine {
     /// Notes played live, by clock, the first `live_next` started.
     live: Vec<LiveNote>,
     live_next: usize,
-    /// MIDI notes sent and not taken yet ([`Self::take_notes`]).
-    notes_out: Vec<NoteOut>,
-    /// The note each key sounds, by key.
-    held: Vec<Option<Held>>,
+    /// The MIDI notes sent (`note_out.rs`).
+    note_out: NoteSender,
     /// The MIDI clock sent, when asked for (`clock_out.rs`).
     clock_out: ClockSender,
 }
@@ -309,8 +287,7 @@ impl Engine {
             keymap: None,
             live: Vec::with_capacity(LIVE_NOTES_CAPACITY),
             live_next: 0,
-            notes_out: Vec::with_capacity(NOTES_OUT_CAPACITY),
-            held: vec![None; NOTE_COUNT],
+            note_out: NoteSender::new(),
             clock_out: ClockSender::new(),
         }
     }
@@ -507,13 +484,8 @@ impl Engine {
     /// Give the MIDI notes sent since the last call to `send`, in time
     /// order (a note-off before a note-on on the same frame), timed from
     /// clock frame `block_start` up to `block_frames` frames.
-    pub fn take_notes(&mut self, block_start: u64, block_frames: usize, mut send: impl FnMut(BlockNote)) {
-        self.notes_out.sort_unstable_by_key(|n| (n.clock, n.velocity.is_some()));
-        let last = u32::try_from(block_frames.saturating_sub(1)).unwrap_or(u32::MAX);
-        for note in self.notes_out.drain(..) {
-            let frame = u32::try_from(note.clock.saturating_sub(block_start)).unwrap_or(u32::MAX).min(last);
-            send(BlockNote { frame, note: note.note, velocity: note.velocity });
-        }
+    pub fn take_notes(&mut self, block_start: u64, block_frames: usize, send: impl FnMut(BlockNote)) {
+        self.note_out.take(block_start, block_frames, send);
     }
 
     /// Send the MIDI clock from now on (or stop sending it): a pulse 24
@@ -526,40 +498,6 @@ impl Engine {
     /// time order, timed from clock frame `block_start` up to `block_frames` frames.
     pub fn take_clock(&mut self, block_start: u64, block_frames: usize, send: impl FnMut(BlockClock)) {
         self.clock_out.take(block_start, block_frames, send);
-    }
-
-    /// Send `event`'s MIDI note at clock frame `now`, ended its `note_frames`
-    /// later; a note still sounding is ended first. A note of a track the
-    /// host mutes, or too quiet to be a MIDI note, is not sent, nor a second
-    /// one on the same channel, key and frame.
-    fn send_note(&mut self, event: &Event, now: u64) {
-        let Some(note) = event.note else { return };
-        let velocity = event.velocity.clamp(0.0, 1.0);
-        if host_muted(self.host.muted, event.sound.track()) || midi_velocity(velocity).is_none() {
-            return;
-        }
-        let Some(index) = note.index() else { return };
-        match self.held[index] {
-            Some(Held { on, .. }) if on == now => return,
-            Some(Held { off, .. }) => {
-                push_note_out(&mut self.notes_out, NoteOut { clock: off.min(now), note, velocity: None })
-            }
-            None => {}
-        }
-        self.held[index] = Some(Held { note, on: now, off: now + event.note_frames });
-        push_note_out(&mut self.notes_out, NoteOut { clock: now, note, velocity: Some(velocity) });
-    }
-
-    /// End the MIDI notes due before clock frame `until` (all of them with `None`).
-    fn end_notes(&mut self, until: Option<u64>) {
-        for slot in &mut self.held {
-            let Some(Held { note, off, .. }) = *slot else { continue };
-            if until.is_none_or(|until| off < until) {
-                *slot = None;
-                let clock = until.map_or(self.clock, |_| off);
-                push_note_out(&mut self.notes_out, NoteOut { clock, note, velocity: None });
-            }
-        }
     }
 
     /// Swap the playing pass for `pass`, a rebuild of the same index (the
@@ -594,7 +532,7 @@ impl Engine {
         for synth in &mut self.synths {
             synth.release_at(now);
         }
-        self.end_notes(None);
+        self.note_out.end_all(self.clock);
     }
 
     /// Cut every sound now (a PANIC), without touching the pass: the sample
@@ -608,7 +546,7 @@ impl Engine {
         for synth in &mut self.synths {
             synth.silence();
         }
-        self.end_notes(None);
+        self.note_out.end_all(self.clock);
         self.live.clear();
         self.live_next = 0;
         // A strip idle holds nothing: it has been silent for longer than its delay.
@@ -699,6 +637,7 @@ mod clock_out;
 mod follow;
 mod host;
 mod landing;
+mod note_out;
 mod render;
 mod returns;
 #[cfg(test)]
@@ -706,3 +645,4 @@ mod tests;
 
 pub use follow::SEEK_TOLERANCE_FRAMES;
 pub use host::{EVERY_TRACK, HOST_TRACKS, HostMix, HostTrack, HostTransport, Surface, host_muted};
+pub use note_out::NOTES_OUT_CAPACITY;

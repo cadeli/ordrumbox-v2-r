@@ -444,6 +444,21 @@ fn the_note_editor_spans_the_model_s_ranges() {
 }
 
 #[test]
+fn the_track_editor_spans_the_model_s_ranges() {
+    let generation = GENERATION_MANUAL.iter().chain(&GENERATION_ENGINE).chain(&GENERATION_COMPOSE);
+    let groovy = GENERATION_GROOVY.iter().filter_map(|row| match row {
+        GenerationRow::Slider(prop) => Some(prop),
+        GenerationRow::Toggle(..) => None,
+    });
+    let knobs = FX_KNOBS.iter().chain(KNOB_BAR.iter().map(|(prop, _)| prop)).chain(LFO_TARGETS.iter().map(|t| &t.prop));
+    for prop in knobs.chain(generation).chain(groovy).chain([&GENERATION_DENSITY]).chain(&LOOP_PROPS) {
+        let range = Track::value_range(prop.key);
+        // The decay's is that of a sample's (`kit::edit`), not the track's.
+        assert!(range == Some((prop.min, prop.max)) || prop.key == DECAY_KEY, "{}: {range:?}", prop.key);
+    }
+}
+
+#[test]
 fn the_length_knob_sets_what_the_model_plays_and_its_lane_keeps_its_scale() {
     let area = Rect::new(0, 0, note_strip_width(Scale::ONE), note_strip_height(Scale::ONE));
     let long = Note { length_steps: 64.0, ..Note::default() };

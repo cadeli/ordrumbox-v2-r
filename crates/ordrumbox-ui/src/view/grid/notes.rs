@@ -83,7 +83,7 @@ impl NoteLook {
     /// its character at its biggest, or its block whole; lit in the flat look.
     fn draw_playing(self, canvas: &mut Canvas, cell: Rect, color: Rgb, gap: i32) {
         if let Some((character, radius)) = self.shape(cell) {
-            canvas.fill_rect(cell.x, cell.y, cell.w, cell.h, theme::WHITE);
+            canvas.fill(cell, theme::WHITE);
             return character.draw(canvas, middle(cell), radius, color);
         }
         if theme::look() == Look::Cartoon {

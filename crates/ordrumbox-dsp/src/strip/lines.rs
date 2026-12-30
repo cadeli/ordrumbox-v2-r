@@ -56,6 +56,12 @@ impl Comb {
         self.store = 0.0;
     }
 
+    /// Whether its feedback is a finite number: once it reads one that is
+    /// not, it never is again.
+    pub(super) fn is_finite(&self) -> bool {
+        self.store.is_finite()
+    }
+
     /// Frames the comb holds.
     #[cfg(test)]
     pub(super) fn len(&self) -> usize {
@@ -154,6 +160,11 @@ pub(super) struct Dispersion {
 }
 
 impl Dispersion {
+    /// Whether its last output, which it feeds back, is a finite number.
+    pub(super) fn is_finite(&self) -> bool {
+        self.y1.is_finite()
+    }
+
     #[inline]
     pub(super) fn process(&mut self, x: f64, a: f64) -> f64 {
         let mut y = -a * x + self.x1 + a * self.y1;

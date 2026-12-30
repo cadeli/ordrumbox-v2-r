@@ -4,6 +4,7 @@ use ordrumbox_core::Rng;
 use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
 use ordrumbox_core::json::Value;
 use ordrumbox_core::num::non_negative;
+use ordrumbox_core::steps::absolute_step;
 use ordrumbox_core::{Note, Pattern, RetriggerSpacing, Scales, Track};
 
 use super::auto::Harmony;
@@ -86,7 +87,7 @@ pub(crate) fn bass(
 /// One beat, the root then random tones, each
 /// step with its probability (one row of `probabilitySets`).
 fn bass_step_grid(g: &mut Generator<'_>, track: &mut Track, tones: &[f64], config: &Value, density: f64, root: f64) {
-    let loop_point = loop_point(track, config, LOOP_BEATS);
+    let loop_point = i64::from(loop_point(track, config, LOOP_BEATS));
     let steps_per_beat = track.steps_per_beat();
     let beat = table_int(num(config, "beat").unwrap_or(0.0));
     // A row of the sets drawn (one draw, as the sets' own order), else the
@@ -106,7 +107,7 @@ fn bass_step_grid(g: &mut Generator<'_>, track: &mut Track, tones: &[f64], confi
     }
     let accents = config.get("velocity").and_then(|v| nums(v, "accentPattern"));
     for step in 0..steps_per_beat {
-        if beat * steps_per_beat + step >= loop_point {
+        if absolute_step(beat, step, steps_per_beat) >= loop_point {
             continue;
         }
         let probability = cycle(&probabilities, non_negative(step)).unwrap_or(0.0);
@@ -191,7 +192,7 @@ fn groove_line(
     (scale, config, density): (&[f64], &Value, f64),
     mut voice: GrooveVoice<impl Fn(i32) -> f64, impl Fn(i32, i32) -> bool, impl FnMut(&mut Generator<'_>, f64) -> f64>,
 ) {
-    let loop_point = loop_point(track, config, LOOP_BEATS);
+    let loop_point = i64::from(loop_point(track, config, LOOP_BEATS));
     let steps_per_beat = track.steps_per_beat();
     let note_density = num(config, "density").unwrap_or(GROOVE_DENSITY);
     let variation = num(config, "variation").unwrap_or(GROOVE_VARIATION);
@@ -199,7 +200,7 @@ fn groove_line(
     for beat in 0..track.beat_count() {
         let root_pitch = (voice.root_of)(beat);
         let mut last = root_pitch;
-        for step in (0..steps_per_beat).filter(|step| beat * steps_per_beat + step < loop_point) {
+        for step in (0..steps_per_beat).filter(|&step| absolute_step(beat, step, steps_per_beat) < loop_point) {
             let strong = (voice.is_strong)(step, steps_per_beat);
             if !step_plays(g, strong, note_density * density) {
                 continue;
@@ -242,7 +243,7 @@ fn contour_line(
     mut plays: impl FnMut(&mut Generator<'_>, i32) -> bool,
     mut add: impl FnMut(&mut Generator<'_>, &mut Track, Walked),
 ) {
-    let loop_point = loop_point(track, config, LOOP_BEATS);
+    let loop_point = i64::from(loop_point(track, config, LOOP_BEATS));
     let steps_per_beat = track.steps_per_beat();
     let length = non_negative(table_int(num(config, "phraseLength").unwrap_or(scale.len() as f64).max(2.0)));
     let contour = Contour::from_name(text(config, "contour"));
@@ -251,7 +252,7 @@ fn contour_line(
     let jitter = table_int(num(config, "spacingJitter").unwrap_or(0.0).max(0.0));
     for beat in 0..track.beat_count() {
         let (mut step, mut index) = (0, 0usize);
-        while step < steps_per_beat && beat * steps_per_beat + step < loop_point {
+        while step < steps_per_beat && absolute_step(beat, step, steps_per_beat) < loop_point {
             if plays(g, step) {
                 let degree = cycle(&sequence, index).unwrap_or(0.0);
                 add(g, track, Walked { beat, step, degree, is_variation: index % sequence.len() != 0 });

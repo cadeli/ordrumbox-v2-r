@@ -114,7 +114,7 @@ pub fn draw(canvas: &mut Canvas, zone: Rect, s: Scale) {
 
 /// An icon's box in `r`, and on it what `paint` draws round its centre.
 fn draw_icon(canvas: &mut Canvas, r: Rect, s: Scale, paint: impl FnOnce(&mut Canvas, (i32, i32))) {
-    canvas.fill_rect(r.x, r.y, r.w, r.h, theme::ZONE);
+    canvas.fill(r, theme::ZONE);
     let t = s.px();
     canvas.fill_rect(r.x + t, r.y + t, r.w - 2 * t, r.h - 2 * t, theme::bg());
     paint(canvas, r.center());

@@ -4,6 +4,7 @@
 //! header (`noteKeys: ["velocity", "beat"]`, `notes: [[0.4], [0.9, 1]]`);
 //! trailing values at their default are left out.
 
+use crate::effect_types::{MAX_FILTER_FREQ, MIN_FILTER_FREQ};
 use std::ops::RangeInclusive;
 
 use crate::arp::{self, ArpDirection};
@@ -12,7 +13,6 @@ use crate::json_record;
 use crate::record::{Issue, SetField, check_duplicate, out_of_range, rounded_fields};
 use crate::retrigger_spacing::RetriggerSpacing;
 use crate::steps::{MAX_LOADED_BEAT_COUNT, MAX_LOADED_STEP_COUNT};
-use crate::track::{MAX_FILTER_FREQ, MIN_FILTER_FREQ};
 
 /// The most hits a file may give a note's retrigger: each one is a note played.
 pub const MAX_LOADED_RETRIGGER_COUNT: i32 = 64;

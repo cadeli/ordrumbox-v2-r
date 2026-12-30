@@ -8,12 +8,12 @@
 //! solo, transpose, probability) followed. The lanes of the sound (volume,
 //! pan, filter, sends) and the groove, which no pattern exports either, are not.
 
+use ordrumbox_core::steps::{BEATS_PER_MEASURE, MEASURE_TICKS};
 use std::collections::HashMap;
 
 use ordrumbox_core::song::energy::shape_hits;
 use ordrumbox_core::song::note_lanes::{NoteLanes, lane_pattern};
-use ordrumbox_core::song::{BEATS_PER_MEASURE, playing_bpm};
-use ordrumbox_core::steps::TICK;
+use ordrumbox_core::song::playing_bpm;
 use ordrumbox_core::{Hit, Hits, Library, Rng, Scales, Song, automation, expand_hits};
 
 use super::export::{empty_tracks, file, note_event};
@@ -72,7 +72,7 @@ pub fn export_song(
 
 /// The ticks `song` lasts, a started one whole.
 fn song_ticks(song: &Song) -> u64 {
-    let ticks = song.length_measures() * f64::from(BEATS_PER_MEASURE * TICK);
+    let ticks = song.length_measures() * f64::from(MEASURE_TICKS);
     // Positive and far under `u64::MAX`: the cast is exact.
     ticks.ceil() as u64
 }

@@ -15,7 +15,6 @@ use crate::theme::{Look, Rgb, TrackColor, ZONE, ZONE_OPACITY};
 use crate::view::repeats::repeats;
 use crate::view::{lock_marks, note_slice, row_colors, silent_color};
 use crate::zone_grips;
-use ordrumbox_core::pattern_engine::loop_restart_step;
 use ordrumbox_core::steps::{absolute_step, beat_ticks};
 use ordrumbox_core::{Pattern, Track};
 use ordrumbox_logic::block::Zone;
@@ -68,7 +67,7 @@ pub(super) fn draw_grid(canvas: &mut Canvas, pattern: &Pattern, view: &View, lay
     }
 
     let add = layout.add_track_rect();
-    canvas.fill_rect(add.x, add.y, add.w, add.h, theme::line());
+    canvas.fill(add, theme::line());
     let label_x = add.x + (add.w - text_width(ADD_TRACK_LABEL, scale)) / 2;
     canvas.text(label_x, add.text_top(scale), ADD_TRACK_LABEL, scale, theme::text());
 
@@ -118,7 +117,7 @@ fn focused_track(view: &View, index: usize) -> bool {
 fn draw_scroll_bar(canvas: &mut Canvas, layout: &Layout) {
     let bar = layout.scroll_bar();
     let thumb = layout.bar_thumb();
-    canvas.fill_rect(bar.x, bar.y, bar.w, bar.h, theme::cell());
+    canvas.fill(bar, theme::cell());
     let color = if layout.beats < layout.total_beats { theme::muted() } else { theme::line() };
     canvas.fill_rect(thumb.0, bar.y + layout.scale.px(), thumb.1, bar.h - 2 * layout.scale.px(), color);
     scroll_thumb::draw_handles(canvas, bar, thumb, layout.scale);
@@ -249,13 +248,13 @@ pub(super) fn draw_track_steps(canvas: &mut Canvas, track: &Track, index: usize,
         let cell = grid.cell(step);
         let steps_per_beat = i64::from(grid.steps_per_beat);
         let in_page = (i64::from(layout.start_beat) + step / steps_per_beat, step % steps_per_beat);
-        canvas.fill_rect(cell.x, cell.y, cell.w, cell.h, row_colors::step(color, in_page, focused));
+        canvas.fill(cell, row_colors::step(color, in_page, focused));
         let look = grid.look.stacked(cell, notes.len(), gap);
         for (i, note) in notes.iter().filter_map(|&n| track.notes.get(n)).enumerate() {
             let slice = note_slice(cell, i, notes.len(), gap);
             look.draw_note(canvas, slice, note, gap);
             for mark in lock_marks(slice, note, 2 * gap) {
-                canvas.fill_rect(mark.x, mark.y, mark.w, mark.h, row_colors::lock_mark());
+                canvas.fill(mark, row_colors::lock_mark());
             }
         }
         for &(_, color) in repeats.iter().filter(|(at, _)| *at == step) {
@@ -283,7 +282,7 @@ pub(super) fn draw_track_steps(canvas: &mut Canvas, track: &Track, index: usize,
 
 /// A line where the track's loop starts over, when it is on the page.
 fn draw_loop_mark(canvas: &mut Canvas, track: &Track, grid: &TrackSteps) {
-    let Some(loop_steps) = loop_restart_step(track, grid.pattern_ticks()) else { return };
+    let Some(loop_steps) = track.loop_restart_step(grid.pattern_ticks()) else { return };
     let local = grid.local(loop_steps);
     if grid.on_page(local) {
         let (cell, gap) = (grid.cell(local), grid.gap());

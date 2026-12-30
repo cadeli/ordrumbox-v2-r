@@ -2,8 +2,7 @@
 //! first measure, the first track at the bottom, a heart on those kept, a ring
 //! round the one that has the notes of the pattern shown.
 
-use ordrumbox_core::song::BEATS_PER_MEASURE;
-use ordrumbox_core::steps::{TICK, absolute_step};
+use ordrumbox_core::steps::{BEATS_PER_MEASURE, TICK, absolute_step};
 use ordrumbox_core::{Pattern, Track};
 use ordrumbox_logic::tries::Try;
 

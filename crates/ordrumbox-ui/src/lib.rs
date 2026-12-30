@@ -56,6 +56,7 @@ mod piano_roll;
 mod picker;
 mod play_mode;
 mod playhead;
+mod popup_list;
 mod process;
 mod rect;
 mod returns;

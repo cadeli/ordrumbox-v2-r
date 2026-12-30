@@ -166,7 +166,7 @@ impl Entry {
 
 /// A text being typed in the box `field`, ending at the caret when it `has_caret`.
 pub fn draw_field(canvas: &mut Canvas, field: Rect, text: &str, has_caret: bool, scale: Scale) {
-    canvas.fill_rect(field.x, field.y, field.w, field.h, theme::cell());
+    canvas.fill(field, theme::cell());
     let shown = tail(text, field.w - 8 * scale, scale);
     let x = canvas.text(field.x + 4 * scale, field.text_top(scale), shown, scale, theme::text());
     if has_caret {

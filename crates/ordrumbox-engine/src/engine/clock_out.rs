@@ -5,14 +5,12 @@
 
 use ordrumbox_core::steps::TICK;
 
-use crate::midi_clock::{BlockClock, ClockEvent, ClockMessage};
+use crate::midi_clock::{BlockClock, ClockEvent, ClockMessage, PULSES_PER_BEAT};
 use crate::pass::Pass;
 
 /// Messages one block can hold; more are not sent.
 pub const CLOCK_OUT_CAPACITY: usize = 512;
 
-/// Pulses in a beat.
-const PULSES_PER_BEAT: u32 = 24;
 const _: () = assert!(TICK.is_multiple_of(PULSES_PER_BEAT), "a pulse falls on a tick");
 /// Ticks between two pulses.
 const PULSE_TICKS: u32 = TICK / PULSES_PER_BEAT;

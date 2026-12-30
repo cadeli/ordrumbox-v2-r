@@ -12,8 +12,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::canvas::{Canvas, fit_end};
-use crate::panel::{self, next_matching, row_at};
-use crate::rect::Rect;
+use crate::panel::{next_matching, row_at};
+use crate::popup_list::{PopupList, TEXT_X};
 use crate::theme;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -73,8 +73,7 @@ pub struct Picker {
 
 /// The user's home folder, else the working folder (which may be gone).
 fn home() -> std::io::Result<PathBuf> {
-    let var = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
-    var(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map_or_else(std::env::current_dir, Ok)
+    store::path_variable(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map_or_else(std::env::current_dir, Ok)
 }
 
 fn drives() -> Vec<Entry> {
@@ -256,78 +255,60 @@ impl Picker {
 
 /// Where the picker's list is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PickerLayout {
-    panel: Rect,
-    list_top: i32,
-    row: i32,
-    rows: usize,
-    scale: Scale,
-}
+pub struct PickerLayout(PopupList);
 
-/// The picker's sizes, in scale units: its margin to the window's edges and
-/// its smallest side; a row of the list, the list's top under the title and
-/// the path, the room under it for the hint, and the hint's line.
-const MARGIN: i32 = 40;
-const MIN_SIDE: i32 = 80;
-const ROW: i32 = 12;
-const LIST_TOP: i32 = 36;
-const FOOT: i32 = 20;
-const HINT_UP: i32 = 14;
-/// The texts' indent from the panel's edge, in scale units.
-const TEXT_PAD: i32 = 10;
+/// The room of the title and of the path over the list, and the path's top (at scale 1).
+const HEAD: i32 = 36;
+const PATH_Y: i32 = 20;
 
 impl PickerLayout {
     pub fn new(width: i32, height: i32, scale: Scale) -> Self {
-        let margin = MARGIN * scale;
-        let (w, h) = ((width - 2 * margin).max(MIN_SIDE * scale), (height - 2 * margin).max(MIN_SIDE * scale));
-        let (x, y) = ((width - w) / 2, (height - h) / 2);
-        let row = ROW * scale;
-        let list_top = y + LIST_TOP * scale;
-        let rows = usize::try_from((y + h - FOOT * scale - list_top) / row).unwrap_or(0).max(1);
-        Self { panel: Rect::new(x, y, w, h), list_top, row, rows, scale }
+        Self(PopupList::new((width, height), HEAD, scale))
     }
 
     /// First entry shown so that `selected` is visible.
     fn first(&self, selected: usize) -> usize {
-        selected.saturating_sub(self.rows - 1)
+        selected.saturating_sub(self.0.row_count - 1)
     }
 
     /// The entry under `(x, y)`.
     pub fn entry_at(&self, picker: &Picker, x: i32, y: i32) -> Option<usize> {
-        if y < self.list_top || x < self.panel.x || x >= self.panel.right() {
+        let list = &self.0;
+        if x < list.panel.x || x >= list.panel.right() {
             return None;
         }
-        let row = row_at(y, self.list_top, self.row)?;
+        let row = row_at(y, list.top, list.row_h)?;
         let i = self.first(picker.selected) + row;
-        (row < self.rows && i < picker.entries.len()).then_some(i)
+        (row < list.row_count && i < picker.entries.len()).then_some(i)
     }
 
     /// Inside the panel.
     pub fn contains(&self, x: i32, y: i32) -> bool {
-        self.panel.contains(x, y)
+        self.0.panel.contains(x, y)
     }
 }
 
 pub fn draw(canvas: &mut Canvas, picker: &Picker, layout: &PickerLayout) {
-    let s = layout.scale;
-    panel::draw_popup_frame(canvas, layout.panel, s);
-    let x = layout.panel.x + TEXT_PAD * s;
-    canvas.text(x, layout.panel.y + 8 * s, picker.purpose.title(), s, theme::on_ground(theme::ACCENT));
+    let list = &layout.0;
+    let s = list.scale;
+    let hint = "Enter or click again: open / choose   Backspace: up   a letter: jump   Esc: cancel";
+    list.draw(canvas, picker.purpose.title(), hint);
+    let x = list.text_x();
     let place = picker.dir.as_ref().map_or_else(|| "Drives".to_owned(), |d| d.display().to_string());
     // Keep the end of a long path visible.
-    let place = fit_end(&place, layout.panel.w - 2 * TEXT_PAD * s, s);
-    canvas.text(x, layout.panel.y + 20 * s, &place, s, theme::muted());
+    let place = fit_end(&place, list.panel.w - 2 * TEXT_X * s, s);
+    canvas.text(x, list.panel.y + PATH_Y * s, &place, s, theme::muted());
     if let Some(error) = &picker.error {
-        canvas.text(x, layout.list_top, error, s, theme::on_ground(theme::ALERT));
+        canvas.text(x, list.top, error, s, theme::on_ground(theme::ALERT));
     } else if picker.entries.is_empty() {
-        canvas.text(x, layout.list_top, "(nothing to open here)", s, theme::muted());
+        canvas.text(x, list.top, "(nothing to open here)", s, theme::muted());
     }
     let first = layout.first(picker.selected);
-    let tops = std::iter::successors(Some(layout.list_top), |y| Some(y + layout.row));
-    for (y, (i, entry)) in tops.zip(picker.entries.iter().enumerate().skip(first).take(layout.rows)) {
+    let tops = std::iter::successors(Some(list.top), |y| Some(y + list.row_h));
+    for (y, (i, entry)) in tops.zip(picker.entries.iter().enumerate().skip(first).take(list.row_count)) {
         let selected = i == picker.selected;
         if selected {
-            canvas.fill_rect(layout.panel.x + 4 * s, y - 2 * s, layout.panel.w - 8 * s, layout.row, theme::highlight());
+            canvas.fill_rect(list.panel.x + 4 * s, y - 2 * s, list.panel.w - 8 * s, list.row_h, theme::highlight());
         }
         let color = match entry {
             _ if selected => theme::on_ground(theme::ACCENT),
@@ -336,8 +317,6 @@ pub fn draw(canvas: &mut Canvas, picker: &Picker, layout: &PickerLayout) {
         };
         canvas.text(x, y, &entry.label(), s, color);
     }
-    let hint = "Enter or click again: open / choose   Backspace: up   a letter: jump   Esc: cancel";
-    canvas.text(x, layout.panel.bottom() - HINT_UP * s, hint, s, theme::muted());
 }
 
 #[cfg(test)]
@@ -379,7 +358,7 @@ mod tests {
         let layout = PickerLayout::new(800, 600, Scale::ONE);
         let mut pixels = vec![0; 800 * 600];
         draw(&mut Canvas::new(&mut pixels, 800, 600), &picker, &layout);
-        assert_eq!(layout.entry_at(&picker, layout.panel.x + 20, layout.list_top + 1), Some(0));
+        assert_eq!(layout.entry_at(&picker, layout.0.panel.x + 20, layout.0.top + 1), Some(0));
     }
 
     #[test]

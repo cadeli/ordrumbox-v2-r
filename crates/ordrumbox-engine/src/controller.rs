@@ -15,21 +15,22 @@ use std::sync::{Arc, Mutex};
 
 use ordrumbox_core::song::playing_bpm;
 use ordrumbox_core::track::MAX_TRACKS;
-use ordrumbox_core::{AutomationTarget, Library, LoopVariation, Pattern, Rng, Scales, Track};
+use ordrumbox_core::{AutomationTarget, Library, LoopVariation, Rng, Scales, Track};
 use ordrumbox_dsp::{MasterSettings, ReturnSettings};
 
 use crate::assign::{TrackSound, assign_track};
 use crate::engine::{Engine, HostMix};
 use crate::kit::SampleBank;
-use crate::midi::{KeyMap, Target};
-use crate::pass::{HitsCache, Pass, SONG_PASS_TICKS, build_keymap, keymap_targets};
+use crate::pass::{HitsCache, KeyMap, Pass};
 use crate::synth_preset::SynthPresets;
 use build::Sources;
+use keys::KeymapSource;
 
 mod audio;
 mod audition;
 mod build;
 mod host;
+mod keys;
 mod library_order;
 mod link;
 mod pass_start;
@@ -48,7 +49,7 @@ pub use pattern_loop::PatternLoop;
 use pattern_loop::{Seek, pattern_span};
 pub use playing::PatternPlaying;
 pub use song_loop::SongLoop;
-use song_loop::{song_pass_at, song_span};
+use song_loop::song_span;
 
 /// A clock tempo change smaller than this is not one (passes are not rebuilt).
 const TEMPO_EPSILON: f64 = 1e-6;
@@ -128,15 +129,6 @@ pub struct Controller {
     live_midi: bool,
     /// The host's blocks are not followed, until one that is not one is seen ([`Self::leave_host`]).
     host_left: bool,
-}
-
-/// What a keymap is built from, but for the bank and the synth presets:
-/// another of these forgets it.
-#[derive(Debug, Clone, PartialEq)]
-struct KeymapSource {
-    pattern: Pattern,
-    sounds: Vec<TrackSound>,
-    bpm: f64,
 }
 
 /// The pass an edit was to be heard in from where it is.
@@ -363,13 +355,6 @@ impl Controller {
         }
     }
 
-    /// The pattern MIDI keys play in pattern mode: the one playing, else
-    /// the one selected; `None` in song mode.
-    fn shown_pattern(&self) -> Option<usize> {
-        let Mode::Pattern(selected) = self.mode else { return None };
-        Some(self.playing_pattern().unwrap_or(selected))
-    }
-
     /// The tempo `mode` plays at: the followed clock's, else the library's for
     /// a pattern and the song's own for a song.
     fn bpm_of(&self, library: &Library, mode: Mode) -> f64 {
@@ -378,67 +363,6 @@ impl Controller {
             Mode::Song(s) => library.songs.get(s).map_or(library.bpm, |song| song.bpm),
         };
         self.tempo.unwrap_or_else(|| playing_bpm(own))
-    }
-
-    /// The ticks of a song that play in a loop, or `None` to play on to the
-    /// end. The pass playing is rebuilt, the next ones follow the loop: a
-    /// song that reaches its end goes back to its first tick. A song playing
-    /// goes on from where it is, or from the loop's start when it is past
-    /// its end.
-    pub fn set_song_loop(&mut self, library: &Library, region: Option<SongLoop>) {
-        if self.song_loop == region {
-            return;
-        }
-        if self.is_following() {
-            self.song_loop = region;
-            self.rejoin_host(library);
-            return;
-        }
-        // Before the loop changes: where the song is, and in which pass.
-        let playing = self.song_tick(library, region.is_some()).zip(self.position());
-        self.song_loop = region;
-        if let Some((tick, at)) = playing
-            && self.waiting_play().is_none()
-        {
-            let plays = song_pass_at(tick, region);
-            // The numbers of passes are far below the range of an `i64`.
-            self.song_shift = plays.cast_signed() - at.pass.cast_signed();
-        }
-        self.refresh(library);
-    }
-
-    /// The transport tick a song playing is at; `is_wrapped`, in its first
-    /// round, where its loop is. `None` when no song plays.
-    fn song_tick(&self, library: &Library, is_wrapped: bool) -> Option<u64> {
-        let Mode::Song(s) = self.mode else { return None };
-        let tick = self.tick().filter(|_| self.playing)?;
-        let song = library.songs.get(s).filter(|_| is_wrapped);
-        Some(song.map_or(tick, |song| (song.measure_at_tick(tick) * f64::from(SONG_PASS_TICKS)).round() as u64))
-    }
-
-    /// The ticks of a pattern that play in a loop, or `None` to play it
-    /// whole. The pass playing is rebuilt, the next ones follow the loop.
-    pub fn set_pattern_loop(&mut self, library: &Library, region: Option<PatternLoop>) {
-        if self.pattern_loop == region {
-            return;
-        }
-        self.pattern_loop = region;
-        if self.is_following() {
-            self.rejoin_host(library);
-        } else {
-            self.refresh(library);
-        }
-    }
-
-    /// Go on from tick `tick` of the pattern playing at once, then back to
-    /// where the loop starts (the pattern's start without one). Nothing while
-    /// a clock is followed: it places the transport.
-    pub fn seek_pattern(&mut self, library: &Library, tick: u32) {
-        if self.is_following() {
-            return;
-        }
-        self.pattern_seek = Some(Seek { number: 0, tick });
-        self.start_pass(library, 0);
     }
 
     /// The lanes a control was taken back from (an instrument and its
@@ -460,64 +384,9 @@ impl Controller {
         }
     }
 
-    /// A MIDI input is open (or not): the notes it plays reach the tracks
-    /// of the pattern ([`AudioSide::trigger`]).
-    pub fn set_live_midi(&mut self, on: bool) {
-        self.live_midi = on;
-    }
-
-    /// The track of the pattern shown (the one playing, else the selected
-    /// one) that MIDI key `key` of channel `channel` plays, and the pitch the
-    /// note then has: what a note played live is recorded as. Like the
-    /// engine's key map: a channel with a melodic track plays it, any other
-    /// channel the drum keys.
-    pub fn midi_track(&mut self, library: &Library, channel: u8, key: u8) -> Option<(usize, f64)> {
-        let p = self.shown_pattern()?;
-        let pattern = library.patterns.get(p)?;
-        let sounds = self.sounds(library, p);
-        let targets = keymap_targets(pattern, &sounds, &self.sources.bank);
-        let melodic =
-            targets.iter().position(|t| matches!(t, Some(Target::Melodic { channel: c, .. }) if *c == channel));
-        if let Some(t) = melodic
-            && let Some(Target::Melodic { root, .. }) = targets[t]
-        {
-            return Some((t, f64::from(key) - root));
-        }
-        targets.iter().position(|t| matches!(t, Some(Target::Drum(k)) if *k == key)).map(|t| (t, 0.0))
-    }
-
     #[must_use]
     pub fn metronome(&self) -> bool {
         self.metronome
-    }
-
-    /// Post what MIDI keys play now (the pattern playing, else the one
-    /// selected), when it is not what the engine has already: an edit, a
-    /// new kit or tempo, another pattern. Nothing in song mode.
-    fn post_keymap(&mut self, library: &Library) {
-        if let Some(keymap) = self.new_keymap(library) {
-            lock(&self.link.inbox).keymap = Some(keymap);
-        }
-    }
-
-    /// What MIDI keys play now, to post when it is not what was posted last.
-    fn new_keymap(&mut self, library: &Library) -> Option<Arc<KeyMap>> {
-        let p = self.shown_pattern()?;
-        let pattern = library.patterns.get(p)?;
-        let sounds = self.sounds(library, p);
-        let bpm = self.bpm_of(library, self.mode);
-        let is_built = |source: &KeymapSource| (&source.pattern, &source.sounds, source.bpm) == (pattern, &sounds, bpm);
-        if self.keymap_source.as_ref().is_some_and(is_built) {
-            return None;
-        }
-        let keymap = build_keymap(pattern, self.sources.context(&sounds, 0), bpm);
-        self.keymap_source = Some(KeymapSource { pattern: pattern.clone(), sounds, bpm });
-        if self.keymaps.back().is_some_and(|posted| **posted == keymap) {
-            return None;
-        }
-        let keymap = Arc::new(keymap);
-        self.keymaps.push_back(keymap.clone());
-        Some(keymap)
     }
 
     /// Cut every sound now, the echoes and reverbs too, leaving the transport and the pass alone (a PANIC).

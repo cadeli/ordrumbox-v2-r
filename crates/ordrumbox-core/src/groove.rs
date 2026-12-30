@@ -4,7 +4,10 @@
 
 use crate::json::{Object, Value};
 use crate::record::JsonField;
-use crate::song::BEATS_PER_MEASURE;
+use crate::steps::BEATS_PER_MEASURE;
+
+/// The amounts a groove plays at, the pattern's as a track's (`grooveAmount`).
+pub const GROOVE_AMOUNT_RANGE: (f64, f64) = (0.0, 1.0);
 
 /// Longest table of a groove: one entry per step of a beat of the finest grid.
 pub const MAX_GROOVE_STEPS: usize = 8;

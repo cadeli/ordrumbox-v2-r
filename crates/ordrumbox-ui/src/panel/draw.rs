@@ -1,7 +1,7 @@
 //! Drawing the items of a panel.
 
 use super::cartoon;
-use super::shapes::{caption_room, choice_room, draw_arrow, draw_label_in, draw_mirrored, draw_wave};
+use super::shapes::{caption_room, choice_room, draw_arrow, draw_label_in, draw_mirrored, draw_wave, framed};
 use super::*;
 use crate::canvas::Direction;
 use crate::theme::Look;
@@ -20,17 +20,6 @@ fn fill_circle(canvas: &mut Canvas, cx: i32, cy: i32, r: i32, color: Rgb) {
     }
 }
 
-/// `r` filled with `color`.
-fn fill(canvas: &mut Canvas, r: Rect, color: Rgb) {
-    canvas.fill_rect(r.x, r.y, r.w, r.h, color);
-}
-
-/// `r` in a frame of the line's colour, `t` thick, filled with `inside`.
-fn framed(canvas: &mut Canvas, r: Rect, t: i32, inside: Rgb) {
-    fill(canvas, r, theme::line());
-    fill(canvas, r.inset(t), inside);
-}
-
 /// A knob: a 270° arc from bottom left, lit up to `fraction`, a disc and its pointer.
 fn draw_knob(canvas: &mut Canvas, (cx, cy): (i32, i32), size: i32, fraction: f64, color: Rgb, scale: Scale) {
     if theme::look() == Look::Cartoon {
@@ -39,8 +28,8 @@ fn draw_knob(canvas: &mut Canvas, (cx, cy): (i32, i32), size: i32, fraction: f64
     }
     let r = f64::from(size) / 2.0;
     let dot = scale.px() * if size >= 20 * scale { 2 } else { 1 };
-    let start = 135f64.to_radians();
-    let sweep = 270f64.to_radians();
+    let start = KNOB_START.to_radians();
+    let sweep = KNOB_SWEEP.to_radians();
     // Enough dots that the arc shows no gap at any size (truncated: a count).
     let steps = (r * KNOB_DOTS_PER_RADIUS) as i32 + KNOB_MIN_DOTS;
     for i in 0..=steps {
@@ -85,24 +74,24 @@ fn draw_item(canvas: &mut Canvas, item: &Item, scale: Scale) {
     let t = scale.px();
     let r = item.rect;
     match &item.kind {
-        Kind::Highlight => canvas.fill_rect(r.x, r.y, r.w, r.h, theme::selected_row()),
+        Kind::Highlight => canvas.fill(r, theme::selected_row()),
         Kind::Panel => {
-            canvas.fill_rect(r.x, r.y, r.w, r.h, theme::bg());
+            canvas.fill(r, theme::bg());
             canvas.fill_rect(r.x, r.y, 2 * t, r.h, theme::ACCENT);
         }
         Kind::Card | Kind::Cartridge { .. } => framed(canvas, r, t, theme::panel()),
         Kind::Drawn => {}
         Kind::Mark { color } if theme::look() == Look::Cartoon => cartoon::draw_plate(canvas, r, *color, scale),
-        Kind::Mark { color } => canvas.fill_rect(r.x, r.y, r.w, r.h, *color),
+        Kind::Mark { color } => canvas.fill(r, *color),
         Kind::Swing { path, from, to } => lfo::draw_swing(canvas, r, *path, (*from, *to), scale),
         Kind::LfoTag => lfo::draw_lfo_tag(canvas, r, scale),
         Kind::Curve { points, playhead, lit } => lfo::draw_curve(canvas, r, points, *playhead, *lit, scale),
         Kind::Popup => super::draw_popup_frame(canvas, r, scale),
         Kind::Field { text, is_typed: true } => super::draw_field(canvas, r, text, true, scale),
         Kind::Field { text, is_typed: false } => {
-            fill(canvas, r, theme::cell());
+            canvas.fill(r, theme::cell());
             let ground = Rect::new(r.x + 2 * scale, r.y + 2 * t, text_width(text, scale) + 4 * scale, r.h - 4 * t);
-            fill(canvas, ground, theme::selected_row());
+            canvas.fill(ground, theme::selected_row());
             canvas.text(r.x + 4 * scale, r.text_top(scale), text, scale, theme::text());
         }
         Kind::Text { text, color } => {
@@ -130,7 +119,7 @@ fn draw_item(canvas: &mut Canvas, item: &Item, scale: Scale) {
         | Kind::Transport { .. } => draw_button_item(canvas, r, &item.kind, scale),
         Kind::Disabled { label, .. } => {
             match theme::look() {
-                Look::Flat => fill(canvas, r, theme::cell()),
+                Look::Flat => canvas.fill(r, theme::cell()),
                 Look::Cartoon => cartoon::draw_plate(canvas, r, theme::cell(), scale),
             }
             draw_label_in(canvas, r, label, theme::disabled(), scale);
@@ -143,7 +132,7 @@ fn draw_item(canvas: &mut Canvas, item: &Item, scale: Scale) {
 fn draw_toggle(canvas: &mut Canvas, r: Rect, is_on: bool, scale: Scale) {
     let (text, ground, color) =
         if is_on { ("ON", ON, theme::on_accent(theme::panel())) } else { ("OFF", theme::cell(), theme::muted()) };
-    canvas.fill_rect(r.x, r.y, r.w, r.h, ground);
+    canvas.fill(r, ground);
     canvas.text(r.x + (r.w - text_width(text, scale)) / 2, r.text_top(scale), text, scale, color);
 }
 
@@ -152,7 +141,7 @@ fn draw_two_state(canvas: &mut Canvas, r: Rect, labels: &[String; 2], selected: 
     for (i, (half, label)) in two_state_halves(r).into_iter().zip(labels).enumerate() {
         let (fill, color) =
             if i == selected { (ACTIVE, theme::on_accent(theme::panel())) } else { (theme::cell(), theme::muted()) };
-        canvas.fill_rect(half.x, half.y, half.w, half.h, fill);
+        canvas.fill(half, fill);
         draw_label_in(canvas, half, label, color, scale);
     }
 }
@@ -183,14 +172,14 @@ fn draw_button_item(canvas: &mut Canvas, r: Rect, kind: &Kind, scale: Scale) {
             draw_label_in(canvas, r, label, color, scale);
         }
         Kind::MainTab { label, active } | Kind::Nav { label, active } => {
-            canvas.fill_rect(r.x, r.y, r.w, r.h, if *active { theme::selected_row() } else { theme::cell() });
+            canvas.fill(r, if *active { theme::selected_row() } else { theme::cell() });
             if *active {
                 stroke(canvas, r, 2 * t, NAV_FRAME);
             }
             draw_label_in(canvas, r, label, theme::text(), scale);
         }
         Kind::Button { label, on } => {
-            canvas.fill_rect(r.x, r.y, r.w, r.h, if *on { ACTIVE } else { theme::cell() });
+            canvas.fill(r, if *on { ACTIVE } else { theme::cell() });
             let color = if *on { theme::on_accent(theme::panel()) } else { theme::text() };
             draw_label_in(canvas, r, label, color, scale);
         }
@@ -201,14 +190,14 @@ fn draw_button_item(canvas: &mut Canvas, r: Rect, kind: &Kind, scale: Scale) {
                 TriggerLight::Armed => (theme::cell(), theme::on_ground(theme::ARMED)),
                 TriggerLight::Heard => (theme::LIVE, theme::on_accent(theme::panel())),
             };
-            canvas.fill_rect(r.x, r.y, r.w, r.h, fill);
+            canvas.fill(r, fill);
             if *light == TriggerLight::Armed {
                 stroke(canvas, r, 2 * t, theme::ARMED);
             }
             draw_label_in(canvas, r, label, color, scale);
         }
         Kind::Transport { playing } => {
-            canvas.fill_rect(r.x, r.y, r.w, r.h, if *playing { theme::LIVE } else { theme::cell() });
+            canvas.fill(r, if *playing { theme::LIVE } else { theme::cell() });
             let color = if *playing { theme::on_accent(theme::panel()) } else { theme::on_ground(theme::LIVE) };
             draw_label_in(canvas, r, transport_label(*playing), color, scale);
         }
@@ -246,7 +235,7 @@ fn draw_value_item(
 
 /// A drop-down list showing the label of option `selected`, and its mark.
 fn draw_select_item(canvas: &mut Canvas, r: Rect, labels: &[String], selected: usize, scale: Scale) {
-    canvas.fill_rect(r.x, r.y, r.w, r.h, theme::cell());
+    canvas.fill(r, theme::cell());
     let label = labels.get(selected).map_or("", String::as_str);
     let ty = r.text_top(scale);
     canvas.text(r.x + 4 * scale, ty, &fit(label, choice_room(r, scale), scale), scale, theme::text());
@@ -273,7 +262,7 @@ fn draw_knob_item(
     scale: Scale,
 ) {
     let size = knob_size(r, scale);
-    if r.h < 40 * scale {
+    if !is_tall(r, scale) {
         draw_knob(canvas, (r.x + size / 2, r.y + r.h / 2), size, fraction, color, scale);
         let x = r.x + size + 6 * scale;
         canvas.text(x, r.text_top(scale), &fit(text, r.right() - x, scale), scale, theme::text());
@@ -368,7 +357,7 @@ fn draw_stepper_item(canvas: &mut Canvas, r: Rect, room: StepperRoom, label: Opt
     }
     let [down, field, up] = stepper_parts(r, label.is_some(), scale);
     for (button, glyph, live) in [(down, "-", room.down), (up, "+", room.up)] {
-        fill(canvas, button.inset(t), theme::cell());
+        canvas.fill(button.inset(t), theme::cell());
         let x = button.x + (button.w - text_width(glyph, scale)) / 2;
         canvas.text(x, ty, glyph, scale, if live { theme::text() } else { theme::muted() });
     }
@@ -383,7 +372,7 @@ fn draw_spin(canvas: &mut Canvas, r: Rect, room: StepperRoom, scale: Scale) -> R
     let [down, screen, up] = spin_parts(r, scale);
     framed(canvas, screen, t, theme::screen());
     for (button, direction, live) in [(up, Direction::Up, room.up), (down, Direction::Down, room.down)] {
-        fill(canvas, button.inset(t), theme::cell());
+        canvas.fill(button.inset(t), theme::cell());
         draw_arrow(canvas, button, direction, if live { theme::text() } else { theme::muted() }, scale);
     }
     screen.inset(2 * t)
@@ -391,7 +380,7 @@ fn draw_spin(canvas: &mut Canvas, r: Rect, room: StepperRoom, scale: Scale) -> R
 
 /// A sample's waveform, mirrored around the middle, and how it plays drawn over it.
 fn draw_envelope_item(canvas: &mut Canvas, r: Rect, points: &[f64], overlay: Option<&Overlay>, scale: Scale) {
-    canvas.fill_rect(r.x, r.y, r.w, r.h, theme::cell());
+    canvas.fill(r, theme::cell());
     draw_mirrored(
         canvas,
         r,

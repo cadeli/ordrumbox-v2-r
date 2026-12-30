@@ -2,6 +2,7 @@
 //! undo step, the pattern generators (drum lines from a style), and Standard
 //! MIDI Files.
 
+mod added_note;
 pub mod block;
 pub mod chord_wheel;
 pub mod compose;

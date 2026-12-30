@@ -2,6 +2,9 @@
 //! whose ends fall between measures, the parts of measures that stay in it.
 //! The pass numbers only count up; the loop is made here.
 
+use ordrumbox_core::Library;
+
+use super::{Controller, Mode};
 use crate::pass::SONG_PASS_TICKS;
 
 /// The ticks of a song played in a loop, `first..end` (`end` excluded).
@@ -93,6 +96,44 @@ pub(super) fn song_pass_at_transport(tick: u64, song_loop: Option<SongLoop>) -> 
             song_loop.round_start() + past / length * song_loop.parts() + part
         }
         _ => tick / measure,
+    }
+}
+
+impl Controller {
+    /// The ticks of a song that play in a loop, or `None` to play on to the
+    /// end. The pass playing is rebuilt, the next ones follow the loop: a
+    /// song that reaches its end goes back to its first tick. A song playing
+    /// goes on from where it is, or from the loop's start when it is past
+    /// its end.
+    pub fn set_song_loop(&mut self, library: &Library, region: Option<SongLoop>) {
+        if self.song_loop == region {
+            return;
+        }
+        if self.is_following() {
+            self.song_loop = region;
+            self.rejoin_host(library);
+            return;
+        }
+        // Before the loop changes: where the song is, and in which pass.
+        let playing = self.song_tick(library, region.is_some()).zip(self.position());
+        self.song_loop = region;
+        if let Some((tick, at)) = playing
+            && self.waiting_play().is_none()
+        {
+            let plays = song_pass_at(tick, region);
+            // The numbers of passes are far below the range of an `i64`.
+            self.song_shift = plays.cast_signed() - at.pass.cast_signed();
+        }
+        self.refresh(library);
+    }
+
+    /// The transport tick a song playing is at; `is_wrapped`, in its first
+    /// round, where its loop is. `None` when no song plays.
+    pub(super) fn song_tick(&self, library: &Library, is_wrapped: bool) -> Option<u64> {
+        let Mode::Song(s) = self.mode else { return None };
+        let tick = self.tick().filter(|_| self.playing)?;
+        let song = library.songs.get(s).filter(|_| is_wrapped);
+        Some(song.map_or(tick, |song| (song.measure_at_tick(tick) * f64::from(SONG_PASS_TICKS)).round() as u64))
     }
 }
 

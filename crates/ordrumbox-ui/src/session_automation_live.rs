@@ -139,7 +139,7 @@ impl Session {
             .iter()
             .filter_map(|item| {
                 let (t, target) = match item.id? {
-                    Id::MixerToggle(t, switch) => (t, switch.target()),
+                    Id::MixerToggle(t, switch) => (t, switch.into()),
                     Id::MixerKnob(t, key) => (t, AutomationTarget::from_track_key(key)?),
                     Id::TrackVolume(t) => (t, AutomationTarget::Volume),
                     Id::KnobBar(key) | Id::Fx(key) | Id::Loop(key) | Id::Generation(key) => {
@@ -201,7 +201,7 @@ impl Session {
     /// it plays, else the track's own.
     pub(super) fn shown_switch(&self, t: usize) -> MuteSolo {
         let Some(track) = self.track(t) else { return MuteSolo::default() };
-        let shown = |switch: Switch| self.automated_now(t, switch.target()).map_or(switch.is_on(track), is_on);
+        let shown = |switch: Switch| self.automated_now(t, switch.into()).map_or(switch.is_on(track), is_on);
         MuteSolo { mute: shown(Switch::Mute), solo: shown(Switch::Solo) }
     }
 
@@ -209,7 +209,7 @@ impl Session {
     /// is shown (the mixer, the grid, M, S, 1-9): written to its lane while
     /// the song plays and records automation, else its lane taken back.
     pub(crate) fn switch_track(&mut self, t: usize, switch: Switch) {
-        let target = switch.target();
+        let target = switch.into();
         let Some(own) = self.track(t).map(|track| switch.is_on(track)) else {
             return;
         };

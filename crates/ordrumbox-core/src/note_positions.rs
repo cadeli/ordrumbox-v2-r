@@ -2,8 +2,8 @@
 //! retriggers or arpeggio steps, then its euclidean fills — what the piano
 //! roll draws as ghosts and lights while playing.
 
-use crate::pattern_engine::SpanResolver;
 use crate::rng::Rng;
+use crate::spans::SpanResolver;
 use crate::steps::absolute_step;
 use crate::sub_events::{SubEvent, sub_events};
 use crate::{Note, Track, arp};

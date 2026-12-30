@@ -6,20 +6,20 @@ use std::ops::RangeInclusive;
 use crate::auto_values::{AutoDensity, LineSeed};
 use crate::chance::Chance;
 use crate::drum_taxonomy::{mono_from_track_name, pan_from_track_name};
-use crate::effect_types::{DelayType, FilterSlope, FilterType, ReverbType, SaturationType};
+use crate::effect_types::{DelayType, FilterSlope, FilterType, MIN_FILTER_FREQ, ReverbType, SaturationType};
 use crate::groove::Groove;
 use crate::json::{Object, Value};
 use crate::json_record;
 use crate::lfo;
 use crate::note::{Note, decode_notes, encode_notes};
 use crate::num::round2;
-use crate::pattern::DEFAULT_BEAT_COUNT;
 use crate::record::{Issue, JsonField, SetField, TableField, check_duplicate, out_of_range, rounded_fields};
 use crate::rng::Rng;
-use crate::steps::{MAX_LOADED_BEAT_COUNT, MAX_LOADED_STEP_COUNT, MAX_LOADED_STEPS_PER_BEAT};
+use crate::steps::{DEFAULT_BEAT_COUNT, MAX_LOADED_BEAT_COUNT, MAX_LOADED_STEP_COUNT, MAX_LOADED_STEPS_PER_BEAT};
 
 mod compact;
 mod data;
+mod looping;
 
 use data::{ROUND_2D, VALUE_RANGES};
 
@@ -261,10 +261,6 @@ pub const DELAY_FEEDBACK_RANGE: (f64, f64) = (0.0, 0.95);
 pub const MAX_LOOP_STEPS: f64 = 1024.0;
 /// The most hits a measure of a composed drum line is asked for.
 pub const MAX_HITS_PER_MEASURE: f64 = 64.0;
-/// Lowest frequency a filter cutoff can take, in Hz.
-pub const MIN_FILTER_FREQ: f64 = 20.0;
-/// Highest frequency a filter cutoff can take, in Hz.
-pub const MAX_FILTER_FREQ: f64 = 20_000.0;
 /// Lowest Q (resonance) a filter can take.
 pub const MIN_FILTER_Q: f64 = 0.707;
 /// Highest Q (resonance) a filter can take.

@@ -3,7 +3,8 @@
 
 use std::f64::consts::SQRT_2;
 
-use super::oscillator::{WaveTables, cycle_lookup, fold, held_value, layer_step, pulse, sawtooth, warp};
+use super::cycle::cycle_lookup;
+use super::oscillator::{WaveTables, fold, held_value, layer_step, pulse, sawtooth, warp};
 use super::wavetable::table_index;
 use super::{cents_ratio, within};
 use crate::lfo::{self, Wave, triangle};
@@ -157,7 +158,7 @@ mod tests {
     #[test]
     fn one_layer_plays_every_wave_as_the_oscillator() {
         let tables = WaveTables {
-            sine: super::super::oscillator::sine_table(),
+            sine: super::super::cycle::sine_table(),
             bank: crate::synth::wavetable::wavetables(),
             source: &[],
         };

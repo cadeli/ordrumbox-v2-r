@@ -69,9 +69,6 @@ pub(crate) fn card_title_y(card_top: i32, s: Scale) -> i32 {
 pub(crate) fn card_content_top(card_top: i32, s: Scale) -> i32 {
     card_top + (CARD_HEAD + CARD_HEAD_GAP) * s
 }
-/// Where a knob's travel starts, and how far it turns, in degrees.
-const KNOB_START: f64 = 135.0;
-const KNOB_SWEEP: f64 = 270.0;
 
 /// The colours of the hardware look, from a colour scheme.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -170,7 +167,7 @@ const PLATE_LIGHT: f64 = 0.12;
 /// Paint the metal over `r`: the window's ground a step darker, a line on top.
 pub(crate) fn draw_metal(canvas: &mut Canvas, r: Rect) {
     let cards = Cards::current();
-    canvas.fill_rect(r.x, r.y, r.w, r.h, cards.metal);
+    canvas.fill(r, cards.metal);
     canvas.fill_rect(r.x, r.y, r.w, 1, cards.metal_edge);
 }
 

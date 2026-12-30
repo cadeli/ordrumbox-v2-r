@@ -317,12 +317,10 @@ impl SampleVoice {
             let count = left.len().min(self.stage_left);
             let (stretch_l, rest_l) = left.split_at_mut(count);
             let (stretch_r, rest_r) = right.split_at_mut(count);
-            let forward = self.step > 0.0;
-            let rendered = match (forward, self.fade > 0.0) {
-                (true, true) => self.render_stretch::<true, true>(buffer, stretch_l, stretch_r, gain_step),
-                (true, false) => self.render_stretch::<true, false>(buffer, stretch_l, stretch_r, gain_step),
-                (false, true) => self.render_stretch::<false, true>(buffer, stretch_l, stretch_r, gain_step),
-                (false, false) => self.render_stretch::<false, false>(buffer, stretch_l, stretch_r, gain_step),
+            let rendered = if buffer.is_stereo() {
+                self.render_channels::<true>(buffer, stretch_l, stretch_r, gain_step)
+            } else {
+                self.render_channels::<false>(buffer, stretch_l, stretch_r, gain_step)
             };
             if rendered < count {
                 self.stage = Stage::Idle;
@@ -349,19 +347,41 @@ impl SampleVoice {
         }
     }
 
+    /// [`Self::render_stretch`] of a buffer that is `STEREO` or not, in the
+    /// voice's direction, with its loop's crossfade if it has one.
+    fn render_channels<const STEREO: bool>(
+        &mut self,
+        buffer: &SampleBuffer,
+        left: &mut [f32],
+        right: &mut [f32],
+        gain_step: (f32, f32),
+    ) -> usize {
+        match (self.step > 0.0, self.fade > 0.0) {
+            (true, true) => self.render_stretch::<STEREO, true, true>(buffer, left, right, gain_step),
+            (true, false) => self.render_stretch::<STEREO, true, false>(buffer, left, right, gain_step),
+            (false, true) => self.render_stretch::<STEREO, false, true>(buffer, left, right, gain_step),
+            (false, false) => self.render_stretch::<STEREO, false, false>(buffer, left, right, gain_step),
+        }
+    }
+
     /// Add `left.len()` frames of the current stage, read `FORWARD` or back,
     /// through the loop's crossfade when there is one (`FADE`); the gain moves
-    /// by `(factor, step)` a frame. Returns the frames rendered: fewer when a
+    /// by `(factor, step)` a frame. A mono sample, its one channel on both
+    /// sides, is read once a frame. Returns the frames rendered: fewer when a
     /// voice that does not loop runs off its region.
     #[inline]
-    fn render_stretch<const FORWARD: bool, const FADE: bool>(
+    fn render_stretch<const STEREO: bool, const FORWARD: bool, const FADE: bool>(
         &mut self,
         buffer: &SampleBuffer,
         left: &mut [f32],
         right: &mut [f32],
         (factor, step): (f32, f32),
     ) -> usize {
-        let right_channel = buffer.right().unwrap_or(buffer.left());
+        let (left_channel, right_channel) = (buffer.left(), buffer.right().unwrap_or(buffer.left()));
+        let read = |position: f64| {
+            let in_l = cubic_read(left_channel, position);
+            (in_l, if STEREO { cubic_read(right_channel, position) } else { in_l })
+        };
         let [ll, rl, lr, rr] = self.pan;
         let (low, high) = (self.low, self.high);
         let span = LoopSpan { low: self.loop_low, high: self.loop_high, fade: self.fade };
@@ -374,10 +394,11 @@ impl SampleVoice {
                 }
                 position = span.wrap(position, FORWARD);
             }
-            let (mut in_l, mut in_r) = (cubic_read(buffer.left(), position), cubic_read(right_channel, position));
+            let (mut in_l, mut in_r) = read(position);
             if FADE && let Some((partner, mix)) = span.crossfade(position, FORWARD) {
-                in_l += (cubic_read(buffer.left(), partner) - in_l) * mix;
-                in_r += (cubic_read(right_channel, partner) - in_r) * mix;
+                let (partner_l, partner_r) = read(partner);
+                in_l += (partner_l - in_l) * mix;
+                in_r += (partner_r - in_r) * mix;
             }
             let (in_l, in_r) = (in_l * gain, in_r * gain);
             *out_l += ll * in_l + rl * in_r;

@@ -17,8 +17,10 @@ mod structure;
 use ordrumbox_core::Rng;
 use std::sync::OnceLock;
 
+use crate::added_note::add_note;
 use ordrumbox_core::json::{self, Object, Value};
 use ordrumbox_core::num::{clamp, round2};
+use ordrumbox_core::steps::absolute_step;
 use ordrumbox_core::{Note, RetriggerSpacing, Scales, Track};
 
 pub use auto::{
@@ -90,22 +92,6 @@ pub(crate) fn nums(value: &Value, key: &str) -> Option<Vec<f64>> {
 #[must_use]
 pub(crate) fn cycle<T: Copy>(items: &[T], i: usize) -> Option<T> {
     if items.is_empty() { None } else { Some(items[i % items.len()]) }
-}
-
-/// A note added with the generator's velocity: a default note at
-/// `beat`/`beat_step` with its `stepPercent` on the track's current grid.
-pub(crate) fn add_note(track: &mut Track, beat: i32, beat_step: i32, pitch: f64, velocity: f64) -> &mut Note {
-    let step_percent = ordrumbox_core::steps::step_percent(beat_step, track.steps_per_beat());
-    track.notes.push(Note {
-        velocity,
-        beat,
-        step: beat_step,
-        pitch,
-        step_percent: Some(step_percent),
-        ..Note::default()
-    });
-    let last = track.notes.len() - 1;
-    &mut track.notes[last]
 }
 
 /// A whole number of the built-in tables (a count, a beat, a step): the
@@ -358,7 +344,7 @@ impl<'a> Generator<'a> {
                 table_int(num(phrase, "step").unwrap_or(0.0))
             };
             let beat = table_int(beat_value);
-            if beat * steps_per_beat + step >= end {
+            if absolute_step(beat, step, steps_per_beat) >= i64::from(end) {
                 continue;
             }
             let pitch = match pitch_of.as_mut() {

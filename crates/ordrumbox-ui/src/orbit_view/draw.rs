@@ -3,7 +3,6 @@
 
 use std::f64::consts::PI;
 
-use ordrumbox_core::pattern_engine::loop_restart_step;
 use ordrumbox_core::steps::{absolute_step, beat_ticks};
 use ordrumbox_core::{Pattern, Track};
 use ordrumbox_logic::block::{StepAt, Zone, note_units};
@@ -219,7 +218,7 @@ impl Painter<'_> {
                 canvas.fill_disc(place.center, radius.min(place.radius), (color, color));
             }
         }
-        let restart = loop_restart_step(track, self.pattern_ticks()).and_then(|step| self.layout.along(track, step));
+        let restart = track.loop_restart_step(self.pattern_ticks()).and_then(|step| self.layout.along(track, step));
         if let Some(along) = restart {
             // Between the last step of the loop and its first one again.
             let along = along - 0.5 / f64::from(turn.beats * track.steps_per_beat());

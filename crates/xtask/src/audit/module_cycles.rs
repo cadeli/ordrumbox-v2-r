@@ -11,68 +11,26 @@ use super::rules::strip_lines;
 use super::sources::Source;
 use super::{Finding, Level};
 
-/// The cycles that were there before this rule, by crate: they may only
-/// shrink. A cycle cut leaves the list; none is added to it.
-const KNOWN: [(&str, &[&str]); 4] = [
-    (
-        "ordrumbox-core",
-        &[
-            "automation",
-            "groove",
-            "hit",
-            "note",
-            "pattern",
-            "pattern_engine",
-            "song",
-            "sub_events",
-            "switch",
-            "tags",
-            "track",
-            "variation",
-        ],
-    ),
-    ("ordrumbox-engine", &["kit", "renamed_samples"]),
-    ("ordrumbox-engine", &["midi", "pass"]),
-    ("ordrumbox-logic", &["compose", "generate"]),
-];
-
 /// Where each module uses each other one first (`path:line`), by user then used.
 type Uses = BTreeMap<String, BTreeMap<String, String>>;
 
-/// The cycles of every crate that are not [`KNOWN`], and the known ones that shrank.
+/// The cycles of every crate.
 pub(super) fn check(files: &[Source]) -> Vec<Finding> {
     let mut crates: BTreeMap<&str, Vec<&Source>> = BTreeMap::new();
     for file in files {
         crates.entry(&file.crate_name).or_default().push(file);
     }
-    let findings = crates.into_iter().flat_map(|(name, files)| {
-        let known: Vec<&[&str]> = KNOWN.iter().filter(|(of, _)| *of == name).map(|(_, modules)| *modules).collect();
-        crate_findings(name, &uses(&files), &known)
-    });
-    findings.collect()
+    crates.into_values().flat_map(|files| crate_findings(&uses(&files))).collect()
 }
 
-/// The findings of the crate `name`, whose modules use each other as `uses`
-/// says and whose `known` cycles are let through.
-fn crate_findings(name: &str, uses: &Uses, known: &[&[&str]]) -> Vec<Finding> {
-    let cycles = cycles(uses);
-    let is_within = |cycle: &BTreeSet<&str>, known: &[&str]| cycle.iter().all(|module| known.contains(module));
-    let mut findings = Vec::new();
-    for cycle in &cycles {
-        if known.iter().any(|known| is_within(cycle, known)) {
-            continue;
-        }
-        let added = cycle.iter().filter(|module| !known.iter().any(|known| known.contains(module)));
-        let Some(path) = added.filter_map(|module| shortest_cycle(uses, module)).min_by_key(Vec::len) else { continue };
-        findings.push(cycle_finding(uses, &path, cycle.len()));
-    }
-    for known in known {
-        if !cycles.iter().any(|cycle| cycle.len() == known.len() && is_within(cycle, known)) {
-            let message = format!("the known cycle of {} is not whole any more: shorten `KNOWN`", known.join(", "));
-            findings.push(Finding::new(Level::Error, RULE, format!("crates/{name}"), message));
-        }
-    }
-    findings
+/// The findings of a crate whose modules use each other as `uses` says: a
+/// knot of modules is told by its shortest cycle.
+fn crate_findings(uses: &Uses) -> Vec<Finding> {
+    let findings = cycles(uses).into_iter().filter_map(|cycle| {
+        let path = cycle.iter().filter_map(|module| shortest_cycle(uses, module)).min_by_key(Vec::len)?;
+        Some(cycle_finding(uses, &path, cycle.len()))
+    });
+    findings.collect()
 }
 
 /// The rule's name in the report.
@@ -300,11 +258,11 @@ mod tests {
     use super::*;
 
     /// The findings of a crate `demo` made of `files` (a path from `src/`, its
-    /// text), whose `known` cycles are let through: their messages.
-    fn found(files: &[(&str, &str)], known: &[&[&str]]) -> Vec<String> {
+    /// text): their messages.
+    fn found(files: &[(&str, &str)]) -> Vec<String> {
         let files: Vec<Source> =
             files.iter().map(|(path, text)| Source::new(format!("crates/demo/src/{path}"), "demo", text)).collect();
-        let findings = crate_findings("demo", &uses(&files.iter().collect::<Vec<_>>()), known);
+        let findings = crate_findings(&uses(&files.iter().collect::<Vec<_>>()));
         findings.into_iter().map(|finding| finding.message).collect()
     }
 
@@ -319,7 +277,7 @@ mod tests {
             ("b/draw.rs", "\nuse crate::{\n    c::{Y, Z},\n};"),
             ("c.rs", "fn f() { crate::a::g(); }"),
         ];
-        let [message] = &found(&files, &[])[..] else { panic!("one cycle") };
+        let [message] = &found(&files)[..] else { panic!("one cycle") };
         let path = "a -> b (crates/demo/src/a.rs:1) -> c (crates/demo/src/b/draw.rs:3) -> a (crates/demo/src/c.rs:1)";
         assert!(message.starts_with(path), "{message}");
     }
@@ -335,9 +293,9 @@ mod tests {
             "pub(crate) use crate::b as d;",
         ];
         for line in uses_b {
-            assert_eq!(found(&[ROOT, ("a.rs", line), ("b.rs", "use crate::a;")], &[]).len(), 1, "{line}");
+            assert_eq!(found(&[ROOT, ("a.rs", line), ("b.rs", "use crate::a;")]).len(), 1, "{line}");
         }
-        assert_eq!(found(&[ROOT, ("a/x.rs", "use super::super::b;"), ("b.rs", "use crate::a;")], &[]).len(), 1);
+        assert_eq!(found(&[ROOT, ("a/x.rs", "use super::super::b;"), ("b.rs", "use crate::a;")]).len(), 1);
     }
 
     #[test]
@@ -351,10 +309,10 @@ mod tests {
             "struct S { b: u8 }",
         ];
         for line in others {
-            assert_eq!(found(&[ROOT, ("a.rs", line), ("b.rs", "use crate::a;")], &[]), [""; 0], "{line}");
+            assert_eq!(found(&[ROOT, ("a.rs", line), ("b.rs", "use crate::a;")]), [""; 0], "{line}");
         }
         // Its own part, not the module of the same name.
-        assert_eq!(found(&[ROOT, ("a/x.rs", "use super::b;"), ("b.rs", "use crate::a;")], &[]), [""; 0]);
+        assert_eq!(found(&[ROOT, ("a/x.rs", "use super::b;"), ("b.rs", "use crate::a;")]), [""; 0]);
     }
 
     #[test]
@@ -366,17 +324,6 @@ mod tests {
             ("a_files/list.rs", "use crate::b;"),
             ("b.rs", "use crate::a;"),
         ];
-        assert_eq!(found(&files, &[]).len(), 1);
-    }
-
-    #[test]
-    fn a_known_cycle_may_shrink_and_not_grow() {
-        let pair = [ROOT, ("a.rs", "use crate::b;"), ("b.rs", "use crate::a;")];
-        assert_eq!(found(&pair, &[&["a", "b"]]), [""; 0]);
-        let shorten = found(&pair, &[&["a", "b", "c"]]);
-        assert!(shorten.len() == 1 && shorten[0].contains("shorten `KNOWN`"), "{shorten:?}");
-        let grown = [pair[0], pair[1], ("b.rs", "use crate::{a, c};"), ("c.rs", "use crate::b;")];
-        let grown = found(&grown, &[&["a", "b"]]);
-        assert!(grown[0].starts_with("c -> b"), "the module that joined it: {grown:?}");
+        assert_eq!(found(&files).len(), 1);
     }
 }

@@ -12,9 +12,8 @@
 
 use ordrumbox_core::midi_keys::{MIDDLE_C, ROLL_KEY_COUNT, key_name};
 use ordrumbox_core::note_positions::sub_positions;
-use ordrumbox_core::pattern::DEFAULT_BEAT_COUNT;
-use ordrumbox_core::pattern_engine::SpanResolver;
-use ordrumbox_core::steps::{absolute_step, beat_of_step, step_to_beat, tick_to_step};
+use ordrumbox_core::spans::SpanResolver;
+use ordrumbox_core::steps::{DEFAULT_BEAT_COUNT, absolute_step, beat_of_step, step_to_beat, tick_to_step};
 use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;
 use ordrumbox_core::{Note, Pattern, Rng, Track};
 use ordrumbox_engine::Mode;

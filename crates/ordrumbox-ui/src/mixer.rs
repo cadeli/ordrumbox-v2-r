@@ -444,7 +444,7 @@ pub fn draw(canvas: &mut Canvas, view: &MixerView<'_>, layout: &MixerLayout, met
 
 /// A meter: lit from its foot up to `level` (linear peak) on a dB scale, hot near the top.
 pub(crate) fn draw_meter(canvas: &mut Canvas, r: Rect, level: f32) {
-    canvas.fill_rect(r.x, r.y, r.w, r.h, theme::screen());
+    canvas.fill(r, theme::screen());
     let fraction = meter_fraction(f64::from(level));
     let lit = (fraction * f64::from(r.h)) as i32;
     if lit <= 0 {

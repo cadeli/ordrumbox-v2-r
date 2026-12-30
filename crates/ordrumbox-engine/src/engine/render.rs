@@ -29,7 +29,7 @@ impl Engine {
             self.render_quantum(&mut left[done..done + n], &mut right[done..done + n], done, &mut aux);
             done += n;
         }
-        self.end_notes(Some(self.clock));
+        self.note_out.end_due(self.clock);
         if self.live_next >= self.live.len() {
             self.live.clear();
             self.live_next = 0;
@@ -176,7 +176,10 @@ impl Engine {
                     continue;
                 }
                 self.start(event, &pass.patches, now, 1.0, 1.0);
-                self.send_note(event, now);
+                // A track the host mutes sends nothing.
+                if !host_muted(self.host.muted, event.sound.track()) {
+                    self.note_out.send(event, now);
+                }
                 self.lock_strip(event, &pass);
             }
             let next_stop = pass.events.get(self.cursor).map_or(pass.frames, |e| e.frame);

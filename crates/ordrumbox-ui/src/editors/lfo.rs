@@ -3,8 +3,7 @@
 
 use ordrumbox_core::json::Object;
 use ordrumbox_core::lfo::{self, SYNC_RATES, WAVE_NAMES, Wave};
-use ordrumbox_core::song::BEATS_PER_MEASURE;
-use ordrumbox_core::steps::TICK;
+use ordrumbox_core::steps::MEASURE_TICKS;
 use ordrumbox_core::{DelayType, Track, num};
 use ordrumbox_engine::kit::DEFAULT_DECAY_MS;
 
@@ -84,7 +83,7 @@ impl<'a> LfoView<'a> {
     /// The transport ticks one of its cycles lasts.
     #[must_use]
     pub fn cycle_ticks(&self) -> f64 {
-        f64::from(BEATS_PER_MEASURE * TICK) / lfo::cycles_per_measure(&self.lfo).abs()
+        f64::from(MEASURE_TICKS) / lfo::cycles_per_measure(&self.lfo).abs()
     }
 
     /// How high `value` of the setting is over the range of its knob (0–1).

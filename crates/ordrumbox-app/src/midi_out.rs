@@ -30,7 +30,7 @@ use ordrumbox_engine::midi::{MidiNote, midi_velocity};
 use ordrumbox_engine::{AudioSide, ClockMessage};
 use ordrumbox_ui::MidiPort;
 
-use crate::midi::CLIENT_NAME;
+use crate::midi::{CLIENT_NAME, chosen_port};
 use crate::ring::Ring;
 
 /// Messages the ring holds; past them the newest are lost.
@@ -173,20 +173,10 @@ impl Drop for Output {
 /// connected); the port chosen by its name and not connected is an error.
 pub fn open(choice: &MidiPort, queue: Arc<Queue>) -> Result<Option<Output>, String> {
     let output = MidiOutput::new(CLIENT_NAME).map_err(|e| format!("MIDI out: {e}"))?;
-    let ports = output.ports();
-    let port = match choice {
-        MidiPort::Off => return Ok(None),
-        MidiPort::First => ports.first(),
-        MidiPort::Named(wanted) => ports.iter().find(|p| output.port_name(p).is_ok_and(|name| name == *wanted)),
+    let Some((port, name)) = chosen_port(&output, choice).map_err(|e| format!("MIDI out: {e}"))? else {
+        return Ok(None);
     };
-    let Some(port) = port else {
-        return match choice {
-            MidiPort::Named(wanted) => Err(format!("MIDI out: \"{wanted}\" not found")),
-            _ => Ok(None),
-        };
-    };
-    let name = output.port_name(port).map_err(|e| format!("MIDI out: {e}"))?;
-    let mut connection = output.connect(port, "orDrumbox out").map_err(|e| format!("MIDI out {name}: {e}"))?;
+    let mut connection = output.connect(&port, "orDrumbox out").map_err(|e| format!("MIDI out {name}: {e}"))?;
     start(name, queue, move |bytes| connection.send(bytes)).map(Some)
 }
 

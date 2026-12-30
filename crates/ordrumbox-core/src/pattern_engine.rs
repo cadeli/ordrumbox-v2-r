@@ -6,15 +6,13 @@
 //! from the [`Rng`] passed in: same seed, same pass. A pass whose notes are
 //! all certain draws nothing.
 
-use std::collections::BTreeMap;
-
 use crate::arp;
-use crate::hit::Hit;
+use crate::hit::{Hit, Hits};
 use crate::note::{MIN_LENGTH_STEPS, Note};
-use crate::num::non_negative;
 use crate::pattern::Pattern;
 use crate::rng::Rng;
 use crate::scales::Scales;
+use crate::spans::SpanResolver;
 use crate::steps::{TICK, absolute_step, beat_ticks, position_to_tick, step_to_tick};
 use crate::sub_events::{SubEvent, sub_events};
 use crate::track::Track;
@@ -23,9 +21,6 @@ use crate::variation;
 /// The most hits a pass plays, far past what an edit makes: what a file may
 /// give is bounded setting by setting (beats, steps, repeats), their product here.
 pub const MAX_PASS_HITS: usize = 1 << 20;
-
-/// The hits of one pass (the notes expanded into what plays), by tick (a beat is [`TICK`] ticks).
-pub type Hits = BTreeMap<u32, Vec<Hit>>;
 
 /// Length of one pattern pass, in ticks: its beats, at least one.
 #[must_use]
@@ -37,41 +32,6 @@ pub fn pattern_ticks(pattern: &Pattern) -> i64 {
 #[must_use]
 pub fn pattern_pass_ticks(pattern: &Pattern) -> u32 {
     TICK.saturating_mul(pattern.beat_count().unsigned_abs())
-}
-
-/// Length of one loop of a track, in steps: `loopAtStep` when set, else the
-/// track's own `beatCount`.
-#[must_use]
-pub fn track_loop_steps(track: &Track) -> i64 {
-    match track.loop_steps {
-        Some(steps) if steps > 0 => i64::from(steps),
-        _ => track.step_count(),
-    }
-}
-
-/// The step where `track` starts over in a pass of `pattern_ticks`; `None`
-/// when its loop is as long as the pass or longer, and it plays once.
-#[must_use]
-pub fn loop_restart_step(track: &Track, pattern_ticks: i64) -> Option<i64> {
-    let loop_steps = track_loop_steps(track);
-    (step_to_tick(loop_steps, track.steps_per_beat()) < pattern_ticks).then_some(loop_steps)
-}
-
-/// Absolute steps where a note written at `step` of `track` plays in a pass
-/// of `pattern_ticks`: none past the pass end, every loop when it sits
-/// inside the loop, once otherwise. What plays, and what the grid and the
-/// piano roll light.
-#[must_use]
-pub fn played_steps(track: &Track, step: i64, pattern_ticks: i64) -> Vec<i64> {
-    steps_in_pass(step, track_loop_steps(track), track.steps_per_beat(), pattern_ticks)
-}
-
-/// [`played_steps`] of a track of `steps_per_beat` that loops every `loop_steps`.
-pub(crate) fn steps_in_pass(step: i64, loop_steps: i64, steps_per_beat: i32, pattern_ticks: i64) -> Vec<i64> {
-    if step_to_tick(step, steps_per_beat) >= pattern_ticks {
-        return Vec::new();
-    }
-    loop_occurrences(step, loop_steps, steps_per_beat, pattern_ticks)
 }
 
 /// Does a note with this `cycle`/`cycle_offset` fire on pass `pass`? It fires
@@ -108,7 +68,7 @@ pub fn expand_hits(pattern: &Pattern, pass: u32, rng: &mut Rng, scales: &Scales)
             let step = absolute_step(note.beat, note.step, track.steps_per_beat());
             let late_ticks = position_to_tick(note.late_steps(), track.steps_per_beat());
             let note_context = NoteContext { track_index, track, note, note_index, pattern_ticks, late_ticks };
-            let occurrences = played_steps(track, step, pattern_ticks);
+            let occurrences = track.played_steps(step, pattern_ticks);
             let Some(left) = room.checked_sub(occurrences.len().saturating_mul(spans.hit_count(note))) else {
                 room = 0;
                 break;
@@ -119,7 +79,7 @@ pub fn expand_hits(pattern: &Pattern, pass: u32, rng: &mut Rng, scales: &Scales)
                 note_context.add_sub_notes(&mut flat, at, span_steps, rng);
             }
         }
-        let loop_steps = track_loop_steps(track);
+        let loop_steps = track.loop_step_count();
         variation::apply(&mut flat, track_index, track, (loop_steps, pattern_ticks), macro_factor, rng, scales);
     }
     for (track_index, track) in pattern.tracks.iter().enumerate().filter(|(_, t)| t.legato) {
@@ -138,7 +98,7 @@ pub(crate) fn is_over_pass_hits(pattern: &Pattern) -> bool {
         let spans = SpanResolver::new(track);
         track.notes.iter().any(|note| {
             let step = absolute_step(note.beat, note.step, track.steps_per_beat());
-            let count = played_steps(track, step, pattern_ticks).len().saturating_mul(spans.hit_count(note));
+            let count = track.played_steps(step, pattern_ticks).len().saturating_mul(spans.hit_count(note));
             let is_over = count > room;
             room = room.saturating_sub(count);
             is_over
@@ -160,66 +120,6 @@ fn extend_to_next_note(flat: &mut Hits, track_index: usize, steps_per_beat: i32,
         if played {
             next_tick = i64::from(tick);
         }
-    }
-}
-
-/// Absolute steps where a note at `step` sounds: repeated every loop when it
-/// sits inside the loop, once otherwise. Each one is turned into a tick from
-/// its own step, so a loop of a fractional tick length (4 steps at 5 a beat,
-/// 76.8 ticks) does not drift.
-fn loop_occurrences(step: i64, loop_steps: i64, steps_per_beat: i32, pattern_ticks: i64) -> Vec<i64> {
-    let tick = |step: i64| step_to_tick(step, steps_per_beat);
-    if step >= loop_steps || loop_steps <= 0 || tick(loop_steps) >= pattern_ticks {
-        return vec![step];
-    }
-    (0..).map(|i| step + i * loop_steps).take_while(|&s| tick(s) < pattern_ticks).collect()
-}
-
-/// End (exclusive step) of the span a note's euclidean fill covers: the next
-/// occupied step of the track, the loop point if it comes first, else the
-/// track end. Built once per track and pass.
-#[derive(Debug)]
-pub struct SpanResolver {
-    /// The steps with a note, in order.
-    occupied: Vec<i64>,
-    last: i64,
-    loop_at: Option<i64>,
-    steps_per_beat: i32,
-}
-
-impl SpanResolver {
-    /// The resolver of `track`'s notes.
-    pub fn new(track: &Track) -> Self {
-        let steps_per_beat = track.steps_per_beat();
-        let mut occupied: Vec<i64> =
-            track.notes.iter().map(|n| absolute_step(n.beat, n.step, steps_per_beat)).collect();
-        occupied.sort_unstable();
-        Self { occupied, last: track.step_count(), loop_at: track.loop_steps.map(i64::from), steps_per_beat }
-    }
-
-    /// End (exclusive step) of the span of `note`, a note of the track.
-    pub fn end(&self, note: &Note) -> i64 {
-        let first = absolute_step(note.beat, note.step, self.steps_per_beat);
-        let next = self.occupied.get(self.occupied.partition_point(|&step| step <= first));
-        let end = next.copied().filter(|&step| step < self.last).unwrap_or(self.last);
-        match self.loop_at {
-            Some(loop_at) if loop_at > first && loop_at < end => loop_at,
-            _ => end,
-        }
-    }
-
-    /// The hits of a euclidean fill of `pulses` on `note`, itself included:
-    /// one a step at most, up to the end of its span.
-    pub(crate) fn onset_count(&self, note: &Note, pulses: i32) -> i64 {
-        let span = self.end(note) - absolute_step(note.beat, note.step, self.steps_per_beat);
-        i64::from(pulses).min(span).max(1)
-    }
-
-    /// The most hits `note` plays each time it sounds: itself, its repeats
-    /// and its fill.
-    fn hit_count(&self, note: &Note) -> usize {
-        let fill_count = self.onset_count(note, note.euclidean_pulses) - 1;
-        non_negative(note.retrigger_count.max(1)).saturating_add(usize::try_from(fill_count).unwrap_or(usize::MAX))
     }
 }
 
@@ -383,17 +283,17 @@ mod tests {
         let p = pattern(r#"{"beatCount":4,"tracks":[{"loopLength":8,"notes":[{"beat":1},{"beat":3}]}]}"#);
         let track = &p.tracks[0];
         let ticks_of = pattern_ticks(&p);
-        assert_eq!(loop_restart_step(track, ticks_of), Some(8));
+        assert_eq!(track.loop_restart_step(ticks_of), Some(8));
         // Inside the loop: every loop; past it: once.
-        assert_eq!(played_steps(track, 4, ticks_of), [4, 12]);
-        assert_eq!(played_steps(track, 12, ticks_of), [12]);
+        assert_eq!(track.played_steps(4, ticks_of), [4, 12]);
+        assert_eq!(track.played_steps(12, ticks_of), [12]);
         assert_eq!(ticks(&p, 0), [(96, 0.0), (288, 0.0), (288, 0.0)]);
         // A track of 3 beats, no loop point, starts over at its end; one of 4 does not.
         let short = Track { beat_count: 3, loop_steps: None, ..track.clone() };
-        assert_eq!(loop_restart_step(&short, ticks_of), Some(12));
-        assert_eq!(loop_restart_step(&Track { beat_count: 4, ..short.clone() }, ticks_of), None);
+        assert_eq!(short.loop_restart_step(ticks_of), Some(12));
+        assert_eq!(Track { beat_count: 4, ..short.clone() }.loop_restart_step(ticks_of), None);
         // Past the pass end: nothing.
-        assert_eq!(played_steps(&short, 16, ticks_of), []);
+        assert_eq!(short.played_steps(16, ticks_of), []);
     }
 
     #[test]

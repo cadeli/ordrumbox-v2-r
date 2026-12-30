@@ -3,12 +3,12 @@
 use crate::ids::{TakenIds, slugify};
 use std::ops::RangeInclusive;
 
-use crate::groove::Groove;
+use crate::groove::{GROOVE_AMOUNT_RANGE, Groove};
 use crate::json::{Object, Value};
 use crate::json_record;
 use crate::pattern_macros::{Macro, Macros};
 use crate::record::{Issue, JsonField, SetField, TableField, out_of_range};
-use crate::steps::MAX_LOADED_BEAT_COUNT;
+use crate::steps::{DEFAULT_BEAT_COUNT, MAX_LOADED_BEAT_COUNT};
 use crate::switch::is_silenced;
 use crate::track::{MAX_TRACKS, Track};
 
@@ -22,10 +22,6 @@ const DROPPED_KEYS: [&str; 4] = ["_revision", "application", "url", "bpm"];
 const WEB_KEYS: [(&str, &str); 3] =
     [("_autoGenGenre", "autoGenre"), ("_autoGenKeyOffset", "autoKeyOffset"), ("_autoGenScale", "autoScale")];
 
-/// Beats of a new pattern or track: one measure of 4/4.
-pub const DEFAULT_BEAT_COUNT: i32 = 4;
-/// The amounts a groove plays at, the pattern's as a track's (`grooveAmount`).
-pub const GROOVE_AMOUNT_RANGE: (f64, f64) = (0.0, 1.0);
 /// What a file may give for a pattern's length; a value out of it is
 /// reported and the default kept.
 const LOADED_BEATS: RangeInclusive<i32> = 1..=MAX_LOADED_BEAT_COUNT;
@@ -223,6 +219,24 @@ pub fn pattern_index(patterns: &[Pattern], id: &str) -> Option<usize> {
     patterns.iter().position(|p| p.id == id)
 }
 
+/// The patterns grouped by style ([`Pattern::style_tag`]): each style in
+/// alphabetical order with the indices of its patterns, in their order; the
+/// patterns without a style last, under `None`.
+#[must_use]
+pub fn by_style(patterns: &[Pattern]) -> Vec<(Option<&str>, Vec<usize>)> {
+    let mut groups: Vec<(Option<&str>, Vec<usize>)> = Vec::new();
+    for (index, pattern) in patterns.iter().enumerate() {
+        let style = pattern.style_tag();
+        match groups.iter_mut().find(|(g, _)| *g == style) {
+            Some((_, indices)) => indices.push(index),
+            None => groups.push((style, vec![index])),
+        }
+    }
+    // `None` sorts first: the patterns without a style go last.
+    groups.sort_by(|(a, _), (b, _)| a.is_none().cmp(&b.is_none()).then(a.cmp(b)));
+    groups
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -233,6 +247,15 @@ mod tests {
         let mut issues = Vec::new();
         let pattern = Pattern::from_json(&json::parse(text).unwrap(), "p", &mut issues).unwrap();
         (pattern, issues)
+    }
+
+    #[test]
+    fn patterns_group_by_their_first_style() {
+        let tagged =
+            |tags: &[&str]| Pattern { tags: tags.iter().map(|t| (*t).to_owned()).collect(), ..Pattern::default() };
+        let patterns = [tagged(&["rock"]), tagged(&["bass", "funk", "rock"]), tagged(&["synth"]), tagged(&["rock"])];
+        assert_eq!(patterns[1].style_tag(), Some("funk"), "a feature first is passed over");
+        assert_eq!(by_style(&patterns), [(Some("funk"), vec![1]), (Some("rock"), vec![0, 3]), (None, vec![2])]);
     }
 
     #[test]

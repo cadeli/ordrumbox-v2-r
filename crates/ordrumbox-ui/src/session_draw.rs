@@ -441,7 +441,7 @@ fn song_text(library: &Library, playing: Option<(&Song, u64)>, selected: usize) 
     match playing {
         Some((song, tick)) => {
             let measure = song.measure_at_tick(tick).floor() + 1.0;
-            let text = format!("SONG {}  measure {measure}/{}", song.name, song.length_measures().max(1.0).ceil());
+            let text = format!("SONG {}  measure {measure}/{}", song.name, song.whole_measures().max(1));
             Some(SongLine { text, is_playing: true })
         }
         None => library.songs.get(selected).map(|s| SongLine { text: format!("song {}", s.name), is_playing: false }),

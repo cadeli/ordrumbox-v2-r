@@ -190,7 +190,7 @@ fn draw_line(
 ) {
     let s = layout.scale;
     if is_chosen {
-        canvas.fill_rect(r.x, r.y, r.w, r.h, theme::highlight());
+        canvas.fill(r, theme::highlight());
     }
     let left = r.x + 4 * s;
     let room = layout.buttons(r)[0].x - left - 4 * s;

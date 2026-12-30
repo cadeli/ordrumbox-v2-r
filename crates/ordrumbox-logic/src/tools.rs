@@ -20,9 +20,9 @@ pub use arguments::{
     path, text, whole, within,
 };
 
+use ordrumbox_core::groove::GROOVE_AMOUNT_RANGE;
 use ordrumbox_core::json::{Object, Value};
 use ordrumbox_core::names::normalize_name;
-use ordrumbox_core::pattern::GROOVE_AMOUNT_RANGE;
 use ordrumbox_core::song::{MAX_BPM, MIN_BPM, clamp_bpm};
 use ordrumbox_core::steps::MAX_BEAT_COUNT;
 use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;

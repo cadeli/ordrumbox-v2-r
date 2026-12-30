@@ -19,8 +19,7 @@
 
 use ordrumbox_core::Song;
 use ordrumbox_core::automation::{
-    AutomationKind, AutomationLane, AutomationStroke, AutomationTarget, STEPS_PER_MEASURE, song_instruments,
-    step_label, switch_value,
+    AutomationKind, AutomationLane, AutomationStroke, AutomationTarget, STEPS_PER_MEASURE, step_label, switch_value,
 };
 use ordrumbox_logic::Editor;
 
@@ -245,7 +244,7 @@ impl Session {
     /// The instruments the song plays, at `(x, y)`: each opens its controls.
     fn automation_menu(&mut self, x: i32, y: i32) {
         let Some(song) = self.song() else { return };
-        let names = song_instruments(song, &self.editor.library().patterns);
+        let names = song.instruments(&self.editor.library().patterns);
         if names.is_empty() {
             self.message = "the song's patterns have no tracks to automate".into();
             return;

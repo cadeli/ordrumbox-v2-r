@@ -15,7 +15,7 @@
 use crate::denormal::flush;
 use crate::svf::Svf;
 
-use blocks::{ClipBlock, Compressor, CrushBlock, DelayBlock, Ducker, FilterBlock, PanBlock, ReverbBlock};
+use blocks::{ClipBlock, CompressorBlock, CrushBlock, DelayBlock, Ducker, FilterBlock, PanBlock, ReverbBlock};
 use eq::{Eq, EqBlock};
 use lines::{Allpass, Comb, DelayLine, Dispersion};
 use saturation::{SaturationBlock, SaturationState};
@@ -266,6 +266,7 @@ impl Strip {
         out_l: &mut [f32],
         out_r: &mut [f32],
     ) {
+        self.recover();
         let s = settings.clamped();
         let sr = self.sample_rate;
         let filter = FilterBlock::new(&s, sr);
@@ -278,7 +279,7 @@ impl Strip {
         let pan = PanBlock::new(f64::from(s.pan));
         let volume = f64::from(s.volume);
         let dry_level = f64::from(s.dry);
-        let comp = Compressor::new(&s, sr);
+        let comp = CompressorBlock::new(&s, sr);
         let duck = if KEYED { Ducker::new(&s, sr) } else { None };
 
         self.rest_filter(&filter);
@@ -339,6 +340,40 @@ mod tests {
 
     /// The sample rate of the tests.
     const RATE: f32 = 48_000.0;
+
+    #[test]
+    fn a_sample_not_finite_leaves_the_echo_the_reverb_and_the_dynamics() {
+        let on = StripSettings {
+            comp_mix: 1.0,
+            comp_threshold_db: -30.0,
+            duck_amount: 0.5,
+            reverb_mix: 0.5,
+            reverb_dispersion: 0.5,
+            delay_left_seconds: 0.01,
+            delay_right_seconds: 0.01,
+            delay_mix: 0.5,
+            delay_feedback: 0.9,
+            filter_on: 0.0,
+            ..StripSettings::default()
+        };
+        for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            let mut strip = Strip::new(RATE);
+            let mut play = |first: f32| {
+                let mut input = vec![0.2; 256];
+                input[0] = first;
+                let (mut l, mut r) = (vec![0.0; 256], vec![0.0; 256]);
+                strip.process(&on, Some(&input), &input, &input, &mut l, &mut r);
+                l
+            };
+            play(bad);
+            // Long enough for the sample to come out of every line.
+            for _ in 0..40 {
+                play(0.2);
+            }
+            let after = play(0.2);
+            assert!(after.iter().all(|s| s.is_finite()) && after.iter().any(|s| s.abs() > 0.01), "{bad}");
+        }
+    }
 
     /// The energy of `s`, the sum of its squares.
     fn energy(s: &[f32]) -> f64 {

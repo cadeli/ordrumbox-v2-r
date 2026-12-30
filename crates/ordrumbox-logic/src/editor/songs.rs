@@ -19,6 +19,7 @@ use ordrumbox_core::json::Value;
 use ordrumbox_core::names::same_name;
 use ordrumbox_core::song::{
     MAX_LOADED_MEASURES, clamp_bpm, free_song_id, is_in_longest_song, measures_for_pattern, shown_measure,
+    whole_measures,
 };
 use ordrumbox_core::{Library, Pattern, Song, SongClip};
 
@@ -232,7 +233,7 @@ impl Editor {
         let Some(clip) = self.library.songs[s].clips.get(c).cloned() else {
             return Err(format!("no clip number {} in the song", c + 1));
         };
-        let next = clip.end_measure().ceil().min(f64::from(u32::MAX)) as u32;
+        let next = whole_measures(clip.end_measure());
         if self.library.pattern(&clip.pattern_id).is_none() {
             return Err(no_pattern(&clip.pattern_id));
         }

@@ -44,8 +44,7 @@ cargo build --release -p ordrumbox-app # target/release/ordrumbox(.exe)
 ```
 
 `cargo xtask audit` checks, over every crate: the dependencies against the
-table above, the cycles between the modules of a crate (those there before the rule are listed in
-`crates/xtask/src/audit/module_cycles.rs`, a list that only gets shorter), the banned names (`nb_`, `num_`, `_idx`, `get_`, `ctx`, `bar` for
+table above, the cycles between the modules of a crate, the banned names (`nb_`, `num_`, `_idx`, `get_`, `ctx`, `bar` for
 a measure…), in identifiers and in file names (`helpers.rs`), a
 comment citing the web version's JS (`.js` files, "the JS"), `#[allow]`, `static mut`, `thread_local` and a `static` that can change (a lock, a cell, an atomic), a `pub use` outside `lib.rs` of
 something that is not one of the file's own submodules, the size of files

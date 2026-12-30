@@ -4,7 +4,7 @@
 
 use Chord::{Major, Minor};
 use ordrumbox_core::num::step_index;
-use ordrumbox_core::song::BEATS_PER_MEASURE;
+use ordrumbox_core::steps::BEATS_PER_MEASURE;
 
 /// A chord: the piano roll's grid menu adds one, a progression is made of them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

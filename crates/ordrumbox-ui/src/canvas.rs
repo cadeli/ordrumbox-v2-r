@@ -6,6 +6,7 @@
 
 use crate::font;
 use crate::image::{Image, Resampled, Scaled};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme;
 use crate::theme::{Rgb, per_channel};
@@ -50,6 +51,11 @@ impl<'a> Canvas<'a> {
 
     pub fn clear(&mut self, color: Rgb) {
         self.pixels.fill(color);
+    }
+
+    /// Fill `r`; parts outside the canvas are dropped.
+    pub fn fill(&mut self, r: Rect, color: Rgb) {
+        self.fill_rect(r.x, r.y, r.w, r.h, color);
     }
 
     /// Fill the rectangle at `(x, y)` of size `w × h`; parts outside the

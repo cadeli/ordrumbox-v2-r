@@ -5,7 +5,6 @@
 use std::f64::consts::{FRAC_1_SQRT_2, TAU};
 use std::ops::Range;
 
-use ordrumbox_core::pattern_engine::loop_restart_step;
 use ordrumbox_core::steps::{absolute_step, beat_ticks};
 use ordrumbox_core::{Pattern, Track};
 use ordrumbox_logic::block::StepAt;
@@ -260,7 +259,7 @@ fn written_step(pattern: &Pattern, t: usize, step: i64) -> Option<StepAt> {
     let track = pattern.tracks.get(t)?;
     let steps_per_beat = track.steps_per_beat();
     let is_written = track.notes.iter().any(|note| absolute_step(note.beat, note.step, steps_per_beat) == step);
-    let restart = loop_restart_step(track, beat_ticks(pattern.beat_count())).filter(|_| !is_written);
+    let restart = track.loop_restart_step(beat_ticks(pattern.beat_count())).filter(|_| !is_written);
     let step = restart.map_or(step, |loop_steps| step % loop_steps.max(1));
     let place = |at: i64| i32::try_from(at).ok();
     let steps_per_beat = i64::from(steps_per_beat);

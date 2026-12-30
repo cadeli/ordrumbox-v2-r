@@ -4,17 +4,13 @@
 
 use std::f64::consts::PI;
 
-use crate::denormal::{FLUSH, flush};
+use crate::compressor::Compressor;
+use crate::db_to_gain;
+use crate::denormal::FLUSH;
 use crate::svf::MAX_CUTOFF_RATIO;
-use crate::{db_to_gain, gain_to_db, knee};
 
 /// Level from which the output limit bends toward ±1.
 const LIMIT_KNEE: f64 = 0.9;
-/// A peak under this is silence to the compressor, which reads it as
-/// [`SILENCE_DB`] (the logarithm of 0 is minus infinity).
-const SILENCE_PEAK: f64 = 1e-10;
-/// The level the compressor gives silence, dB.
-const SILENCE_DB: f64 = -100.0;
 /// The lowest cutoff of the low cut and the high cut, Hz.
 const CUTOFF_MIN_HZ: f64 = 0.1;
 
@@ -130,12 +126,7 @@ impl MasterBus {
         let mut x = [x_l * c.pre_gain, x_r * c.pre_gain];
 
         let peak = x[0].abs().max(x[1].abs());
-        let peak_db = if peak > SILENCE_PEAK { gain_to_db(peak) } else { SILENCE_DB };
-        let target = -knee::reduction(peak_db - c.threshold, c.slope, c.knee);
-        let keep = if target < self.envelope_db { c.attack_keep } else { c.release_keep };
-        self.envelope_db = keep * self.envelope_db + (1.0 - keep) * target;
-        flush(&mut self.envelope_db);
-        let gain = db_to_gain(self.envelope_db) * c.makeup;
+        let gain = c.compressor.gain(&mut self.envelope_db, peak) * c.makeup;
 
         for (((x, low_y), low_x), high_y) in
             x.iter_mut().zip(&mut self.low_cut_y).zip(&mut self.low_cut_x).zip(&mut self.high_cut_y)
@@ -171,19 +162,12 @@ impl MasterBus {
 /// gain and the limit), so that the sample loop only reads it.
 #[derive(Debug, Clone, Copy)]
 struct Chain {
-    threshold: f64,
-    /// [`knee::slope`] of the ratio.
-    slope: f64,
-    knee: f64,
+    compressor: Compressor,
     makeup: f64,
     pre_gain: f64,
     /// The one-pole coefficients of the low cut and the high cut.
     low_cut_a: f64,
     high_cut_a: f64,
-    /// The share of the compressor's gain kept each sample, falling
-    /// (attack) and rising (release).
-    attack_keep: f64,
-    release_keep: f64,
 }
 
 impl Chain {
@@ -195,15 +179,15 @@ impl Chain {
             |hz: f32| 1.0 / (2.0 * PI * f64::from(hz).clamp(CUTOFF_MIN_HZ, sample_rate * MAX_CUTOFF_RATIO));
         let (low_cut_rc, high_cut_rc) = (time_constant(s.lowcut), time_constant(s.hicut));
         Self {
-            threshold: f64::from(s.threshold),
-            slope: knee::slope(f64::from(s.ratio)),
-            knee: f64::from(s.knee),
+            compressor: Compressor::new(
+                (f64::from(s.threshold), f64::from(s.ratio), f64::from(s.knee)),
+                (f64::from(s.attack), f64::from(s.release)),
+                sample_rate,
+            ),
             makeup: db_to_gain(f64::from(s.makeup)),
             pre_gain: db_to_gain(f64::from(s.pre_gain)),
             low_cut_a: low_cut_rc / (low_cut_rc + period),
             high_cut_a: period / (high_cut_rc + period),
-            attack_keep: crate::pole_keep(f64::from(s.attack), sample_rate),
-            release_keep: crate::pole_keep(f64::from(s.release), sample_rate),
         }
     }
 }

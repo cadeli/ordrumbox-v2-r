@@ -82,7 +82,8 @@ impl SynthVoice {
     /// The second filter's output (left, right): in series, `first` (the
     /// first filter's output) through it; in parallel, `dry` (the first
     /// filter's input) through it, mixed with `first` at the balance. At the
-    /// block's coefficient and gains unless the matrix moves them.
+    /// block's coefficient and gains unless the matrix moves them, then at each
+    /// sample's, as in [`Self::filter`].
     #[inline]
     pub(super) fn filter_2nd(
         &mut self,
@@ -116,7 +117,9 @@ impl SynthVoice {
 
     /// `x` (left, right) through the main filter at `cutoff` Hz. The
     /// coefficients are the block's unless an LFO or an envelope moves them
-    /// (`is_swept`) for this sample. The right channel has its own filter
+    /// (`is_swept`) for this sample: a cutoff held for a block would step, as
+    /// an envelope opens in a millisecond and an LFO goes up to 100 Hz, and
+    /// it costs little (measured: 2 ns a frame of 31). The right channel has its own filter
     /// when the layers are spread, else it is the left one.
     #[inline]
     pub(super) fn filter(&mut self, b: &Block, mods: &Mods, x: [f64; 2], cutoff: f64, is_swept: bool) -> [f64; 2] {

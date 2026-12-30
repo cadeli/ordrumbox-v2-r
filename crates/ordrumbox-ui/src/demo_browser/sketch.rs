@@ -1,7 +1,6 @@
 //! The sketches of the demo browser: a pattern as its notes, a line per
 //! track, and a song as the ribbon of its clips, a colour per pattern.
 
-use ordrumbox_core::pattern_engine::played_steps;
 use ordrumbox_core::steps::{absolute_step, beat_ticks};
 use ordrumbox_core::{Pattern, Song, Track};
 
@@ -48,7 +47,7 @@ fn note_beats(track: &Track, beat_count: i32) -> Vec<f64> {
     let steps_per_beat = track.steps_per_beat();
     let steps = track.notes.iter().flat_map(|note| {
         let step = absolute_step(note.beat, note.step, steps_per_beat);
-        played_steps(track, step, beat_ticks(beat_count))
+        track.played_steps(step, beat_ticks(beat_count))
     });
     steps.map(|step| step as f64 / f64::from(steps_per_beat)).collect()
 }

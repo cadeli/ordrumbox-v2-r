@@ -8,7 +8,7 @@ use std::{env, fs, io};
 
 use ordrumbox_core::json;
 use ordrumbox_core::{Issue, Library, LoadReport, Scales, Styles};
-use ordrumbox_engine::renamed_samples::update_paths;
+use ordrumbox_engine::kit::edit::update_paths;
 use ordrumbox_engine::{
     Kit, KitFolder, SampleBank, SynthPresets, kits_from_folders, kits_from_json, update_root_notes,
 };
@@ -98,11 +98,8 @@ impl SampleSources {
 /// `assets/` (for `cargo run` from anywhere in the checkout); and why a
 /// place could not be searched (the program's or the working folder unknown).
 pub fn candidates() -> (Vec<PathBuf>, Vec<String>) {
-    let mut dirs = Vec::new();
+    let mut dirs = Vec::from_iter(store::path_variable(ENV_VAR));
     let mut errors = Vec::new();
-    if let Some(dir) = env::var_os(ENV_VAR) {
-        dirs.push(PathBuf::from(dir));
-    }
     match env::current_exe() {
         Ok(exe) => dirs.extend(exe.parent().map(|dir| dir.join("assets"))),
         Err(e) => errors.push(format!("the program's folder: {e}")),

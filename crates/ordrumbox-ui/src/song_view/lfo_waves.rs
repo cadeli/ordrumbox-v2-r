@@ -2,8 +2,7 @@
 //! the instrument and the lane sets nothing, as there the LFO has the control.
 
 use ordrumbox_core::automation::{AutomationLane, AutomationTarget};
-use ordrumbox_core::song::BEATS_PER_MEASURE;
-use ordrumbox_core::steps::TICK;
+use ordrumbox_core::steps::MEASURE_TICKS;
 use ordrumbox_core::{Song, Track};
 use ordrumbox_engine::pass::song_strips;
 
@@ -49,7 +48,7 @@ impl<'a> LaneWaves<'a> {
     /// What plays from measure `from` to measure `to`, a pixel apart.
     pub(super) fn column(&self, from: f64, to: f64, s: Scale) -> Option<WaveColumn> {
         let (.., lfo) = self.spans.iter().find(|&&(start, end, _)| (start..end).contains(&from))?;
-        let ticks = f64::from(BEATS_PER_MEASURE * TICK);
+        let ticks = f64::from(MEASURE_TICKS);
         Some(WaveColumn::new(lfo, (from * ticks, to * ticks), |value| self.target.from_control(value), s))
     }
 }

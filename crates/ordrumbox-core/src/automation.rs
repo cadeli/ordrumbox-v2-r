@@ -26,10 +26,9 @@ mod target;
 pub use target::{hertz_label, pan_label, percent_label};
 
 use crate::num::{db_to_gain, floor_u32, gain_to_db};
-use crate::song::BEATS_PER_MEASURE;
-use crate::steps::TICK;
+use crate::steps::{BEATS_PER_MEASURE, TICK};
 use crate::switch::is_silenced;
-use crate::{Pattern, Song, Track};
+use crate::{Switch, Track};
 
 /// Steps of a beat on an automation lane.
 pub const STEPS_PER_BEAT: u32 = 4;
@@ -83,6 +82,16 @@ pub enum AutomationTarget {
     /// The track's groove amount: how much of its timing and accents play (a
     /// straight track swings in pairs of steps).
     Groove,
+}
+
+impl From<Switch> for AutomationTarget {
+    /// The control a lane sets for a track's switch.
+    fn from(switch: Switch) -> Self {
+        match switch {
+            Switch::Mute => Self::Mute,
+            Switch::Solo => Self::Solo,
+        }
+    }
 }
 
 /// How a lane's values act on its control.
@@ -372,7 +381,7 @@ pub fn lanes_value_at_position(
 /// Whether track `t` of `tracks` is silent at `step` of a song with
 /// `lanes`: muted, or silenced by a solo. A solo lane that is on silences
 /// every instrument not soloed, in every pattern; without lanes this is the
-/// pattern's own mute and solo ([`Pattern::is_track_silent`]).
+/// pattern's own mute and solo ([`crate::Pattern::is_track_silent`]).
 #[must_use]
 pub fn is_silent(tracks: &[Track], t: usize, lanes: &[AutomationLane], step: u32) -> bool {
     let Some(track) = tracks.get(t) else { return true };
@@ -387,21 +396,6 @@ pub fn is_silent(tracks: &[Track], t: usize, lanes: &[AutomationLane], step: u32
 #[must_use]
 pub fn is_muted(track: &Track, lanes: &[AutomationLane], step: u32) -> bool {
     lanes_value_at(lanes, &track.name, AutomationTarget::Mute, step).map_or(track.mute, is_on)
-}
-
-/// The instrument names `song` plays: the track names of the patterns it
-/// places, each once, sorted.
-#[must_use]
-pub fn song_instruments(song: &Song, patterns: &[Pattern]) -> Vec<String> {
-    let mut names: Vec<String> = patterns
-        .iter()
-        .filter(|p| song.clips.iter().any(|clip| clip.pattern_id == p.id))
-        .flat_map(|p| p.tracks.iter().map(|track| track.name.clone()))
-        .filter(|name| !name.is_empty())
-        .collect();
-    names.sort();
-    names.dedup();
-    names
 }
 
 #[cfg(test)]

@@ -8,13 +8,14 @@ use super::{
 use crate::control::Format;
 use ordrumbox_core::LineSeed;
 use ordrumbox_core::arp::MAX_OCTAVES;
+use ordrumbox_core::effect_types::{MAX_FILTER_FREQ, MIN_FILTER_FREQ};
+use ordrumbox_core::groove::GROOVE_AMOUNT_RANGE;
 use ordrumbox_core::note::{MAX_LENGTH_STEPS, MAX_SHIFT_STEPS, MIN_EDIT_LENGTH_STEPS};
-use ordrumbox_core::pattern::GROOVE_AMOUNT_RANGE;
 use ordrumbox_core::track;
 use ordrumbox_core::track::{
     COMP_ATTACK_MS_RANGE, COMP_RATIO_RANGE, COMP_RELEASE_MS_RANGE, COMP_THRESHOLD_DB_RANGE, DELAY_FEEDBACK_RANGE,
-    DUCK_RELEASE_MS_RANGE, EQ_GAIN_DB_RANGE, EQ_MID_HZ_RANGE, MAX_FILTER_FREQ, MAX_FILTER_Q, MAX_STEPS_PER_BEAT,
-    MIN_FILTER_FREQ, MIN_FILTER_Q, SATURATION_OUTPUT_DB_RANGE, SATURATION_SPLIT_HZ_RANGE,
+    DUCK_RELEASE_MS_RANGE, EQ_GAIN_DB_RANGE, EQ_MID_HZ_RANGE, MAX_FILTER_Q, MAX_STEPS_PER_BEAT, MIN_FILTER_Q,
+    SATURATION_OUTPUT_DB_RANGE, SATURATION_SPLIT_HZ_RANGE,
 };
 use ordrumbox_engine::kit::DEFAULT_DECAY_MS;
 use ordrumbox_engine::kit::edit::{DECAY_RANGE, GAIN_RANGE, SampleField, TRANSPOSE_RANGE};

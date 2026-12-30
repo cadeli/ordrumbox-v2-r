@@ -19,6 +19,21 @@ impl Strip {
         self.duck_envelope = 0.0;
     }
 
+    /// Start again from silence when a sample that is not a finite number got
+    /// into a feedback path: it would never leave it. Once per block, on the
+    /// value each path feeds back, which keeps it: a test per sample costs the
+    /// reverb half as much again (measured: 49 to 73 ns a frame). The filters
+    /// see to their own state ([`crate::denormal::flush_finite`]).
+    pub(super) fn recover(&mut self) {
+        let is_reverb_finite = self.combs.iter().flatten().all(super::Comb::is_finite)
+            && self.dispersion.iter().all(Dispersion::is_finite);
+        let [left, right] = self.delay_filter;
+        let states = [left, right, self.comp_reduction_db, self.duck_envelope];
+        if !is_reverb_finite || !states.iter().all(|state| state.is_finite()) {
+            self.silence();
+        }
+    }
+
     /// The filter's stages that `block` does not run.
     pub(super) fn rest_filter(&mut self, block: &FilterBlock) {
         if !block.on {

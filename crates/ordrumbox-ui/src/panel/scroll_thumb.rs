@@ -128,12 +128,12 @@ pub fn hover_shape((start, len): (i32, i32), along: i32) -> PointerShape {
 
 /// Paint the horizontal bar `bar` with its thumb `(start, len)` across it.
 pub fn draw_across(canvas: &mut Canvas, bar: Rect, (start, len): (i32, i32), scale: Scale) {
-    canvas.fill_rect(bar.x, bar.y, bar.w, bar.h, theme::cell());
+    canvas.fill(bar, theme::cell());
     canvas.fill_rect(start, bar.y + scale.px(), len, bar.h - 2 * scale.px(), theme::muted());
 }
 
 /// Paint the vertical bar `bar` with its thumb `(start, len)` along it.
 pub fn draw(canvas: &mut Canvas, bar: Rect, (start, len): (i32, i32), scale: Scale) {
-    canvas.fill_rect(bar.x, bar.y, bar.w, bar.h, theme::cell());
+    canvas.fill(bar, theme::cell());
     canvas.fill_rect(bar.x + scale.px(), start, bar.w - 2 * scale.px(), len, theme::muted());
 }

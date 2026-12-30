@@ -4,7 +4,8 @@
 //! what a click, a drag, the wheel, a key or a typed number on them does.
 //!
 //! This file lays the widgets out; `session_panel_views.rs` builds what they
-//! show, `session_panel_input.rs` takes the mouse and the keys, and
+//! show, `session_panel_input.rs` takes the mouse and the keys,
+//! `session_panel_dispatch.rs` sends each control to what it does, and
 //! `session_panel_edit.rs` makes the edits.
 
 use ordrumbox_core::Pattern;

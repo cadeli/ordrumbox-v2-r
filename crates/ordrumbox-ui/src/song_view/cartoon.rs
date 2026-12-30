@@ -8,7 +8,6 @@ use super::*;
 use crate::character::{Character, Mood, outline_width};
 use crate::panel::{fill_framed, fill_rounded};
 use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
-use ordrumbox_core::pattern_engine::played_steps;
 use ordrumbox_core::steps::{absolute_step, beat_ticks};
 use ordrumbox_core::{Note, Switch, Track};
 
@@ -146,7 +145,7 @@ fn track_hits(track: &Track, beat_count: i32) -> impl Iterator<Item = (f64, f64,
     track.notes.iter().flat_map(move |note: &Note| {
         let base = absolute_step(note.beat, note.step, steps_per_beat);
         let held = if is_held { note.held_steps() / total } else { 0.0 };
-        played_steps(track, base, beat_ticks(beat_count)).into_iter().map(move |step| (step as f64 / total, held, line))
+        track.played_steps(base, beat_ticks(beat_count)).into_iter().map(move |step| (step as f64 / total, held, line))
     })
 }
 

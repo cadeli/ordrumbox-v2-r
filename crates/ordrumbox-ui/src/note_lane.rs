@@ -277,7 +277,7 @@ fn draw_flat_bar(canvas: &mut Canvas, bar: Rect, r: Rect, color: Rgb, is_selecte
         let bottom = (bar.bottom() + gap).min(r.bottom());
         canvas.fill_rect(bar.x - gap, top, bar.w + 2 * gap, bottom - top, theme::selection());
     }
-    canvas.fill_rect(bar.x, bar.y, bar.w, bar.h, color);
+    canvas.fill(bar, color);
 }
 
 /// A bar of the cartoon look: its corners round, ringed in ink when selected.

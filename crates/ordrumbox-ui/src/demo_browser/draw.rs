@@ -1,7 +1,8 @@
 //! The demo browser drawn: the grid of tiles or the list of the style open,
 //! and the summary of the one chosen.
 
-use ordrumbox_core::song::{BEATS_PER_MEASURE, beat_seconds};
+use ordrumbox_core::song::beat_seconds;
+use ordrumbox_core::steps::BEATS_PER_MEASURE;
 use ordrumbox_core::wording::count_label;
 use ordrumbox_logic::demo_catalog::{DemoItem, DemoStyle};
 

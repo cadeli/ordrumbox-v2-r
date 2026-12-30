@@ -2,6 +2,9 @@
 //! keeps, and the first pass after a seek, which starts inside it. A pass is
 //! built whole, then cut to its ticks.
 
+use ordrumbox_core::Library;
+
+use super::Controller;
 use crate::pass::Pass;
 
 /// The ticks `first..end` (`end` excluded) of pattern `pattern` that play in a loop.
@@ -93,6 +96,33 @@ impl Pass {
         self.frames = (to - from).max(1);
         self.ticks = end - first;
         self.offset_ticks += first;
+    }
+}
+
+impl Controller {
+    /// The ticks of a pattern that play in a loop, or `None` to play it
+    /// whole. The pass playing is rebuilt, the next ones follow the loop.
+    pub fn set_pattern_loop(&mut self, library: &Library, region: Option<PatternLoop>) {
+        if self.pattern_loop == region {
+            return;
+        }
+        self.pattern_loop = region;
+        if self.is_following() {
+            self.rejoin_host(library);
+        } else {
+            self.refresh(library);
+        }
+    }
+
+    /// Go on from tick `tick` of the pattern playing at once, then back to
+    /// where the loop starts (the pattern's start without one). Nothing while
+    /// a clock is followed: it places the transport.
+    pub fn seek_pattern(&mut self, library: &Library, tick: u32) {
+        if self.is_following() {
+            return;
+        }
+        self.pattern_seek = Some(Seek { number: 0, tick });
+        self.start_pass(library, 0);
     }
 }
 

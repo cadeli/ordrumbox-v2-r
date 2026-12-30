@@ -154,6 +154,8 @@
   plurals.
 
 ### Fixed
+- **A MIDI note recorded goes to the track heard**: with a track that has no sound, it could be written on that track while
+  another one played it.
 - **`TRAP_BASS` plays in tune**: it sounded a major third too high, and an octave under the other basses. The bass of the
   `trap_808` kit is made again from it.
 - **The basses of the `vintage60` and `8bits` kits** go out as MIDI, live or exported, at the octave they are heard: they were an

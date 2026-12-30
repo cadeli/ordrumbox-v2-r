@@ -23,7 +23,7 @@ pub use score::syncopation;
 use ordrumbox_core::num::{non_negative, round2};
 use ordrumbox_core::{Groove, Macros, RetriggerSpacing, Rng, Style, StylePart, Track};
 
-use crate::generate::add_note;
+use crate::added_note::add_note;
 
 /// Candidate lines drawn for one line.
 const CANDIDATES: usize = 16;

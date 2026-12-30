@@ -7,7 +7,7 @@ pub(super) mod frame;
 mod icons;
 
 use super::shapes::{choice_room, draw_label_in};
-use super::{TriggerLight, fill_framed, fill_rounded};
+use super::{KNOB_START, KNOB_SWEEP, TriggerLight, fill_framed, fill_rounded};
 use crate::canvas::{Canvas, fit};
 use crate::rect::Rect;
 use crate::scale::Scale;
@@ -17,9 +17,6 @@ use crate::theme::{self, BLACK, Rgb, WHITE};
 const RECORD: Rgb = 0x001E_9BFF;
 /// The DJ's beanie.
 const BEANIE: Rgb = 0x00B2_1FC4;
-/// Where a knob's travel starts, and how far it turns, in degrees.
-const KNOB_START: f64 = 135.0;
-const KNOB_SWEEP: f64 = 270.0;
 /// How far a knob's outline goes past the ends of its ring, in degrees.
 const KNOB_OUTLINE: f64 = 7.0;
 /// Half the thickness of a rail inside its outline (at scale 1).

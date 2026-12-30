@@ -5,7 +5,7 @@
 /// notes or followed from a device.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ClockMessage {
-    /// One of the 24 pulses of a beat.
+    /// One of the [`PULSES_PER_BEAT`] pulses of a beat.
     Pulse,
     /// Play from the start of the song.
     Start,
@@ -16,6 +16,9 @@ pub enum ClockMessage {
     /// Song position pointer: sixteenth notes (6 pulses each) from the start.
     Position(u16),
 }
+
+/// Pulses in a beat.
+pub(crate) const PULSES_PER_BEAT: u32 = 24;
 
 /// The highest song position a pointer holds (14 bits).
 const MAX_POSITION: u16 = 0x3FFF;

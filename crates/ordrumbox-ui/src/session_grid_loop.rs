@@ -6,7 +6,7 @@ use crate::menu_action::{GridAction, TrackAction};
 use crate::panel::{Dropdown, Id};
 use ordrumbox_core::Track;
 use ordrumbox_core::json::Value;
-use ordrumbox_core::song::BEATS_PER_MEASURE;
+use ordrumbox_core::steps::BEATS_PER_MEASURE;
 use ordrumbox_core::track::MAX_STEPS_PER_BEAT;
 use ordrumbox_core::wording::count_label;
 use ordrumbox_logic::UndoStep;

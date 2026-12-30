@@ -6,7 +6,7 @@
 
 use ordrumbox_core::json::Object;
 use ordrumbox_engine::synth_model as model;
-use ordrumbox_engine::synth_preset::{SEMITONE_RANGE, WAVES};
+use ordrumbox_engine::synth_preset::{OCTAVE_RANGE, SEMITONE_RANGE, WAVES};
 
 use crate::panel::{Item, Kind};
 use crate::scale::Scale;
@@ -24,8 +24,6 @@ const WAVE_LABELS: [&str; WAVES.len()] = [
     "sin", "tri", "saw", "sqr", "rnd", "fld", "wrp", "skw", "vow", "org", "res", "mtl", "dig", "hsy", "crs", "cow",
     "tom", "htm", "rid",
 ];
-/// An octave's range when the synth's table has none for the field.
-const OCTAVE_RANGE: (f64, f64) = (-4.0, 4.0);
 /// The points of a wave's picture.
 const WAVE_POINTS: usize = 48;
 
@@ -65,10 +63,7 @@ pub(crate) fn push_strip(
         let id = field_id(fields, &path)?;
         let kind = match *key {
             "wave" => wave_spin(draft, &path, &WAVES),
-            "octave" => {
-                let range = model::find_meta(&path).map_or(OCTAVE_RANGE, |m| (m.min, m.max));
-                whole_spin(draft, &path, range)
-            }
+            "octave" => whole_spin(draft, &path, OCTAVE_RANGE),
             "semitone" => whole_spin(draft, &path, SEMITONE_RANGE),
             "sync" => Kind::Led { on: model::is_osc2_synced(draft) },
             _ => knob_kind(draft, &path, lfo),

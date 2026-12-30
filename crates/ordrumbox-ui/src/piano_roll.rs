@@ -10,7 +10,6 @@
 
 use ordrumbox_core::midi_keys::{MIDDLE_C, MIDDLE_C_KEY, ROLL_KEY_COUNT, ROLL_KEY_MIN, ROLL_LOWEST_KEY, key_name};
 use ordrumbox_core::note_positions::{SubKind, SubPosition};
-use ordrumbox_core::pattern_engine::played_steps;
 use ordrumbox_core::steps::{absolute_step, beat_ticks};
 use ordrumbox_core::{Note, Track};
 
@@ -207,12 +206,13 @@ impl RollView<'_> {
     }
 
     /// Whether note `n`, or one of its sub-positions, sounds on `step`: on
-    /// each step the engine plays it ([`played_steps`]).
+    /// each step the engine plays it ([`Track::played_steps`]).
     fn is_sounding(&self, n: usize, step: i64) -> bool {
         let note = &self.track.notes[n];
         let base = absolute_step(note.beat, note.step, self.track.steps_per_beat());
         let subs = self.subs.get(n).map_or(&[][..], Vec::as_slice);
-        played_steps(self.track, base, beat_ticks(self.beat_count))
+        self.track
+            .played_steps(base, beat_ticks(self.beat_count))
             .into_iter()
             .any(|at| at == step || subs.iter().any(|s| s.step - base + at == step))
     }

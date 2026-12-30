@@ -35,7 +35,7 @@ pub(super) fn draw_track_row(canvas: &mut Canvas, track: &Track, i: usize, view:
     let list = Rect::new(band.x, band.y, (layout.grid_left - scale.px() - band.x).max(0), band.h);
     for (r, color) in [(band, row_colors::band(row_color, focused)), (list, row_colors::list(row_color))] {
         if let Some(color) = color {
-            canvas.fill_rect(r.x, r.y, r.w, r.h, color);
+            canvas.fill(r, color);
         }
     }
     draw_vu_stripe(canvas, (i, row_color), y, view, layout);
@@ -82,7 +82,7 @@ pub(in crate::view) fn draw_fx_marks(canvas: &mut Canvas, track: &Track, i: usiz
     let color = TrackColor::of(&track.name).color();
     for (effect, on) in editors::fx_lit(track).into_iter().enumerate() {
         let Some(mark) = layout.fx_mark_rect(i, effect) else { return };
-        canvas.fill_rect(mark.x, mark.y, mark.w, mark.h, row_colors::fx_mark(color, on));
+        canvas.fill(mark, row_colors::fx_mark(color, on));
     }
 }
 
@@ -148,7 +148,7 @@ fn draw_switch_box(
         // On ink: the red of a mute is that of a red row too.
         (Some(lit), Look::Cartoon) => (theme::ink(), theme::mix(lit, theme::WHITE, LIT_LETTER_LIGHT)),
     };
-    canvas.fill_rect(r.x, r.y, r.w, r.h, ground);
+    canvas.fill(r, ground);
     let letter_scale = Scale::whole((r.w / SWITCH_LETTER_WIDTH).max(1));
     let inset = (r.w - 8 * letter_scale) / 2;
     if inset >= 0 {

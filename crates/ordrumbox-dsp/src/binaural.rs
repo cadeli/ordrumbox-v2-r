@@ -303,6 +303,15 @@ impl Binaural {
         self.walls = [0.0; 2];
     }
 
+    /// Start again from silence when a sample that is not a finite number got
+    /// into a lowpass: it would never leave it. Once per block.
+    fn recover(&mut self) {
+        let states = self.shades.iter().map(|shade| shade.state).chain(self.walls);
+        if !states.into_iter().all(f64::is_finite) {
+            self.silence();
+        }
+    }
+
     /// Coming in from off, forget the sound held from before it went off.
     fn clear_before_coming_in(&mut self, is_on: bool) {
         if is_on && self.mix <= 0.0 {
@@ -318,6 +327,7 @@ impl Binaural {
     pub fn process(&mut self, is_on: bool, target: Place, left: &mut [f32], right: &mut [f32]) {
         let frames = left.len().min(right.len()).min(MAX_BLOCK);
         let (left, right) = (&mut left[..frames], &mut right[..frames]);
+        self.recover();
         self.clear_before_coming_in(is_on);
         let sample_rate = self.sample_rate;
         let place = match self.place {

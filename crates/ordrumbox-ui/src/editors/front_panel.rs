@@ -5,14 +5,15 @@
 
 use super::TrackView;
 use super::layout::{Rows, grey_out, knob_row_h};
-use crate::control::{Format, Spec};
+use crate::control::Format;
 use crate::panel::{Id, Item, Kind};
 use crate::rect::Rect;
+use crate::synth_control;
 use crate::synth_strip::wave_spin;
 use ordrumbox_core::json::Object;
 use ordrumbox_engine::synth_model as model;
 use ordrumbox_engine::synth_preset::tags::Facet;
-use ordrumbox_engine::synth_preset::{DECAY_MAX_SECONDS, GLIDE_MAX_SECONDS, SynthPresets, WAVES};
+use ordrumbox_engine::synth_preset::{SynthPresets, WAVES};
 
 /// The panel's title while the preset has no instrument.
 const UNTAGGED_TITLE: &str = "SYNTH";
@@ -60,13 +61,14 @@ impl FrontPanelView {
 }
 
 /// A knob of the front panel: the preset setting it edits, its label, how it
-/// reads, its range and what its tooltip says.
+/// reads and what its tooltip says. Its range and its step are those of the
+/// synth editor's knob, but for a narrower `range` of its own.
 #[derive(Debug, Clone, Copy)]
 pub struct FrontControl {
     pub path: &'static str,
     pub label: &'static str,
     pub format: Format,
-    pub spec: Spec,
+    range: Option<(f64, f64)>,
     pub unit: &'static str,
     pub help: &'static str,
 }
@@ -75,7 +77,7 @@ const OCTAVE: FrontControl = FrontControl {
     path: model::PRESET_OCTAVE,
     label: "Octave",
     format: Format::SignedPlain,
-    spec: Spec::knob(-2.0, 2.0, 1.0, 0.0),
+    range: Some((-2.0, 2.0)),
     unit: "",
     help: "the preset's octave, -2 to +2: every oscillator moves with the first",
 };
@@ -84,7 +86,7 @@ const GLIDE: FrontControl = FrontControl {
     path: "voice.glide",
     label: "Glide",
     format: Format::TwoDecimals,
-    spec: Spec::knob(0.0, GLIDE_MAX_SECONDS, 0.001, 0.0),
+    range: None,
     unit: "s",
     help: "how long a note takes to slide from the one before it (a mono or legato preset)",
 };
@@ -93,7 +95,7 @@ const ACCENT: FrontControl = FrontControl {
     path: "voice.accent",
     label: "Accent",
     format: Format::Percent,
-    spec: Spec::knob(0.0, 1.0, 0.01, 0.0).percent(),
+    range: None,
     unit: "",
     help: "how much louder and brighter a loud note plays: the filter opens with the velocity",
 };
@@ -102,7 +104,7 @@ const CUTOFF: FrontControl = FrontControl {
     path: "filter.freq",
     label: "Cutoff",
     format: Format::Freq,
-    spec: Spec::knob(ordrumbox_dsp::MIN_FILTER_FREQ, ordrumbox_dsp::MAX_FILTER_FREQ, 1.0, 400.0).log_full_travel(),
+    range: None,
     unit: "",
     help: "where the filter starts cutting, in Hz",
 };
@@ -111,7 +113,7 @@ const RESONANCE: FrontControl = FrontControl {
     path: "filter.Q",
     label: "Q",
     format: Format::TwoDecimals,
-    spec: Spec::knob(ordrumbox_dsp::MIN_SYNTH_Q, ordrumbox_dsp::MAX_SYNTH_Q, 0.1, 1.0),
+    range: None,
     unit: "",
     help: "how much the filter rings at its cutoff",
 };
@@ -120,7 +122,7 @@ const ENV: FrontControl = FrontControl {
     path: "filterEnv.filterEnvelopeAmount",
     label: "Env",
     format: Format::Percent,
-    spec: Spec::knob(0.0, 1.0, 0.01, 0.0).percent(),
+    range: None,
     unit: "",
     help: "how far the filter envelope opens the filter",
 };
@@ -129,7 +131,7 @@ const DECAY: FrontControl = FrontControl {
     path: "filterEnv.decay",
     label: "Decay",
     format: Format::TwoDecimals,
-    spec: Spec::knob(0.001, DECAY_MAX_SECONDS, 0.001, 0.2).log_full_travel(),
+    range: None,
     unit: "s",
     help: "how fast the filter envelope closes the filter after the attack: short, a pluck",
 };
@@ -138,7 +140,7 @@ const SAT: FrontControl = FrontControl {
     path: "filter.drive",
     label: "Sat",
     format: Format::Percent,
-    spec: Spec::knob(0.0, 1.0, 0.01, 0.0).percent(),
+    range: None,
     unit: "",
     help: "the filter's drive: how hard the sound is pushed into it",
 };
@@ -195,16 +197,11 @@ fn push_knob(rows: &mut Rows, slot: Rect, view: &TrackView, control: &FrontContr
 /// The knob of `control`, at its value in the preset of `view`.
 fn knob_kind(view: &TrackView, control: &FrontControl) -> Kind {
     let draft = &view.front_panel.draft;
-    let value = value_of(draft, control);
-    let mut spec = control.spec;
-    spec.default = model::default_value(draft, control.path).or(spec.default);
+    let mut spec = synth_control::path_spec(draft, control.path);
+    if let Some((min, max)) = control.range {
+        (spec.min, spec.max) = (min, max);
+    }
+    // What the preset plays without it is the knob's default.
+    let value = model::number(draft, control.path).or(spec.default).unwrap_or(spec.min);
     Kind::labelled_value(spec, value, control.label, control.format.value(value, control.unit), false)
-}
-
-/// The value of `control` in the preset's `draft`, or what it plays without one.
-fn value_of(draft: &Object, control: &FrontControl) -> f64 {
-    model::number(draft, control.path)
-        .or_else(|| model::extra_value(draft, control.path))
-        .or(control.spec.default)
-        .unwrap_or(control.spec.min)
 }

@@ -5,7 +5,6 @@ use super::{Session, Workspace};
 use crate::editors::Choice;
 use crate::panel::Id;
 use ordrumbox_core::Track;
-use ordrumbox_core::automation::song_instruments;
 
 impl Session {
     /// The tracks to choose from, each with what it plays, track `t`
@@ -42,7 +41,7 @@ impl Session {
     /// The instruments of the song in song mode; none in pattern mode.
     fn song_track_names(&self) -> Vec<String> {
         let song = self.song().filter(|_| self.is_song_mode());
-        song.map_or_else(Vec::new, |song| song_instruments(song, &self.editor.library().patterns))
+        song.map_or_else(Vec::new, |song| song.instruments(&self.editor.library().patterns))
     }
 
     /// The track list set to `value`, one of [`Session::track_choice`]'s: the

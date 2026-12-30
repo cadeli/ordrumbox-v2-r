@@ -3,11 +3,13 @@
 
 use super::{
     COMP_ATTACK_MS_RANGE, COMP_RATIO_RANGE, COMP_RELEASE_MS_RANGE, COMP_THRESHOLD_DB_RANGE, DELAY_FEEDBACK_RANGE,
-    DUCK_RELEASE_MS_RANGE, EQ_GAIN_DB_RANGE, EQ_MID_HZ_RANGE, MAX_CHOKE_GROUPS, MAX_FILTER_FREQ, MAX_FILTER_Q,
-    MAX_HITS_PER_MEASURE, MAX_LOOP_STEPS, MAX_STEPS_PER_BEAT, MIN_FILTER_FREQ, MIN_FILTER_Q, PAN_RANGE,
-    SATURATION_OUTPUT_DB_RANGE, SATURATION_SPLIT_HZ_RANGE, TRANSPOSE_RANGE, VOLUME_RANGE,
+    DUCK_RELEASE_MS_RANGE, EQ_GAIN_DB_RANGE, EQ_MID_HZ_RANGE, MAX_CHOKE_GROUPS, MAX_FILTER_Q, MAX_HITS_PER_MEASURE,
+    MAX_LOOP_STEPS, MAX_STEPS_PER_BEAT, MIN_FILTER_Q, PAN_RANGE, SATURATION_OUTPUT_DB_RANGE, SATURATION_SPLIT_HZ_RANGE,
+    TRANSPOSE_RANGE, VOLUME_RANGE,
 };
-use crate::pattern::GROOVE_AMOUNT_RANGE;
+use crate::LineSeed;
+use crate::effect_types::{MAX_FILTER_FREQ, MIN_FILTER_FREQ};
+use crate::groove::GROOVE_AMOUNT_RANGE;
 use crate::steps::MAX_BEAT_COUNT;
 
 /// The bounds of the numeric settings an edit clamps to.
@@ -71,7 +73,7 @@ pub(super) const VALUE_RANGES: [(&str, f64, f64); 60] = [
     ("composeCoupling", -100.0, 100.0),
     ("composeVariation", 0.0, 100.0),
     ("composeStyleWeight", 0.0, 100.0),
-    ("composeSeed", 0.0, 9999.0),
+    ("composeSeed", 0.0, LineSeed::MAX as f64),
 ];
 
 /// Keys written rounded to 2 decimals.

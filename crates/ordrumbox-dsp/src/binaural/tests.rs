@@ -150,3 +150,24 @@ fn turned_back_on_it_plays_nothing_of_the_sound_before() {
         }
     }
 }
+
+#[test]
+fn a_sample_not_finite_leaves_the_placement() {
+    for bad in [f32::NAN, f32::INFINITY] {
+        let mut binaural = Binaural::new(48_000.0);
+        binaural.settle(true);
+        let mut play = |first: f32| {
+            let mut left = [0.2; MAX_BLOCK];
+            left[0] = first;
+            let mut right = left;
+            binaural.process(true, Place::of_track(0.5, 0.7), &mut left, &mut right);
+            left
+        };
+        play(bad);
+        // Long enough for the sample to come out of the reflections.
+        for _ in 0..100 {
+            play(0.2);
+        }
+        assert!(play(0.2).iter().all(|s| s.is_finite() && s.abs() > 0.01), "{bad}");
+    }
+}

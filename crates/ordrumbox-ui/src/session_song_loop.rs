@@ -15,6 +15,7 @@ use crate::menu;
 use crate::menu_action::{LoopAction, LoopTarget};
 use crate::panel::{Dropdown, Id};
 use crate::scale::Scale;
+use ordrumbox_core::Song;
 use ordrumbox_core::automation::STEPS_PER_MEASURE;
 use ordrumbox_core::song::shown_measure;
 
@@ -49,7 +50,7 @@ impl Session {
         let layout = self.song_layout(size);
         let first = self.first_song_measure(&layout);
         let snap = layout.snap_steps();
-        let total = self.song().map_or(1, |song| song.length_measures().max(1.0).ceil() as u32) * STEPS_PER_MEASURE;
+        let total = self.song().map_or(STEPS_PER_MEASURE, Song::step_count);
         let before = self.song_loop_marks();
         let region = match drag {
             LoopDrag::New { anchor, press_x, measure, is_started } => {

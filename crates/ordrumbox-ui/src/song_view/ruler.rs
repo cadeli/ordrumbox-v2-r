@@ -6,7 +6,8 @@
 use super::draw::Page;
 use super::*;
 use ordrumbox_core::automation::{STEPS_PER_BEAT, STEPS_PER_MEASURE};
-use ordrumbox_core::song::{BEATS_PER_MEASURE, MAX_LOADED_MEASURES};
+use ordrumbox_core::song::MAX_LOADED_MEASURES;
+use ordrumbox_core::steps::BEATS_PER_MEASURE;
 
 use crate::font;
 use crate::theme::Look;

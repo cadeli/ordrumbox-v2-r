@@ -5,8 +5,8 @@
 use std::collections::BTreeMap;
 
 use crate::drum_taxonomy::{InstrumentFamily, instrument_family};
-use crate::hit::Hit;
-use crate::pattern_engine::{Hits, pattern_ticks, played_steps};
+use crate::hit::{Hit, Hits};
+use crate::pattern_engine::pattern_ticks;
 use crate::steps::{TICK, absolute_step, step_to_tick};
 use crate::{Pattern, Track};
 
@@ -51,7 +51,7 @@ pub fn written_energy(pattern: &Pattern) -> f64 {
 fn onset_velocities(track: &Track, ticks: i64) -> f64 {
     let mut onsets: BTreeMap<i64, f64> = BTreeMap::new();
     for note in &track.notes {
-        for step in played_steps(track, absolute_step(note.beat, note.step, track.steps_per_beat()), ticks) {
+        for step in track.played_steps(absolute_step(note.beat, note.step, track.steps_per_beat()), ticks) {
             let loudest = onsets.entry(step).or_default();
             *loudest = loudest.max(note.velocity);
         }

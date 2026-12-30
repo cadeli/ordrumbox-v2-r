@@ -1,12 +1,80 @@
 //! A pattern's MIDI key map: which strip each track takes its sidechain key
 //! from, the MIDI target of each track, and what each key plays live.
 
+use ordrumbox_core::midi_bytes::{CHANNEL_COUNT, KEY_COUNT};
+use ordrumbox_core::midi_keys::semitone_ratio;
 use ordrumbox_core::{Hit, Pattern, Track};
 
 use super::{Event, Pass, PassContext, Voice, heard_strips, root_key, sound_for};
 use crate::assign::TrackSound;
 use crate::kit::SampleBank;
-use crate::midi::{KeyMap, Target, track_targets};
+use crate::midi::{Target, track_targets};
+
+/// What each MIDI note plays live: the tracks of a pattern, one event each
+/// at full velocity and pitch 0 (the note's velocity scales it, its key
+/// pitches it), through the pattern's strips.
+#[derive(Debug, Clone, PartialEq)]
+pub struct KeyMap {
+    /// One event per track that plays something; its strips are the pattern's.
+    pass: Pass,
+    /// The event each key of the drum channel starts.
+    drums: [Option<usize>; KEY_COUNT],
+    /// The event each channel's notes start, and the key of its pitch.
+    channels: [Option<(usize, f64)>; CHANNEL_COUNT],
+}
+
+impl Default for KeyMap {
+    fn default() -> Self {
+        Self { pass: Pass::default(), drums: [None; KEY_COUNT], channels: [None; CHANNEL_COUNT] }
+    }
+}
+
+impl KeyMap {
+    /// The keymap of `pass`'s events, for tracks going to `targets` (their
+    /// pitch 0 that of the events).
+    pub fn new(pass: Pass, targets: &[Option<Target>]) -> Self {
+        let mut drums = [None; KEY_COUNT];
+        let mut channels = [None; CHANNEL_COUNT];
+        for (index, event) in pass.events.iter().enumerate() {
+            match targets.get(event.sound.track()).copied().flatten() {
+                Some(Target::Drum(key)) => drums[usize::from(key)] = Some(index),
+                Some(Target::Melodic { channel, root }) => channels[usize::from(channel)] = Some((index, root)),
+                None => {}
+            }
+        }
+        Self { pass, drums, channels }
+    }
+
+    /// The pass whose events the keys start.
+    #[must_use]
+    pub fn pass(&self) -> &Pass {
+        &self.pass
+    }
+
+    /// The event key `key` on channel `channel` starts, and the pitch ratio
+    /// it plays at. A channel no track has plays the drum keys.
+    #[must_use]
+    pub fn event(&self, channel: u8, key: u8) -> Option<(usize, f64)> {
+        self.played(channel, key).map(|(event, semitones)| (event, semitone_ratio(semitones)))
+    }
+
+    /// The track key `key` on channel `channel` is heard on, and the pitch it
+    /// has there, in semitones: what the note is recorded as.
+    #[must_use]
+    pub fn track(&self, channel: u8, key: u8) -> Option<(usize, f64)> {
+        let (event, semitones) = self.played(channel, key)?;
+        Some((self.pass.events.get(event)?.sound.track(), semitones))
+    }
+
+    /// The event the key starts, and its pitch in semitones.
+    #[inline]
+    fn played(&self, channel: u8, key: u8) -> Option<(usize, f64)> {
+        if let Some(&Some((event, root))) = self.channels.get(usize::from(channel)) {
+            return Some((event, f64::from(key) - root));
+        }
+        self.drums.get(usize::from(key)).copied().flatten().map(|event| (event, 0.0))
+    }
+}
 
 /// The strip each of `tracks` takes its sidechain key from: the one named by
 /// its `sidechain_source`, none when the name is empty, unknown, or its own.
@@ -35,7 +103,7 @@ pub fn keys_a_heard_strip(keys: &[Option<usize>], strip: usize, is_silent: impl 
 /// The MIDI target of each track of `pattern` with the sounds `sounds`: where
 /// its notes go out, and which keys play it live. The events of a key map play
 /// pitch 0 with the track's transpose: so does their key.
-pub fn keymap_targets(pattern: &Pattern, sounds: &[TrackSound], bank: &SampleBank) -> Vec<Option<Target>> {
+fn keymap_targets(pattern: &Pattern, sounds: &[TrackSound], bank: &SampleBank) -> Vec<Option<Target>> {
     track_targets(
         pattern.tracks.iter().enumerate().map(|(t, track)| (track.name.as_str(), root_key(sounds.get(t), bank))),
     )

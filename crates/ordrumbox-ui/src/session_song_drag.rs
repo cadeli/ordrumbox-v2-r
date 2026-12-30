@@ -47,8 +47,7 @@ impl Session {
     pub(super) fn song_room(&self, layout: &SongLayout) -> u32 {
         let Some(song) = self.song() else { return 0 };
         let visible = layout.visible_measures();
-        // A fraction of a measure counts as the whole one.
-        let length = song.length_measures().ceil() as u32;
+        let length = song.whole_measures();
         let is_dragged =
             self.live_song_drag().is_some_and(|d| matches!(d.source, DragSource::Clip { .. } | DragSource::ClipEnd(_)));
         if is_dragged { visible.max(TAIL_MEASURES) } else { TAIL_MEASURES.max(visible.saturating_sub(length)) }

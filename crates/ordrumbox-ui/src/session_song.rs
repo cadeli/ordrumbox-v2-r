@@ -86,15 +86,16 @@ impl Session {
         let Some(song) = self.song() else { return 0.0 };
         match self.playback.tick() {
             Some(tick) if self.is_song_playing() => song.measure_at_tick(tick),
-            _ => f64::from(self.transport.song_cursor).min(last_measure(song)),
+            _ => f64::from(self.transport.song_cursor.min(last_measure(song))),
         }
     }
 
     /// The measure the playhead is on: where the song
     /// plays, else the cursor. What a pattern is added at from the lists.
     pub(super) fn playhead_measure(&self) -> u32 {
-        let last = self.song().map_or(0.0, last_measure);
-        self.song_cursor_measure().floor().min(last) as u32
+        let last = self.song().map_or(0, last_measure);
+        // Floored: truncating is meant.
+        (self.song_cursor_measure() as u32).min(last)
     }
 
     /// The rows the song's grid scrolls through: the patterns', the
@@ -139,7 +140,7 @@ impl Session {
 
     /// Measures the song's grid spans: the song, and the room to drop on.
     pub(super) fn song_measure_total(&self, layout: &SongLayout) -> u32 {
-        self.song().map_or(0, |song| song.length_measures().ceil() as u32 + self.song_room(layout))
+        self.song().map_or(0, |song| song.whole_measures() + self.song_room(layout))
     }
 
     pub(super) fn song_layout(&self, size: (i32, i32, Scale)) -> SongLayout {
@@ -294,7 +295,7 @@ impl Session {
     /// ← →: the cursor a measure back or on, inside the song.
     pub fn move_song_cursor(&mut self, delta: i64) {
         let Some(song) = self.song() else { return };
-        let last = last_measure(song) as i64;
+        let last = i64::from(last_measure(song));
         let measure = (self.song_cursor_measure().floor() as i64 + delta).clamp(0, last);
         self.set_song_cursor(measure as u32);
         self.message = format!("cursor at measure {}", measure + 1);
@@ -303,14 +304,14 @@ impl Session {
     /// The measure the selected song plays from: the cursor, where it is
     /// shown, inside the song.
     pub(super) fn song_start(&self) -> u64 {
-        let last = self.song().map_or(0.0, last_measure);
-        u64::from(self.transport.song_cursor).min(last as u64)
+        let last = self.song().map_or(0, last_measure);
+        u64::from(self.transport.song_cursor.min(last))
     }
 }
 
 /// The last measure of `song`, from 0: it starts inside a song that ends inside a measure.
-fn last_measure(song: &Song) -> f64 {
-    (song.length_measures().ceil() - 1.0).max(0.0)
+fn last_measure(song: &Song) -> u32 {
+    song.whole_measures().saturating_sub(1)
 }
 
 #[cfg(test)]

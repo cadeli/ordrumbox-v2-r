@@ -67,7 +67,7 @@ pub fn draw(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
 fn draw_scroll_bar(canvas: &mut Canvas, view: &RollView, layout: &RollLayout) {
     let s = layout.scale;
     let (bar, thumb) = (layout.bar, layout.bar_thumb(view));
-    canvas.fill_rect(bar.x, bar.y, bar.w, bar.h, theme::cell_beat());
+    canvas.fill(bar, theme::cell_beat());
     let shown = layout.shown(view) as i32;
     let color = if shown < view.beat_count { theme::muted() } else { theme::line() };
     canvas.fill_rect(thumb.0, bar.y + s.px(), thumb.1, bar.h - 2 * s.px(), color);

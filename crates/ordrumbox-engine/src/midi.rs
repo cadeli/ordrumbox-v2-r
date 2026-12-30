@@ -11,9 +11,7 @@
 
 use ordrumbox_core::instruments::catalog;
 use ordrumbox_core::midi_bytes::{CHANNEL_COUNT, KEY_COUNT, MAX_DATA};
-use ordrumbox_core::midi_keys::{DRUM_CHANNEL, semitone_ratio};
-
-use crate::pass::Pass;
+use ordrumbox_core::midi_keys::DRUM_CHANNEL;
 
 /// The channel whose notes choose the pattern (channel 16): key 0 is the
 /// first pattern, key 1 the second... No track is on it.
@@ -124,58 +122,6 @@ pub fn track_targets<'a>(tracks: impl IntoIterator<Item = (&'a str, f64)>) -> Ve
             },
         })
         .collect()
-}
-
-/// What each MIDI note plays live: the tracks of a pattern, one event each
-/// at full velocity and pitch 0 (the note's velocity scales it, its key
-/// pitches it), through the pattern's strips.
-#[derive(Debug, Clone, PartialEq)]
-pub struct KeyMap {
-    /// One event per track that plays something; its strips are the pattern's.
-    pass: Pass,
-    /// The event each key of the drum channel starts.
-    drums: [Option<usize>; KEY_COUNT],
-    /// The event each channel's notes start, and the key of its pitch.
-    channels: [Option<(usize, f64)>; CHANNEL_COUNT],
-}
-
-impl Default for KeyMap {
-    fn default() -> Self {
-        Self { pass: Pass::default(), drums: [None; KEY_COUNT], channels: [None; CHANNEL_COUNT] }
-    }
-}
-
-impl KeyMap {
-    /// The keymap of `pass`'s events, for tracks going to `targets` (their
-    /// pitch 0 that of the events).
-    pub fn new(pass: Pass, targets: &[Option<Target>]) -> Self {
-        let mut drums = [None; KEY_COUNT];
-        let mut channels = [None; CHANNEL_COUNT];
-        for (index, event) in pass.events.iter().enumerate() {
-            match targets.get(event.sound.track()).copied().flatten() {
-                Some(Target::Drum(key)) => drums[usize::from(key)] = Some(index),
-                Some(Target::Melodic { channel, root }) => channels[usize::from(channel)] = Some((index, root)),
-                None => {}
-            }
-        }
-        Self { pass, drums, channels }
-    }
-
-    /// The pass whose events the keys start.
-    #[must_use]
-    pub fn pass(&self) -> &Pass {
-        &self.pass
-    }
-
-    /// The event key `key` on channel `channel` starts, and the pitch ratio
-    /// it plays at. A channel no track has plays the drum keys.
-    #[must_use]
-    pub fn event(&self, channel: u8, key: u8) -> Option<(usize, f64)> {
-        if let Some(&Some((event, root))) = self.channels.get(usize::from(channel)) {
-            return Some((event, semitone_ratio(f64::from(key) - root)));
-        }
-        self.drums.get(usize::from(key)).copied().flatten().map(|event| (event, 1.0))
-    }
 }
 
 /// The pattern (from 0) a note on `channel` at `key` chooses, if it is on the pattern channel.

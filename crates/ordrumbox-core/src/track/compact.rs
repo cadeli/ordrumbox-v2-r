@@ -6,8 +6,7 @@ use std::collections::HashMap;
 use super::Track;
 use crate::json::Value;
 use crate::note::Note;
-use crate::pattern_engine::{played_steps, steps_in_pass};
-use crate::steps::{absolute_step, beat_ticks};
+use crate::steps::{absolute_step, beat_ticks, steps_in_pass};
 
 /// What a note sounds like, wherever it is:
 /// every field but its beat and step — its `stepPercent` included, as in
@@ -72,7 +71,7 @@ impl Track {
         let step_of = |n: &Note| absolute_step(n.beat, n.step, steps_per_beat);
         let original = Self::step_signatures(self.notes.iter(), steps_per_beat, |s| [s]);
         let pass = beat_ticks(pattern_beats);
-        let played = Self::step_signatures(self.notes.iter(), steps_per_beat, |s| played_steps(self, s, pass));
+        let played = Self::step_signatures(self.notes.iter(), steps_per_beat, |s| self.played_steps(s, pass));
         let Some(loop_at) = (1..current).find(|&loop_at| {
             let kept = || self.notes.iter().filter(|n| step_of(n) < loop_at);
             let looped = Self::step_signatures(kept(), steps_per_beat, |s| [s]);

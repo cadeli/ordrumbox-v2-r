@@ -124,7 +124,7 @@ pub(super) fn draw_switches(
             (false, false) => theme::line(),
         };
         match theme::look() {
-            Look::Flat => canvas.fill_rect(r.x, r.y, r.w, r.h, back),
+            Look::Flat => canvas.fill(r, back),
             Look::Cartoon => super::cartoon::draw_switch(canvas, r, if is_on { lit } else { theme::panel() }, s),
         }
         let ink = if is_on { theme::on_accent(theme::bg()) } else { theme::muted() };
