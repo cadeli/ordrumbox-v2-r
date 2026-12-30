@@ -166,4 +166,13 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn a_choice_is_kept_as_a_preset_holds_it_and_shown_by_its_label() {
+        assert_eq!(choice_value("filter.slope", "24"), Value::from(24.0));
+        assert_eq!(choice_value("vco2.semitone", "-7"), Value::from(-7.0));
+        assert_eq!(choice_value("vco1.wave", "sine"), Value::from("sine"));
+        assert_eq!(choice_labels("filter2.routing"), Some(vec!["Ser", "Par"]));
+        assert_eq!(choice_labels("vco1.wave"), None, "its values are its labels");
+    }
 }

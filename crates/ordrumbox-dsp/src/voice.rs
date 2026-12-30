@@ -704,4 +704,15 @@ mod tests {
         voice.start(&params(), &SampleBuffer::default(), RATE, 1);
         assert!(!voice.is_active());
     }
+
+    #[test]
+    fn a_loop_crossfades_both_sides_alike() {
+        let ramp: Vec<f32> = (0..100).map(|i| i as f32).collect();
+        let buffer = SampleBuffer::from_channels(ramp.clone(), Some(ramp), SAMPLE_RATE);
+        let mut voice = SampleVoice::default();
+        voice.start(&shaped(SampleShape { looping: true, ..SampleShape::default() }), &buffer, RATE, 1);
+        let (l, r) = render(&mut voice, &buffer, 600);
+        let apart = l.iter().zip(&r).map(|(l, r)| (l - r).abs()).fold(0.0, f32::max);
+        assert!(l[200] > 0.0 && apart < 1e-3, "{apart}");
+    }
 }

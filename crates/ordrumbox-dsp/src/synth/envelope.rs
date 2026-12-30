@@ -211,4 +211,11 @@ mod tests {
         assert_eq!(envelope.step(0.0, 0.0, 0.0), 0.0);
         assert!(envelope.is_idle());
     }
+
+    #[test]
+    fn a_decay_too_short_to_hear_goes_straight_to_the_sustain() {
+        let mut envelope = Envelope::new(Segment::Attack);
+        let adsr = Adsr { decay: INSTANT / 2.0, ..ADSR };
+        assert_eq!(envelope.step(0.1, adsr, 1.0, |norm| norm), 0.5, "no peak shown");
+    }
 }

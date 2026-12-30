@@ -77,4 +77,12 @@ mod tests {
         assert_eq!(closest(&s, &t, 1.0), 1);
         assert_eq!(closest(&s, &t, 0.5), 3);
     }
+
+    #[test]
+    fn syncopation_is_the_mean_over_the_onsets() {
+        let metric = measure_weights(4, 4);
+        // The step before beat 3, held over it: weaker by the difference.
+        let one = metric[8] - metric[7];
+        assert_eq!(syncopation(&[7, 9], &metric), (one + (metric[0] - metric[9])) / 2.0);
+    }
 }

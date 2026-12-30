@@ -327,4 +327,12 @@ mod tests {
         assert_eq!((side.split_low, side.tone_low, side.fold_prev), (0.0, 0.0, 0.0));
         assert_eq!(side.dc_blocker, DcBlocker::default());
     }
+
+    #[test]
+    fn a_bias_leaves_silence_silent() {
+        let settings = StripSettings { saturation_bias: 1.0, ..driven(Saturation::Tanh, 3.0) };
+        let block = SaturationBlock::new(&settings, RATE).unwrap();
+        let mut state = SaturationState::default();
+        assert!((0..100).all(|_| state.process(&block, 0.0, 0.0) == (0.0, 0.0)));
+    }
 }

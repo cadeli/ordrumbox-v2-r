@@ -98,3 +98,13 @@ fn the_tables_differ_from_one_another() {
     }
     assert_eq!(table_value(Wave::Sine, 0.3, 0.5), 0.0);
 }
+
+#[test]
+fn a_shape_is_read_as_its_harmonics() {
+    let sine: [f64; CYCLE_SIZE] = sine_cycle();
+    let shape = Recipe::Shape(|_, phase| (TAU * phase).sin() + 0.5 * (TAU * 3.0 * phase).cos());
+    for (k, (cos, sin)) in harmonics(&shape, 0.0, &sine).into_iter().enumerate() {
+        let expected = (if k == 3 { 0.5 } else { 0.0 }, if k == 1 { 1.0 } else { 0.0 });
+        assert!((cos - expected.0).abs() < 1e-9 && (sin - expected.1).abs() < 1e-9, "{k}: {cos} {sin}");
+    }
+}

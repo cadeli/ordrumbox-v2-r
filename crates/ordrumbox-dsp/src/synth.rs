@@ -593,9 +593,9 @@ mod tests {
     fn note_starts_on_time_and_ends_after_its_release() {
         let mut voice = SynthVoice::default();
         let patch = SynthPatch { volume: 1.0, ..SynthPatch::default() };
-        voice.start(&patch, 3, 100.0 / 48_000.0, 1);
+        voice.start(&patch, 3, 100.0 / 48_000.0, 7);
         voice.release_at(0.05);
-        assert!(voice.is_active() && voice.track() == 3);
+        assert!(voice.is_active() && voice.track() == 3 && voice.serial() == 7);
         let out = render(&mut voice, 48_000 / 4);
         assert!(out[..100].iter().all(|&s| s == 0.0));
         assert!(out[100..2400].iter().any(|s| s.abs() > 0.01));
@@ -1024,6 +1024,25 @@ mod tests {
     }
 
     #[test]
+    fn a_second_filter_in_parallel_plays_the_same_on_both_sides() {
+        let patch = SynthPatch {
+            osc_freq: [100.0; 3],
+            osc_gain: [1.0, 0.0, 0.0],
+            osc_wave: [Wave::Sawtooth; 3],
+            volume: 1.0,
+            bypass: raw_bypass(),
+            filter2: Some(lowpass_500(Filter2Routing::Parallel, 0.5)),
+            ..SynthPatch::default()
+        };
+        let mut voice = SynthVoice::default();
+        voice.start(&patch, 0, 0.0, 1);
+        let (mut left, mut right) = (vec![0.0; 2_000], vec![0.0; 2_000]);
+        voice.render(48_000.0, 0, &[], &mut left, &mut right);
+        assert!(peak(&left) > 0.1);
+        assert_eq!(left, right);
+    }
+
+    #[test]
     fn a_delayed_lfo_fades_in_and_a_retriggered_one_starts_with_the_note() {
         let route = MatrixRoute { source: MatrixSource::Lfo1, target: MatrixTarget::Volume, amount: -1.0 };
         let base = routed(route);
@@ -1085,5 +1104,26 @@ mod tests {
         // A clock at a sixth of the sample rate: each value lasts six samples.
         let slow = console_noise(NoiseMode::Long, 8_000.0, 600);
         assert!(slow[6..].chunks(6).all(|run| run.iter().all(|x| *x == run[0])));
+    }
+
+    #[test]
+    fn the_matrix_moves_the_noise_clock_by_hertz() {
+        let clocked = |noise_rate: f64, amount: f64| {
+            let route = MatrixRoute { source: MatrixSource::Velocity, target: MatrixTarget::NoiseRate, amount };
+            let mut matrix = [MatrixRoute::default(); MATRIX_SIZE];
+            matrix[0] = route;
+            let patch = SynthPatch {
+                noise_mode: NoiseMode::Long,
+                noise_rate,
+                noise_mix: 1.0,
+                velocity: 1.0,
+                matrix,
+                ..SynthPatch::default()
+            };
+            held(patch, 4_800)
+        };
+        let written = clocked(8_000.0, 0.0);
+        assert!(written.iter().any(|x| *x != 0.0));
+        assert_eq!(clocked(4_000.0, 0.5), written, "half of 8000 Hz more");
     }
 }

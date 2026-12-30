@@ -300,4 +300,11 @@ mod tests {
         // Measure 1 again in measure 2, what was in measure 2 now in measure 3.
         assert_eq!(values(&s, &[16, 20, 32, 36, 48, 52]), [Some(1.0), None, Some(1.0), None, Some(0.0), None]);
     }
+
+    #[test]
+    fn measures_swapped_leave_those_between_them_between() {
+        let mut s = song(&[(0, 1.0), (1, 2.0), (3, 1.0), (4, 3.0), (7, 1.0)]);
+        s.swap_measures(1..3, 4..7);
+        assert_eq!(spans(&s), [(0, 1.0), (5, 2.0), (4, 1.0), (1, 3.0), (7, 1.0)]);
+    }
 }

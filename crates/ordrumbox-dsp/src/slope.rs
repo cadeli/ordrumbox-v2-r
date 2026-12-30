@@ -106,3 +106,15 @@ pub fn stages(k: f64, mode: FilterMode) -> (f64, f64, f64) {
         FilterMode::Notch => (k, k, 1.0),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_slope_is_the_nearer_of_the_two() {
+        let read =
+            [0.0, 12.0, 17.9, 18.0, 24.0, f64::NAN].map(|db| FilterSlope::from_db_per_octave(db).db_per_octave());
+        assert_eq!(read, [12.0, 12.0, 12.0, 24.0, 24.0, 12.0]);
+    }
+}

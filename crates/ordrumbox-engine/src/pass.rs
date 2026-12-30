@@ -757,4 +757,21 @@ mod tests {
         let lfo = decays(r#""decayLfo":{"sync":"1/4","min":60,"max":600,"phase":0.75,"type":"square"}"#);
         assert_eq!(lfo[..8], [0.06, 0.06, 0.6, 0.6, 0.06, 0.06, 0.6, 0.6]);
     }
+
+    #[test]
+    fn a_track_auditioned_plays_with_its_own_settings() {
+        let (library, _) =
+            Library::parse(r#"{"patterns":[{"name":"p","tracks":[{"name":"KICK"},{"name":"SNARE","transpose":12}]}]}"#)
+                .unwrap();
+        let (bank, sounds) = (one_sample_bank(None), [TrackSound::Sample(0), TrackSound::Sample(0)]);
+        let (scales, synths) = (Scales::default(), SynthPresets::default());
+        let ratio =
+            |t| match build_preview(&library.patterns[0], t, &[], context(&bank, &sounds, &scales, &synths), 120.0)
+                .events[..]
+            {
+                [Event { sound: Sound::Sample(voice), .. }] => (voice.track, voice.ratio),
+                ref events => panic!("{events:?}"),
+            };
+        assert_eq!([ratio(0), ratio(1)], [(0, 1.0), (1, 2.0)], "an octave up");
+    }
 }

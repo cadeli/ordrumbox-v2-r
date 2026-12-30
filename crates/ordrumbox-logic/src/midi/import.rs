@@ -486,4 +486,9 @@ mod tests {
         assert_eq!(tracks[1].notes[0].pitch, 0.0, "the key itself, at pitch 0");
         assert!(!imported.message.contains("left out"), "{}", imported.message);
     }
+
+    #[test]
+    fn a_note_ended_on_its_own_tick_plays_one_step() {
+        assert_eq!([Some(0), None, Some(48)].map(|ticks| note_length(ticks, 96.0)), [1.0, 1.0, 2.0]);
+    }
 }

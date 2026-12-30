@@ -270,6 +270,7 @@ mod tests {
         let replay = MoveKind::Replay { from: 0, source_ticks: TICK };
         assert_eq!(spans(&moves), (0..5).map(|t| (t, 288..384, replay)).collect::<Vec<_>>());
         assert!(repeat_moves(&pattern(), &(0..96)).is_empty(), "a one-beat loop has nothing to repeat");
+        assert_eq!(repeat_moves(&pattern(), &(96..192)).len(), 5, "a loop of two beats has its first");
     }
 
     #[test]

@@ -211,6 +211,11 @@ fn removing_a_pattern_moves_the_later_ones_down_and_stops_on_the_one_playing() {
     assert_eq!(controller.pattern_of(0), Some(1));
     controller.remove_pattern(1);
     assert!(!controller.is_playing());
+    // The pattern that plays still, another one selected to play next.
+    controller.play(&library, Mode::Pattern(0));
+    controller.select_pattern(1);
+    controller.remove_pattern(0);
+    assert!(!controller.is_playing());
 }
 
 #[test]
@@ -456,6 +461,10 @@ fn the_next_tick_is_ahead_of_the_lead_on_its_grid_and_inside_the_pass() {
         controller.update(&library);
         audio.render(&mut l, &mut r);
     }
+    let at = f64::from(16 * 256 * TICK) / 4000.0;
+    assert_eq!(controller.pattern_tick(), Some(at as u32));
+    let exact = controller.pattern_playing().map(|playing| playing.exact_tick());
+    assert!(exact.is_some_and(|tick| (tick - at).abs() < 1e-6), "{exact:?} for {at}");
     assert_eq!(next_tick(&controller, 0.0, TICK), Some(2 * TICK));
     assert_eq!(next_tick(&controller, 0.5, TICK), Some(3 * TICK), "beat 2 is closer than the lead");
     assert_eq!(next_tick(&controller, 0.0, TICK / 4), Some(TICK + TICK / 4), "a quarter beat on");
@@ -618,4 +627,103 @@ fn a_midi_note_goes_to_the_track_heard() {
     let keymap = controller.keymaps.back().unwrap();
     let heard = keymap.event(0, 36).map(|(event, _)| keymap.pass().events[event].sound.track());
     assert_eq!((recorded, heard), (Some((1, 0.0)), Some(1)));
+}
+
+/// A controller of `samples` (instrument, path, root note), and its audio side.
+fn controller_of(samples: &[(&str, &str, Option<f64>)], seed: u64) -> (Controller, AudioSide) {
+    let sample = |&(key, path, root_midi): &(&str, &str, Option<f64>)| crate::kit::BankSample {
+        kit: "x".into(),
+        sample: crate::kit::KitSample { key: Some(key.into()), path: path.into(), root_midi, ..Default::default() },
+        buffer: SampleBuffer::mono(vec![0.5; 400], 8000).into(),
+    };
+    let bank = Arc::new(SampleBank::from_samples(samples.iter().map(sample).collect()));
+    Controller::with_rng(8000.0, bank, Scales::default(), SynthPresets::default(), Rng::new(seed))
+}
+
+#[test]
+fn a_track_given_another_sample_plays_it() {
+    let library = |path: &str| {
+        let text = format!(
+            r#"{{"patterns":[{{"name":"p","tracks":[
+                {{"name":"KICK","autoAssign":false,"samplePath":"{path}","notes":[{{}}]}}]}}]}}"#
+        );
+        Library::parse(&text).unwrap().0
+    };
+    let (mut controller, _audio) = controller_of(&[("KICK", "a", None), ("KICK", "b", None)], 1);
+    assert_eq!(controller.sounds(&library("a"), 0), [TrackSound::Sample(0)]);
+    assert_eq!(controller.sounds(&library("b"), 0), [TrackSound::Sample(1)]);
+}
+
+#[test]
+fn a_clock_that_starts_draws_the_sounds_again() {
+    let library = beat_pattern("{}");
+    let is_drawn_again = |seed| {
+        let (mut controller, mut audio) = controller_of(&[("KICK", "a", None), ("KICK", "b", None)], seed);
+        let before = controller.sounds(&library, 0);
+        let (mut l, mut r) = buffers();
+        audio.render_synced(&mut l, &mut r, HostTransport { playing: true, bpm: 120.0, beat: 0.0 });
+        controller.update(&library);
+        assert!(controller.is_playing());
+        controller.sounds(&library, 0) != before
+    };
+    assert!((0..20).any(is_drawn_again), "one of the two kicks, by chance");
+}
+
+#[test]
+fn the_ticks_go_on_over_the_passes_the_ui_was_late_for() {
+    let library = beat_pattern("{}");
+    let (mut controller, mut audio) = controller();
+    let (mut l, mut r) = buffers();
+    let mut render_to = |controller: &mut Controller, pass: u64, is_updated: bool| {
+        while controller.position().is_none_or(|at| at.pass < pass) {
+            if is_updated {
+                controller.update(&library);
+            }
+            audio.render(&mut l, &mut r);
+        }
+    };
+    controller.play(&library, Mode::Pattern(0));
+    render_to(&mut controller, 1, true);
+    render_to(&mut controller, 5, false);
+    render_to(&mut controller, 7, true);
+    assert_eq!(controller.tick().map(|tick| tick / u64::from(TICK)), Some(7));
+}
+
+#[test]
+fn a_variation_set_for_the_next_pass_once_posted_is_played() {
+    let library = beat_pattern("{}");
+    let (mut controller, mut audio) = controller();
+    let (mut l, mut r) = buffers();
+    controller.play(&library, Mode::Pattern(0));
+    audio.render(&mut l, &mut r);
+    controller.update(&library);
+    let next = |c: &Controller| c.sent.back().map(|pass| (pass.number, pass.events.len()));
+    assert_eq!(next(&controller), Some((1, 1)), "posted ahead");
+    let mut variation = LoopVariation::new();
+    variation.push(ordrumbox_core::Move::mute(0, 0..TICK));
+    controller.set_variation(1, variation);
+    controller.update(&library);
+    assert_eq!(next(&controller), Some((1, 0)), "built again without its note");
+}
+
+#[test]
+fn a_midi_key_plays_a_melodic_sample_from_its_root() {
+    let (library, _) = Library::parse(r#"{"patterns":[{"name":"p","tracks":[{"name":"BASS"}]}]}"#).unwrap();
+    let (mut controller, _audio) = controller_of(&[("BASS", "b", Some(60.0))], 1);
+    assert_eq!(controller.midi_track(&library, 0, 60), Some((0, 0.0)));
+}
+
+#[test]
+fn a_midi_key_plays_a_synth_track() {
+    let presets = ordrumbox_core::json::parse(r#"{"BASS":{"vco1":{"gain":1}}}"#).unwrap();
+    let (mut controller, mut audio) =
+        Controller::new(8000.0, bank(), Scales::default(), SynthPresets::from_json(&presets).unwrap());
+    let (library, _) =
+        Library::parse(r#"{"patterns":[{"name":"p","tracks":[{"name":"BASS","useSynth":true}]}]}"#).unwrap();
+    controller.set_live_midi(true);
+    controller.update(&library);
+    audio.trigger(0, 48, 1.0, 0);
+    let (mut l, mut r) = buffers();
+    audio.render(&mut l, &mut r);
+    assert!(l.iter().any(|&s| s != 0.0));
 }

@@ -327,4 +327,25 @@ mod tests {
             assert!(!kick_and_bass || element.section == Section::Break, "loop {index}: kick and bass out together");
         }
     }
+
+    #[test]
+    fn inside_a_section_a_loop_now_and_then_mutes_a_secondary_drum_that_plays() {
+        let mut p = pattern(r#","composeVariation":100"#);
+        p.tracks[2].notes.clear();
+        let is_muted: Vec<Vec<usize>> =
+            (0..64).map(|i| muted(&plan_loop(&p, i, &element(Section::Chorus, 3, 8)))).collect();
+        let count = is_muted.iter().filter(|m| m.contains(&3)).count();
+        assert!((8..32).contains(&count), "about three loops in ten: {count}");
+        assert!(is_muted.iter().all(|m| !m.contains(&2)), "the hat has no note to mute");
+    }
+
+    #[test]
+    fn a_pattern_without_a_seed_draws_from_its_id() {
+        let p = pattern(r#","composeVariation":100"#);
+        let other = Pattern { id: "other".into(), ..p.clone() };
+        let drawn =
+            |p: &Pattern| -> Vec<_> { (0..64).map(|i| plan_triggers(p, i, &element(Section::Chorus, 3, 8))).collect() };
+        assert_eq!(drawn(&p), drawn(&p.clone()));
+        assert_ne!(drawn(&p), drawn(&other));
+    }
 }

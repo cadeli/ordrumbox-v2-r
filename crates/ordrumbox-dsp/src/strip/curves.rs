@@ -130,4 +130,18 @@ mod tests {
             assert_eq!(fold_adaa(x, x), Saturation::Fold.apply(x));
         }
     }
+
+    #[test]
+    fn the_tube_goes_up_to_1_and_never_past_it() {
+        let read = [0.25, 1.0, 3.0].map(|x| Saturation::Tube.apply(x));
+        assert_eq!(read, [0.2, 0.5, 0.75]);
+    }
+
+    #[test]
+    fn the_anti_aliased_clip_is_the_mean_of_the_clip_between_two_samples() {
+        // Under the ceiling, the middle of the two; from -1 to 3, half of the way up to it then flat.
+        for (x, prev, mean) in [(0.8, 0.2, 0.5), (-0.6, 0.2, -0.2), (3.0, -1.0, 0.5)] {
+            assert!((clip_adaa(x, prev) - mean).abs() < 1e-12, "{prev} to {x}: {}", clip_adaa(x, prev));
+        }
+    }
 }

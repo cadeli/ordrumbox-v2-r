@@ -171,3 +171,35 @@ fn a_sample_not_finite_leaves_the_placement() {
         assert!(play(0.2).iter().all(|s| s.is_finite() && s.abs() > 0.01), "{bad}");
     }
 }
+
+#[test]
+fn a_side_wall_is_heard_from_its_angle_not_from_the_ear() {
+    let ahead = Paths::from(Place { side: 0.0, distance: FURTHEST }, f64::from(RATE), 0.0);
+    let aside = Paths::from(Place { side: -1.0, distance: FURTHEST }, f64::from(RATE), 0.0);
+    let between_ears = |way: &Way| way.delay[1] - way.delay[0];
+    let widest = between_ears(&aside.direct);
+    let [left, right, front, _] = &ahead.walls;
+    assert!((0.7 * widest..0.9 * widest).contains(&between_ears(left)), "{} of {widest}", between_ears(left));
+    assert!((between_ears(left) + between_ears(right)).abs() < 1e-9, "the right mirrors the left");
+    assert!(between_ears(front).abs() < 1e-9);
+}
+
+#[test]
+fn a_wall_dulls_what_it_gives_back() {
+    // Ahead and near, the wall behind answers first, 6.4 m later: alone until the next.
+    let (left, _) = placed(&click(2_048), 0.0, NEAREST);
+    let back = &left[850..850 + DIRECT];
+    let lost = level_at(back, 100.0) - level_at(back, WALL_HZ);
+    assert!((2.0..6.0).contains(&lost), "3 dB from the pole, and a little between samples: {lost}");
+}
+
+#[test]
+fn a_way_goes_from_its_first_gain_to_its_second_over_a_block() {
+    let mut history = History::new(64);
+    history.write(std::iter::repeat_n(1.0, 48));
+    let mut out = [0.0; 10];
+    history.add_to(&mut out, (4.0, 4.0), (0.0, 1.0));
+    for (i, value) in out.into_iter().enumerate() {
+        assert!((value - (i + 1) as f64 / 10.0).abs() < 1e-9, "{i}: {value}");
+    }
+}

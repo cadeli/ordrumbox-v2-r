@@ -525,4 +525,21 @@ mod tests {
         assert_eq!(paste_block(&mut p, at(0, 2, 8), &block).placed, 4);
         assert_eq!(places(&p.tracks[0])[4..], [(2, 8), (2, 9), (2, 10), (2, 11)]);
     }
+
+    #[test]
+    fn a_block_copied_from_the_middle_covers_its_own_length_where_it_lands() {
+        let mut p = pattern();
+        let zone = Zone::between(&p, at(0, 1, 0), at(0, 1, 3)).unwrap();
+        let block = Block::copy(&p, &zone);
+        let pasted = paste_block(&mut p, at(0, 3, 0), &block);
+        let landed = Zone { first_track: 0, last_track: 0, start_units: 3 * BEAT_UNITS, end_units: 4 * BEAT_UNITS };
+        assert_eq!(pasted, Pasted { placed: 1, dropped: 0, zone: Some(landed) });
+    }
+
+    #[test]
+    fn a_block_pasted_on_no_track_drops_every_note() {
+        let mut p = pattern();
+        let block = Block::copy(&p, &Zone::whole(&p).unwrap());
+        assert_eq!(paste_block(&mut p, at(2, 0, 0), &block), Pasted { placed: 0, dropped: 7, zone: None });
+    }
 }

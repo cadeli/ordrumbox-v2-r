@@ -67,3 +67,30 @@ pub(super) fn set_per_tick(value: &mut f32, ticks: &mut Vec<f32>, levels: &[Opti
         .map(|(tick, level)| level.unwrap_or_else(|| own.get(tick).copied().unwrap_or(*value)))
         .collect();
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ordrumbox_dsp::strip::DelayMode;
+
+    #[test]
+    fn a_level_held_sets_its_control_but_the_feedback_of_a_slap() {
+        let controls =
+            || AutomationTarget::ALL.into_iter().filter(|&t| strip_control(&StripSettings::MAX, t).is_some());
+        assert!(controls().any(|t| t == AutomationTarget::CompMix));
+        let held = |target: AutomationTarget, mut strip: StripSettings| {
+            let mut lfo = StripLfo::default();
+            set_levels(&mut strip, &mut lfo, |t| if t == target { vec![Some(0.25)] } else { Vec::new() });
+            assert!(lfo.controls.is_empty(), "{target:?}: no LFO for one value");
+            strip_control(&strip, target)
+        };
+        let delayed =
+            |mode: DelayMode| StripSettings { delay_mode: f32::from(mode.code()), ..StripSettings::default() };
+        for target in controls() {
+            assert_eq!(held(target, delayed(DelayMode::Tape)), Some(0.25), "{target:?}");
+        }
+        let slap = delayed(DelayMode::Slap);
+        assert_eq!(held(AutomationTarget::DelayFeedback, slap), Some(slap.delay_feedback));
+        assert_eq!(held(AutomationTarget::DelayMix, slap), Some(0.25));
+    }
+}

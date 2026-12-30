@@ -594,4 +594,16 @@ mod tests {
         note.wrap_grid_position(0, "notes", &mut Vec::new());
         assert_eq!((note.beat, note.step), (2, 2));
     }
+
+    #[test]
+    fn a_lock_is_held_within_its_range_and_none_without_one() {
+        let locks = |lock: Option<f64>| {
+            let note = Note { reverb_lock: lock, delay_lock: lock, ..Note::default() };
+            [note.lock_reverb_mix(), note.lock_delay_mix()]
+        };
+        assert_eq!(locks(Some(0.4)), [Some(0.4); 2]);
+        assert_eq!(locks(Some(3.0)), [Some(1.0); 2]);
+        assert_eq!(locks(Some(f64::NAN)), [None; 2]);
+        assert_eq!(locks(None), [None; 2]);
+    }
 }

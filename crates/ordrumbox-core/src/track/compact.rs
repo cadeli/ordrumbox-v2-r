@@ -136,4 +136,12 @@ mod tests {
         assert!(!track.compact_loop(track.beat_count));
         assert_eq!(track, before);
     }
+
+    #[test]
+    fn a_note_past_the_beats_widens_the_track() {
+        let mut track = Track::new("KICK", 1, 4);
+        assert_eq!(track.step_length(), 4);
+        track.notes = vec![Note { beat: 1, ..Note::default() }];
+        assert_eq!(track.step_length(), 5);
+    }
 }

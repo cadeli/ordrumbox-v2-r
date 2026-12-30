@@ -125,6 +125,9 @@ mod tests {
         // A silent frame counts as a crossing.
         let buffer = SampleBuffer::mono(vec![0.3, 0.3, 0.0, 0.3, 0.3], 1000);
         assert_eq!(buffer.nearest_zero_crossing(0.003, 0.002), 0.002);
+        // Two frames are enough for one.
+        let buffer = SampleBuffer::mono(vec![0.5, -0.5], 1000);
+        assert_eq!(buffer.nearest_zero_crossing(0.0, 0.005), 0.001);
     }
 
     #[test]

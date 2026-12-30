@@ -452,6 +452,31 @@ fn a_legato_note_touching_the_one_before_does_not_attack_again() {
 }
 
 #[test]
+fn a_legato_note_after_a_release_attacks_again() {
+    use ordrumbox_dsp::synth::patch::{Adsr, VoiceMode};
+    let envelope = Adsr { attack: 0.0, decay: 0.01, sustain: 0.2, release: 0.5 };
+    let patch = SynthPatch { peak: 0.5, volume: 1.0, voice_mode: VoiceMode::Legato, envelope, ..SynthPatch::default() };
+    let (_, signal) = two_notes(patch, 0.05);
+    let (held, after) = (peak(&signal[1_800..2_400]), peak(&signal[4_800..5_300]));
+    assert!(after > held * 1.5, "{held} then {after}");
+}
+
+#[test]
+fn a_mono_track_leaves_the_notes_of_the_others() {
+    use ordrumbox_dsp::synth::patch::VoiceMode;
+    let mono = SynthPatch { voice_mode: VoiceMode::Mono, ..SynthPatch::default() };
+    let other = Sound::Synth(SynthStart { track: 1, patch: 1, length_seconds: 1.0, sample: None });
+    let events = vec![synth_event(0, 1.0), Event { sound: other, ..synth_event(0, 1.0) }, synth_event(4_800, 1.0)];
+    let mut engine = engine();
+    let patches = vec![mono, SynthPatch::default()];
+    engine.play(Arc::new(Pass { patches, ..second_pass(events, vec![StripSettings::default(); 2]) }));
+    render(&mut engine, 24_000);
+    let mut tracks: Vec<usize> = engine.synths.iter().filter(|v| v.is_active()).map(SynthVoice::track).collect();
+    tracks.sort_unstable();
+    assert_eq!(tracks, [0, 1]);
+}
+
+#[test]
 fn a_mono_or_legato_track_plays_one_voice() {
     use ordrumbox_dsp::synth::patch::VoiceMode;
     assert_eq!(voices_after_two_notes(VoiceMode::Poly), 2);
@@ -610,6 +635,10 @@ fn follow_seeks_inside_the_pass_and_tells_another_pass() {
     render(&mut engine, 2990);
     assert!(engine.follow(1.001, 64));
     assert_eq!(engine.position().map(|p| (p.pass, p.frame)), Some((0, 9990)));
+    // Right on a note: it is played.
+    engine.play(pass(0, &[0, 6000], 10_000));
+    assert!(engine.follow(0.6, 64));
+    assert_eq!(onsets(&render(&mut engine, 1000)), [0]);
 }
 
 #[test]

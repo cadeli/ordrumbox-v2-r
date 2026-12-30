@@ -366,4 +366,34 @@ mod tests {
         assert_eq!(kick.required, [0, 3]);
         assert_eq!(kick.forbidden, [5], "3 is required now");
     }
+
+    #[test]
+    fn the_quiet_hits_teach_the_share_of_ghost_notes() {
+        let mut quiet = pattern("mine", &[0, 6, 10], 16);
+        for note in &mut quiet.tracks[0].notes[..3] {
+            note.velocity = 0.2;
+        }
+        let styles = learn(&Styles::default(), &[quiet]);
+        let (_, kick) = styles.get("mine").unwrap().part_for("KICK").unwrap();
+        assert_eq!(kick.ghost, 0.25, "3 hits of 12");
+    }
+
+    #[test]
+    fn a_style_tagged_by_several_patterns_is_moved_once() {
+        let mut style = Style::neutral("house");
+        style.parts = vec![("KICK".into(), StylePart { weights: vec![0.0; 16], ..StylePart::default() })];
+        let mut written = Styles::default();
+        written.list.push(style);
+        let mut patterns = [pattern("house", &[3], 8), pattern("house", &[3], 8)];
+        for p in &mut patterns {
+            p.groove = ordrumbox_core::Groove::swing(2);
+            p.groove_amount = 0.6;
+        }
+        let styles = learn(&written, &patterns);
+        let house = styles.get("house").unwrap();
+        let (_, kick) = house.part_for("KICK").unwrap();
+        // 4 measures against 8: a third of the way, for the steps and for the swing.
+        assert!((kick.weights[3] - 1.0 / 3.0).abs() < 1e-9, "{}", kick.weights[3]);
+        assert!((house.swing_amount - 0.2).abs() < 1e-9, "{}", house.swing_amount);
+    }
 }

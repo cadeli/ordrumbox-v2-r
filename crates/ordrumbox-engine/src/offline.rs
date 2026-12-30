@@ -287,6 +287,10 @@ mod tests {
         let (left, _) = render_pattern(&library, 0, 2, &setup, None).unwrap();
         // 3 beats × 2 loops at 100 bpm = 3.6 s.
         assert_eq!(left.len(), 158_760);
+        // Two channels of 4 bytes a sample; the stem of its one track, beside the mix.
+        assert_eq!(mix_bytes(&library, Mode::Pattern(0), 2, EXPORT_RATE), Some(158_760 * 8));
+        assert_eq!(stems_bytes(&library, Mode::Pattern(0), EXPORT_RATE), Some(158_760 / 2 * 8 * 2));
+        assert_eq!(mix_bytes(&library, Mode::Pattern(9), 2, EXPORT_RATE), None);
         assert!(left.iter().any(|s| s.abs() > 0.01));
         assert_eq!(render_pattern(&library, 0, 2, &setup, None).unwrap().0, left, "same seed, same render");
         // The hook runs before each pass, on a copy.

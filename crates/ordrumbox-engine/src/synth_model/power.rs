@@ -140,4 +140,15 @@ mod tests {
         set(&mut d, "filter2.routing", Value::from(FILTER2_ROUTINGS[1]));
         assert!(!is_inert(&d, "filter2.balance"));
     }
+
+    #[test]
+    fn the_second_filter_keeps_its_settings_when_turned_off_and_on() {
+        let mut d = defaults();
+        toggle_card(&mut d, "filter2");
+        set(&mut d, "filter2.freq", Value::from(3210.0));
+        for is_off in [true, false] {
+            toggle_card(&mut d, "filter2");
+            assert_eq!((bypassed(&d, "filter2"), number(&d, "filter2.freq")), (is_off, Some(3210.0)));
+        }
+    }
 }

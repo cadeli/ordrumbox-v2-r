@@ -548,6 +548,9 @@ mod tests {
         let gated = StripSettings { reverb_gate_seconds: 0.25, ..reverb };
         assert!(tail(&reverb) > 1e-3);
         assert!(tail(&gated) < 1e-6, "{}", tail(&gated));
+        let start = |settings: &StripSettings| run(settings, &input).0[2_000..8_000].to_vec();
+        let apart = start(&reverb).iter().zip(start(&gated)).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
+        assert!(apart < 1e-4, "open, the gate leaves the reverb as it is: {apart}");
     }
 
     #[test]

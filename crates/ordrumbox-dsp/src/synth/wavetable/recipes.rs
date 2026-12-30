@@ -182,3 +182,67 @@ pub(super) fn sampled(frames: &SampledFrames, at: f64, k: usize) -> (f64, f64) {
     let phase = PI * (k * k) as f64 / MAX_HARMONICS as f64;
     (amplitude * phase.sin(), amplitude * phase.cos())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The harmonic from 1 to `count` that `level` is the highest at.
+    fn loudest(count: usize, level: impl Fn(usize) -> f64) -> usize {
+        (1..=count).max_by(|&a, &b| level(a).total_cmp(&level(b))).unwrap()
+    }
+
+    #[test]
+    fn a_vowel_peaks_at_its_formants() {
+        // The third formant stands alone in every vowel, whatever the others do.
+        for (index, formants) in VOWELS.iter().enumerate() {
+            let at = index as f64 / (VOWELS.len() - 1) as f64;
+            let harmonic = (formants[2] / VOWEL_PITCH).round() as usize;
+            let level = |k: usize| vowel(at, k) * (k as f64).sqrt();
+            assert!(level(harmonic) > 0.2, "vowel {index}: {}", level(harmonic));
+            assert!((level(60) - VOWEL_FLOOR).abs() < 1e-6, "vowel {index}, far above: {}", level(60));
+        }
+        // Half way from a to e, the first formant is half way too.
+        let first = f64::midpoint(VOWELS[0][0], VOWELS[1][0]);
+        let harmonic = loudest(6, |k| vowel(0.125, k) * (k as f64).sqrt());
+        assert_eq!(harmonic, (first / VOWEL_PITCH).round() as usize);
+    }
+
+    #[test]
+    fn the_organ_pulls_its_drawbars_frame_by_frame() {
+        let frames = [0.0, 1.0 / 7.0, 0.5 + 1.0 / 14.0, 1.0].map(frame_at);
+        assert_eq!(frames, [0, 1, 4, 7]);
+        let heard = |at: f64| (1..=8).filter(|&k| organ(at, k) > 0.0).collect::<Vec<_>>();
+        assert_eq!(heard(0.0), [1], "a flute");
+        assert_eq!(heard(3.0 / 7.0), [1, 2, 3, 4]);
+        assert_eq!(heard(1.0), DRAWBAR_HARMONICS);
+    }
+
+    #[test]
+    fn the_resonance_climbs_from_harmonic_2_to_96() {
+        let peak = |at: f64| loudest(MAX_HARMONICS, |k| resonant(at, k) * k as f64);
+        // A resonance peaks a hair under its own frequency.
+        assert_eq!([peak(0.0), peak(1.0)], [2, 95]);
+        assert!((resonant(0.0, 2) * 2.0 - RESONANCE_Q).abs() < 1e-9, "as high as it is sharp");
+    }
+
+    #[test]
+    fn the_metal_partials_fade_less_and_less_along_the_table() {
+        let levels = |at: f64| METAL_PARTIALS.map(|k| metal(at, k));
+        assert_eq!(levels(1.0), [1.0; 9]);
+        let first = levels(0.0);
+        assert!(first[0] == 1.0 && first.windows(2).all(|w| w[1] < w[0]), "{first:?}");
+        assert!(levels(0.5).iter().zip(first).skip(1).all(|(half, first)| *half > first && *half < 1.0));
+        assert_eq!(metal(0.5, 2), 0.0, "nothing between them");
+    }
+
+    #[test]
+    fn the_synced_sawtooth_starts_again_more_often_along_the_table() {
+        let restarts = |at: f64| {
+            let values: Vec<f64> = (0..1000).map(|i| hard_sync(at, f64::from(i) / 1000.0)).collect();
+            assert_eq!(values[0], -1.0);
+            values.windows(2).filter(|w| w[1] < w[0]).count()
+        };
+        assert_eq!([restarts(0.0), restarts(1.0)], [0, 7], "the sawtooth itself, then 7.5 of them");
+    }
+}

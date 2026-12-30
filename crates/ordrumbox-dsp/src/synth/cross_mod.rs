@@ -93,4 +93,12 @@ mod tests {
         assert_eq!(ring(0.5, -0.4, 0.0), 0.5);
         assert_eq!(ring(0.5, -0.4, 1.0), -0.2);
     }
+
+    #[test]
+    fn a_layer_moving_backwards_began_its_cycle_at_its_end() {
+        // A tenth of a cycle a sample, 0.02 under the end of the cycle before.
+        let osc1 = Moved { phases: &[0.98], cycles: &[1.0], cycles_before: &[2.0] };
+        let starts = cycle_starts(osc1, &[Layer::SINGLE], -100.0, 1000.0);
+        assert!((starts[0].unwrap() - 0.2).abs() < 1e-12, "{starts:?}");
+    }
 }

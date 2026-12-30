@@ -183,4 +183,12 @@ mod tests {
         let mut clock = ClockFollower::new();
         assert_eq!(clock.transport(0.0, 97.0).bpm, 97.0);
     }
+
+    #[test]
+    fn a_clock_that_paused_gives_its_tempo_again() {
+        let mut clock = ClockFollower::new();
+        let t = pulses(&mut clock, 5, 0.0);
+        let t = pulses(&mut clock, 5, t + 10.0);
+        assert_eq!(clock.transport(t, 100.0).bpm, 120.0, "the pause is no pulse");
+    }
 }

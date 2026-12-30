@@ -121,4 +121,13 @@ mod tests {
         assert!(click_through(&returns.echo_strip(0.01), 2_000).iter().all(|s| *s == 0.0));
         assert!(click_through(&returns.reverb_strip(), 4_000).iter().all(|s| *s == 0.0));
     }
+
+    #[test]
+    fn the_spring_of_the_reverb_return_is_heard() {
+        let tail = |reverb_spring| {
+            click_through(&ReturnSettings { reverb_spring, ..Default::default() }.reverb_strip(), 12_000)
+        };
+        let difference = tail(0.0).iter().zip(tail(0.6)).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
+        assert!(difference > 1e-3, "{difference}");
+    }
 }

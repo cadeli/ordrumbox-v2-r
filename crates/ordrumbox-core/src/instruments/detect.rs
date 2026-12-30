@@ -386,6 +386,7 @@ mod tests {
         assert_eq!(detected("OHH_909.wav"), "OHH");
         assert_eq!(detected("Pedal Hi-Hat"), "CHHK");
         assert_eq!(detected("Open Hi Conga"), "OHI_CONGAS");
+        assert_eq!(detected("Closed Hi Conga"), "CHI_CONGAS");
     }
 
     #[test]

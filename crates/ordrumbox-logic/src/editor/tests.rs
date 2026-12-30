@@ -490,6 +490,7 @@ fn nudges_and_paste_step() {
     assert_eq!(pattern(&e).tracks[0].notes[0].velocity, 0.9);
     assert_eq!(e.history().undo_len(), 1, "held nudges coalesce");
     assert_eq!(nudge_velocity(1.0, NudgeDirection::Up), 1.0);
+    assert_eq!(nudge_pitch(47.0, NudgeDirection::Up, 0.0), 48.0, "the top key is reached");
     assert_eq!(nudge_pitch(48.0, NudgeDirection::Up, 0.0), 48.0);
     assert_eq!(nudge_pitch(2.4, NudgeDirection::Down, 0.0), 1.0);
     let notes = pattern(&e).tracks[0].notes[..1].to_vec();
@@ -663,6 +664,40 @@ fn song_settings() {
     e.set_song_settings(Some(0), SongSettings { loop_measures: Some(0.0), ..SongSettings::default() }).unwrap();
     assert_eq!(e.library().songs[0].loop_measures, None);
     assert_eq!(e.library().songs[0].bpm, 300.0);
+}
+
+#[test]
+fn a_song_set_to_what_it_is_makes_no_step() {
+    let mut e = editor();
+    e.add_song("verse").unwrap();
+    assert!(e.set_song_bpm(0, 90.0, UndoStep::Own));
+    let order = vec!["rock".to_owned()];
+    assert!(e.set_song_row_order(None, order.clone()));
+    let undo = e.history().undo_len();
+    assert!(!e.set_song_bpm(0, 90.0, UndoStep::Own) && !e.set_song_row_order(None, order.clone()));
+    assert_eq!(e.history().undo_len(), undo);
+    let song = &e.library().songs[0];
+    assert_eq!((song.bpm, &song.row_order), (90.0, &order));
+}
+
+#[test]
+fn a_new_tempo_is_a_new_revision() {
+    let mut e = editor();
+    let revision = e.revision();
+    assert!(!e.set_bpm(100.0, UndoStep::Own));
+    assert_eq!(e.revision(), revision, "the tempo it has");
+    assert!(e.set_bpm(90.0, UndoStep::Own));
+    assert_eq!(e.revision(), revision + 1);
+}
+
+#[test]
+fn a_track_renamed_keeps_the_key_of_its_own_followers_only() {
+    let mut e = editor();
+    e.add_track(0, "BASS", 4).unwrap();
+    assert!(e.update_track(0, 1, &[("sidechainSource", Value::from("KICK"))], None, UndoStep::Own));
+    assert_eq!(e.change_track_name(0, 0, "808 KICK"), Ok(true));
+    let keys: Vec<_> = pattern(&e).tracks.iter().map(|t| t.sidechain_source.as_str()).collect();
+    assert_eq!(keys, ["", "808 KICK", ""]);
 }
 
 #[test]

@@ -186,3 +186,21 @@ impl Returns {
 fn echo_seconds(settings: &ReturnSettings, beat_seconds: f64) -> f64 {
     beat_seconds * delay_beats_used(f64::from(settings.echo_beats), bpm_of_beat(beat_seconds))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_return_plays_its_tail_and_rests_once_it_is_silent() {
+        let settings = ReturnSettings::default().reverb_strip();
+        let mut reverb = Return::new(48_000.0, settings);
+        let mut quanta_played = |level: f32, quanta: u32| {
+            reverb.input = [[level; QUANTUM]; 2];
+            (0..quanta).filter(|_| reverb.play(&settings, 0.0, QUANTUM, 50)).count()
+        };
+        assert_eq!(quanta_played(0.0, 200), 51, "nothing was sent");
+        assert_eq!(quanta_played(0.5, 10), 10);
+        assert_eq!(quanta_played(0.0, 200), 200, "half a second of its tail");
+    }
+}

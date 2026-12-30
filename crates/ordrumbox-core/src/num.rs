@@ -213,4 +213,17 @@ mod tests {
         assert_eq!(floor_u32(f64::NAN), 0);
         assert_eq!(floor_u32(1e12), u32::MAX);
     }
+
+    #[test]
+    fn a_moved_item_shifts_those_it_passes() {
+        // `moved_index` against the move itself, for every pair of places.
+        for (from, to) in (0..5).flat_map(|from| (0..5).map(move |to| (from, to))) {
+            let mut list = [0, 1, 2, 3, 4].to_vec();
+            let item = list.remove(from);
+            list.insert(to, item);
+            for index in 0..5 {
+                assert_eq!(list[moved_index(index, from, to)], index, "{index}, {from} to {to}");
+            }
+        }
+    }
 }

@@ -450,6 +450,16 @@ fn a_copy_named_as_a_bass_keeps_the_settings_of_its_source() {
 }
 
 #[test]
+fn a_song_loops_over_no_negative_length() {
+    let mut b = bench();
+    call(&mut b, "createSong", r#"{"name":"s","clips":[{"patternName":"rock"}]}"#).unwrap();
+    let refused = call(&mut b, "updateSong", r#"{"loopMeasures":-1}"#);
+    assert_eq!(refused, Err("loopMeasures: below 0".into()));
+    call(&mut b, "updateSong", r#"{"loopMeasures":0}"#).unwrap();
+    assert_eq!(b.editor.library().songs[0].loop_measures, None, "0: the whole song");
+}
+
+#[test]
 fn a_song_longer_than_a_file_may_hold_is_refused() {
     let mut b = bench();
     call(&mut b, "createSong", r#"{"name":"s","clips":[{"patternName":"rock"}]}"#).unwrap();

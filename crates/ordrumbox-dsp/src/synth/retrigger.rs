@@ -62,3 +62,18 @@ impl SynthVoice {
         12.0 * (now / next).log2() + self.glide_semitones * self.glide.left()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_pitch_glides_from_an_oscillator_both_notes_have() {
+        let patch = |osc_freq| SynthPatch { osc_freq, ..SynthPatch::default() };
+        let mut voice = SynthVoice::default();
+        voice.start(&patch([100.0, 400.0, 0.0]), 0, 0.0, 1);
+        assert_eq!(voice.pitch_offset_to(&patch([50.0, 400.0, 0.0])), 12.0);
+        assert_eq!(voice.pitch_offset_to(&patch([0.0, 200.0, 0.0])), 12.0, "the first is off in the next note");
+        assert_eq!(voice.pitch_offset_to(&patch([0.0, 0.0, 100.0])), 0.0, "none in common");
+    }
+}

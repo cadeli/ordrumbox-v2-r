@@ -629,4 +629,17 @@ mod tests {
         assert_eq!(synth_for("KICK", &synths(&[]), &mut first), None);
         assert_eq!(synth_for("ZZZ", &synths(&["PIANO"]), &mut first), None);
     }
+
+    #[test]
+    fn a_track_takes_a_sample_named_by_another_name_of_its_substitute() {
+        let sample = |key: &str| BankSample {
+            kit: "k".into(),
+            sample: KitSample { key: Some(key.into()), path: format!("{key}.wav"), ..KitSample::default() },
+            buffer: ordrumbox_dsp::SampleBuffer::mono(vec![0.5], 8000).into(),
+        };
+        // An organ is played by a piano, which a "Rhode" is too.
+        let bank = SampleBank::from_samples(vec![sample("ZZZ"), sample("ZZRHODEZZ")]);
+        assert_eq!(AutoAssign::new(&bank, "k", &mut |_| 0).sample_matching("ORGAN"), Some(1));
+        assert_eq!(AutoAssign::new(&bank, "k", &mut |_| 0).sample_matching("BASS"), None);
+    }
 }

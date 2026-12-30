@@ -262,4 +262,15 @@ mod tests {
         assert_eq!((short.build_finish(), short.clips[0].energy), (Some(0..1), ENERGY_MAX));
         assert_eq!(song(&[]).build_finish(), None);
     }
+
+    #[test]
+    fn the_last_phrase_of_a_part_has_none_after_it() {
+        let phrases = |measures: Range<u32>| {
+            let part = Part { measures, pattern_ids: BTreeSet::new() };
+            phrases_before_another(&part).map(|phrase| phrase.measures).collect::<Vec<_>>()
+        };
+        assert_eq!(phrases(2..10), std::slice::from_ref(&(2..6)));
+        assert_eq!(phrases(2..11), [2..6, 6..10]);
+        assert!(phrases(0..4).is_empty());
+    }
 }

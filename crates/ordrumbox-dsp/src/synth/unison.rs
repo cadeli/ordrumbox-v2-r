@@ -168,6 +168,7 @@ mod tests {
                 unison_oscillator(tables, (wave, 0.2), &mut phases, &mut cycles, &[Layer::SINGLE], 480.0, 48_000.0);
             let alone = super::super::oscillator::oscillator(tables, wave, phases[0], 0.01, cycles[0], 0.2);
             assert_eq!([left, right], [alone; 2], "{wave:?}");
+            assert!((phases[0] - 0.31).abs() < 1e-12, "{wave:?} moved on by a sample");
         }
     }
 

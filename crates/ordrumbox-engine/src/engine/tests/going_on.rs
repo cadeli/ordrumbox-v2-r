@@ -46,6 +46,7 @@ fn a_pass_built_again_goes_on_from_the_same_place() {
     let whole = build(48_000, 4 * TICK, 0);
     let going_on = |new: Pass, frame| new.frame_going_on(&whole, frame);
     assert_eq!(going_on(build(48_000, 4 * TICK, 0), 12_345), 12_345, "the same: the same frame");
+    assert_eq!(going_on(build(48_000, 4 * TICK, 0), 48_000), 0, "its end is its start again");
     assert_eq!(going_on(build(96_000, 4 * TICK, 0), 12_000), 24_000, "at half the tempo");
     assert_eq!(going_on(build(60_000, 5 * TICK, 0), 12_345), 12_345, "a beat more");
     assert_eq!(going_on(build(24_000, 2 * TICK, 2 * TICK), 30_000), 6000, "a loop round it");
@@ -113,4 +114,18 @@ fn a_held_synth_note_keeps_its_random_wave_when_the_samples_change() {
     assert_eq!(play(std::slice::from_ref(&changed)), (kept, true), "from the bank it started in");
     let (without, is_old_held) = play(&[changed, old.clone()]);
     assert!(peak(&without) > 0.0 && !is_old_held, "two changes: it goes on without its sample");
+}
+
+#[test]
+fn the_samples_before_go_while_a_synth_note_plays_on() {
+    let mut engine = long_sample_engine();
+    let patches = vec![SynthPatch::default()];
+    let events = vec![choke_note(0, 1, None), synth_event(0, 1.0)];
+    engine.play(Arc::new(Pass { patches, ..second_pass(events, vec![StripSettings::default(); 2]) }));
+    render(&mut engine, 1000);
+    engine.set_bank(bank());
+    assert!(engine.old_bank.is_some(), "the sample fades out from its own");
+    render(&mut engine, 4800);
+    assert!(engine.synths.iter().any(SynthVoice::is_active));
+    assert!(engine.old_bank.is_none(), "let go, the synth reads nothing from it");
 }

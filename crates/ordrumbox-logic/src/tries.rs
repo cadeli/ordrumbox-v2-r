@@ -161,6 +161,8 @@ mod tests {
             assert_eq!(tries.add(&pattern(beat), 120.0), usize::try_from(beat).ok());
         }
         assert_eq!(tries.toggle_kept(&pattern(0), 120.0), Keeping::Kept);
+        let kept: Vec<bool> = tries.of("p").iter().flatten().map(Try::is_kept).collect();
+        assert_eq!(kept, [true, false, false, false, false, false, false]);
         assert_eq!(tries.add(&pattern(7), 120.0), Some(1), "0 is kept: the next oldest goes");
         assert_eq!(beats(&tries), [0, 7, 2, 3, 4, 5, 6].map(Some));
         assert_eq!(tries.toggle_kept(&pattern(0), 120.0), Keeping::LetGo);

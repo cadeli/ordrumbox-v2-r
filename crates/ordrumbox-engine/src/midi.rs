@@ -219,4 +219,10 @@ mod tests {
         assert_eq!(melodic.transposed(12.0).note(0.0).key, 60);
         assert_eq!(Target::Drum(38).note(5.0), MidiNote { channel: DRUM_CHANNEL, key: 38 });
     }
+
+    #[test]
+    fn a_velocity_goes_out_on_127_and_none_at_0() {
+        let sent = [0.0, 0.003, 0.004, 0.5, 1.0, 2.0].map(midi_velocity);
+        assert_eq!(sent, [None, None, Some(1), Some(64), Some(127), Some(127)]);
+    }
 }

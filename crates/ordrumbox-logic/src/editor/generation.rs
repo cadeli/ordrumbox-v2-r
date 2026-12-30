@@ -472,4 +472,21 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn a_pattern_generated_brings_the_tempo_of_its_style_and_a_seed_of_its_own() {
+        let styles = styles();
+        let (low, high) = styles.get("house").unwrap().tempo;
+        let mut seeds = Vec::new();
+        for seed in 0..4 {
+            let mut e = editor("");
+            e.set_bpm(300.0, UndoStep::Own);
+            let p = e.generate_pattern(&Scales::default(), &styles, Some("house"), &mut Rng::new(seed));
+            let bpm = e.library().bpm;
+            assert!((low..=high).contains(&bpm), "{bpm} for {low}-{high}");
+            seeds.push(e.library().patterns[p].extra.get("composeSeed").and_then(json::Value::as_f64).unwrap());
+        }
+        seeds.dedup();
+        assert_eq!(seeds.len(), 4, "{seeds:?}");
+    }
 }

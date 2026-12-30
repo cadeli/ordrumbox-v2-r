@@ -613,4 +613,32 @@ mod tests {
         track.notes[0].retrigger_count = 3;
         assert!(repeats_drawn(&track).iter().any(|n| n.retrigger_count == 1));
     }
+
+    #[test]
+    fn a_variation_macro_at_0_stops_the_auto_mode() {
+        let track = Track { auto_mode: true, auto_hit_variation: Some(100.0), ..Track::default() };
+        let written = Hits::from([(0, vec![Hit::default()])]);
+        let varied = |macro_factor: f64| {
+            let (mut flat, mut rng) = (written.clone(), Rng::new(1));
+            for _ in 0..20 {
+                apply(&mut flat, 0, &track, (128, 128), macro_factor, &mut rng, &Scales::default());
+            }
+            flat
+        };
+        assert_eq!(varied(0.0), written);
+        assert_ne!(varied(1.0), written);
+    }
+
+    #[test]
+    fn a_varied_drum_is_softer_down_to_the_floor() {
+        let track = Track::default();
+        let line = Line { index: 0, track: &track, is_drum: true };
+        let mut rng = Rng::new(1);
+        for _ in 0..50 {
+            let mut flat = Hits::from([(0, vec![Hit { velocity: 0.8, ..Hit::default() }])]);
+            run_ops(&mut flat, &line, vec![HitOp::Velocity((0, 0))], 16, &mut rng, &Scales::default());
+            let velocity = flat[&0][0].velocity;
+            assert!((round2(0.8 * DRUM_VELOCITY_FLOOR)..=0.8).contains(&velocity), "{velocity}");
+        }
+    }
 }

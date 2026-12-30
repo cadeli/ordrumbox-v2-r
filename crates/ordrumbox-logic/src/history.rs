@@ -288,7 +288,7 @@ mod tests {
         for i in 1..=60 {
             history.record(format!("beats {i}"), change(i, i + 1), None, f64::from(i) * 1000.0);
         }
-        assert_eq!(history.undo_len(), MAX_STEPS);
+        assert_eq!((history.undo_len(), history.step_count()), (MAX_STEPS, 60));
         assert_eq!(history.undo(state.target()).as_deref(), Some("beats 60"));
         assert_eq!(state.library.patterns[0].beat_count, 60);
         assert_eq!(history.redo(state.target()).as_deref(), Some("beats 60"));
@@ -296,6 +296,9 @@ mod tests {
         history.undo(state.target());
         history.record("new".into(), change(60, 3), None, 1e9);
         assert_eq!(history.redo(state.target()), None, "nothing left to redo");
+        history.undo(state.target());
+        history.clear();
+        assert_eq!((history.undo_len(), history.redo_len()), (0, 0));
     }
 
     #[test]

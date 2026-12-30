@@ -296,6 +296,7 @@ mod tests {
         };
         let (low, high, long) = (sine(200.0, 0), sine(4000.0, 0), sine(200.0, 44_100));
         assert!(low.brightness_hz < high.brightness_hz / 4.0, "{low:?} {high:?}");
+        assert!((high.brightness_hz / 4000.0 - 1.0).abs() < 0.1, "about its own frequency: {high:?}");
         assert!((low.heard_seconds - 0.1).abs() < 0.005, "{low:?}");
         assert!((long.heard_seconds - low.heard_seconds).abs() < 1e-9, "{long:?}");
         let silence = sound_traits(&SampleBuffer::mono(vec![0.0; 100], 44_100));

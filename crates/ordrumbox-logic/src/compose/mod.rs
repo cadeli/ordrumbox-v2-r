@@ -428,4 +428,26 @@ mod tests {
         assert_eq!((shown.base.hits_per_measure, shown.used.hits_per_measure), (4.0, 6.0));
         assert_eq!((shown.used.complexity, shown.used.variation), (0.0, 0.0));
     }
+
+    #[test]
+    fn a_part_without_weights_follows_the_meter() {
+        let (style, part) = (Style::neutral("test"), StylePart::default());
+        let of_track = Settings::of(&Track::new("KICK", 4, 4), &part, 16, Macros::default());
+        let steps = steps(&style, &part, Settings { style_weight: 100.0, ..of_track }, 4);
+        assert!(steps[2].weight > steps[1].weight, "an eighth over a sixteenth: {steps:?}");
+    }
+
+    #[test]
+    fn a_part_with_no_free_step_left_plays_its_required_steps_and_the_hits_asked() {
+        let mut style = style();
+        style.parts[1].1.required = vec![4];
+        let mut kick = Track::new("KICK", 4, 4);
+        kick.compose_hits_per_measure = Some(15.0);
+        drum_line(&mut kick, &style, Macros::default(), None, 1.0, &mut Rng::new(1));
+        let mut snare = Track::new("SNARE", 4, 4);
+        snare.compose_hits_per_measure = Some(4.0);
+        drum_line(&mut snare, &style, Macros::default(), Some(&kick), 1.0, &mut Rng::new(2));
+        let steps = steps_of(&snare);
+        assert!(steps.len() == 4 && steps.contains(&4), "{steps:?}");
+    }
 }

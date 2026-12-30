@@ -279,6 +279,8 @@ mod tests {
         assert!(mean_velocity(&most, 0) > mean_velocity(&written, 0));
         let light: Vec<&Hit> = most.values().flatten().filter(|h| h.source.is_none()).collect();
         assert!(light.iter().all(|h| h.velocity < mean_velocity(&written, 1)));
+        let place = |h: &Hit| (h.beat * 4 + h.step) as u32 * TICK / 4;
+        assert!(light.iter().all(|h| place(h) == h.grid_tick), "each on the beat and the step it plays on");
         let half = shaped(&pattern, 50.0);
         assert_eq!(steps(&half, 1), [0, 2, 3, 4, 6, 7, 8, 10, 11, 12, 14, 15], "spread over the pattern");
         assert!(most.values().flatten().all(|h| (0.0..=1.0).contains(&h.velocity)));

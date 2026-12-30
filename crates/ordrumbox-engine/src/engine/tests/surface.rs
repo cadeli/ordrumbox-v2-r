@@ -54,3 +54,15 @@ fn the_mix_thrown_into_the_echo_repeats_after_the_surface_is_let_go() {
     assert!(tail(0.0) < 1e-4, "no echo by itself: {}", tail(0.0));
     assert!(tail(1.0) > 1e-2, "{}", tail(1.0));
 }
+
+#[test]
+fn a_surface_moves_part_of_the_way_then_settles_on_its_target() {
+    let target = Surface { filter: 0.5, echo: 1.0 };
+    let mut surface = Surface { filter: 0.25, echo: 0.0 };
+    surface.approach(&target, 0.5);
+    assert_eq!(surface, Surface { filter: 0.375, echo: 0.5 });
+    for _ in 0..20 {
+        surface.approach(&target, 0.5);
+    }
+    assert_eq!(surface, target);
+}

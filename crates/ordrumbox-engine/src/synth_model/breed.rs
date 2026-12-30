@@ -344,4 +344,92 @@ mod tests {
             assert!(PARTS.iter().any(|part| !is_from(other, part)), "child {i} is the other alone");
         }
     }
+
+    /// The control at `path`.
+    fn meta_of(path: &str) -> &'static Meta {
+        super::super::find_meta(path).unwrap()
+    }
+
+    #[test]
+    fn every_control_stands_where_its_knob_shows_it() {
+        for meta in metas() {
+            assert!(
+                meta.place_of(meta.min).abs() < 1e-9 && (meta.place_of(meta.max) - 1.0).abs() < 1e-9,
+                "{}",
+                meta.path
+            );
+            let (low, middle) = (meta.at_place(0.25), meta.at_place(0.5));
+            assert!(meta.min <= low && low <= middle && middle <= meta.max, "{}", meta.path);
+        }
+    }
+
+    #[test]
+    fn a_control_moves_by_its_reach_or_stays_as_written() {
+        let mut d = super::super::defaults();
+        let mix = meta_of("noise.mix");
+        let mut moved = |from: f64, way: f64| {
+            set(&mut d, "noise.mix", Value::from(from));
+            shift(&mut d, mix, way);
+            number(&d, "noise.mix").unwrap()
+        };
+        assert_eq!([moved(0.5, 1.0), moved(0.5, -1.0), moved(0.9, 1.0)], [0.95, 0.05, 1.0]);
+        assert_eq!(moved(0.503, 0.001), 0.503, "less than a step");
+    }
+
+    #[test]
+    fn a_control_woken_takes_a_quarter_to_a_half_of_its_range() {
+        let woken = [0.0, 1.0].map(|amount| {
+            let mut d = super::super::defaults();
+            wake(&mut d, "noise.mix", amount);
+            number(&d, "noise.mix")
+        });
+        assert_eq!(woken, [Some(0.25), Some(0.5)]);
+    }
+
+    #[test]
+    fn a_control_is_heard_when_its_card_plays_and_it_is_not_at_none() {
+        let mut d = super::super::defaults();
+        let is_heard_at = |d: &Object, path: &str| is_heard(d, meta_of(path));
+        assert!(is_heard_at(&d, "vco1.gain") && !is_heard_at(&d, "vco3.gain") && !is_heard_at(&d, "vco3.detune"));
+        set(&mut d, "vco3.gain", Value::from(0.5));
+        d.insert("bypassVco3", Value::Bool(false));
+        assert!(is_heard_at(&d, "vco3.gain") && is_heard_at(&d, "vco1.gain"));
+    }
+
+    #[test]
+    fn a_child_moves_most_of_what_is_heard_and_nothing_else() {
+        let parent = super::super::defaults();
+        let paths = |child: &Object| -> Vec<&'static str> {
+            let lists = LISTS.iter().map(|(path, _)| *path);
+            metas().map(|meta| meta.path).chain(lists).filter(|path| get(&parent, path) != get(child, path)).collect()
+        };
+        let is_playing =
+            |child: &Object, path: &str| !bypassed(child, path.split_once('.').map_or(path, |(group, _)| group));
+        // How many controls off in the parent 40 children turned on, the share of
+        // those heard that they moved, and the lists they chose anew.
+        let bred = |strangeness: f64| {
+            let children: Vec<Object> =
+                (0..40).map(|i| breeding(&parent, 1.0).drawn(&parent, i, strangeness)).collect();
+            let (mut woken, mut moved, mut chosen) = (0, 0, 0);
+            let heard: Vec<&Meta> =
+                metas().filter(|meta| !KEPT.contains(&meta.path) && is_heard(&parent, meta)).collect();
+            for child in &children {
+                let changed = paths(child);
+                // Off in the parent, and not of those a stranger turns on.
+                let unheard = changed.iter().find(|path| path.starts_with("vco3.") && !is_playing(child, path));
+                assert_eq!(unheard, None, "changed in a card that is off");
+                woken += WAKING.iter().filter(|path| !is_playing(&parent, path) && is_playing(child, path)).count();
+                moved += heard.iter().filter(|meta| changed.contains(&meta.path)).count();
+                chosen += LISTS.iter().filter(|(path, _)| changed.contains(path)).count();
+            }
+            (woken, moved as f64 / (heard.len() * children.len()) as f64, chosen)
+        };
+        let (cousins, strangers) = (bred(0.1), bred(1.0));
+        assert!(cousins.0 < 10 && strangers.0 > 40, "turned on: {cousins:?}, {strangers:?}");
+        assert!(
+            (0.3..0.42).contains(&cousins.1) && (0.6..0.9).contains(&strangers.1),
+            "moved: {cousins:?}, {strangers:?}"
+        );
+        assert!(strangers.2 > 20, "chosen: {strangers:?}");
+    }
 }

@@ -342,4 +342,27 @@ mod tests {
         assert_eq!((pasted.placed, pasted.dropped), (2, 2), "C and D fall under the keyboard");
         assert_eq!(pasted.zone.map(|z| (z.low_key, z.high_key)), Some((-48, -45)));
     }
+
+    #[test]
+    fn a_zone_moves_whole_and_its_edges_one_by_one() {
+        let zone = RollZone::between(&pattern(), 0, (4, 0), (7, 3)).unwrap();
+        let sides = |z: RollZone| (z.start_units(), z.end_units(), z.low_key(), z.high_key());
+        assert_eq!(sides(zone), (BEAT_UNITS, 2 * BEAT_UNITS, 0, 3));
+        let moved = zone.moved(RollShift { steps: 4, keys: 2 }, 4);
+        assert_eq!(sides(moved), (2 * BEAT_UNITS, 3 * BEAT_UNITS, 2, 5));
+        assert_eq!(sides(zone.with_edge(ZoneEdge::Start, 6, 9, 4)), (BEAT_UNITS * 3 / 2, 2 * BEAT_UNITS, 0, 3));
+        assert_eq!(sides(zone.with_edge(ZoneEdge::End, 5, 9, 4)), (BEAT_UNITS, BEAT_UNITS * 3 / 2, 0, 3));
+        assert_eq!(sides(zone.with_edge(ZoneEdge::Top, 0, 9, 4)), (BEAT_UNITS, 2 * BEAT_UNITS, 0, 9));
+        assert_eq!(sides(zone.with_edge(ZoneEdge::Bottom, 0, 2, 4)), (BEAT_UNITS, 2 * BEAT_UNITS, 2, 3));
+    }
+
+    #[test]
+    fn a_zone_from_the_middle_takes_its_notes_along() {
+        let mut p = pattern();
+        let zone = RollZone::between(&p, 0, (4, -12), (7, -8)).unwrap();
+        let shift = RollShift { steps: 4, keys: 1 };
+        let moved = move_roll_zone(&mut p, &zone, shift, KEYS);
+        assert_eq!((moved.placed, moved.dropped, moved.zone), (1, 0, Some(zone.moved(shift, 4))));
+        assert_eq!(places(&p, 0), [(0, 0, -12), (0, 0, -8), (0, 2, -5), (2, 0, -9)]);
+    }
 }

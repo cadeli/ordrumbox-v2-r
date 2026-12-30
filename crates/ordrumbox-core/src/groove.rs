@@ -264,4 +264,24 @@ mod tests {
         assert_eq!(parse(r#"{"timing":[0,0,0,0,0,0,0,0,0]}"#), None);
         assert_eq!(parse(r#"{}"#), Some(Groove::default()));
     }
+
+    #[test]
+    fn only_the_straight_preset_plays_as_written() {
+        let straight: Vec<&str> =
+            Groove::preset_names().filter(|name| Groove::preset(name).is_some_and(|g| g.is_straight())).collect();
+        assert_eq!(straight, ["Straight"], "an accent alone is a groove too");
+    }
+
+    #[test]
+    fn a_pushed_step_rushes_ahead_of_the_beat() {
+        let timing = |name: &str| {
+            let groove = Groove::preset(name).unwrap();
+            [0, 1, 2, 3].map(|step| groove.timing_beats(step, 1.0))
+        };
+        assert_eq!(timing("Pushed"), timing("Laid back").map(|late| 0.0 - late));
+        for name in ["Samba", "Loose", "Drunk"] {
+            let [_, second, third, _] = timing(name);
+            assert!(second > 0.0 && third < 0.0, "{name}: the second 16th late, the third early");
+        }
+    }
 }

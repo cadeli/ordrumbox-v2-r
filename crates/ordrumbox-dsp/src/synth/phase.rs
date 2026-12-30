@@ -152,4 +152,13 @@ mod tests {
         let restarted = SynthPatch { is_phase_restarted: true, ..layered };
         assert_eq!(note_phases(&restarted, 1), note_phases(&restarted, 2));
     }
+
+    #[test]
+    fn both_sides_go_on_from_where_they_stood() {
+        let mut declick = Declick::default();
+        assert_eq!(declick.apply([0.5, -0.25], 0.5), [0.5, -0.25]);
+        declick.is_armed = true;
+        assert_eq!(declick.apply([0.0, 0.5], 0.5), [0.5, -0.25], "as the last sample");
+        assert_eq!(declick.apply([0.0, 0.5], 0.5), [0.25, 0.125], "half of the step left");
+    }
 }

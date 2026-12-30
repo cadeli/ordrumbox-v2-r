@@ -280,7 +280,8 @@ mod tests {
         let travels = [0.02, 0.25, 0.5, 0.75, 0.98].map(travel);
         assert!(travels[0] < 4.2, "hardly folded at the narrowest: {travels:?}");
         assert!(travels.windows(2).all(|w| w[0] < w[1]), "{travels:?}");
-        assert!(wave(0.37, Wave::Fold).abs() <= 1.0);
+        let peak = (0..100).map(|i| wave(f64::from(i) / 100.0, Wave::Fold).abs()).fold(0.0, f64::max);
+        assert!(peak > 0.99 && peak <= 1.0, "folded, it still reaches both ends: {peak}");
     }
 
     #[test]
