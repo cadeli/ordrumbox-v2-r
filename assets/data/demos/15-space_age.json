@@ -354,8 +354,6 @@
           "loopLength": 64,
           "volume": 0.35,
           "autoAssign": true,
-          "useSynth": true,
-          "synthPreset": "BASS_PLUCK",
           "noteKeys": [
             "velocity",
             "beat",
@@ -1117,8 +1115,6 @@
           "loopLength": 64,
           "volume": 0.35,
           "autoAssign": true,
-          "useSynth": true,
-          "synthPreset": "BASS_PLUCK",
           "noteKeys": [
             "velocity",
             "beat",

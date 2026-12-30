@@ -514,6 +514,15 @@
         "rootMidi": 60,
         "decay": 5000,
         "gainDb": -4.4
+      },
+      {
+        "displayName": "CHIP BELL",
+        "key": "CROMAPERC",
+        "path": "8bits/chip-bell-c4.wav",
+        "peakDb": -3,
+        "rootMidi": 60,
+        "decay": 5000,
+        "gainDb": -4.6
       }
     ]
   },
@@ -915,7 +924,7 @@
   {
     "name": "latin_perc",
     "info": "latin percussion",
-    "desc": "rendered from the synth presets LAT_* (ordrumbox-probe preset --wav): bongos, congas, timbales, wood blocks, and the small percussion",
+    "desc": "rendered from the synth presets LAT_* (ordrumbox-probe preset --wav): bongos, congas, timbales, wood blocks, the small percussion and a marimba",
     "samples": [
       {
         "displayName": "HI_BONGOS",
@@ -1055,6 +1064,15 @@
         "peakDb": -3,
         "rootMidi": 98,
         "decay": 5000
+      },
+      {
+        "displayName": "MARIMBA",
+        "key": "CROMAPERC",
+        "path": "latin_perc/marimba-c3.wav",
+        "peakDb": -3,
+        "rootMidi": 48,
+        "decay": 5000,
+        "gainDb": -5.2
       }
     ]
   },
@@ -1576,13 +1594,23 @@
         "peakDb": -3,
         "rootMidi": 60,
         "decay": 5000
+      },
+      {
+        "displayName": "STRING ENSEMBLE",
+        "key": "STRINGS",
+        "path": "vintage60/strings-c4.wav",
+        "peakDb": -3,
+        "rootMidi": 48,
+        "decay": 5000,
+        "gainDb": 6,
+        "transpose": -12
       }
     ]
   },
   {
     "name": "metallic",
     "info": "metallic kit",
-    "desc": "rendered from the synth presets MTL_* (ordrumbox-probe preset --wav): struck steel, bells and pipes made with the metal wavetable, FM and ring modulation, a gong for a crash and an anvil for a cowbell",
+    "desc": "rendered from the synth presets MTL_* (ordrumbox-probe preset --wav): struck steel, bells and pipes made with the metal wavetable, FM and ring modulation, a gong for a crash an anvil for a cowbell and a tuned bell",
     "samples": [
       {
         "displayName": "KICK",
@@ -1656,6 +1684,15 @@
         "path": "metallic/cowbell.wav",
         "peakDb": -3,
         "decay": 5000
+      },
+      {
+        "displayName": "BELL",
+        "key": "CROMAPERC",
+        "path": "metallic/bell-c4.wav",
+        "peakDb": -3,
+        "rootMidi": 60,
+        "decay": 5000,
+        "gainDb": -7.5
       }
     ]
   },
@@ -1894,7 +1931,7 @@
   {
     "name": "modal",
     "info": "modal kit",
-    "desc": "rendered from the synth presets MOD_* (ordrumbox-probe preset --wav): struck bodies made of their modes, damped sines for membranes, a wood block and a bell, and noise rung through resonant filters for the plates and the hands",
+    "desc": "rendered from the synth presets MOD_* (ordrumbox-probe preset --wav): struck bodies made of their modes, damped sines for membranes, a wood block, a bell and a vibraphone, and noise rung through resonant filters for the plates and the hands",
     "samples": [
       {
         "displayName": "KICK",
@@ -1968,13 +2005,32 @@
         "path": "modal/cowbell.wav",
         "peakDb": -3,
         "decay": 5000
+      },
+      {
+        "displayName": "VIBRAPHONE",
+        "key": "CROMAPERC",
+        "path": "modal/vibraphone-c3.wav",
+        "peakDb": -3,
+        "rootMidi": 48,
+        "decay": 5000,
+        "gainDb": -7.6
+      },
+      {
+        "displayName": "PIZZICATO",
+        "key": "STRINGS",
+        "path": "modal/pizzicato-c4.wav",
+        "peakDb": -3,
+        "rootMidi": 48,
+        "decay": 5000,
+        "gainDb": -1,
+        "transpose": -12
       }
     ]
   },
   {
     "name": "fm",
     "info": "fm kit",
-    "desc": "rendered from the synth presets FM_* (ordrumbox-probe preset --wav): two- and three-operator FM, the index falling with the mod envelope; a clicking kick and toms, inharmonic hats and crash, a bell for a cowbell",
+    "desc": "rendered from the synth presets FM_* (ordrumbox-probe preset --wav): two- and three-operator FM, the index falling with the mod envelope; a clicking kick and toms, inharmonic hats and crash, a bell for a cowbell and a tuned glass bell",
     "samples": [
       {
         "displayName": "KICK",
@@ -2048,6 +2104,15 @@
         "path": "fm/cowbell.wav",
         "peakDb": -3,
         "decay": 5000
+      },
+      {
+        "displayName": "GLASS BELL",
+        "key": "CROMAPERC",
+        "path": "fm/glass-bell-c4.wav",
+        "peakDb": -3,
+        "rootMidi": 60,
+        "decay": 5000,
+        "gainDb": -9.5
       }
     ]
   },
@@ -2128,6 +2193,16 @@
         "path": "zap/hit.wav",
         "peakDb": -3,
         "decay": 5000
+      },
+      {
+        "displayName": "DUB SIREN",
+        "key": "SYNTHEFFECT",
+        "path": "zap/siren-c4.wav",
+        "peakDb": -3,
+        "rootMidi": 48,
+        "decay": 5000,
+        "gainDb": -3,
+        "transpose": -12
       }
     ]
   },

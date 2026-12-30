@@ -3038,9 +3038,9 @@
         {
           "name": "STRINGS",
           "loopLength": 64,
-          "volume": 0.5,
           "useSynth": true,
           "synthPreset": "STRINGS_ENSEMBLE",
+          "volume": 0.5,
           "reverbType": "hall",
           "reverbMix": 0.15,
           "noteKeys": [
@@ -3169,8 +3169,6 @@
           "name": "BRASS",
           "loopLength": 64,
           "volume": 0.55,
-          "useSynth": true,
-          "synthPreset": "BRASS_STAB",
           "noteKeys": [
             "velocity",
             "beat",
@@ -4110,9 +4108,7 @@
           "name": "BASS",
           "loopLength": 16,
           "volume": 0.7,
-          "useSynth": true,
           "mono": true,
-          "synthPreset": "BASS_TOUCH",
           "noteKeys": [
             "velocity",
             "beat",
@@ -5813,9 +5809,7 @@
           "beatCount": 16,
           "loopLength": 64,
           "volume": 0.62,
-          "useSynth": true,
           "mono": true,
-          "synthPreset": "BASS_TOUCH",
           "noteKeys": [
             "velocity",
             "beat",
@@ -6007,8 +6001,6 @@
           "loopLength": 64,
           "volume": 0.38,
           "pan": 0.25,
-          "useSynth": true,
-          "synthPreset": "PIANO_CLAV",
           "noteKeys": [
             "velocity",
             "beat",
@@ -6753,8 +6745,6 @@
           "loopLength": 64,
           "volume": 0.42,
           "pan": -0.25,
-          "useSynth": true,
-          "synthPreset": "BRASS_STAB",
           "reverbType": "room",
           "reverbMix": 0.2
         }
@@ -7288,9 +7278,7 @@
           "beatCount": 16,
           "loopLength": 64,
           "volume": 0.62,
-          "useSynth": true,
           "mono": true,
-          "synthPreset": "BASS_TOUCH",
           "noteKeys": [
             "velocity",
             "beat",
@@ -7643,8 +7631,6 @@
           "loopLength": 64,
           "volume": 0.38,
           "pan": 0.25,
-          "useSynth": true,
-          "synthPreset": "PIANO_CLAV",
           "noteKeys": [
             "velocity",
             "beat",
@@ -8389,8 +8375,6 @@
           "loopLength": 64,
           "volume": 0.42,
           "pan": -0.25,
-          "useSynth": true,
-          "synthPreset": "BRASS_STAB",
           "reverbType": "room",
           "reverbMix": 0.2
         }
@@ -8960,9 +8944,7 @@
           "beatCount": 16,
           "loopLength": 64,
           "volume": 0.62,
-          "useSynth": true,
           "mono": true,
-          "synthPreset": "BASS_TOUCH",
           "noteKeys": [
             "velocity",
             "beat",
@@ -9189,8 +9171,6 @@
           "loopLength": 64,
           "volume": 0.38,
           "pan": 0.25,
-          "useSynth": true,
-          "synthPreset": "PIANO_CLAV",
           "noteKeys": [
             "velocity",
             "beat",
@@ -9655,8 +9635,6 @@
           "loopLength": 64,
           "volume": 0.42,
           "pan": -0.25,
-          "useSynth": true,
-          "synthPreset": "BRASS_STAB",
           "reverbType": "room",
           "reverbMix": 0.2,
           "noteKeys": [
@@ -10330,9 +10308,7 @@
           "beatCount": 16,
           "loopLength": 64,
           "volume": 0.62,
-          "useSynth": true,
           "mono": true,
-          "synthPreset": "BASS_TOUCH",
           "noteKeys": [
             "velocity",
             "beat",
@@ -10692,8 +10668,6 @@
           "loopLength": 64,
           "volume": 0.38,
           "pan": 0.25,
-          "useSynth": true,
-          "synthPreset": "PIANO_CLAV",
           "noteKeys": [
             "velocity",
             "beat",
@@ -11074,8 +11048,6 @@
           "loopLength": 64,
           "volume": 0.42,
           "pan": -0.25,
-          "useSynth": true,
-          "synthPreset": "BRASS_STAB",
           "reverbType": "room",
           "reverbMix": 0.2
         }
@@ -11547,9 +11519,7 @@
           "beatCount": 16,
           "loopLength": 64,
           "volume": 0.62,
-          "useSynth": true,
           "mono": true,
-          "synthPreset": "BASS_TOUCH",
           "noteKeys": [
             "velocity",
             "beat",
@@ -11734,8 +11704,6 @@
           "loopLength": 64,
           "volume": 0.38,
           "pan": 0.25,
-          "useSynth": true,
-          "synthPreset": "PIANO_CLAV",
           "noteKeys": [
             "velocity",
             "beat",
@@ -12088,8 +12056,6 @@
           "loopLength": 64,
           "volume": 0.42,
           "pan": -0.25,
-          "useSynth": true,
-          "synthPreset": "BRASS_STAB",
           "reverbType": "room",
           "reverbMix": 0.2,
           "noteKeys": [

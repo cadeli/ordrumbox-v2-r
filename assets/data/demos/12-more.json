@@ -644,8 +644,6 @@
         },
         {
           "name": "PIANO",
-          "autoAssign": false,
-          "samplePath": "electro/acid_piano_c4.wav",
           "loopLength": 16,
           "pan": 1,
           "panLfo": {
@@ -655,11 +653,9 @@
             "max": 1,
             "phase": 0
           },
-          "useSynth": true,
           "hitVariation": 85,
           "reverbType": "hall",
           "reverbMix": 0.05,
-          "synthPreset": "PIANO_EPIANO",
           "noteKeys": [
             "beat"
           ],
@@ -1007,8 +1003,6 @@
           "name": "CROMAPERC",
           "loopLength": 128,
           "volume": 0.45,
-          "useSynth": true,
-          "synthPreset": "CROMAPERC_BELL",
           "pan": 0.3,
           "delayBeats": 1.5,
           "delayMix": 0.3,

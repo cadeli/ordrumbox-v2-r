@@ -672,8 +672,6 @@
           "name": "BASS",
           "loopLength": 64,
           "volume": 0.7,
-          "useSynth": true,
-          "synthPreset": "BASS_ANALOG",
           "mono": true,
           "noteKeys": [
             "velocity",
@@ -3990,9 +3988,7 @@
           "stepsPerBeat": 6,
           "loopLength": 96,
           "volume": 0.6,
-          "useSynth": true,
           "mono": true,
-          "synthPreset": "BASS_ANALOG",
           "noteKeys": [
             "velocity",
             "beat",
@@ -4156,8 +4152,6 @@
           "stepsPerBeat": 6,
           "loopLength": 96,
           "volume": 0.6,
-          "useSynth": true,
-          "synthPreset": "PIANO_EPIANO",
           "reverbType": "room",
           "reverbMix": 0.12,
           "noteKeys": [

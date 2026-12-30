@@ -200,6 +200,10 @@ track's default pan is `drum_taxonomy.rs`'s). It is edited by hand; `ordrumbox-c
   | `metallic`, `formant`, `industrial`, `glitch` | `MTL_*`, `VOX_*`, `IND_*`, `GLT_*` |
   | `modal`, `fm`, `zap`, `ghost`, `drone` | `MOD_*`, `FM_*`, `ZAP_*`, `GHO_*`, `DRN_*` |
 
+  Three files are rendered from the presets of the melodic instruments instead: `vintage60/strings-c4.wav` from
+  `STRINGS_ENSEMBLE` (`--gate 4`), `modal/pizzicato-c4.wav` from `STRINGS_PIZZ` (`--gate 1`) and `zap/siren-c4.wav` from
+  `DUB_SIREN` (`--gate 4`). They are played at C4 and tuned an octave down (`transpose`), so that high notes last.
+
   The recipe:
 
   ```sh
@@ -211,7 +215,8 @@ track's default pan is `drum_taxonomy.rs`'s). It is edited by hand; `ordrumbox-c
 
   Then cut each file 30 ms after its end at −60 dB (`ordrumbox-probe wav` gives `endMs`), with a 20 ms fade-out.
   Drums at C3 with `--gate 1` (a whistle `0.35`); melodic sounds are named after their note: a bass
-  at C3 with `--gate 0.5`, a lead at C4 with `--gate 0.6`, a pad at C4 with `--gate 1.2`. Pulse waves carry DC:
+  at C3 with `--gate 0.5`, a lead at C4 with `--gate 0.6`, a pad at C4 with `--gate 1.2`, a bell or a mallet (`CROMAPERC`) played
+  at C3 with `--gate 5`, to ring to its end (a bell sounds C4). Pulse waves carry DC:
   add `--highpass 30` to `fix`. `ordrumbox-probe/tests/synth_audio.rs` checks every factory preset.
 
   Every kit of the table is rendered from the presets, and by the synth, as they are now: a change to either that changes
@@ -247,9 +252,13 @@ track's default pan is `drum_taxonomy.rs`'s). It is edited by hand; `ordrumbox-c
   tests: `no_two_demos_share_an_id`, `the_starter_library_is_among_the_demos`). `json_idempotence.rs` saves every file as it was read, and
   `ordrumbox-probe/tests/shipped.rs` renders every demo pattern with the first
   kit and one other, each kit in its turn, and every demo song with the first kit.
-- **A demo's drum tracks follow the kit**: auto-assigned, no `samplePath`, no `useSynth`, so that changing the kit
-  while a demo plays changes its drums. Only a melodic track (a bass, a pad, a piano) and a sound no kit holds (a
-  dub siren, a `SYNTHEFFECT`) keep a forced sound (`shipped.rs`: `every_drum_track_of_the_demos_follows_the_kit`).
+- **A demo's tracks follow the kit**: auto sample, no `samplePath`, no `useSynth`, so that changing the kit while a
+  demo plays changes its sounds. A drum track always does, a melodic one or an effect unless there is a reason: notes held longer
+  than the kits' samples, legato notes that glide, a sound the demo is about (an acid bass, a marimba piece), chord stabs that
+  a pad of another kind would swallow, held strings that could come out plucked. Each exception is in `FIXED_SOUNDS` with
+  its reason (`shipped.rs`: `a_track_of_the_demos_follows_the_kit_but_for_a_reason`,
+  `no_drum_track_of_the_demos_has_a_fixed_sound`). A sound no kit holds keeps its preset. A melodic track in auto sample plays, in
+  a kit without its instrument, a synth preset of its name drawn at each play.
 - **`10-rock_pop.json` holds a set of parts to assemble**, tagged `rock grooves`, `rock breaks` and `rock fills`: each has
   the same tracks at the same settings, and a fill is one measure (`shipped.rs`: `the_rock_parts_fit_together`). They
   are not tagged `rock`, so that their fills and breaks do not teach the rock style its everyday beats.
@@ -327,6 +336,21 @@ What changed a sound, how a file is read or written, a shipped kit, preset or de
 snapshots it rewrote, or "No snapshot changed". A change of the interface alone is not noted here: the user reads it in
 `CHANGELOG.md`, the code says how it works. An entry says what was true when it was written; when a later change undoes
 part of it, that part is taken out of it, so that no two entries contradict each other.
+
+238 melodic tracks of the demos and the starter library (basses, pianos, organs, brass, guitars, leads, bells, marimbas, a few pads) are in auto
+sample, where they had a synth preset or, in Feature Demo, a fixed sample ("Demos"). The volume of the dub guitars, of the
+Reggaeton piano and of the basses of Minimal Deep Tech and Dub Digital Riddim was lowered to match. A user's library keeps its
+own copies as they are. No snapshot changed.
+
+Five kits have a melodic percussion (`CROMAPERC`), which none had, rendered from five new presets: a marimba in `latin_perc`
+(`LAT_MARIMBA`), a vibraphone in `modal` (`MOD_VIBES`), a bell in `metallic` (`MTL_BELL`), a glass bell in `fm` (`FM_BELL`) and
+a chip bell in `8bits` (`CHIP_BELL`). `assign_tests/data.rs` has no such track, no row changed. No snapshot changed.
+
+`vintage60` has a string ensemble and `modal` a pizzicato (`STRINGS`), `zap` a dub siren (`SYNTHEFFECT`), which no kit had, rendered
+from `STRINGS_ENSEMBLE`, `STRINGS_PIZZ` and `DUB_SIREN`. The sirens of the demos are in auto sample: they play that sample, borrowed
+by the other kits. So does any
+`SYNTHEFFECT` track in auto sample, which had a crash or a hit as a stand-in. No
+row of `assign_tests/data.rs` and no snapshot changed.
 
 In a track, a `loopLength` or a `chokeGroup` of 0 is read as none (`Track::given_value`), from a file or an edit, and is not
 written back: the engine played the whole track, but Orbit showed a loop of a step, and an edit put a group of 0 in group 1. An

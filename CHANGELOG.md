@@ -3,6 +3,10 @@
 ## Unreleased
 
 ### New
+- **Strings and a dub siren in the kits**: a string ensemble in vintage60, a pizzicato in modal, a dub siren in zap, which the
+  other kits borrow.
+- **Bells and mallets in the kits**: a marimba in latin_perc, a vibraphone in modal, a bell in metallic, a glass bell in fm
+  and a chip bell in 8bits, each with its synth preset (LAT_MARIMBA, MOD_VIBES, MTL_BELL, FM_BELL, CHIP_BELL).
 - **JAM**, the pads under the stage (Ctrl+6), to play live, in the place of the track editor. Thirteen large pads and four
   stutters, and a surface for the filter and the echo of the whole mix, with the tracks placed, mixed and muted above them.
 - **Pedals** (the switch **STAGE | PEDALS** at the top left of the stage, or **View > Pedals**): the effects of a track as
@@ -41,6 +45,8 @@
   what the song panel's REN does.
 
 ### Changed
+- **The demos follow the kit in their melodies too**: their basses, pianos, organs, guitars, brass and leads are in **Auto
+  sample**, as their drums were, but for the sounds a kit cannot give (long pads, gliding basses, an acid line, a chiptune...).
 - **In song mode, the track selected stays the same** from one pattern to the next, by its instrument. In a pattern without it
   nothing is selected and the track and note editors are greyed out, so that no other track is edited by mistake; the
   track is selected again in the next pattern that has it. It went back to the first track.

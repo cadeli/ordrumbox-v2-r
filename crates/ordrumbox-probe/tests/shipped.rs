@@ -224,11 +224,77 @@ fn every_demo_pattern_plays_well_formed_notes() {
     }
 }
 
-#[test]
-fn every_drum_track_of_the_demos_follows_the_kit() {
-    // Changing the kit while a demo plays changes its drums: no fixed sample, no synth preset.
-    // A melodic track (a bass, a pad) keeps its synth preset, which no drum kit replaces; so
-    // does a sound no kit holds (a dub siren), which the kit could only give a stand-in for.
+/// Why a demo's track keeps its synth preset, where the kit could play it.
+const HELD: &str = "notes held longer than the samples of the kits";
+const GLIDES: &str = "legato notes that glide, which a sample does not";
+const SUBJECT: &str = "the sound is what the demo is about";
+const BOWED: &str = "held strings, where auto sample can give a pizzicato";
+const ZAPS: &str = "laser zaps, where the kits hold a dub siren";
+const STABS: &str = "chord stabs whose level goes from one pad to another by 25 dB";
+
+/// The tracks of the demos, melodic or an effect, that keep a synth preset though a kit holds their instrument:
+/// the start of the pattern's id, the track and why. Any other is in auto sample.
+const FIXED_SOUNDS: [(&str, &str, &str); 55] = [
+    ("amapiano-", "SYNTHPAD", HELD),
+    ("ambient-pads", "SYNTHPAD", HELD),
+    ("bass-acid-squelch", "BASS", SUBJECT),
+    ("bass-dnb-wobble", "BASS", SUBJECT),
+    ("bass-electro-fm", "BASS", SUBJECT),
+    ("bass-house-pluck", "BASS", SUBJECT),
+    ("bass-reggae-sub", "BASS", SUBJECT),
+    ("blues-organ", "ORGAN", HELD),
+    ("chiptune-arp", "BASS", SUBJECT),
+    ("chiptune-arp", "SYNTHLEAD", SUBJECT),
+    ("chiptune-demoscene", "BASS", SUBJECT),
+    ("chiptune-demoscene", "ORGAN", SUBJECT),
+    ("chiptune-demoscene", "SYNTHLEAD", SUBJECT),
+    ("concrete-objets-", "CROMAPERC", SUBJECT),
+    ("deep-tech-roller-", "BASS", GLIDES),
+    ("deep-tech-roller-", "ORGAN", HELD),
+    ("deep-tech-roller-", "SYNTHLEAD", SUBJECT),
+    ("detroit-deep-", "SYNTHPAD", HELD),
+    ("drift-phonk", "BASS", GLIDES),
+    ("dub-reggae-", "SYNTHLEAD", SUBJECT),
+    ("dub-reggae-", "SYNTHPAD", HELD),
+    ("dub-techno-", "SYNTHPAD", STABS),
+    ("dubstep-", "BASS", GLIDES),
+    ("dubstep-", "SYNTHPAD", HELD),
+    ("electro-punk-", "GUITAR", HELD),
+    ("electroclash-", "SYNTHPAD", STABS),
+    ("electrofunk-clav", "PIANO", SUBJECT),
+    ("electrofunk-slow-jam", "SYNTHPAD", HELD),
+    ("footwork-", "BASS", GLIDES),
+    ("footwork-", "SYNTHLEAD", SUBJECT),
+    ("funk-clav", "PIANO", SUBJECT),
+    ("future-bass-drop", "SYNTHPAD", SUBJECT),
+    ("hyperpop", "BASS", GLIDES),
+    ("hyperpop", "SYNTHLEAD", SUBJECT),
+    ("industrial-techno-", "SYNTHPAD", HELD),
+    ("juke-", "BASS", GLIDES),
+    ("juke-", "SYNTHLEAD", SUBJECT),
+    ("lofi-hiphop-", "SYNTHPAD", HELD),
+    ("marimba-phasing", "CROMAPERC", SUBJECT),
+    ("minimal-deep-tech-", "SYNTHPAD", HELD),
+    ("minimal-house-", "SYNTHPAD", HELD),
+    ("psytrance-", "SYNTHPAD", HELD),
+    ("reggaeton-", "SYNTHPAD", HELD),
+    ("rockers-dub-", "SYNTHLEAD", SUBJECT),
+    ("steppers-dub-", "SYNTHLEAD", SUBJECT),
+    ("synthwave-lead", "SYNTHLEAD", SUBJECT),
+    ("techno-acid", "BASS", SUBJECT),
+    ("trance-supersaw", "SYNTHLEAD", SUBJECT),
+    ("bossa-pizz", "STRINGS", SUBJECT),
+    ("concrete-objets-b", "SYNTHEFFECT", SUBJECT),
+    ("detroit-deep-", "STRINGS", BOWED),
+    ("disco-strings-brass", "STRINGS", BOWED),
+    ("dub-techno-deep", "STRINGS", BOWED),
+    ("electroclash-", "SYNTHEFFECT", ZAPS),
+    ("space-age-parade-a", "SYNTHEFFECT", SUBJECT),
+];
+
+/// The tracks of the demos with a sound of their own (a synth preset, a fixed sample) though a
+/// kit holds their instrument, with their pattern's id.
+fn fixed_tracks(library: &Library) -> Vec<(&str, &str)> {
     let catalog = ordrumbox_core::instruments::catalog();
     let instrument = |name: &str| catalog.by_id(name).or_else(|| catalog.by_name(name));
     let group = |name: &str| instrument(name).map(|i| i.variant_of.clone().unwrap_or(i.id.clone()));
@@ -237,16 +303,37 @@ fn every_drum_track_of_the_demos_follows_the_kit() {
         let wanted = group(name);
         kits.iter().flat_map(|kit| &kit.samples).any(|s| s.key.as_deref().is_some_and(|key| group(key) == wanted))
     };
-    let fixed: Vec<String> = library()
+    library
         .patterns
         .iter()
         .flat_map(|p| p.tracks.iter().map(move |t| (p, t)))
         .filter(|(_, t)| t.use_synth || !t.auto_assign)
-        .filter(|(_, t)| !instrument(&t.name).is_some_and(|i| i.is_melodic))
         .filter(|(_, t)| in_a_kit(&t.name))
-        .map(|(p, t)| format!("{} {}", p.id, t.name))
-        .collect();
-    assert!(fixed.is_empty(), "{} drum tracks with a fixed sound:\n{}", fixed.len(), fixed.join("\n"));
+        .map(|(p, t)| (p.id.as_str(), t.name.as_str()))
+        .collect()
+}
+
+#[test]
+fn a_track_of_the_demos_follows_the_kit_but_for_a_reason() {
+    // Changing the kit while a demo plays changes its sounds: no fixed sample, no synth preset.
+    // A sound no kit holds keeps its own, which the kit could only give a stand-in for.
+    let library = library();
+    let fixed = fixed_tracks(&library);
+    let is_named =
+        |(start, track, _): &(&str, &str, &str), (id, name): &(&str, &str)| id.starts_with(start) && track == name;
+    let unexplained: Vec<_> = fixed.iter().filter(|t| !FIXED_SOUNDS.iter().any(|f| is_named(f, t))).collect();
+    assert!(unexplained.is_empty(), "a fixed sound, not in FIXED_SOUNDS: {unexplained:#?}");
+    let outdated: Vec<_> = FIXED_SOUNDS.iter().filter(|f| !fixed.iter().any(|t| is_named(f, t))).collect();
+    assert!(outdated.is_empty(), "in FIXED_SOUNDS, but in auto sample: {outdated:#?}");
+}
+
+#[test]
+fn no_drum_track_of_the_demos_has_a_fixed_sound() {
+    let catalog = ordrumbox_core::instruments::catalog();
+    let is_drum = |name: &str| catalog.by_id(name).or_else(|| catalog.by_name(name)).is_some_and(|i| i.is_drum);
+    // The catalog counts an effect among the drums; a zap is no siren, whatever the kit.
+    let drums: Vec<_> = FIXED_SOUNDS.iter().filter(|(_, track, _)| is_drum(track) && *track != "SYNTHEFFECT").collect();
+    assert!(drums.is_empty(), "{drums:#?}");
 }
 
 #[test]
