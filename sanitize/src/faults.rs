@@ -5,7 +5,8 @@ use std::sync::Mutex;
 use std::thread;
 
 use crate::block_times::BlockTimes;
-use crate::{check_times, play, thread_time};
+use crate::play::{self, Played};
+use crate::{check_times, thread_time};
 
 /// A count two threads write without a lock.
 struct Racy(UnsafeCell<u64>);
@@ -60,5 +61,5 @@ fn late() {
     }
     let mut times = BlockTimes::default();
     times.push(thread_time::now() - begun, 0);
-    check_times("late", times);
+    check_times("late", Played { times, commands: Vec::new() });
 }

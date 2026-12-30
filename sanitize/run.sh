@@ -7,6 +7,9 @@
 # usage: sanitize/run.sh <seconds per check> [check...]
 #   check   thread realtime late (default: all of them)
 #
+# What is done under the music is drawn from a seed, new each time: SEED=<number>
+# in the environment gives the same again.
+#
 # The script fails when one reports something, or misses a fault made on purpose.
 set -eu
 seconds=${1:?usage: sanitize/run.sh <seconds per check> [check...]}
@@ -18,6 +21,8 @@ host=$(rustc +nightly -vV | sed -n 's/^host: //p')
 cp Cargo.lock sanitize/Cargo.lock
 export RTSAN_OPTIONS="suppressions=$PWD/sanitize/rtsan.supp"
 
+seed=${SEED:-$(date +%s)}
+echo "seed $seed"
 status=0
 for check in "$@"; do
     # The standard library is the one shipped, built without the sanitizer.
@@ -39,10 +44,10 @@ for check in "$@"; do
             *) echo "$check: the fault made on purpose is missed ($fault)"; exit 1 ;;
         esac
     done
-    if "$program" "$mode" "$seconds" assets/data/library.json assets/data/demos/*.json; then
+    if "$program" "$mode" "$seconds" "$seed" assets/data/library.json assets/data/demos/*.json; then
         echo "$check: nothing reported"
     else
-        echo "$check: FAILED"
+        echo "$check: FAILED (again: SEED=$seed sanitize/run.sh $seconds $check)"
         status=1
     fi
 done

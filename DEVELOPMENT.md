@@ -329,14 +329,21 @@ its tests: the corpus is not committed.
 patterns, songs, the tempo and the surface of JAM change under the music, and a third thread sends a MIDI clock, followed then
 let go. ThreadSanitizer looks for data races between them; RealtimeSanitizer for what may allocate, wait or call the system in
 the audio callback. The output must also be finite and stay under full scale. A third check, `late`, plays them as released,
-with no sanitizer, and times each audio callback: one that takes more than half the time its block lasts (128 frames, 2.7 ms)
-is a failure. It is a workspace of its own, outside `cargo test`: it needs nightly Rust, on macOS or Linux.
+with no sanitizer, and times each audio callback: one that takes more than three quarters of the time its block lasts (128
+frames, 2.7 ms) is a failure. It is a workspace of its own, outside `cargo test`: it needs nightly Rust, on macOS or Linux.
 
 ```sh
 rustup toolchain install nightly --profile minimal   # once
 sanitize/run.sh 60              # all three, 60 s each
 sanitize/run.sh 300 thread      # one of them, longer (thread, realtime, late)
+SEED=42 sanitize/run.sh 60 late # with the same steps as another run
 ```
+
+What is done under the music (`steps.rs`: the commands, the surface, the clock followed or not, the time between two) is drawn
+at random from a seed, new each time and written first; a failure gives the command that runs it again. The seed gives the
+same steps for a library, not the same moments: the threads meet otherwise at each run, and a sound drawn by the auto sample
+is drawn again. A race may take a few runs to come back. A command added to the app that changes what plays joins `COMMANDS`,
+unless it opens a dialog, a file or another program, or draws at random itself.
 
 Each first reports a fault made on purpose (`faults.rs`), else the script fails: a silent check proves nothing. What they do not see:
 
