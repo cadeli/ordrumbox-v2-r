@@ -1,15 +1,17 @@
-//! The output panel's spectrum, computed as the Web Audio specification
+//! The spectrum of the sound playing, computed as the Web Audio specification
 //! describes an `AnalyserNode`'s byte frequency data, with the node's settings (`fftSize`
 //! 4096, the default smoothing 0.8 and range -100 to -30 dB): a Blackman
 //! window, an FFT, the magnitudes smoothed over time, in dB, as bytes.
-//! The song mode's header groups those bins in [`BAND_COUNT`] bands.
+//! [`bands`] groups those bins in [`BAND_COUNT`] bands.
 
 use ordrumbox_core::num::gain_to_db;
-use ordrumbox_engine::fft::fft;
 use std::f64::consts::PI;
 
+use crate::controller::SCOPE_SAMPLE_COUNT;
+use crate::fft::fft;
+
 /// Samples per analysis (`analyser.fftSize`).
-pub const FFT_SIZE: usize = ordrumbox_engine::SCOPE_SAMPLE_COUNT;
+pub const FFT_SIZE: usize = SCOPE_SAMPLE_COUNT;
 /// The frequency bins of an analysis: half its samples.
 pub const BIN_COUNT: usize = FFT_SIZE / 2;
 /// How much of the previous analysis a bin keeps (`smoothingTimeConstant`).
@@ -18,7 +20,7 @@ const SMOOTHING: f64 = 0.8;
 /// `MAX_DB` and over.
 const MIN_DB: f64 = -100.0;
 const MAX_DB: f64 = -30.0;
-/// The bands of the song mode's spectrum, a third of an octave or so each...
+/// The bands of [`bands`], a third of an octave or so each...
 pub const BAND_COUNT: usize = 32;
 /// ...spaced evenly in pitch from the lowest band's bottom to the highest's top.
 const LOWEST_HZ: f64 = 30.0;

@@ -474,7 +474,7 @@ mod tabs;
 pub use cartoon::{draw_bubble, draw_speech};
 pub use controls::{BreedControl, JamControl, LfoControl, MapControl, OrbitControl, StageFace, SynthButton};
 pub use draw::draw;
-pub use dropdown::{Choices, Dropdown, MENU_MARK, SUBMENU_MARK, group_line};
+pub use dropdown::{Choices, Dropdown, MENU_MARK, group_line};
 pub use entry::{Entry, Field, draw_field};
 pub use id::{ChordControl, Id, LfoParam, Step};
 pub use lfo::{SwingPath, TAG, draw_lfo_tag, knob_tag_rect};

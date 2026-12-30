@@ -7,8 +7,8 @@ use crate::meter;
 use crate::panel::hardware::draw_screen;
 use crate::rect::Rect;
 use crate::scale::Scale;
-use crate::spectrum::{Analyser, BAND_COUNT, FFT_SIZE, bands};
 use crate::theme::{self, Look};
+use ordrumbox_engine::spectrum::{Analyser, BAND_COUNT, FFT_SIZE, bands};
 use std::time::Duration;
 
 /// How far a peak falls each reference frame (`meter.rs`), on the 0–255

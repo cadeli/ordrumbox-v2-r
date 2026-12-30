@@ -332,6 +332,16 @@ mod tests {
     }
 
     #[test]
+    fn leaving_by_another_view_closes_the_family() {
+        let mut s = session();
+        click_on(&mut s, BreedControl::Child(0));
+        s.toggle_song_view();
+        s.toggle_synth();
+        assert_eq!(s.synth_editor.key(), Some(PRESET));
+        assert!(s.family().is_none(), "the cards are shown, not the family left there");
+    }
+
+    #[test]
     fn a_child_is_heard_once_under_the_mouse() {
         let mut s = session();
         let (x, y) = rect(&s, BreedControl::Child(5)).center();

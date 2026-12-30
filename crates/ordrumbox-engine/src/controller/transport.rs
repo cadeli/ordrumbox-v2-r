@@ -2,9 +2,11 @@
 
 use ordrumbox_core::Library;
 
+use std::sync::Arc;
+
 use super::link::{Command, lock};
-use super::{Controller, Mode};
-use crate::engine::Position;
+use super::{Controller, EditedPass, Mode};
+use crate::pass::Pass;
 
 impl Controller {
     /// Start `mode` from its beginning; sounds are assigned afresh.
@@ -45,24 +47,46 @@ impl Controller {
     pub fn refresh(&mut self, library: &Library) {
         // A cue posted is built again from the edit.
         self.cue = None;
+        if let Some(pass) = self.rebuild_playing(library) {
+            lock(&self.link.inbox).post_rebuilt(pass);
+        }
+    }
+
+    /// The pass [`Self::refresh`] posts, built; `None` when there is none to build again.
+    pub(super) fn rebuild_playing(&mut self, library: &Library) -> Option<Arc<Pass>> {
         if !self.playing {
-            return;
+            return None;
         }
+        let first_build = self.build_count + 1;
         if let Some(first) = self.waiting_play() {
-            self.rebuild_waiting_play(library, first);
-            return;
+            self.last_edit = Some(EditedPass { number: Some(first), first_build });
+            return self.build_opening(library, first);
         }
-        let Some(Position { pass: number, .. }) = self.position() else { return };
+        let number = self.position().map(|at| at.pass);
+        self.last_edit = Some(EditedPass { number, first_build });
+        let number = number?;
         self.song_notes.clear();
         // The pass playing keeps its pattern: a pattern selected meanwhile waits for the next.
         let mode = match self.mode {
             Mode::Pattern(p) => Mode::Pattern(self.pattern_of(number).unwrap_or(p)),
             song => song,
         };
-        let Some(pass) = self.build_of(library, number, mode) else { return };
-        let mut inbox = lock(&self.link.inbox);
-        inbox.command = Some(Command::Replace(pass));
-        inbox.next = None;
+        self.build_of(library, number, mode)
+    }
+
+    /// Whether the last edit came too late for the pass playing: while its
+    /// pass was built again, the engine went on to the next one, built before
+    /// the edit. Another [`Self::refresh`] is due, or a whole loop plays without it.
+    #[must_use]
+    pub fn is_edit_missed(&self) -> bool {
+        let Some(edit) = self.last_edit.filter(|_| self.playing) else { return false };
+        // The command first: once it is taken, the position read is no older than it.
+        if lock(&self.link.inbox).command.is_some() {
+            return false;
+        }
+        let snapshot = self.link.published.read();
+        let playing = snapshot.position.map(|at| at.pass);
+        playing.is_some() && playing != edit.number && snapshot.build < edit.first_build
     }
 
     /// The pass a Play posted and not yet taken by the engine starts with.
@@ -71,17 +95,6 @@ impl Controller {
             Some(Command::Play(pass)) => Some(pass.number),
             _ => None,
         }
-    }
-
-    /// Build pass `first` of a waiting Play again from the edit. Should the
-    /// engine take the Play meanwhile, the rebuild replaces the pass it
-    /// plays (only this thread posts, so no other Play appears).
-    pub(super) fn rebuild_waiting_play(&mut self, library: &Library, first: u64) {
-        let Some(pass) = self.build_opening(library, first) else { return };
-        let mut inbox = lock(&self.link.inbox);
-        let still_waiting = matches!(inbox.command, Some(Command::Play(_)));
-        inbox.command = Some(if still_waiting { Command::Play(pass) } else { Command::Replace(pass) });
-        inbox.next = None;
     }
 
     pub fn stop(&mut self) {

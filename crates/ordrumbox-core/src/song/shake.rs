@@ -46,7 +46,7 @@ impl Song {
     /// one starts where the patterns heard change (a silent row counts for
     /// nothing, a clip repeated after itself goes on with its part).
     fn parts(&self) -> Vec<Part> {
-        let heard: Vec<_> = self.clips.iter().filter(|clip| !self.is_row_silent(&clip.pattern_id)).collect();
+        let heard: Vec<_> = self.heard_clips().map(|(_, clip)| clip).collect();
         let ends = |clip: &super::SongClip| [clip.start_measure, whole_measures(clip.end_measure())];
         let edges: BTreeSet<u32> = heard.iter().copied().flat_map(ends).chain([0]).collect();
         let edges: Vec<u32> = edges.into_iter().collect();

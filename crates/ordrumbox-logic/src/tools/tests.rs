@@ -148,6 +148,20 @@ fn wrong_arguments_change_nothing() {
 }
 
 #[test]
+fn an_effect_type_chosen_by_a_tool_puts_the_effect_on_and_the_answer_says_so() {
+    let mut b = bench();
+    let settings = |b: &mut Bench, updates: &str| {
+        let args = format!(r#"{{"patternName":"rock","trackName":"KICK","updates":{updates}}}"#);
+        get(&call(b, "updateTrack", &args).unwrap(), &["settings"]).to_json()
+    };
+    assert_eq!(settings(&mut b, r#"{"delayType":"slap"}"#), r#"{"delayType":"slap","delayMix":0.5}"#);
+    assert_eq!(settings(&mut b, r#"{"delayType":"tape"}"#), r#"{"delayType":"tape"}"#, "on already");
+    let given = r#"{"reverbType":"hall","reverbMix":0.2}"#;
+    assert_eq!(settings(&mut b, given), given);
+    assert_eq!(undo_len(&b), 3, "each one undo step");
+}
+
+#[test]
 fn a_track_is_updated_or_added() {
     let mut b = bench();
     let args = r#"{"patternName":"rock","trackName":"kick","updates":{"volume":3,"mute":true,"velocity":0.5},
@@ -410,6 +424,19 @@ fn the_steps_per_beat_of_a_track_keep_its_notes_and_its_loop_where_they_play() {
     let track = &b.editor.library().patterns[0].tracks[0];
     assert_eq!((track.steps_per_beat, track.loop_steps, track.volume), (8, Some(24), 0.5));
     assert_eq!(undo_len(&b), steps + 1);
+}
+
+#[test]
+fn a_probability_is_held_to_0_to_1_and_a_length_or_a_group_of_0_is_none() {
+    let mut b = bench();
+    let mut update = |updates: &str| {
+        let args = format!(r#"{{"patternName":"rock","trackName":"KICK","updates":{updates}}}"#);
+        call(&mut b, "updateTrack", &args).unwrap();
+        let track = &b.editor.library().patterns[0].tracks[0];
+        (track.probability, track.loop_steps, track.choke_group)
+    };
+    assert_eq!(update(r#"{"probability":5,"loopLength":3,"chokeGroup":2}"#), (1.0, Some(3), Some(2)));
+    assert_eq!(update(r#"{"probability":-1,"loopLength":0,"chokeGroup":0}"#), (0.0, None, None));
 }
 
 #[test]

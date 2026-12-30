@@ -12,6 +12,7 @@ use ordrumbox_logic::roll_block::{RollBlock, RollZone, note_key};
 
 use super::Session;
 use super::session_labels::{ZoneEdit, placed_message, zone_message};
+use super::session_roll_state::RollGesture;
 use super::session_selection::Clipboard;
 use super::session_types::Move;
 use super::session_zone::beats_label;
@@ -113,12 +114,12 @@ impl Session {
     /// let go without a drag, it adds a note there.
     pub(super) fn roll_zone_press(&mut self, step: i64, row: i32, press: (i32, i32), adds_note: bool) {
         let revision = self.editor.revision();
-        self.roll.zone_drag = Some(RollZoneDrag { anchor: (step, row), press, is_started: false, adds_note, revision });
+        let drag = RollZoneDrag { anchor: (step, row), press, is_started: false, adds_note, revision };
+        self.roll.hold(RollGesture::ZoneDraw(drag));
     }
 
-    /// The press ended: without a drag, an empty cell gets its note.
-    pub(super) fn roll_zone_release(&mut self) {
-        let Some(drag) = self.roll.zone_drag.take() else { return };
+    /// The press `drag` ended: without a drag, an empty cell gets its note.
+    pub(super) fn roll_zone_release(&mut self, drag: RollZoneDrag) {
         if !drag.adds_note || drag.is_started || drag.revision != self.editor.revision() {
             return;
         }
@@ -132,13 +133,13 @@ impl Session {
     /// The mouse moved with a cell Shift+pressed: the zone from it to the
     /// cell under the mouse (the nearest of the page); whether to redraw.
     pub(super) fn roll_zone_move(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
-        let Some(drag) = &mut self.roll.zone_drag else { return false };
+        let Some(RollGesture::ZoneDraw(mut drag)) = self.roll.gesture() else { return false };
         if drag.revision != self.editor.revision() {
-            self.roll.zone_drag = None;
+            self.roll.let_go();
             return false;
         }
         drag.is_started |= is_drag_start(drag.press, x, y);
-        let drag = *drag;
+        self.roll.hold(RollGesture::ZoneDraw(drag));
         if !drag.is_started {
             return false;
         }
@@ -453,7 +454,7 @@ mod tests {
         s.mouse_move(SIZE, x1, y1, true);
         s.toggle_song_view();
         // The press is gone, the zone back where it was.
-        assert_eq!((s.roll.zone_move, s.selection.roll_zone), (None, zone));
+        assert_eq!((s.roll.gesture(), s.selection.roll_zone), (None, zone));
         s.mouse_move(SIZE, x0, y0, true);
         s.mouse_up();
         assert_eq!(notes(&s), [(0, 0, -12), (0, 0, -8), (0, 2, -5), (1, 0, -10)], "nothing moved");

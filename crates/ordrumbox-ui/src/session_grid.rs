@@ -18,7 +18,7 @@ use crate::command::Command;
 use crate::gesture::is_drag_start;
 use crate::menu;
 use crate::menu_action::{GridAction, StepAction, TrackAction};
-use crate::panel::{Dropdown, Id, SUBMENU_MARK};
+use crate::panel::{Dropdown, Id};
 use crate::track_state::TrackState;
 use crate::track_switches::TrackBox;
 use crate::view;
@@ -198,8 +198,7 @@ impl Session {
         let (lines, shortcuts): (Vec<_>, Vec<_>) = lines
             .map(|(action, label, command)| {
                 let key = command.map(menu::shortcut).unwrap_or_default().into_owned();
-                let mark = if action.opens_submenu() { SUBMENU_MARK } else { "" };
-                ((action, format!("{label}{mark}")), key)
+                ((action, label.to_owned()), key)
             })
             .unzip();
         let menu = Dropdown::menu(Id::GridMenu, x, y, title, lines).with_shortcuts(shortcuts);

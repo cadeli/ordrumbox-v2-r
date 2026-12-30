@@ -232,12 +232,20 @@ pub fn load_setting(path: &Path, key: &str) -> Result<Option<json::Value>, Strin
     Ok(load_settings(path)?.get(key).cloned())
 }
 
-/// Write setting `key`, keeping the file's other settings. A file that
-/// cannot be read or is not a JSON object is an error, never written over.
+/// Write setting `key`, keeping the file's other settings ([`save_settings`]).
 pub fn save_setting(path: &Path, key: &str, value: json::Value) -> io::Result<()> {
+    save_settings(path, [(key, value)])
+}
+
+/// Write the settings `changed`, each a key and its value, in one go,
+/// keeping the file's others. A file that cannot be read or is not a JSON
+/// object is an error, never written over.
+pub fn save_settings<'a>(path: &Path, changed: impl IntoIterator<Item = (&'a str, json::Value)>) -> io::Result<()> {
     let mut settings = load_settings(path)
         .map_err(|why| io::Error::new(io::ErrorKind::InvalidData, format!("{why}, not written over")))?;
-    settings.insert(key, value);
+    for (key, value) in changed {
+        settings.insert(key, value);
+    }
     write_atomic(path, json::Value::Object(settings).to_file_text())
 }
 
@@ -592,6 +600,10 @@ mod tests {
         save_setting(&path, "updates", json::Value::from(true)).unwrap();
         assert_eq!(load_setting(&path, "updates"), Ok(Some(json::Value::from(true))));
         assert!(fs::read_to_string(&path).unwrap().contains("\"colorScheme\": 3"));
+        let changed = [("updates", json::Value::from(false)), ("binaural", json::Value::from(true))];
+        save_settings(&path, changed).unwrap();
+        let text = r#"{"colorScheme":3,"master":{"volume":0.5},"updates":false,"binaural":true}"#;
+        assert_eq!(json::Value::Object(load_settings(&path).unwrap()).to_json(), text);
         fs::write(&path, "{").unwrap();
         assert!(save_setting(&path, "updates", json::Value::Null).is_err());
         assert_eq!(fs::read_to_string(&path).unwrap(), "{");

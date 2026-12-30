@@ -140,8 +140,7 @@ impl Session {
         self.roots = super::session_open::root_notes(&bank);
         let bank = Arc::new(bank);
         if let Some(controller) = self.playback.controller_mut() {
-            controller.set_bank(bank.clone());
-            controller.refresh(self.editor.library());
+            controller.set_bank(self.editor.library(), bank.clone());
         }
         let kit = self.kit().map(|k| k.name.clone()).unwrap_or_default();
         self.render = self.render_setup(&bank, kit);

@@ -2,7 +2,7 @@
 
 use super::TrackView;
 use super::chord_tab::chord_tab;
-use super::generation_tab::{generation_tab, tallest_tab_bottom};
+use super::generation_tab::generation_tab;
 use super::lfo::lfo_tab;
 use super::tables::{DECAY_KEY, KNOB_BAR, Prop};
 use super::tabs::{fx_tab, loop_tab, sound_tab};
@@ -62,8 +62,8 @@ const ENVELOPE_H: i32 = 32;
 /// The envelope's row with the gap under it, at scale 1.
 const ENVELOPE_ROW_H: i32 = 36;
 
-/// A tab: its id, its LED's id, its label, active, LED on.
-type TabSlot<'a> = (Id, Option<Id>, &'a str, bool, bool);
+/// A tab: its id, its label, active.
+type TabSlot<'a> = (Id, &'a str, bool);
 
 /// Places rows top to bottom in a column.
 pub(super) struct Rows {
@@ -174,7 +174,7 @@ impl Rows {
     /// starts with. Each is as wide as its label, and an equal part of the rest.
     pub(super) fn main_tabs(&mut self, ids: &[Option<TabSlot>]) {
         let widths: Vec<i32> =
-            ids.iter().map(|tab| tab.as_ref().map_or(0, |(_, _, label, ..)| text_width(label, self.scale))).collect();
+            ids.iter().map(|tab| tab.as_ref().map_or(0, |(_, label, _)| text_width(label, self.scale))).collect();
         let (count, spare) =
             (i32::try_from(widths.len().max(1)).unwrap_or(i32::MAX), self.w - widths.iter().sum::<i32>());
         let mut x = self.x;
@@ -192,15 +192,9 @@ impl Rows {
     fn tab_row(&mut self, ids: &[Option<TabSlot>], (slots, h): (Vec<(i32, i32)>, i32), kind: fn(String, bool) -> Kind) {
         let s = self.scale;
         let r = Rect::new(self.x, self.y, self.w, h * s);
-        for ((x, w), (tab, led, label, active, on)) in
-            slots.into_iter().zip(ids).filter_map(|(r, t)| Some((r, t.as_ref()?)))
-        {
-            let led_w = if led.is_some() { LED_W * s } else { 0 };
-            if let Some(led) = led {
-                self.items.push(Item::new(Some(*led), Rect::new(x, r.y, led_w, r.h), Kind::Led { on: *on }));
-            }
+        for ((x, w), (tab, label, active)) in slots.into_iter().zip(ids).filter_map(|(r, t)| Some((r, t.as_ref()?))) {
             let kind = kind((*label).to_owned(), *active);
-            self.items.push(Item::new(Some(*tab), Rect::new(x + led_w, r.y, w - led_w - s.px(), r.h), kind));
+            self.items.push(Item::new(Some(*tab), Rect::new(x, r.y, w - s.px(), r.h), kind));
         }
         self.y += (h + TAB_ROW_GAP) * s;
     }
@@ -311,18 +305,6 @@ pub(super) fn default_of(key: &str, min: f64) -> f64 {
     Track::default().field(key).and_then(|v| v.as_f64()).unwrap_or(min)
 }
 
-/// The track editor's widgets, on a card in the hardware look: the sound
-/// card (its title band holds the list of tracks; the sample bar, the knob bar), then
-/// the main tab bar on the metal, and the tab's rows straight on the metal.
-#[derive(Debug)]
-pub struct TrackEditor {
-    pub items: Vec<Item>,
-    /// The y under the tallest tab, the same whatever the tab shown (the
-    /// tab card runs down to the editor's bottom instead).
-    #[cfg_attr(not(test), expect(dead_code, reason = "the tests check that nothing under it moves"))]
-    pub bottom: i32,
-}
-
 /// A card of the track editor from `top` to `bottom` across the column
 /// `area`, `title` in its band; where its rows start.
 fn card(items: &mut Vec<Item>, area: Rect, (top, bottom): (i32, i32), title: &str, s: Scale) -> i32 {
@@ -391,10 +373,11 @@ fn sound_card(rows: &mut Rows, view: &TrackView, area: Rect) {
     }
 }
 
-/// The track editor in `area`.
-pub fn track_editor(view: &TrackView, state: &EditorState, area: Rect, scale: Scale) -> TrackEditor {
+/// The top of the track editor in `area`, whatever its tab: the sound card
+/// (its title band holds the list of tracks; the sample bar, the knob bar),
+/// then the main tab bar on the metal; and the rows the tab shown goes on from.
+pub(super) fn track_editor_head(view: &TrackView, state: &EditorState, area: Rect, scale: Scale) -> (Vec<Item>, Rows) {
     let s = scale;
-    let track = view.track;
     let sound_top = area.y - CARD_TOP_PAD * s;
     // The cards go first, under their rows: the sound card's bottom is known
     // once its rows are placed.
@@ -407,16 +390,18 @@ pub fn track_editor(view: &TrackView, state: &EditorState, area: Rect, scale: Sc
 
     // The main tabs on the metal, as wide as the cards.
     rows.y += TAB_BAR_GAP * s;
-    let tabs: Vec<_> =
-        EditorTab::ALL.iter().map(|&tab| Some((Id::Tab(tab), None, tab.label(), state.tab == tab, false))).collect();
+    let tabs: Vec<_> = EditorTab::ALL.iter().map(|&tab| Some((Id::Tab(tab), tab.label(), state.tab == tab))).collect();
     rows.spanning((area.x - CARD_PAD * s, area.w + 2 * CARD_PAD * s), |rows| rows.main_tabs(&tabs));
 
     // No card under the tabs: the tab bar already names the tab, and the metal shows.
     rows.y += (TAB_BAR_GAP + CARD_HEAD_GAP) * s;
-    // The Sound tab's height is the same whatever its track: laid out here on its own.
-    let mut sound = Rows { x: area.x, w: area.w, y: rows.y, scale: s, items: Vec::new() };
-    sound_tab(&mut sound, view);
-    let bottom = tallest_tab_bottom(rows.y, s).max(sound.y);
+    (cards, rows)
+}
+
+/// The track editor's widgets in `area`, on a card in the hardware look: its
+/// head, then the tab's rows straight on the metal.
+pub fn track_editor(view: &TrackView, state: &EditorState, area: Rect, scale: Scale) -> Vec<Item> {
+    let (mut cards, mut rows) = track_editor_head(view, state, area, scale);
     match state.tab {
         EditorTab::Fx => fx_tab(&mut rows, view, state),
         EditorTab::Sound => sound_tab(&mut rows, view),
@@ -427,10 +412,10 @@ pub fn track_editor(view: &TrackView, state: &EditorState, area: Rect, scale: Sc
                 chord_tab(&mut rows, chords, &state.chords);
             }
         }
-        EditorTab::Generate => generation_tab(&mut rows, (track, &view.lfo), view.compose.as_ref(), state),
+        EditorTab::Generate => generation_tab(&mut rows, (view.track, &view.lfo), view.compose.as_ref(), state),
     }
     cards.append(&mut rows.items);
-    TrackEditor { items: cards, bottom }
+    cards
 }
 
 /// The track editor in `area` without a track: one card that says so.

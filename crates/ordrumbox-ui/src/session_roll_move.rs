@@ -11,6 +11,7 @@ use ordrumbox_core::steps::absolute_step;
 use ordrumbox_logic::UndoStep;
 
 use super::Session;
+use super::session_roll_state::RollGesture;
 use crate::note_drag::NoteMove;
 use crate::piano_roll::note_row;
 
@@ -32,21 +33,19 @@ impl Session {
         let Some(note) = track.notes.get(n) else { return };
         let from = (absolute_step(note.beat, note.step, track.steps_per_beat()), note_row(note, track));
         self.editor.start_gesture();
-        self.roll.drag = Some(RollDrag {
-            track: t,
-            note: n,
-            motion: NoteMove::new((x, y), from, cell),
-            revision: self.editor.revision(),
-        });
+        let (motion, revision) = (NoteMove::new((x, y), from, cell), self.editor.revision());
+        self.roll.hold(RollGesture::Note(RollDrag { track: t, note: n, motion, revision }));
     }
 
     /// The mouse moved to `(x, y)` with a note pressed: the note at the cell
     /// as far from its own as the pointer is from the press, unless another
     /// note is there; whether to redraw.
     pub(super) fn roll_note_move(&mut self, x: i32, y: i32) -> bool {
-        let Some(RollDrag { track: t, note: n, mut motion, revision }) = self.roll.drag else { return false };
+        let Some(RollGesture::Note(RollDrag { track: t, note: n, mut motion, revision })) = self.roll.gesture() else {
+            return false;
+        };
         if revision != self.editor.revision() {
-            self.roll.drag = None;
+            self.roll.let_go();
             self.roll.gauge = None;
             return true;
         }
@@ -59,7 +58,7 @@ impl Session {
         };
         let was_moved = motion.has_moved();
         let (step, row) = motion.target((x, y), (self.roll_step_count(steps_per_beat), ROLL_KEY_COUNT));
-        self.roll.drag = Some(RollDrag { track: t, note: n, motion, revision });
+        self.roll.hold(RollGesture::Note(RollDrag { track: t, note: n, motion, revision }));
         if motion.has_moved() && !was_moved {
             // A drag makes no click: the note is selected as it leaves its cell.
             self.roll_select(t, n);
@@ -75,7 +74,8 @@ impl Session {
         let updates = [("beat", Value::from(beat)), ("step", Value::from(beat_step)), ("pitch", Value::Number(pitch))];
         if self.editor.update_note(self.pattern_index, t, n, &updates, Some(&description), UndoStep::Joined) {
             self.edited();
-            self.roll.drag = Some(RollDrag { track: t, note: n, motion, revision: self.editor.revision() });
+            let revision = self.editor.revision();
+            self.roll.hold(RollGesture::Note(RollDrag { track: t, note: n, motion, revision }));
             self.audition(t, Some(n));
         }
         self.roll_follow();
@@ -83,11 +83,11 @@ impl Session {
         true
     }
 
-    /// The press on a note ended: when the note did not move, a click — it
+    /// The press `drag` on a note ended: when the note did not move, a click — it
     /// selects the note and plays it, or deletes it when it is the second
     /// click on it.
-    pub(super) fn roll_note_release(&mut self) {
-        let Some(RollDrag { track: t, note: n, motion, revision }) = self.roll.drag.take() else { return };
+    pub(super) fn roll_note_release(&mut self, drag: RollDrag) {
+        let RollDrag { track: t, note: n, motion, revision } = drag;
         self.roll.gauge = None;
         if motion.has_moved() || revision != self.editor.revision() {
             self.roll.last_note_click.forget();
@@ -142,9 +142,9 @@ mod tests {
         let mut s = session();
         let ((x, y), (w, h)) = note_point(&s, 0);
         assert!(s.roll_click(SIZE, x, y, Button::Left));
-        assert!(!s.roll_drag_move(x + 2, y + 1), "within its cell: nothing yet");
-        assert!(s.roll_drag_move(x + w, y));
-        assert!(s.roll_drag_move(x + 3 * w, y - 2 * h));
+        assert!(!s.mouse_move(SIZE, x + 2, y + 1, false), "within its cell: nothing yet");
+        assert!(s.mouse_move(SIZE, x + w, y, false));
+        assert!(s.mouse_move(SIZE, x + 3 * w, y - 2 * h, false));
         s.mouse_up();
         assert_eq!(notes(&s), [(1, 3, 2.0), (2, 0, 2.0)], "three steps later, two semitones up");
         assert_eq!(s.selection.selected, Some((0, 0)), "dragged: selected, not deleted");
@@ -158,9 +158,9 @@ mod tests {
         let ((x, y), (w, h)) = note_point(&s, 0);
         s.roll_click(SIZE, x, y, Button::Left);
         // The second note is a beat (4 steps) later, two semitones up.
-        s.roll_drag_move(x + 4 * w, y - 2 * h);
+        s.mouse_move(SIZE, x + 4 * w, y - 2 * h, false);
         assert_eq!(notes(&s)[0], (1, 0, 0.0));
-        s.roll_drag_move(x + 4 * w, y - 3 * h);
+        s.mouse_move(SIZE, x + 4 * w, y - 3 * h, false);
         s.mouse_up();
         assert_eq!(notes(&s), [(2, 0, 3.0), (2, 0, 2.0)]);
     }

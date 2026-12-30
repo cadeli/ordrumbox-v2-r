@@ -154,6 +154,8 @@ impl Controller {
             };
             add_clicks(&mut pass, grid_tick);
         }
+        self.build_count += 1;
+        pass.build = self.build_count;
         let pass = Arc::new(pass);
         self.sent.push_back(pass.clone());
         Some(pass)

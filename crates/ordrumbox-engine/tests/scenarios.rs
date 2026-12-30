@@ -36,8 +36,7 @@ fn library() -> Library {
 /// the same at half level in `b` (so the two kits sound different).
 fn bank() -> Arc<SampleBank> {
     let buffer = kick();
-    let mut quieter = buffer.clone();
-    quieter.channels_mut().0.iter_mut().for_each(|s| *s *= 0.5);
+    let quieter = SampleBuffer::mono(buffer.left().iter().map(|s| s * 0.5).collect(), buffer.sample_rate());
     let samples =
         [("a", &buffer), ("b", &quieter)].into_iter().flat_map(|(kit, buffer)| drum_kit(kit, buffer)).collect();
     Arc::new(SampleBank::from_samples(samples))
@@ -347,7 +346,7 @@ fn a_live_session_from_audition_to_stop() {
 
     // A reload of the samples: the engine switches on its next callback, and the
     // UI lets the bank it played go at the update after.
-    controller.set_bank(silent_bank());
+    controller.set_bank(&library, silent_bank());
     run(&mut controller, &mut audio, &library, 256, CALLBACK_FRAMES);
     assert!(first_bank.upgrade().is_some(), "dropped before the engine switched");
     run(&mut controller, &mut audio, &library, 256, CALLBACK_FRAMES);

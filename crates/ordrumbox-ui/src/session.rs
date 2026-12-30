@@ -57,7 +57,7 @@ use session_mixer::Mixer;
 use session_output::OutputPanel;
 use session_playback::Playback;
 use session_program::Program;
-use session_roll::RollState;
+use session_roll_state::RollState;
 use session_saving::Saving;
 pub use session_selection::CopyScope;
 use session_selection::Selection;
@@ -235,6 +235,8 @@ mod session_roll_length;
 mod session_roll_menu;
 #[path = "session_roll_move.rs"]
 mod session_roll_move;
+#[path = "session_roll_state.rs"]
+mod session_roll_state;
 #[path = "session_roll_zone.rs"]
 mod session_roll_zone;
 #[path = "session_roll_zone_move.rs"]

@@ -81,14 +81,24 @@ impl Editor {
         }))
     }
 
-    /// Remove pattern `index`, unless it is the last one.
-    pub fn remove_pattern(&mut self, index: usize) -> bool {
-        if self.library.patterns.len() <= 1 || index >= self.library.patterns.len() {
-            return false;
+    /// Remove pattern `p` and its clips of every song, one undo step; its name
+    /// and how many clips went. Refused for the last pattern of the library.
+    pub fn remove_pattern(&mut self, p: usize) -> Result<(String, usize), String> {
+        if self.library.patterns.len() <= 1 {
+            return Err("The last pattern of the library stays".into());
         }
-        let name = self.library.patterns[index].display_name().to_owned();
-        self.edit_patterns(format!("Delete pattern \"{name}\""), |patterns| patterns.remove(index));
-        true
+        let pattern = self.library.patterns.get(p).ok_or_else(|| format!("No pattern {}", p + 1))?;
+        let (id, name) = (pattern.id.clone(), pattern.display_name().to_owned());
+        let description = format!("Delete pattern \"{name}\"");
+        let clip_count = self.try_batch(&description, |editor| {
+            let mut clip_count = 0;
+            for s in 0..editor.library.songs.len() {
+                clip_count += editor.remove_pattern_clips(&id, Some(s))?.len();
+            }
+            editor.edit_patterns(description.clone(), |patterns| patterns.remove(p));
+            Ok::<_, String>(clip_count)
+        })?;
+        Ok((name, clip_count))
     }
 
     /// Move pattern `from` so that it ends at index `to` (clamped), the others

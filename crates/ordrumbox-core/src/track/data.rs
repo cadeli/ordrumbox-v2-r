@@ -11,13 +11,13 @@ use crate::pattern::GROOVE_AMOUNT_RANGE;
 use crate::steps::MAX_BEAT_COUNT;
 
 /// The bounds of the numeric settings an edit clamps to.
-pub(super) const VALUE_RANGES: [(&str, f64, f64); 59] = [
+pub(super) const VALUE_RANGES: [(&str, f64, f64); 60] = [
     ("volume", VOLUME_RANGE.0, VOLUME_RANGE.1),
     ("pan", PAN_RANGE.0, PAN_RANGE.1),
     ("transpose", TRANSPOSE_RANGE.0, TRANSPOSE_RANGE.1),
     ("beatCount", 1.0, MAX_BEAT_COUNT as f64),
     ("stepsPerBeat", 1.0, MAX_STEPS_PER_BEAT as f64),
-    ("loopLength", 0.0, MAX_LOOP_STEPS),
+    ("loopLength", 1.0, MAX_LOOP_STEPS),
     ("chokeGroup", 1.0, MAX_CHOKE_GROUPS as f64),
     ("grooveAmount", GROOVE_AMOUNT_RANGE.0, GROOVE_AMOUNT_RANGE.1),
     ("filterCutoff", MIN_FILTER_FREQ, MAX_FILTER_FREQ),
@@ -48,6 +48,7 @@ pub(super) const VALUE_RANGES: [(&str, f64, f64); 59] = [
     ("compReleaseMs", COMP_RELEASE_MS_RANGE.0, COMP_RELEASE_MS_RANGE.1),
     ("duckAmount", 0.0, 1.0),
     ("duckReleaseMs", DUCK_RELEASE_MS_RANGE.0, DUCK_RELEASE_MS_RANGE.1),
+    ("probability", 0.0, 1.0),
     ("hitVariation", 0.0, 100.0),
     ("noteVariation", 0.0, 100.0),
     ("autoPitchChance", 0.0, 100.0),

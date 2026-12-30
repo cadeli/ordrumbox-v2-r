@@ -162,6 +162,16 @@ mod tests {
     }
 
     #[test]
+    fn a_line_opens_a_submenu_by_its_action_not_its_text() {
+        let lines = [(PatternAction::Style(0), "rock".to_owned()), (PatternAction::Pattern(0), "mine >".to_owned())];
+        let mut d = Dropdown::from_actions(Id::PatternMenu, Rect::new(10, 10, 100, 12), lines, 0);
+        assert_eq!(d.labels(), ["rock >", "mine >"]);
+        assert!(d.opens_submenu());
+        d.step(1);
+        assert!(!d.opens_submenu(), "a pattern's name may end like a submenu's line");
+    }
+
+    #[test]
     fn a_long_list_filtered_scrolls_among_its_matches() {
         let labels: Vec<String> = (0..40).map(|i| format!("item{i}")).collect();
         let mut d = Dropdown::new(Id::Sample, Rect::new(10, 10, 100, 12), labels.clone(), labels, 0);
@@ -179,8 +189,7 @@ mod tests {
 
     #[test]
     fn a_menu_of_submenus_searches_its_every_leaf() {
-        let styles =
-            [(PatternAction::Style(0), "funk (2) >".to_owned()), (PatternAction::Style(1), "rock (1) >".into())];
+        let styles = [(PatternAction::Style(0), "funk (2)".to_owned()), (PatternAction::Style(1), "rock (1)".into())];
         let patterns = ["Groove", "Slap", "Stadium"].map(|n| n.to_owned());
         let search = patterns.iter().enumerate().map(|(i, n)| (PatternAction::Pattern(i), n.clone()));
         let mut d = Dropdown::from_actions(Id::PatternMenu, Rect::new(10, 10, 100, 12), styles, 1)
@@ -209,7 +218,7 @@ mod tests {
         let labels: Vec<String> = (0..40).map(|i| format!("a rather long item {i}")).collect();
         let long = Dropdown::new(Id::Sample, Rect::new(10, 10, 20, 12), labels.clone(), labels.clone(), 0);
         let search = labels.iter().enumerate().map(|(i, label)| (PatternAction::Pattern(i), label.clone()));
-        let styles = [(PatternAction::Style(0), "funk >".to_owned()), (PatternAction::Style(1), "rock >".into())];
+        let styles = [(PatternAction::Style(0), "funk".to_owned()), (PatternAction::Style(1), "rock".into())];
         let short = Dropdown::from_actions(Id::PatternMenu, Rect::new(10, 10, 20, 12), styles, 1)
             .with_marked(Some(1))
             .with_search(search, None);

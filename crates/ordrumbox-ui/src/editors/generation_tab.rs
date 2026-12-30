@@ -2,12 +2,11 @@
 //! the compose sliders) and its advanced one (the generator's settings).
 
 use super::tables::{
-    FX_DEFS, GENERATION_COMPOSE, GENERATION_ENGINE, GENERATION_GROOVY, GENERATION_MANUAL, GenerationRow, Prop, prop,
-    switch_label,
+    GENERATION_COMPOSE, GENERATION_DENSITY, GENERATION_ENGINE, GENERATION_GROOVY, GENERATION_MANUAL, GenerationRow,
+    Prop, switch_label,
 };
-use super::values::{EditorState, flag, moved_value, number, select_choice, text_of};
+use super::values::{EditorState, flag, moved_value, number, text_of};
 use super::{Choice, ComposeView};
-use crate::control::Format;
 use crate::font;
 use crate::panel::{GenerationTab, Id, Item, Kind};
 use crate::rect::Rect;
@@ -19,7 +18,6 @@ use ordrumbox_core::{Track, num};
 use ordrumbox_logic::generate;
 
 use super::layout::{Rows, TEXT_LINE, default_of, value_spec};
-use super::tabs::fx_strip_bottom;
 
 /// The generation tab of a track (`moved`: values a song lane gives its sliders while it plays).
 pub(super) fn generation_tab(
@@ -78,7 +76,7 @@ fn simple_generation(
 
 /// The head of the Generate tab's simple view: the track's state (Evolve,
 /// Lock) and a new line. The height kept for the tab lays it out too.
-fn simple_head(rows: &mut Rows, track: &Track, state: &EditorState) {
+pub(super) fn simple_head(rows: &mut Rows, track: &Track, state: &EditorState) {
     // Evolve and Lock exclude each other: a locked track shows Evolve off.
     let track_state = TrackState::of(track);
     generation_toggle(rows, "autoMode", track_state == TrackState::Auto, state);
@@ -116,7 +114,7 @@ fn advanced_generation(
 ) {
     let shown = shown_tab(state.generation_tab, compose.is_some(), track.auto_mode);
     // Three slots whatever shows: Compose stays put when Auto turns Engine off.
-    let tab = |tab, label| (Id::GenerationTab(tab), None, label, shown == tab, false);
+    let tab = |tab, label| (Id::GenerationTab(tab), label, shown == tab);
     let first = tab(GenerationTab::Groovy, if track.auto_mode { "Groovy" } else { "Manual" });
     let second = track.auto_mode.then(|| tab(GenerationTab::Engine, "Engine"));
     let third = compose.map(|_| tab(GenerationTab::Compose, "Compose"));
@@ -135,16 +133,16 @@ fn advanced_generation(
         }
         return;
     }
-    for row in if shown == GenerationTab::Groovy { &GENERATION_GROOVY } else { &GENERATION_ENGINE } {
+    if shown == GenerationTab::Engine {
+        for p in &GENERATION_ENGINE {
+            generation_slider(rows, (track, moved), p, state);
+        }
+        return;
+    }
+    for row in &GENERATION_GROOVY {
         match row {
-            // A drum line comes from its style (Compose); a melodic one has them above.
-            GenerationRow::Select("autoVariant", _) | GenerationRow::Slider(Prop { key: "autoDensity", .. }) => {}
             GenerationRow::Slider(p) => generation_slider(rows, (track, moved), p, state),
             GenerationRow::Toggle(key, _) => generation_toggle(rows, key, flag(track, key), state),
-            GenerationRow::Select(key, label) => {
-                let choice = select_choice(track, key, state);
-                rows.select_row(label, (Some(key), state.selected_prop == Some(key)), (key, 120, choice.kind()));
-            }
         }
     }
 }
@@ -160,49 +158,8 @@ pub(super) fn simple_part_bottom(top: i32, scale: Scale) -> i32 {
     rows.y
 }
 
-/// The rows of the Generate tab's tallest sub-tab.
-pub(super) const GENERATION_ROWS: usize =
-    max_len(&[GENERATION_GROOVY.len(), GENERATION_ENGINE.len(), GENERATION_COMPOSE.len(), GENERATION_MANUAL.len()]);
-
-/// The longest of `lens` (0 for none), in a `const`.
-const fn max_len(lens: &[usize]) -> usize {
-    let mut max = 0;
-    let mut i = 0;
-    while i < lens.len() {
-        if lens[i] > max {
-            max = lens[i];
-        }
-        i += 1;
-    }
-    max
-}
-
-/// The y under the Gen tab's Advanced settings or the FX tab's strips,
-/// whichever is lower (from `top`, under the main tabs); with the Sound
-/// tab's, where the note editor starts whatever the tab, so it never moves.
-pub(super) fn tallest_tab_bottom(top: i32, scale: Scale) -> i32 {
-    let mut rows = Rows { x: 0, w: 0, y: top, scale, items: Vec::new() };
-    // The Generate tab: the simple card (its head, laid out as it is drawn, then the part), then Advanced.
-    rows.group("", |rows| {
-        simple_head(rows, &Track::default(), &EditorState::default());
-        rows.y = simple_part_bottom(rows.y, scale);
-    });
-    rows.group("", |rows| {
-        rows.row(); // Advanced
-        rows.tabs(&[]);
-        for _ in 0..GENERATION_ROWS {
-            rows.row();
-        }
-    });
-    let fx_bottom = FX_DEFS.iter().fold(top, |y, fx| fx_strip_bottom(y, fx, scale));
-    rows.y.max(fx_bottom)
-}
-
 /// The compose settings of the simple view.
 pub(super) const SIMPLE_COMPOSE: [&str; 3] = ["composeHitsPerMeasure", "composeComplexity", "composeVariation"];
-
-/// A melodic track's density (the simple view).
-pub(super) const GENERATION_DENSITY: Prop = prop("autoDensity", "Density", -1.0, 1.0, 0.01, Format::Density);
 
 /// A slider of generator setting `p`, at the value the generator moved it
 /// to when it did, else the track's (or the amount used while unset).

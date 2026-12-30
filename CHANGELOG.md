@@ -137,6 +137,11 @@
   export) binds a controller, and the tooltip of **RANDOM** no longer calls it Shuffle, a move too.
 - **PERFORM** is the one name of the live card, of its light and of JAM's bubble (they were MOVES or LIVE, and Perform auto in the menu).
 - In the kit editor a sample has the colour of the track that plays it, and a neutral one when none does.
+- **In song mode, EVOLVE and the ♫ of the drums, the bass and the chords** put the same tracks of the song's other patterns
+  in Evolve, or out of it, as a track's own **Evolve** does. The new lines stay in the pattern shown.
+- **An MCP client that chooses the type of an effect** (`updateTrack`: a filter, a delay, a reverb, a saturation) switches
+  the effect on, as a click does, and a groove it picks gets an amount. The amounts it gives itself are kept; the answer
+  lists what was set besides.
 - The piano roll's lane is laid out as the grid's, its track named above its list; the synth editor's buttons are written
   as the others (NEW, DUP, DEL...).
 - A volume lane of a song reads and is typed in percent (it was in dB), on the same curve.
@@ -184,6 +189,16 @@
 - **MCP**: an export no longer replaces, without a word, the file or folder of a former one: it is refused, unless
   `overwrite` is true, once you agree. A change of a kit that is done and saved is told as done when a sample of any kit cannot
   be loaded, which it says too. `repeatClip` counts the measure it does not find from 0, as `moveClip`.
+- **An edit made as a loop ends** is heard in the loop that starts: now and then it waited for the one after.
+- **A change of a kit while it plays** no longer sounds, for an instant, another sample of the kit in the place of the one meant,
+  and a held synth note keeps its random wave.
+- **A press on a Perform control** as a loop ends no longer takes the place of one loop and the number of the other.
+- **Files that hold a mistake say so**: a synth preset that names a wave, a filter or a matrix target that does not exist, or whose
+  sub or phase cannot be read, a song's name that is not a text, an arpeggio of more than 16 notes. **File > Import library** says
+  where the first value repaired is, and which song clips were dropped.
+- **Breed** no longer comes back open, on the family of another preset, when the synth editor was left by the button or the key of
+  another view.
+- **MCP**: `updateTrack` keeps a track's `probability` within 0 to 1, and a `loopLength` or a `chokeGroup` of 0 is none.
 
 ## 0.1.7
 

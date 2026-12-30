@@ -193,7 +193,7 @@ impl Session {
     fn pointed_measure(&self) -> Option<u32> {
         let layout = self.song_layout(self.chrome.panel_size);
         let (x, y) = self.chrome.widgets.pointer;
-        let first = self.song_scroll(&layout, self.song_grid_rows()).0;
+        let first = self.first_song_measure(&layout);
         match self.song_spot_at(self.chrome.panel_size, x, y)? {
             SongSpot::Cell { measure, .. } | SongSpot::Ruler(measure) => Some(measure),
             SongSpot::Clip(_) | SongSpot::ClipEnd(_) => Some(layout.measure_at(x, first)),

@@ -18,6 +18,7 @@ use ordrumbox_core::track::{
 };
 use ordrumbox_engine::kit::DEFAULT_DECAY_MS;
 use ordrumbox_engine::kit::edit::{DECAY_RANGE, GAIN_RANGE, SampleField, TRANSPOSE_RANGE};
+use ordrumbox_logic::editor::FX_ON_AMOUNT;
 
 /// The effects of the FX tab, in the order the sound goes through them.
 pub static FX_DEFS: [FxDef; FX_COUNT] = [
@@ -57,7 +58,7 @@ pub static FX_DEFS: [FxDef; FX_COUNT] = [
             &["saturationBlend", "saturationOutputDb", "bitcrush", "hardClip", "saturationType"],
         ],
         fx_type: Some(FxType { key: "saturationType", default: "soft" }),
-        switch: FxSwitch::Amount { on_value: 0.5 },
+        switch: FxSwitch::Amount { on_value: FX_ON_AMOUNT },
     },
     FxDef {
         key: "reverbMix",
@@ -65,7 +66,7 @@ pub static FX_DEFS: [FxDef; FX_COUNT] = [
         help: "the track's own reverb, lit when on",
         controls: &[&["reverbMix", "reverbType"]],
         fx_type: Some(FxType { key: "reverbType", default: "room" }),
-        switch: FxSwitch::Amount { on_value: 0.5 },
+        switch: FxSwitch::Amount { on_value: FX_ON_AMOUNT },
     },
     FxDef {
         key: "delayMix",
@@ -73,7 +74,7 @@ pub static FX_DEFS: [FxDef; FX_COUNT] = [
         help: "echoes of the sound, lit when on",
         controls: &[&["delayMix", "delayBeats", "delayFeedback", "delayType"]],
         fx_type: Some(FxType { key: "delayType", default: "tape" }),
-        switch: FxSwitch::Amount { on_value: 0.5 },
+        switch: FxSwitch::Amount { on_value: FX_ON_AMOUNT },
     },
     // Another track's sound ducks this one's volume and keys its compressor.
     FxDef {
@@ -159,8 +160,14 @@ const TRANSPOSE: Prop =
 
 /// The track's switches and selects that are no row of the generation
 /// tables, and their labels.
-pub const SWITCH_LABELS: [(&str, &str); 5] =
-    [("mono", "Mono"), ("legato", "Legato"), ("autoMode", "Evolve"), ("composeLock", "Lock"), ("groove", "Groove")];
+pub const SWITCH_LABELS: [(&str, &str); 6] = [
+    ("mono", "Mono"),
+    ("legato", "Legato"),
+    ("autoMode", "Evolve"),
+    ("autoVariant", "Variant"),
+    ("composeLock", "Lock"),
+    ("groove", "Groove"),
+];
 
 /// The knob bar (volume, pan, pitch, decay) and its units.
 pub const KNOB_BAR: [(Prop, &str); 4] = [(VOLUME, "%"), (PAN, ""), (TRANSPOSE, "st"), (DECAY, "")];
@@ -183,16 +190,17 @@ pub const GENERATION_GROOVY: [GenerationRow; 8] = [
     GenerationRow::Toggle("pitchScaleLock", "Scale Lock"),
 ];
 
-pub const GENERATION_ENGINE: [GenerationRow; 8] = [
-    GenerationRow::Slider(prop("autoNoteVariation", "Note Variation", 0.0, 100.0, 1.0, Format::Chance)),
-    GenerationRow::Slider(prop("autoRetriggerChance", "Retrigger", 0.0, 100.0, 1.0, Format::Chance)),
-    GenerationRow::Slider(prop("autoEuclideanChance", "Euclidean", 0.0, 100.0, 1.0, Format::Chance)),
-    GenerationRow::Slider(prop("autoNoteProbabilityChance", "Probability", 0.0, 100.0, 1.0, Format::Chance)),
-    GenerationRow::Slider(prop("autoNoteProbabilityRange", "Depth", 0.0, 100.0, 1.0, Format::Chance)),
-    GenerationRow::Slider(prop("autoArpChance", "Arpeggio", 0.0, 100.0, 1.0, Format::Chance)),
-    GenerationRow::Select("autoVariant", "Variant"),
-    GenerationRow::Slider(prop("autoDensity", "Density", -1.0, 1.0, 0.01, Format::Density)),
+pub const GENERATION_ENGINE: [Prop; 6] = [
+    prop("autoNoteVariation", "Note Variation", 0.0, 100.0, 1.0, Format::Chance),
+    prop("autoRetriggerChance", "Retrigger", 0.0, 100.0, 1.0, Format::Chance),
+    prop("autoEuclideanChance", "Euclidean", 0.0, 100.0, 1.0, Format::Chance),
+    prop("autoNoteProbabilityChance", "Probability", 0.0, 100.0, 1.0, Format::Chance),
+    prop("autoNoteProbabilityRange", "Depth", 0.0, 100.0, 1.0, Format::Chance),
+    prop("autoArpChance", "Arpeggio", 0.0, 100.0, 1.0, Format::Chance),
 ];
+
+/// A melodic track's density (the Generate tab's simple view).
+pub const GENERATION_DENSITY: Prop = prop("autoDensity", "Density", -1.0, 1.0, 0.01, Format::Density);
 
 /// The Compose sub-tab: how a drum track plays its style's part.
 pub const GENERATION_COMPOSE: [Prop; 7] = [

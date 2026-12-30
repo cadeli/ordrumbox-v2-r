@@ -80,9 +80,10 @@ impl SynthEditor {
         self.edit.as_ref().is_some_and(|edit| edit.key == key)
     }
 
-    /// No preset edited any more.
+    /// No preset edited any more, nor its family shown.
     pub(super) fn close(&mut self) {
         self.edit = None;
+        self.breed = None;
     }
 
     /// The key and the draft of the preset edited.
@@ -132,8 +133,6 @@ impl Session {
     /// track's preset, else the first), or back.
     pub fn toggle_synth(&mut self) {
         if self.workspace == Workspace::Synth {
-            self.synth_editor.edit = None;
-            self.synth_editor.breed = None;
             return self.set_workspace(Workspace::Grid);
         }
         self.set_workspace(Workspace::Synth);

@@ -140,6 +140,9 @@ impl GridPlace {
 pub struct Pass {
     /// Pass index since play started (selects the notes by `cycle`/`cycle_offset`).
     pub number: u64,
+    /// Which build it is, counted by the controller from 1: a pass built
+    /// again keeps its number (0: built outside playback).
+    pub build: u64,
     /// Transport tick of the first tick (LFOs run on the transport tick).
     pub first_tick: u64,
     /// The tick of a followed transport it starts at (a MIDI clock's, counted
@@ -397,6 +400,7 @@ pub fn build_pass(pattern: &Pattern, number: u64, rng: &mut Rng, context: PassCo
     let strips = heard_strips(pattern, bpm);
     Pass {
         number,
+        build: 0,
         first_tick: context.first_tick,
         transport_tick: context.first_tick,
         frames,

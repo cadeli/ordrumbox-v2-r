@@ -5,8 +5,9 @@
 
 use std::collections::HashSet;
 
-use super::{Editor, apply_updates};
+use super::{Editor, apply_updates, changed_settings};
 use crate::history::Change;
+use ordrumbox_core::drum_taxonomy::{InstrumentFamily, instrument_family};
 use ordrumbox_core::json::Value;
 use ordrumbox_core::{Pattern, SetField, Track};
 
@@ -29,20 +30,23 @@ impl Editor {
     /// in the song mode, when the selected song places pattern `p`, the
     /// track of the same name of every other pattern it places.
     pub(super) fn linked_tracks(&self, p: usize, t: usize) -> Vec<(usize, usize)> {
+        let track = self.library.patterns.get(p).and_then(|pattern| pattern.tracks.get(t));
+        track.map_or_else(Vec::new, |track| self.tracks_linked_to(p, &track.name))
+    }
+
+    /// [`Self::linked_tracks`] of the track named `name` of pattern `p`.
+    fn tracks_linked_to(&self, p: usize, name: &str) -> Vec<(usize, usize)> {
         let patterns = &self.library.patterns;
         let song = self.library.songs.get(self.selected_song).filter(|_| self.is_song_linked);
         let (Some(song), Some(pattern)) = (song, patterns.get(p)) else { return Vec::new() };
         let places = |id: &str| song.clips.iter().any(|clip| clip.pattern_id == id);
-        let Some(name) = pattern.tracks.get(t).map(|track| &track.name).filter(|name| !name.is_empty()) else {
-            return Vec::new();
-        };
-        if !places(&pattern.id) {
+        if name.is_empty() || !places(&pattern.id) {
             return Vec::new();
         }
         (0..)
             .zip(patterns)
             .filter(|&(q, other)| q != p && places(&other.id))
-            .filter_map(|(q, other)| other.tracks.iter().position(|track| track.name == *name).map(|lt| (q, lt)))
+            .filter_map(|(q, other)| other.tracks.iter().position(|track| track.name == name).map(|lt| (q, lt)))
             .collect()
     }
 
@@ -73,6 +77,34 @@ impl Editor {
             }
         });
         self.revision != revision
+    }
+
+    /// Pattern `p` becomes `made`, where a button switched the auto mode of a
+    /// part, the tracks of the families `is_in_part` takes. In the song mode, the
+    /// tracks linked to each of them go in or out of it too; their notes stay,
+    /// and a locked track is left as it is. One undo step.
+    pub(super) fn put_auto_mode(
+        &mut self,
+        p: usize,
+        made: Pattern,
+        description: String,
+        is_in_part: impl Fn(InstrumentFamily) -> bool,
+    ) {
+        let mut linked = Vec::new();
+        for track in made.tracks.iter().filter(|t| !t.compose_lock && is_in_part(instrument_family(&t.name))) {
+            linked.extend(self.tracks_linked_to(p, &track.name).into_iter().map(|place| (place, track.auto_mode)));
+        }
+        if linked.is_empty() {
+            self.edit(p, |_| description, None, |pattern| *pattern = made);
+            return;
+        }
+        self.edit_patterns(description, |patterns| {
+            patterns[p] = made;
+            for ((q, lt), is_auto) in linked {
+                let track = &mut patterns[q].tracks[lt];
+                track.auto_mode = if track.compose_lock { track.auto_mode } else { is_auto };
+            }
+        });
     }
 
     /// Run `edit` on track `t` of pattern `p`, then set the settings it
@@ -115,18 +147,15 @@ impl Editor {
 
 /// The linked settings that differ from `before` to `after`, with their new value.
 fn linked_changes(before: &Track, after: &Track) -> Vec<(&'static str, Value)> {
-    Track::KEYS
-        .iter()
-        .filter(|key| Track::is_setting(key) && !UNLINKED_KEYS.contains(key))
-        .filter_map(|&key| after.field(key).filter(|value| before.field(key).as_ref() != Some(value)).map(|v| (key, v)))
-        .collect()
+    changed_settings(before, after).filter(|(key, _)| !UNLINKED_KEYS.contains(key)).collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::editor::UndoStep;
-    use ordrumbox_core::Library;
+    use crate::generate::MelodicKind;
+    use ordrumbox_core::{Library, Rng, Scales, Styles, json};
 
     /// Two patterns in the song (`a`, `b`, each with a KICK and a SNARE), and
     /// one out of it (`c`, a KICK).
@@ -189,6 +218,50 @@ mod tests {
         assert!(e.set_steps_per_beat(0, 0, 8.0, UndoStep::Own));
         assert!(e.clear_track(0, 1));
         assert_eq!((track(&e, 0, 0).steps_per_beat, track(&e, 1, 1).steps_per_beat), (8, 4));
+    }
+
+    #[test]
+    fn evolve_takes_the_linked_tracks_in_and_out_in_one_step() {
+        let mut e = editor();
+        let auto = |e: &Editor| [(0, 0), (0, 1), (1, 1), (1, 0), (2, 0)].map(|(p, t)| track(e, p, t).auto_mode);
+        let steps = e.history().undo_len();
+        assert_eq!(e.toggle_pattern_auto(0), Some(true));
+        assert_eq!(auto(&e), [true, true, true, true, false], "c is not in the song");
+        assert_eq!((e.history().undo_len(), e.history().next_undo()), (steps + 1, Some("Auto on")));
+        e.undo();
+        assert_eq!(auto(&e), [false; 5]);
+        e.redo();
+        assert_eq!(e.toggle_pattern_auto(1), Some(false), "from b to a too");
+        assert_eq!(auto(&e), [false; 5]);
+        // Out of it, a track of b alone in auto mode goes out with a's.
+        e.set_song_linked(false);
+        assert!(e.toggle_track(0, 0, "autoMode") && e.toggle_track(1, 0, "autoMode"));
+        assert!(e.toggle_track(1, 1, "composeLock"));
+        e.set_song_linked(true);
+        assert_eq!(e.toggle_pattern_auto(0), Some(false));
+        assert_eq!(auto(&e), [false; 5]);
+        assert_eq!(e.toggle_pattern_auto(0), Some(true));
+        assert_eq!(auto(&e), [true, true, false, true, false], "b's KICK is locked");
+    }
+
+    #[test]
+    fn a_part_put_in_auto_mode_takes_its_linked_tracks_without_their_notes() {
+        let mut e = editor();
+        let (scales, mut rng) = (Scales::default(), Rng::new(1));
+        let styles = json::parse(&ordrumbox_test_support::asset_text("styles.json")).unwrap();
+        let styles = Styles::from_json(&styles).0;
+        assert_eq!(e.add_track(1, "BASS", 4), Ok(2));
+        let is_auto = |e: &Editor, p: usize| e.library().patterns[p].tracks.iter().map(|t| t.auto_mode).collect();
+        let toggled = e.toggle_drums(0, &scales, &styles, Some("rock"), &mut rng);
+        assert_eq!((toggled, is_auto(&e, 1)), (Ok(true), vec![true, true, false]));
+        assert!(!track(&e, 0, 0).notes.is_empty() && track(&e, 1, 1).notes.is_empty(), "the notes are a's");
+        // a's BASS, added by the button, is linked to b's.
+        assert_eq!(e.toggle_melodic(0, MelodicKind::Bass, &scales, &styles, &mut rng), Ok(true));
+        assert_eq!(is_auto(&e, 1), [true; 3]);
+        assert_eq!(e.toggle_drums(0, &scales, &styles, None, &mut rng), Ok(false));
+        assert_eq!(is_auto(&e, 1), [false, false, true], "the bass stays in it");
+        e.undo();
+        assert_eq!(is_auto(&e, 1), [true; 3], "one undo step");
     }
 
     #[test]

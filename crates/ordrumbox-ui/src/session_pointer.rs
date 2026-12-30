@@ -9,6 +9,7 @@
 
 use super::Session;
 use super::session_chrome::GridHold;
+use super::session_roll_state::RollGesture;
 use super::session_song_panel::{DragSource, Gesture};
 use super::session_song_zoom::BarDrag;
 use crate::panel::scroll_thumb::Axis;
@@ -74,7 +75,9 @@ impl Session {
         if matches!(self.chrome.grid_hold, Some(GridHold::Rows)) {
             return Some(HELD_SHAPE);
         }
-        match self.roll.bar_drag.or(self.held_grid_bar()) {
+        let roll_gesture = self.roll.gesture();
+        let roll_bar = if let Some(RollGesture::Bar(hold)) = roll_gesture { Some(hold) } else { None };
+        match roll_bar.or(self.held_grid_bar()) {
             Some(BarHold::Zoom { .. }) => return Some(PointerShape::ResizeHorizontal),
             Some(BarHold::Scroll) => return Some(HELD_SHAPE),
             None => {}
@@ -84,7 +87,7 @@ impl Session {
         {
             return Some(PointerShape::ResizeVertical);
         }
-        if self.roll.length_drag.is_some() || self.is_wave_dragging() {
+        if matches!(roll_gesture, Some(RollGesture::Length(_))) || self.is_wave_dragging() {
             return Some(PointerShape::ResizeHorizontal);
         }
         if let Some(drag) = self.song_panel.clip_drag().filter(|drag| drag.is_started) {
@@ -95,11 +98,10 @@ impl Session {
                 DragSource::Lasso { .. } => PointerShape::Arrow,
             });
         }
-        if self.roll.drag.is_some() || self.roll.zone_move.is_some() {
-            return Some(PointerShape::Move);
-        }
-        if let Some(resize) = self.roll.zone_resize {
-            return Some(resize.grip.pointer_shape());
+        match roll_gesture {
+            Some(RollGesture::Note(_) | RollGesture::ZoneMove(_)) => return Some(PointerShape::Move),
+            Some(RollGesture::ZoneResize(resize)) => return Some(resize.grip.pointer_shape()),
+            _ => {}
         }
         if let Some(GridHold::Cell(drag)) = self.chrome.grid_hold {
             return Some(drag.pointer_shape());

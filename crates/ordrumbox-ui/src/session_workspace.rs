@@ -126,7 +126,6 @@ impl Session {
 
     /// Show the grid (View > Grid, F5).
     pub(super) fn show_grid(&mut self) {
-        self.synth_editor.close();
         self.set_workspace(Workspace::Grid);
     }
 
@@ -136,6 +135,9 @@ impl Session {
         self.chrome.stage.learn = None;
         if workspace == Workspace::Song {
             self.song_panel.unpin_pattern();
+        }
+        if workspace != Workspace::Synth {
+            self.synth_editor.close();
         }
         self.kit_editor.close();
         self.chrome.widgets.focus = None;

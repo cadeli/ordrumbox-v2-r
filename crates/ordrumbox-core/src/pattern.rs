@@ -280,13 +280,26 @@ mod tests {
     }
 
     #[test]
+    fn an_arpeggio_longer_than_it_can_play_is_reported() {
+        let notes = r#"[{"retriggerCount":17,"arp":[0,7]},{"retriggerCount":16,"arp":[0,7]},{"retriggerCount":17}]"#;
+        let (pattern, issues) = load(&format!(r#"{{"tracks":[{{"notes":{notes}}}]}}"#));
+        assert_eq!(pattern.tracks[0].notes[0].retrigger_count, 17);
+        let issues: Vec<_> = issues.iter().map(ToString::to_string).collect();
+        assert_eq!(issues, ["p.tracks[0].notes[0].retriggerCount: an arpeggio plays 16 notes at most (17)"]);
+    }
+
+    #[test]
     fn a_place_before_the_first_beat_or_a_length_of_none_is_reported() {
         let (pattern, issues) = load(
             r#"{"tracks":[{"beatCount":0,"stepsPerBeat":-2,"loopLength":0,
                 "notes":[{"beat":-2},{"beat":1,"step":-1},{"retriggerCount":-3}]}]}"#,
         );
         let track = &pattern.tracks[0];
-        assert_eq!((track.beat_count, track.steps_per_beat, track.loop_steps), (4, 4, Some(0)));
+        assert_eq!(
+            (track.beat_count, track.steps_per_beat, track.loop_steps),
+            (4, 4, None),
+            "a loop of 0 steps is none"
+        );
         let places: Vec<_> = track.notes.iter().map(|n| (n.beat, n.step, n.retrigger_count)).collect();
         assert_eq!(places, [(0, 0, 1), (1, 0, 1), (0, 0, 1)]);
         let issues: Vec<_> = issues.iter().map(|issue| format!("{}: {}", issue.at, issue.message)).collect();

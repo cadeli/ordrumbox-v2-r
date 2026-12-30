@@ -65,11 +65,11 @@ impl Session {
 
     /// The wait of the pattern shown while another one plays its loop to the end.
     pub(crate) fn waiting(&self) -> Option<Waiting> {
-        let playing = self.playback.controller()?.playing_pattern()?;
+        let heard = self.playback.pattern_playing()?;
+        let (playing, at) = (heard.pattern_index(), heard.position());
         if playing == self.pattern_index {
             return None;
         }
-        let at = self.playback.position()?;
         let beat_count = self.editor.library().patterns.get(playing).map_or(1, |p| p.beat_count());
         let beat = at.frame as f64 / at.frames.max(1) as f64 * f64::from(beat_count);
         Some(Waiting {

@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::strip_settings::StripLfo;
+use ordrumbox_dsp::lfo::Wave;
 
 /// A second-long pass `number` of a long note at its start, its volume or its
 /// cutoff held by an LFO while the strip itself is at its default.
@@ -84,4 +85,32 @@ fn a_voice_whose_sample_changes_fades_out_from_its_own() {
         assert_eq!(peak(&render(&mut engine, 256)) < 1e-3, is_cut);
         assert!(engine.old_bank.is_none(), "let go once nothing plays from it");
     }
+}
+
+#[test]
+fn a_held_synth_note_keeps_its_random_wave_when_the_samples_change() {
+    let sample = |level: f32| crate::kit::BankSample {
+        buffer: SampleBuffer::mono(vec![level; 48_000], 48_000).into(),
+        ..bank().samples()[0].clone()
+    };
+    let old = Arc::new(SampleBank::from_samples(vec![sample(0.5)]));
+    let changed = Arc::new(SampleBank::from_samples(vec![sample(-0.25)]));
+    let play = |banks: &[Arc<SampleBank>]| {
+        let mut engine = engine();
+        engine.bank = old.clone();
+        let sound = Sound::Synth(SynthStart { track: 0, patch: 0, length_seconds: 1.0, sample: Some(0) });
+        let patch = SynthPatch { osc_wave: [Wave::Random; 3], ..SynthPatch::default() };
+        let events = vec![Event { sound, ..choke_note(0, 0, None) }];
+        engine.play(Arc::new(Pass { patches: vec![patch], ..second_pass(events, vec![StripSettings::default()]) }));
+        render(&mut engine, 4096);
+        for bank in banks {
+            engine.set_bank(bank.clone());
+        }
+        (render(&mut engine, 4096), engine.old_bank.is_some())
+    };
+    let (kept, _) = play(&[]);
+    assert!(peak(&kept) > 0.0);
+    assert_eq!(play(std::slice::from_ref(&changed)), (kept, true), "from the bank it started in");
+    let (without, is_old_held) = play(&[changed, old.clone()]);
+    assert!(peak(&without) > 0.0 && !is_old_held, "two changes: it goes on without its sample");
 }

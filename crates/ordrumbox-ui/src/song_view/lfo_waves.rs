@@ -31,7 +31,7 @@ impl<'a> LaneWaves<'a> {
         // a note is moved by the LFOs of its own.
         let is_of_notes = matches!(target, AutomationTarget::Transpose | AutomationTarget::Probability);
         let strip = song_strips(song, patterns).into_iter().map(|(p, t)| &patterns[p].tracks[t]).find(is_named);
-        let spans = song.clips.iter().filter(|clip| !song.is_row_silent(&clip.pattern_id)).filter_map(|clip| {
+        let spans = song.heard_clips().filter_map(|(_, clip)| {
             let pattern = patterns.iter().find(|pattern| pattern.id == clip.pattern_id)?;
             let own = pattern.tracks.iter().find(is_named)?;
             let track = if is_of_notes { own } else { strip? };

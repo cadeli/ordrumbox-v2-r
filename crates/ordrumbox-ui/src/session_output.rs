@@ -197,12 +197,12 @@ impl Session {
         }
         let path = self.saving.settings_file.clone()?;
         let panel = &self.output_panel;
-        let saved = store::save_setting(&path, master::SECTION.name(), master::SECTION.to_json(&panel.master))
-            .and_then(|()| {
-                store::save_setting(&path, returns::SECTION.name(), returns::SECTION.to_json(&panel.returns))
-            })
-            .and_then(|()| store::save_setting(&path, BINAURAL_KEY, Value::Bool(panel.is_binaural)));
-        if let Err(e) = saved {
+        let settings = [
+            (master::SECTION.name(), master::SECTION.to_json(&panel.master)),
+            (returns::SECTION.name(), returns::SECTION.to_json(&panel.returns)),
+            (BINAURAL_KEY, Value::Bool(panel.is_binaural)),
+        ];
+        if let Err(e) = store::save_settings(&path, settings) {
             self.saving.output.retry_later();
             self.save_failed(store::failed("settings not saved", &path, e));
         }

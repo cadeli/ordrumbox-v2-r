@@ -7,7 +7,7 @@ use std::ops::RangeInclusive;
 
 use ordrumbox_core::{Note, Pattern, Track};
 
-use crate::block::{Pasted, note_units, place_free, step_at, step_start};
+use crate::block::{Pasted, ZoneEdge, note_units, place_free, step_at, step_start};
 
 /// The key a note of `track` shows on: semitones from middle C, the track's
 /// transposition included.
@@ -36,19 +36,6 @@ pub struct RollZone {
     low_key: i32,
     /// The highest key, semitones from middle C.
     high_key: i32,
-}
-
-/// A side of a roll zone, moved on its own.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ZoneEdge {
-    /// The start in time, to a step's start.
-    Start,
-    /// The end in time, to the end of a step.
-    End,
-    /// The top key.
-    Top,
-    /// The bottom key.
-    Bottom,
 }
 
 impl RollZone {

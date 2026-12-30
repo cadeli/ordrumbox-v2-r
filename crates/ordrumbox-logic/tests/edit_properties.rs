@@ -41,7 +41,7 @@ fn library() -> Library {
 }
 
 /// Every command the sequences run that can change the library.
-const COMMAND_NAMES: [&str; 58] = [
+const COMMAND_NAMES: [&str; 57] = [
     "add_chord",
     "arrange_song",
     "compact_pattern",
@@ -58,7 +58,6 @@ const COMMAND_NAMES: [&str; 58] = [
     "change_track_name",
     "change_track_sound",
     "clean",
-    "compact_track",
     "delete_note",
     "delete_step",
     "drag",
@@ -105,7 +104,7 @@ const COMMAND_NAMES: [&str; 58] = [
 /// The arm of [`Fuzz::command`] that runs a batch; the one after it, the
 /// last, loads another library. A batch draws among the arms before it,
 /// the sequences among them all.
-const BATCH_COMMAND: usize = 60;
+const BATCH_COMMAND: usize = 59;
 
 const TRACK_NAMES: [&str; 6] = ["KICK", "SNARE", "CHH", "BASS", "PIANO", "Perc"];
 const NAMES: [&str; 5] = ["  Rock II ", "", "   ", "verse", "Untitled"];
@@ -322,8 +321,8 @@ impl Fuzz {
                 Outcome::new("shorten_loop", false)
             }
             20 => {
-                self.editor.compact_track(p, t);
-                Outcome::new("compact_track", false)
+                self.editor.compact_pattern(p);
+                Outcome::new("compact_pattern", false)
             }
             21 => {
                 if self.coin() {
@@ -353,8 +352,8 @@ impl Fuzz {
                 Outcome::new("duplicate_pattern", false)
             }
             26 => {
-                self.editor.remove_pattern(p);
-                Outcome::new("remove_pattern", false)
+                let result = self.editor.remove_pattern(p);
+                Outcome::new("remove_pattern", false).refused_if(&result)
             }
             27 => {
                 let to = self.pattern();
@@ -528,12 +527,8 @@ impl Fuzz {
                 Outcome::new("add_chord", false)
             }
             55 | 56 => self.zone_command(p),
-            57 => {
-                self.editor.compact_pattern(p);
-                Outcome::new("compact_pattern", false)
-            }
-            58 => self.clips_command(),
-            59 => self.sections_command(),
+            57 => self.clips_command(),
+            58 => self.sections_command(),
             BATCH_COMMAND => {
                 let count = 1 + self.below(3);
                 self.editor_batch(count);

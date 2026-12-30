@@ -82,14 +82,22 @@ fn apply_updates(track: &mut Track, updates: &[(&str, Value)]) {
         if !Track::is_setting(key) {
             continue;
         }
-        let value = match (value, Track::value_range(key)) {
+        let value = match (Track::given_value(key, value), Track::value_range(key)) {
             (Value::Number(n), _) if !n.is_finite() => continue,
             (Value::Number(n), Some((min, max))) => Value::Number(clamp(*n, min, max)),
-            _ => value.clone(),
+            (value, _) => value.clone(),
         };
         // A value of the wrong type leaves the setting as it is.
         let _: SetField = track.set_field(key, &value);
     }
+}
+
+/// The settings that differ from `before` to `after`, with their new value.
+pub(crate) fn changed_settings(before: &Track, after: &Track) -> impl Iterator<Item = (&'static str, Value)> {
+    let settings = Track::KEYS.iter().copied().filter(|key| Track::is_setting(key));
+    settings.filter_map(|key| {
+        after.field(key).filter(|value| before.field(key).as_ref() != Some(value)).map(|value| (key, value))
+    })
 }
 
 /// The library and its undo history.
@@ -403,6 +411,8 @@ impl UndoStep {
 mod chords;
 pub use chords::put_chord;
 mod generation;
+mod implied;
+pub use implied::FX_ON_AMOUNT;
 mod names;
 mod notes;
 mod patterns;

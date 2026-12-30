@@ -6,7 +6,7 @@ use super::Session;
 use super::session_chord_menu::{ADD_CHORD, plays_chords};
 use super::session_labels::beat_label;
 use crate::menu_action::RollAction;
-use crate::panel::{Dropdown, Id, SUBMENU_MARK};
+use crate::panel::{Dropdown, Id};
 use crate::piano_roll::pitch_row;
 use ordrumbox_core::midi_keys::{ROLL_LOWEST_KEY, key_name};
 use ordrumbox_core::num;
@@ -39,8 +39,7 @@ impl Session {
             None => (RollAction::AddNote { step, pitch }, "Add note".to_owned()),
             Some(n) => (RollAction::DeleteNote(n), "Delete note".to_owned()),
         };
-        let chords = plays_chords(track)
-            .then(|| (RollAction::ChordMenu { step, root: pitch }, format!("{ADD_CHORD}{SUBMENU_MARK}")));
+        let chords = plays_chords(track).then(|| (RollAction::ChordMenu { step, root: pitch }, ADD_CHORD.to_owned()));
         let lines = std::iter::once(note).chain(chords);
         self.chrome.widgets.open_dropdown(Dropdown::menu(Id::RollMenu, x, y, title, lines));
     }

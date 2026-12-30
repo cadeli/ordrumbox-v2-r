@@ -44,17 +44,6 @@ impl SampleBuffer {
         self.sample_rate
     }
 
-    /// Both channels, to change their samples in place.
-    pub fn channels_mut(&mut self) -> (&mut [f32], Option<&mut [f32]>) {
-        (&mut self.left, self.right.as_deref_mut())
-    }
-
-    /// The channels and the sample rate, taken apart.
-    #[must_use]
-    pub fn into_parts(self) -> (Vec<f32>, Option<Vec<f32>>, u32) {
-        (self.left, self.right, self.sample_rate)
-    }
-
     /// The number of frames, the length of each channel.
     #[must_use]
     pub fn frames(&self) -> usize {

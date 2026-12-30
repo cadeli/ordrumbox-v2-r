@@ -1,17 +1,12 @@
 //! Editing tracks: add, move, paste, settings, loop, sound, name; and how
 //! many tracks a pattern holds.
 
-use std::borrow::Cow;
-
 use super::names::{free_track_name_from, track_name_given};
 use super::{Editor, UndoStep, apply_updates, clear};
 use ordrumbox_core::drum_taxonomy::{choke_group_from_track_name, mono_from_track_name};
 use ordrumbox_core::json::Value;
 use ordrumbox_core::track::{MAX_LOOP_STEPS, MAX_STEPS_PER_BEAT, MAX_TRACKS};
 use ordrumbox_core::{Pattern, Track};
-
-/// The settings of the equalizer: one set switches it on.
-const EQ_CONTROLS: [&str; 4] = ["eqLowDb", "eqMidDb", "eqMidHz", "eqHighDb"];
 
 impl Editor {
     /// `Ok` when pattern `p` can take `count` more tracks ([`MAX_TRACKS`]),
@@ -125,7 +120,7 @@ impl Editor {
 
     /// Set track settings by JSON key: only track settings,
     /// numbers clamped to their range, non-finite numbers and wrong types
-    /// ignored. Joined (`undo`), repeated edits of the same settings of the
+    /// ignored; with them, what they imply (`implied.rs`). Joined (`undo`), repeated edits of the same settings of the
     /// same track are one undo step. Whether it changed.
     pub fn update_track(
         &mut self,
@@ -148,25 +143,6 @@ impl Editor {
             |track| apply_updates(track, &updates),
         );
         self.revision != revision
-    }
-
-    /// `updates` of track `t` of pattern `p`, with what they imply: the
-    /// pattern's groove as the track's own when they set the groove amount of
-    /// a track that plays the pattern's (the amount moved is the track's, and
-    /// the groove heard stays the same); the equalizer on when they set one
-    /// of its controls.
-    fn with_implied<'u>(&self, p: usize, t: usize, updates: &'u [(&'u str, Value)]) -> Cow<'u, [(&'u str, Value)]> {
-        let sets = |key: &str| updates.iter().any(|(k, _)| Track::canonical_key(k) == Some(key));
-        let Some(pattern) = self.library.patterns.get(p) else { return Cow::Borrowed(updates) };
-        let Some(track) = pattern.tracks.get(t) else { return Cow::Borrowed(updates) };
-        let mut implied = Vec::new();
-        if sets("grooveAmount") && !sets("groove") && track.groove.is_none() {
-            implied.push(("groove", pattern.groove.to_json()));
-        }
-        if EQ_CONTROLS.into_iter().any(sets) && !sets("eqOn") && !track.eq_on {
-            implied.push(("eqOn", Value::Bool(true)));
-        }
-        if implied.is_empty() { Cow::Borrowed(updates) } else { Cow::Owned([updates, &implied].concat()) }
     }
 
     /// Flip a boolean setting (`mute`, `solo`…).
@@ -234,13 +210,6 @@ impl Editor {
             },
         )
         .is_some()
-    }
-
-    /// Shorten track `t` to its shortest loop, when its notes repeat one; whether it changed.
-    pub fn compact_track(&mut self, p: usize, t: usize) -> bool {
-        let Some(beats) = self.library.patterns.get(p).map(Pattern::beat_count) else { return false };
-        self.edit_track(p, t, |track| format!("Compact {}", track.name), None, |track| track.compact_loop(beats))
-            .unwrap_or(false)
     }
 
     /// Pattern > Compact tracks (the tools panel's button): every track of

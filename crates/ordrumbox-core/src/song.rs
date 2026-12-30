@@ -18,7 +18,7 @@ use crate::automation::{AutomationLane, AutomationTarget, STEPS_PER_MEASURE};
 use crate::ids::{TakenIds, slugify};
 use crate::json::{Object, Value};
 use crate::num::floor_u32;
-use crate::record::{Issue, refusal};
+use crate::record::{Issue, refusal, text_from_json};
 
 /// Beats in one 4/4 measure.
 pub const BEATS_PER_MEASURE: u32 = 4;
@@ -332,18 +332,18 @@ impl Song {
             });
         }
 
-        let text = |key: &str| field(key).and_then(Value::to_text).unwrap_or_default();
+        let id = text_from_json(field("id"), &format!("{at}.id"), issues);
+        let name = text_from_json(field("name"), &format!("{at}.name"), issues);
+        let description = text_from_json(field("description"), &format!("{at}.description"), issues);
         let bpm = field("bpm").map_or(DEFAULT_BPM, |raw| bpm_from_json(raw, &format!("{at}.bpm"), issues));
-        let id = match text("id").trim() {
-            "" => Some(slugify(&text("name")))
-                .filter(|slug| !slug.is_empty())
-                .unwrap_or_else(|| Song::ID_FALLBACK.to_owned()),
+        let id = match id.trim() {
+            "" => Some(slugify(&name)).filter(|slug| !slug.is_empty()).unwrap_or_else(|| Song::ID_FALLBACK.to_owned()),
             id => id.to_owned(),
         };
         let song = Self {
             id,
-            name: text("name"),
-            description: text("description"),
+            name,
+            description,
             bpm,
             loop_measures: loop_from_json(object, at, issues),
             clips,
@@ -433,10 +433,7 @@ impl Song {
         // The first round's ticks are those of the transport, whole.
         let (round, round_ticks) = ((tick as f64 / song_ticks).floor() as u64, tick as f64 % song_ticks);
         let mut active = Vec::new();
-        for (index, clip) in self.clips.iter().enumerate() {
-            if self.is_row_silent(&clip.pattern_id) {
-                continue;
-            }
+        for (index, clip) in self.heard_clips() {
             let start = f64::from(clip.start_measure);
             let count = if clip.length_measures > 0.0 { clip.length_measures } else { 1.0 };
             if measures < start || measures >= start + count {

@@ -2,7 +2,7 @@
 //! cut and pasted row by row, as in a spreadsheet. Tracks may have different
 //! steps per beat, so a zone spans time in [`BEAT_UNITS`], not steps.
 
-use ordrumbox_core::steps::{MAX_LOADED_STEPS_PER_BEAT, step_to_beat};
+use ordrumbox_core::steps::{MAX_LOADED_STEPS_PER_BEAT, absolute_step, step_to_beat};
 use ordrumbox_core::{Note, Pattern, Track};
 
 /// Units in a beat: a multiple of every steps per beat an edit sets (1 to 8),
@@ -36,6 +36,19 @@ pub struct Zone {
     pub last_track: usize,
     pub start_units: i64,
     pub end_units: i64,
+}
+
+/// A side of a zone, of the grid or of the piano roll, moved on its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ZoneEdge {
+    /// The start in time, to a step's start.
+    Start,
+    /// The end in time, to the end of a step.
+    End,
+    /// The top: its first row, or its highest key.
+    Top,
+    /// The bottom: its last row, or its lowest key.
+    Bottom,
 }
 
 impl Zone {
@@ -81,6 +94,43 @@ impl Zone {
             last_track: self.last_track.saturating_add_signed(rows),
             start_units: self.start_units + units,
             end_units: self.end_units + units,
+        }
+    }
+
+    /// How far the zone goes, in units and rows, dragged by `beats` and `rows`
+    /// from the step `from`: whole steps of that step's track, the zone kept
+    /// inside `pattern`.
+    #[must_use]
+    pub fn shift_within(&self, pattern: &Pattern, from: StepAt, beats: f64, rows: isize) -> (i64, isize) {
+        let steps_per_beat = pattern.tracks.get(from.track).map_or(1, Track::steps_per_beat);
+        let first = absolute_step(from.beat, from.step, steps_per_beat);
+        // To the nearest step: a grip is pressed on the border of two.
+        let steps = (beats * f64::from(steps_per_beat)).round() as i64;
+        let units = step_start(first + steps, steps_per_beat) - step_start(first, steps_per_beat);
+        let total = i64::from(pattern.beat_count()) * BEAT_UNITS;
+        let units = units.clamp(-self.start_units, (total - self.end_units).max(-self.start_units));
+        let room = pattern.tracks.len().saturating_sub(self.last_track + 1);
+        (units, rows.clamp(-(self.first_track as isize), room as isize))
+    }
+
+    /// The zone with `edge` moved to the step of its first track that `units`
+    /// is in (`Start`, `End`), or to the row `row` (`Top`, `Bottom`); it keeps
+    /// at least one step and one row.
+    #[must_use]
+    pub fn with_edge(self, pattern: &Pattern, edge: ZoneEdge, units: i64, row: usize) -> Self {
+        let steps_per_beat = pattern.tracks.get(self.first_track).map_or(1, Track::steps_per_beat);
+        let step = step_at(units, steps_per_beat);
+        match edge {
+            ZoneEdge::Start => {
+                let last = step_at(self.end_units - 1, steps_per_beat);
+                Self { start_units: step_start(step.min(last).max(0), steps_per_beat), ..self }
+            }
+            ZoneEdge::End => {
+                let first = step_at(self.start_units, steps_per_beat);
+                Self { end_units: step_start(step.max(first) + 1, steps_per_beat), ..self }
+            }
+            ZoneEdge::Top => Self { first_track: row.min(self.last_track), ..self },
+            ZoneEdge::Bottom => Self { last_track: row.max(self.first_track), ..self },
         }
     }
 
@@ -334,6 +384,38 @@ mod tests {
         assert_eq!(whole, Zone { first_track: 0, last_track: 1, start_units: 0, end_units: 4 * BEAT_UNITS });
         assert!(corners.iter().flatten().all(|z| z.end_units == whole.end_units), "each track ends there");
         assert_eq!(Zone::whole(&Pattern::default()), None, "no track");
+    }
+
+    #[test]
+    fn a_zone_dragged_goes_by_whole_steps_and_stays_in_the_pattern() {
+        let p = pattern();
+        let zone = Zone::between(&p, at(0, 1, 0), at(0, 1, 3)).unwrap();
+        assert_eq!(zone.shift_within(&p, at(0, 1, 1), 0.3, 1), (210, 1), "the nearest step of KICK");
+        assert_eq!(zone.shift_within(&p, at(1, 1, 0), 0.3, 0), (280, 0), "of HAT");
+        assert_eq!(zone.shift_within(&p, at(0, 1, 0), 9.0, 5), (2 * BEAT_UNITS, 1), "no further than the end");
+        assert_eq!(zone.shift_within(&p, at(0, 1, 0), -9.0, -5), (-BEAT_UNITS, 0), "nor the start");
+    }
+
+    #[test]
+    fn an_edge_of_a_zone_moves_alone_and_leaves_a_step_and_a_row() {
+        let p = pattern();
+        let zone = Zone::between(&p, at(0, 1, 0), at(1, 1, 2)).unwrap();
+        let (start, end) = (zone.start_units, zone.end_units);
+        let spans = |edge, units| {
+            let zone = zone.with_edge(&p, edge, units, 0);
+            (zone.start_units, zone.end_units)
+        };
+        assert_eq!(spans(ZoneEdge::Start, 215), (210, end));
+        assert_eq!(spans(ZoneEdge::Start, 9 * BEAT_UNITS), (end - 210, end), "one step left");
+        assert_eq!(spans(ZoneEdge::Start, -5), (0, end));
+        assert_eq!(spans(ZoneEdge::End, 2 * BEAT_UNITS), (start, end + 210));
+        assert_eq!(spans(ZoneEdge::End, 0), (start, start + 210), "one step left");
+        let rows = |edge, row| {
+            let zone = zone.with_edge(&p, edge, 0, row);
+            (zone.first_track, zone.last_track)
+        };
+        assert_eq!((rows(ZoneEdge::Top, 1), rows(ZoneEdge::Bottom, 0)), ((1, 1), (0, 0)));
+        assert_eq!((rows(ZoneEdge::Top, 5), rows(ZoneEdge::Bottom, 1)), ((1, 1), (0, 1)));
     }
 
     #[test]

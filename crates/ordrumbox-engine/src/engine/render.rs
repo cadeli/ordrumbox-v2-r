@@ -309,6 +309,7 @@ impl Engine {
                 };
                 self.synths[slot].release_at(now_seconds + synth.length_seconds);
                 self.synth_samples[slot] = synth.sample;
+                self.is_synth_of_old_bank[slot] = false;
             }
         }
     }
@@ -356,10 +357,12 @@ impl Engine {
             );
         }
         let first_frame = self.clock + from as u64;
-        for (synth, sample) in self.synths.iter_mut().zip(&self.synth_samples).filter(|(v, _)| v.is_active()) {
+        let synths = self.synths.iter_mut().zip(&self.synth_samples).zip(&self.is_synth_of_old_bank);
+        for ((synth, sample), is_of_old) in synths.filter(|((synth, _), _)| synth.is_active()) {
             let base = synth.track() * QUANTUM;
             // The random wave of the oscillators reads the track's sample.
-            let source = sample.and_then(|i| self.bank.get(i)).map_or(&[][..], |s| s.buffer.left());
+            let bank = if *is_of_old { self.old_bank.as_ref() } else { Some(&self.bank) };
+            let source = sample.zip(bank).and_then(|(i, bank)| bank.get(i)).map_or(&[][..], |s| s.buffer.left());
             synth.render(
                 self.sample_rate,
                 first_frame,

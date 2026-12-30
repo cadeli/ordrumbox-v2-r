@@ -8,6 +8,7 @@ use ordrumbox_core::steps::absolute_step;
 use ordrumbox_logic::UndoStep;
 
 use super::Session;
+use super::session_roll_state::RollGesture;
 use crate::control::two_decimals;
 use ordrumbox_core::note::MIN_EDIT_LENGTH_STEPS;
 
@@ -37,16 +38,16 @@ impl Session {
         let start_steps = note.held_steps();
         self.roll_select(t, n);
         self.editor.start_gesture();
-        self.roll.length_drag =
-            Some(RollLengthDrag { track: t, note: n, x, start_steps, cell, revision: self.editor.revision() });
+        let revision = self.editor.revision();
+        self.roll.hold(RollGesture::Length(RollLengthDrag { track: t, note: n, x, start_steps, cell, revision }));
     }
 
     /// The mouse moved to `x` with the edge of a note pressed: the note is
     /// as long as it was, and the steps dragged; whether to redraw.
     pub(super) fn roll_length_move(&mut self, x: i32) -> bool {
-        let Some(drag) = self.roll.length_drag else { return false };
+        let Some(RollGesture::Length(drag)) = self.roll.gesture() else { return false };
         if drag.revision != self.editor.revision() {
-            self.roll.length_drag = None;
+            self.roll.let_go();
             self.roll.gauge = None;
             return true;
         }
@@ -73,7 +74,8 @@ impl Session {
         let updates = [("lengthSteps", Value::Number(length))];
         if self.editor.update_note(self.pattern_index, t, n, &updates, Some(&description), UndoStep::Joined) {
             self.edited();
-            self.roll.length_drag = Some(RollLengthDrag { revision: self.editor.revision(), ..drag });
+            let revision = self.editor.revision();
+            self.roll.hold(RollGesture::Length(RollLengthDrag { revision, ..drag }));
             self.roll.gauge = Some(format!("length {}", two_decimals(length)));
         }
         true
@@ -120,7 +122,7 @@ mod tests {
         assert!(s.roll_click(SIZE, edge, y, Button::Left));
         assert_eq!(s.selection.selected, Some((0, 0)), "the note is selected at the press");
         for steps in [1, 2] {
-            assert!(s.roll_drag_move(edge + steps * cell, y));
+            assert!(s.mouse_move(SIZE, edge + steps * cell, y, false));
         }
         s.mouse_up();
         assert_eq!(lengths(&s), [3.0, 2.0]);
@@ -153,16 +155,16 @@ mod tests {
         let mut s = session();
         let (edge, _, y, cell) = note_points(&s, 0);
         s.roll_click(SIZE, edge, y, Button::Left);
-        s.roll_drag_move(edge - 4 * cell, y);
+        s.mouse_move(SIZE, edge - 4 * cell, y, false);
         s.mouse_up();
         assert_eq!(lengths(&s)[0], MIN_EDIT_LENGTH_STEPS);
         // The second note starts 2 steps before the end of the pattern.
         let (edge, _, y, cell) = note_points(&s, 1);
         s.roll_click(SIZE, edge, y, Button::Left);
-        s.roll_drag_move(edge + 9 * cell, y);
+        s.mouse_move(SIZE, edge + 9 * cell, y, false);
         s.mouse_up();
         assert_eq!(lengths(&s)[1], 2.0);
-        s.roll_drag_move(edge + 9 * cell, y);
+        s.mouse_move(SIZE, edge + 9 * cell, y, false);
         assert_eq!(lengths(&s)[1], 2.0, "the drag ended with the press");
     }
 }

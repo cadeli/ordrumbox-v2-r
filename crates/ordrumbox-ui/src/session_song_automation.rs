@@ -27,7 +27,7 @@ use ordrumbox_logic::Editor;
 use super::Session;
 use super::session_song_panel::Gesture;
 use crate::menu_action::AutomationAction;
-use crate::panel::{Dropdown, Id, SUBMENU_MARK};
+use crate::panel::{Dropdown, Id};
 use crate::scale::Scale;
 use crate::song_view::{SongSpot, level_at_y};
 use crate::ui_input::Button;
@@ -164,7 +164,7 @@ impl Session {
     /// lane, to the level at `y`); whether it changed.
     pub(super) fn lane_paint_move(&mut self, size: (i32, i32, Scale), (x, y): (i32, i32), is_fine: bool) -> bool {
         let layout = self.song_layout(size);
-        let first = self.song_scroll(&layout, self.song_grid_rows()).0;
+        let first = self.first_song_measure(&layout);
         let step = layout.step_at(x, first).min(self.song_step_count() - 1);
         let Some(Gesture::Paint(paint)) = self.song_panel.gesture_mut() else { return false };
         let brush = match paint.brush {
@@ -250,8 +250,7 @@ impl Session {
             self.message = "the song's patterns have no tracks to automate".into();
             return;
         }
-        let lines =
-            names.iter().map(|name| (AutomationAction::Instrument(name.clone()), format!("{name}{SUBMENU_MARK}")));
+        let lines = names.iter().map(|name| (AutomationAction::Instrument(name.clone()), name.clone()));
         let menu = Dropdown::menu(Id::AutomationMenu, x, y, "New automation".into(), lines);
         self.chrome.widgets.open_dropdown(menu);
     }

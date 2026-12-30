@@ -20,6 +20,7 @@ pub mod midi_clock;
 pub mod offline;
 pub mod pass;
 pub mod renamed_samples;
+pub mod spectrum;
 pub mod strip_settings;
 pub mod synth_model;
 pub mod synth_preset;
@@ -27,7 +28,9 @@ pub mod wav;
 
 pub use assign::TrackSound;
 pub use clock_in::ClockFollower;
-pub use controller::{AudioSide, Controller, Mode, PatternLoop, SCOPE_SAMPLE_COUNT, SongLoop, TriedSample};
+pub use controller::{
+    AudioSide, Controller, Mode, PatternLoop, PatternPlaying, SCOPE_SAMPLE_COUNT, SongLoop, TriedSample,
+};
 pub use controls::{
     Action, Control, ControlMap, ControlSource, ControlTrack, Gesture, Knob, NOTE_WORDS, NoteSet, Turn,
 };

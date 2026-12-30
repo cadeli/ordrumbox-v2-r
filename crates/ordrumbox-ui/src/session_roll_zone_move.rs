@@ -6,10 +6,11 @@
 use crate::scale::Scale;
 use ordrumbox_core::Track;
 use ordrumbox_logic::block::note_units;
-use ordrumbox_logic::roll_block::{RollBlock, RollShift, RollZone, ZoneEdge, note_key};
+use ordrumbox_logic::roll_block::{RollBlock, RollShift, RollZone, note_key};
 
 use super::Session;
 use super::session_labels::{ZoneEdit, placed_message};
+use super::session_roll_state::RollGesture;
 use crate::gesture::is_drag_start;
 use crate::piano_roll::{ROLL_KEYS, row_key};
 use crate::zone_grips::{self, Grip};
@@ -64,7 +65,8 @@ impl Session {
     /// started one.
     pub(super) fn roll_zone_move_press(&mut self, n: usize, anchor: (i64, i32), press: (i32, i32)) -> bool {
         let Some(zone) = self.roll_zone().filter(|zone| self.roll_zone_holds_note(zone, n)) else { return false };
-        self.roll.zone_move = Some(RollZoneMove::new(zone, anchor, press, self.editor.revision()));
+        let pressed = RollZoneMove::new(zone, anchor, press, self.editor.revision());
+        self.roll.hold(RollGesture::ZoneMove(pressed));
         true
     }
 
@@ -82,21 +84,23 @@ impl Session {
         let (Some(grip), Some(zone)) = (self.roll_grip_at(size, x, y), self.roll_zone()) else { return false };
         let revision = self.editor.revision();
         if grip != Grip::Move {
-            self.roll.zone_resize = Some(RollZoneResize { grip, zone, revision });
+            self.roll.hold(RollGesture::ZoneResize(RollZoneResize { grip, zone, revision }));
             return true;
         }
         let layout = self.roll_layout(size);
         let Some(anchor) = self.roll_view(&layout).and_then(|v| layout.nearest_cell(&v, x, y)) else { return false };
-        self.roll.zone_move = Some(RollZoneMove::new(zone, anchor, (x, y), revision));
+        self.roll.hold(RollGesture::ZoneMove(RollZoneMove::new(zone, anchor, (x, y), revision)));
         true
     }
 
     /// The mouse moved with an edge of the zone held: that side goes to the
     /// cell under the pointer; whether to redraw.
     pub(super) fn roll_zone_resize_to(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
-        let Some(RollZoneResize { grip, zone, revision }) = self.roll.zone_resize else { return false };
+        let Some(RollGesture::ZoneResize(RollZoneResize { grip, zone, revision })) = self.roll.gesture() else {
+            return false;
+        };
         if revision != self.editor.revision() {
-            self.roll.zone_resize = None;
+            self.roll.let_go();
             return false;
         }
         let layout = self.roll_layout(size);
@@ -105,13 +109,7 @@ impl Session {
         };
         let Some(steps_per_beat) = self.track(zone.track()).map(Track::steps_per_beat) else { return false };
         let key = row_key(row);
-        let resized = match grip {
-            Grip::Left => zone.with_edge(ZoneEdge::Start, step, key, steps_per_beat),
-            Grip::Right => zone.with_edge(ZoneEdge::End, step, key, steps_per_beat),
-            Grip::Top => zone.with_edge(ZoneEdge::Top, step, key, steps_per_beat),
-            Grip::Bottom => zone.with_edge(ZoneEdge::Bottom, step, key, steps_per_beat),
-            Grip::Move => zone,
-        };
+        let resized = grip.edge().map_or(zone, |edge| zone.with_edge(edge, step, key, steps_per_beat));
         let changed = self.selection.roll_zone != Some(resized);
         self.selection.roll_zone = Some(resized);
         self.selection.selected = None;
@@ -121,9 +119,9 @@ impl Session {
     /// The mouse moved with the zone pressed: the zone shown that far from
     /// where it was; whether to redraw.
     pub(super) fn roll_zone_move_to(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
-        let Some(mut drag) = self.roll.zone_move else { return false };
+        let Some(RollGesture::ZoneMove(mut drag)) = self.roll.gesture() else { return false };
         if drag.revision != self.editor.revision() {
-            self.roll.zone_move = None;
+            self.roll.let_go();
             return false;
         }
         drag.is_started |= is_drag_start(drag.press, x, y);
@@ -131,7 +129,7 @@ impl Session {
         let cell =
             drag.is_started.then(|| self.roll_view(&layout).and_then(|v| layout.nearest_cell(&v, x, y))).flatten();
         let Some((step, row)) = cell else {
-            self.roll.zone_move = Some(drag);
+            self.roll.hold(RollGesture::ZoneMove(drag));
             return false;
         };
         let (anchor_step, anchor_row) = drag.anchor;
@@ -142,21 +140,20 @@ impl Session {
         let shown = drag.zone.moved(drag.shift, steps_per_beat);
         let changed = self.selection.roll_zone != Some(shown);
         self.selection.roll_zone = Some(shown);
-        self.roll.zone_move = Some(drag);
+        self.roll.hold(RollGesture::ZoneMove(drag));
         changed
     }
 
     /// The zone whose notes are being dragged, and how far.
     pub(super) fn roll_zone_moving(&self) -> Option<(RollZone, RollShift)> {
-        let drag = self.roll.zone_move?;
+        let Some(RollGesture::ZoneMove(drag)) = self.roll.gesture() else { return None };
         let moving = drag.is_started && !drag.shift.is_none() && drag.revision == self.editor.revision();
         moving.then_some((drag.zone, drag.shift))
     }
 
-    /// The press ended: the zone's notes move to where it is shown, or the
+    /// The press `drag` ended: the zone's notes move to where it is shown, or the
     /// zone is as it was when it did not move.
-    pub(super) fn roll_zone_move_release(&mut self) {
-        let Some(drag) = self.roll.zone_move.take() else { return };
+    pub(super) fn roll_zone_move_release(&mut self, drag: RollZoneMove) {
         if !drag.is_started || drag.revision != self.editor.revision() {
             return;
         }

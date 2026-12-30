@@ -7,12 +7,11 @@ use super::session_chrome::EditorPane;
 use super::session_selection::DetachedNote;
 use ordrumbox_core::SoundChoice;
 use ordrumbox_core::arp::ArpDirection;
-use ordrumbox_core::groove::PICKED_GROOVE_AMOUNT;
 use ordrumbox_core::json::Value;
-use ordrumbox_core::{Groove, Note, Scales, SetField, Track};
+use ordrumbox_core::{Groove, Note, Scales, SetField};
 use ordrumbox_logic::UndoStep;
 
-use super::session_cartridge::{fx_switch, fx_type_updates};
+use super::session_cartridge::fx_switch;
 use super::session_panel::{NoteTarget, history_label};
 use super::{Session, session_instrument_menu};
 use crate::command::Command;
@@ -325,9 +324,8 @@ impl Session {
         let name = self.track_name(t);
         match id {
             Id::TrackSelect(key) => {
-                let Some(track) = self.track(t) else { return };
-                let Some(updates) = select_updates(track, key, value) else { return };
-                self.update_track(t, &updates, &format!("{} on {name}", history_label(id)), UndoStep::Own);
+                let Some(value) = selected_value(key, value) else { return };
+                self.update_track(t, &[(key, value)], &format!("{} on {name}", history_label(id)), UndoStep::Own);
             }
             Id::LfoAdd => {
                 if let Some(index) = self.offered(id, value) {
@@ -481,22 +479,18 @@ impl Session {
     }
 }
 
-/// What choosing `value` in the select of the setting `key` changes on
-/// `track`, `None` for a value it does not have. An effect's type turns the
-/// effect on, as a wave turns its LFO on.
-fn select_updates(track: &Track, key: &'static str, value: &str) -> Option<Vec<(&'static str, Value)>> {
-    if let Some(fx) = editors::fx_of_type(key) {
-        return Some(fx_type_updates(track, fx, value));
-    }
+/// What choosing `value` in the select of the setting `key` sets it to;
+/// `None` for a groove that is no preset (`Custom`).
+fn selected_value(key: &str, value: &str) -> Option<Value> {
     if key == "groove" {
-        return groove_updates(track, value);
+        // None of its own: the track plays the pattern's.
+        let is_own = value != editors::PATTERN_GROOVE;
+        return if is_own { Groove::preset(value).map(|groove| groove.to_json()) } else { Some(Value::Null) };
     }
-    let value = if editors::NUMERIC_SELECTS.contains(&key) {
-        Value::from(value).to_number().map_or(Value::Null, Value::Number)
-    } else {
-        Value::from(value)
-    };
-    Some(vec![(key, value)])
+    if editors::NUMERIC_SELECTS.contains(&key) {
+        return Some(Value::from(value).to_number().map_or(Value::Null, Value::Number));
+    }
+    Some(Value::from(value))
 }
 
 /// What choosing `value` as the arpeggio's scale or, for any other `key`, its
@@ -508,19 +502,4 @@ fn arp_updates(note: &Note, scales: &Scales, key: &str, value: &str) -> [(&'stat
         ("arpDirection", ArpChange { direction: ArpDirection::from_name(value), ..ArpChange::default() })
     };
     [(field, Value::from(value)), ("arp", editors::arp_value(note, scales, change))]
-}
-
-/// The updates the groove select `name` makes to `track`: none of its own
-/// for `Pattern`, else the preset's table, and an amount when the track had
-/// none; `None` for a name that is no preset (`Custom`).
-fn groove_updates(track: &Track, name: &str) -> Option<Vec<(&'static str, Value)>> {
-    if name == editors::PATTERN_GROOVE {
-        return Some(vec![("groove", Value::Null)]);
-    }
-    let groove = Groove::preset(name)?;
-    let mut updates = vec![("groove", groove.to_json())];
-    if track.groove_amount == 0.0 && !groove.is_straight() {
-        updates.push(("grooveAmount", Value::Number(PICKED_GROOVE_AMOUNT)));
-    }
-    Some(updates)
 }

@@ -7,7 +7,7 @@ use std::ops::Range;
 
 use ordrumbox_core::pattern_engine::pattern_pass_ticks;
 use ordrumbox_core::{AutomationTarget, Stutter, Track, Trigger};
-use ordrumbox_engine::{Controller, HostMix, HostTransport, Mode, PatternLoop, Position, SongLoop};
+use ordrumbox_engine::{Controller, HostMix, HostTransport, Mode, PatternLoop, PatternPlaying, SongLoop};
 use ordrumbox_logic::Editor;
 use ordrumbox_logic::generate::{self, Structure};
 
@@ -186,10 +186,6 @@ impl Playback {
         self.is_playing().then_some(heard)
     }
 
-    pub(super) fn position(&self) -> Option<Position> {
-        self.controller.as_ref().and_then(Controller::position)
-    }
-
     pub(super) fn tick(&self) -> Option<u64> {
         self.controller.as_ref().and_then(Controller::tick)
     }
@@ -258,10 +254,9 @@ impl Playback {
         self.controller.as_ref().and_then(Controller::pattern_tick)
     }
 
-    /// Where the pass playing is in its pattern, in ticks with their
-    /// fraction, and the tick it ends at.
-    pub(super) fn pattern_place(&self) -> Option<(f64, u32)> {
-        self.controller.as_ref().and_then(Controller::pattern_place)
+    /// The pass of a pattern playing (`None` in song mode, or stopped).
+    pub(super) fn pattern_playing(&self) -> Option<PatternPlaying<'_>> {
+        self.controller.as_ref().and_then(Controller::pattern_playing)
     }
 
     /// The pattern of the pass playing (`None` in song mode, or stopped).
@@ -300,8 +295,7 @@ impl Playback {
 
     /// The pass playing and its pattern (`None` in song mode, or stopped).
     fn playing_pass(&self) -> Option<(u64, usize)> {
-        let controller = self.controller.as_ref()?;
-        Some((controller.position()?.pass, controller.playing_pattern()?))
+        self.pattern_playing().map(|playing| (playing.position().pass, playing.pattern_index()))
     }
 
     /// A press or a release of a Perform control: `change` applied to the
@@ -335,12 +329,11 @@ impl Playback {
     /// next tick on the grid of `every` ticks (`None`: stopped, in song
     /// mode, or before its first pass).
     fn press_at(&self, editor: &Editor, every: u32) -> Option<PressAt> {
-        let (pass, p) = self.playing_pass()?;
-        let controller = self.controller.as_ref()?;
-        let pattern = editor.library().patterns.get(p)?;
+        let playing = self.pattern_playing()?;
+        let pattern = editor.library().patterns.get(playing.pattern_index())?;
         Some(PressAt {
-            place: Place::new(pass, controller.pattern_tick()?),
-            next_tick: controller.next_tick(LATE_SECONDS, every),
+            place: Place::new(playing.position().pass, playing.tick()),
+            next_tick: playing.next_tick(LATE_SECONDS, every),
             loop_ticks: pattern_pass_ticks(pattern),
         })
     }
@@ -353,8 +346,9 @@ impl Playback {
     /// The pass and the tick of its pattern that play; a pass at its last
     /// frame is over, its last tick lights nothing.
     fn playing_place(&self) -> Option<Place> {
-        let position = self.position().filter(|at| at.frame < at.frames);
-        position.zip(self.pattern_tick()).map(|(at, tick)| Place::new(at.pass, tick))
+        let playing = self.pattern_playing()?;
+        let at = playing.position();
+        (at.frame < at.frames).then(|| Place::new(at.pass, playing.tick()))
     }
 
     /// How `trigger`'s button lights, the pattern playing `loop_ticks`
@@ -432,7 +426,7 @@ impl Playback {
         }
     }
 
-    /// The library was edited since the passes were built: the loop ahead,
+    /// The library was edited since the pass playing was built: the loop ahead,
     /// generated before the edit, is generated again, and the passes rebuilt.
     fn follow_edit(&mut self, editor: &mut Editor) {
         self.upcoming_loop = None;
@@ -458,7 +452,7 @@ impl Playback {
     ) {
         let Some(controller) = &mut self.controller else { return };
         controller.select_pattern(pattern_index);
-        if editor.revision() != self.played_revision {
+        if editor.revision() != self.played_revision || controller.is_edit_missed() {
             self.follow_edit(editor);
         }
         let Some(controller) = &mut self.controller else { return };

@@ -125,22 +125,15 @@ impl Session {
     /// together; none before the song's first measure.
     pub fn nudge_selected_clips(&mut self, delta: i64) {
         let selected = self.selected_clips();
-        let Some(song) = self.song() else { return };
-        let starts = || selected.iter().filter_map(|&c| song.clips.get(c).map(|clip| (c, clip.start_measure)));
-        let Some(lowest) = starts().map(|(_, start)| start).min() else {
+        let moves = self.editor.clips_moved(None, &selected, delta);
+        let Some(first) = moves.iter().map(|&(_, start)| start).min() else {
             self.message = "no clip selected".into();
             return;
         };
-        let delta = delta.max(-i64::from(lowest));
-        // `delta` keeps the lowest start at 0 or more; a start past the last
-        // measure stays where the editor's checks refuse it.
-        let moved = |start: u32| u32::try_from(i64::from(start) + delta).unwrap_or(u32::MAX);
-        let moves: Vec<(usize, u32)> = starts().map(|(c, start)| (c, moved(start))).collect();
         match self.editor.move_song_clips(None, &moves) {
             Ok(true) => {
                 self.select_clips(&selected);
-                let first = shown_measure(moved(lowest));
-                self.song_edit_result(Ok(format!("moved to measure {first}")));
+                self.song_edit_result(Ok(format!("moved to measure {}", shown_measure(first))));
             }
             Ok(false) => self.message = "the first measure: no further".into(),
             Err(e) => self.message = e,

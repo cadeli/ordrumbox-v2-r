@@ -7,16 +7,15 @@
 //! show, `session_panel_input.rs` takes the mouse and the keys, and
 //! `session_panel_edit.rs` makes the edits.
 
-use ordrumbox_core::json::Value;
-use ordrumbox_core::{FilterType, Pattern, Track};
+use ordrumbox_core::Pattern;
 
 use super::Session;
 use super::session_chrome::EditorPane;
 use super::session_types::{MainEditor, Workspace};
 use crate::control::Spec;
 use crate::editors::{
-    self, FX_DEFS, FX_KNOBS, GENERATION_COMPOSE, GENERATION_ENGINE, GENERATION_GROOVY, GENERATION_MANUAL,
-    GenerationRow, KIT_KNOBS, KNOB_BAR, LOOP_PROPS, NOTE_GROUPS, NOTE_KNOBS, NoteRow,
+    self, FX_DEFS, FX_KNOBS, GENERATION_COMPOSE, GENERATION_DENSITY, GENERATION_ENGINE, GENERATION_GROOVY,
+    GENERATION_MANUAL, GenerationRow, KIT_KNOBS, KNOB_BAR, LOOP_PROPS, NOTE_GROUPS, NOTE_KNOBS, NoteRow,
 };
 use crate::panel::{EditorTab, Id, Item, Kind, Skin};
 use crate::rect::Rect;
@@ -159,7 +158,7 @@ impl Session {
         layout.items.push(Item::new(None, back, Kind::Panel).skinned(Skin::Metal));
         let area = Rect::new(back.x + 10 * s, top, back.w - 20 * s, bottom - top);
         let items = match self.editor_track().and_then(|t| self.track_view(t)) {
-            Some(view) => editors::track_editor(&view, &self.editors, area, scale).items,
+            Some(view) => editors::track_editor(&view, &self.editors, area, scale),
             None => editors::empty_track_editor(area, scale),
         };
         // The controls in the cards' look, as the header's; the texts keep
@@ -310,27 +309,19 @@ pub(super) fn control_name(id: Id) -> (&'static str, &'static str) {
     }
 }
 
-/// The label of the Groove or Engine slider `key`.
+/// The label of the density's slider, or of the Groovy or Engine slider `key`.
 fn generation_slider_label(key: &str) -> Option<&'static str> {
-    GENERATION_GROOVY.iter().chain(GENERATION_ENGINE.iter()).find_map(|r| match r {
-        GenerationRow::Slider(p) if p.key == key => Some(p.label),
-        _ => None,
-    })
+    let groovy = GENERATION_GROOVY.iter().filter_map(|row| match row {
+        GenerationRow::Slider(p) => Some(p),
+        GenerationRow::Toggle(..) => None,
+    });
+    let mut sliders = groovy.chain(&GENERATION_ENGINE).chain([&GENERATION_DENSITY]);
+    sliders.find(|p| p.key == key).map(|p| p.label)
 }
 
 /// The label of the note editor's fader or spin `key`.
 fn note_row_label(key: &str) -> Option<&'static str> {
     NOTE_GROUPS.iter().flat_map(|g| g.iter()).find(|r| r.key() == key).map(NoteRow::label)
-}
-
-/// The edits that set the filter of `track` to `filter_type`: from the bypass,
-/// a cutoff at its 20 Hz default moves to [`editors::FILTER_ON_CUTOFF`].
-pub(super) fn filter_on(track: &Track, filter_type: FilterType) -> Vec<(&'static str, Value)> {
-    let mut updates = vec![("filterType", Value::String(filter_type.name().into()))];
-    if track.filter_type == FilterType::Allpass && track.filter_cutoff <= Track::default().filter_cutoff {
-        updates.push(("filterCutoff", Value::Number(editors::FILTER_ON_CUTOFF)));
-    }
-    updates
 }
 
 /// What an edit of control `id` is called in the undo history: its label,

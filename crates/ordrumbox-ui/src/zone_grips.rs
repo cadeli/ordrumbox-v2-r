@@ -9,6 +9,7 @@ use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme;
 use crate::ui_input::PointerShape;
+use ordrumbox_logic::block::ZoneEdge;
 
 /// What of a zone a press takes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,6 +29,18 @@ impl Grip {
             Self::Move => PointerShape::Move,
             Self::Left | Self::Right => PointerShape::ResizeHorizontal,
             Self::Top | Self::Bottom => PointerShape::ResizeVertical,
+        }
+    }
+
+    /// The edge of the zone it moves; none for the move icon.
+    #[must_use]
+    pub const fn edge(self) -> Option<ZoneEdge> {
+        match self {
+            Self::Move => None,
+            Self::Left => Some(ZoneEdge::Start),
+            Self::Right => Some(ZoneEdge::End),
+            Self::Top => Some(ZoneEdge::Top),
+            Self::Bottom => Some(ZoneEdge::Bottom),
         }
     }
 }

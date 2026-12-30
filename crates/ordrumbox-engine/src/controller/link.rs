@@ -42,6 +42,18 @@ pub(super) struct Inbox {
     pub(super) panic: bool,
 }
 
+impl Inbox {
+    /// `pass`, the pass playing built again, or the one a Play not taken yet
+    /// starts with. Should the engine have taken that Play meanwhile, the
+    /// rebuild replaces the pass it plays (only the controller posts, so no
+    /// other Play appears). The next pass, built before, is dropped.
+    pub(super) fn post_rebuilt(&mut self, pass: Arc<Pass>) {
+        let is_play_waiting = matches!(self.command, Some(Command::Play(_)));
+        self.command = Some(if is_play_waiting { Command::Play(pass) } else { Command::Replace(pass) });
+        self.next = None;
+    }
+}
+
 /// Samples the scope keeps.
 pub const SCOPE_SAMPLE_COUNT: usize = 4096;
 
@@ -95,6 +107,8 @@ pub(super) struct Published {
     pub(super) pass: AtomicU64,
     pub(super) frame: AtomicU64,
     pub(super) frames: AtomicU64,
+    /// The build of that pass ([`Pass::build`]).
+    pub(super) build: AtomicU64,
     /// Pass index the engine needs, plus one (0: none).
     pub(super) wants: AtomicU64,
     /// Whether the last callback followed a transport (a MIDI clock's), and that transport.
@@ -111,6 +125,8 @@ pub(super) struct Published {
 pub(super) struct Snapshot {
     /// `None` when stopped.
     pub(super) position: Option<Position>,
+    /// The build of the pass playing ([`Pass::build`]; 0 when stopped).
+    pub(super) build: u64,
     /// The pass the engine needs, if any.
     pub(super) wants: Option<u64>,
     /// The host's transport, when the callback followed one.
@@ -122,7 +138,7 @@ pub(super) struct Snapshot {
 impl Published {
     /// Audio side, the only writer.
     pub(super) fn write(&self, snapshot: Snapshot) {
-        let Snapshot { position, wants, host, lost } = snapshot;
+        let Snapshot { position, build, wants, host, lost } = snapshot;
         let seq = self.seq.load(Ordering::Relaxed);
         self.seq.store(seq + 1, Ordering::Relaxed);
         fence(Ordering::Release);
@@ -132,6 +148,7 @@ impl Published {
             self.frame.store(frame, Ordering::Relaxed);
             self.frames.store(frames, Ordering::Relaxed);
         }
+        self.build.store(build, Ordering::Relaxed);
         self.wants.store(wants.map_or(0, |n| n + 1), Ordering::Relaxed);
         self.synced.store(host.is_some(), Ordering::Relaxed);
         if let Some(HostTransport { playing, bpm, beat }) = host {
@@ -154,6 +171,7 @@ impl Published {
                     frame: self.frame.load(Ordering::Relaxed),
                     frames: self.frames.load(Ordering::Relaxed),
                 };
+                let build = self.build.load(Ordering::Relaxed);
                 let wants = self.wants.load(Ordering::Relaxed).checked_sub(1);
                 let host = self.synced.load(Ordering::Relaxed).then(|| HostTransport {
                     playing: self.host_playing.load(Ordering::Relaxed),
@@ -163,7 +181,7 @@ impl Published {
                 let lost = self.lost.load(Ordering::Relaxed);
                 fence(Ordering::Acquire);
                 if self.seq.load(Ordering::Relaxed) == before {
-                    return Snapshot { position: playing.then_some(position), wants, host, lost };
+                    return Snapshot { position: playing.then_some(position), build, wants, host, lost };
                 }
             }
             std::hint::spin_loop();

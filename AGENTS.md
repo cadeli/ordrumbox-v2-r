@@ -127,11 +127,16 @@ vendor/           dependencies patched for orDrumbox (DEVELOPMENT.md, "Patched d
   name brings (mono, choke group, the sidechain keys that follow), as the
   tracks are linked by their name; and a new line generated on it (♫), with
   the settings drawn for it.
+- EVOLVE, and the ♫ of a part (drums, bass, chords) when it switches the auto mode, put every
+  unlocked track of the part and those linked to it in the same mode (`Editor::put_auto_mode`);
+  the lines written stay in the pattern.
 - It is done once, in `Editor::edit_track` (`ordrumbox-logic/src/editor/song_link.rs`),
   which every edit of one track goes through; the session turns it on with the mode
   (`Session::set_play_mode`). A new track edit goes through `edit_track` too,
   never around it; an edit of every track, through `Editor::update_tracks`,
   which asks once for each instrument.
+- What a setting brings with it (an effect on with its type, an amount with a groove, the equalizer
+  on with a gain) is in `ordrumbox-logic/src/editor/implied.rs`, for the views and the tools alike.
 
 ## Audio thread
 

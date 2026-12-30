@@ -111,11 +111,11 @@ mod tests {
         assert_eq!(e.toggle_kept_try(0), Some(Keeping::Kept));
         assert_eq!((e.toggle_kept_try(1), e.toggle_kept_try(2)), (Some(Keeping::Empty), None));
         let id = e.library().patterns[0].id.clone();
-        assert!(e.remove_pattern(0));
+        assert!(e.remove_pattern(0).is_ok());
         e.undo();
         assert_eq!(e.library().patterns[0].id, id);
         assert_eq!(try_count(&e), 1, "back with its pattern");
-        assert!(e.remove_pattern(0));
+        assert!(e.remove_pattern(0).is_ok());
         assert_eq!(e.add_pattern(Some("rock")), 1);
         assert_eq!(e.library().patterns[1].id, id, "a new pattern of the same id");
         assert_eq!(e.tries().of(&id).iter().flatten().count(), 0);

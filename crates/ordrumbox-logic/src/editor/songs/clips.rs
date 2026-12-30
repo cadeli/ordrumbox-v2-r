@@ -30,6 +30,22 @@ impl Editor {
         Ok(true)
     }
 
+    /// Where `clips` of song `song` (else the selected one) would start, moved
+    /// `delta` measures together: each index and its new start, for
+    /// [`Self::move_song_clips`], those out of range left out. None goes before
+    /// the first measure; a start past the last one is for the move to refuse.
+    #[must_use]
+    pub fn clips_moved(&self, song: Option<usize>, clips: &[usize], delta: i64) -> Vec<(usize, u32)> {
+        let Some(s) = self.song_index(song) else { return Vec::new() };
+        let song = &self.library.songs[s];
+        let starts: Vec<(usize, u32)> =
+            clips.iter().filter_map(|&c| song.clips.get(c).map(|clip| (c, clip.start_measure))).collect();
+        let lowest = starts.iter().map(|&(_, start)| start).min().unwrap_or(0);
+        let delta = delta.max(-i64::from(lowest));
+        let moved = |start: u32| u32::try_from(i64::from(start).saturating_add(delta)).unwrap_or(u32::MAX);
+        starts.into_iter().map(|(c, start)| (c, moved(start))).collect()
+    }
+
     /// Move each clip of `moves` (its index, its new start measure) in one
     /// undo step, the indices out of range ignored; whether one moved.
     /// Refused, all of them, when one goes past the longest song a file may hold.
@@ -117,6 +133,19 @@ mod tests {
         editor.undo();
         editor.undo();
         assert_eq!(editor.library().songs[0].clips[0].energy, 0.0);
+    }
+
+    #[test]
+    fn clips_move_together_and_stop_at_the_first_measure() {
+        let (library, _) = Library::parse(r#"{"songs":[{"name":"s"}],"patterns":[{"name":"a"}]}"#).unwrap();
+        let mut editor = Editor::new(library);
+        assert_eq!(editor.clips_moved(None, &[0], 1), []);
+        editor.add_song_clips(None, &[clip(2, 1.0), clip(5, 1.0), clip(1, 1.0)]).unwrap();
+        assert_eq!(editor.clips_moved(None, &[1, 0, 9], 3), [(1, 8), (0, 5)]);
+        assert_eq!(editor.clips_moved(None, &[0, 1], -4), [(0, 0), (1, 3)], "as far apart as they were");
+        let far = editor.clips_moved(None, &[0, 1], i64::MAX);
+        assert_eq!(far, [(0, u32::MAX), (1, u32::MAX)]);
+        assert!(editor.move_song_clips(None, &far).is_err(), "past the longest song");
     }
 
     #[test]

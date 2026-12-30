@@ -4,9 +4,9 @@
 //! Presets are free-form JSON, read leniently: a number or a numeric string,
 //! else the default; a flag on only when `true`; an unknown enum name 0.
 
+use ordrumbox_core::FilterType;
 use ordrumbox_core::json::{Object, Value};
 use ordrumbox_core::num::clamp;
-use ordrumbox_core::{FilterType, Issue, refusal};
 use ordrumbox_dsp::SynthPatch;
 use ordrumbox_dsp::lfo::Wave;
 use ordrumbox_dsp::slope::{FilterMode, FilterSlope};
@@ -16,6 +16,7 @@ use ordrumbox_dsp::synth::patch::{
 };
 use ordrumbox_dsp::synth::{FM_ALGORITHM_MAX, MAX_PITCH_ENV_SEMITONES, MAX_UNISON};
 
+mod issues;
 pub mod legacy_modulation;
 mod patch;
 pub mod tags;
@@ -232,37 +233,6 @@ impl SynthPresets {
         value.as_object().cloned().map(Self).ok_or_else(|| "not an object of presets".to_owned())
     }
 
-    /// What of the presets a patch cannot read, and plays as its default
-    /// instead: a preset that is not an object, a group of one that is not
-    /// an object, a value in a group that is not a number, text or yes/no,
-    /// a level that is not a number, an older LFO or modulation envelope
-    /// target the matrix has no free line for.
-    #[must_use]
-    pub fn issues(&self) -> Vec<Issue> {
-        let mut issues = Vec::new();
-        for (key, preset) in self.iter() {
-            let Some(preset) = preset.as_object() else {
-                issues.push(Issue::new(key, format!("not an object ({}), plays as the defaults", preset.to_json())));
-                continue;
-            };
-            for (name, value) in preset.iter() {
-                let at = format!("{key}.{name}");
-                if PRESET_GROUPS.contains(&name) {
-                    group_issues(value, &at, &mut issues);
-                } else if PRESET_NUMBERS.contains(&name) && value.to_number().is_none() {
-                    issues.push(Issue::new(at, refusal(value)));
-                }
-            }
-            let mut upgraded = preset.clone();
-            legacy_modulation::upgrade(&mut upgraded);
-            for group in legacy_modulation::stranded(&upgraded) {
-                let text = "no free line in the matrix for this target: not played";
-                issues.push(Issue::new(format!("{key}.{group}.target"), text.to_owned()));
-            }
-        }
-        issues
-    }
-
     /// Preset `key`, if there is one.
     #[must_use]
     pub fn get(&self, key: &str) -> Option<&Value> {
@@ -308,56 +278,10 @@ impl SynthPresets {
         self.0.remove(key)
     }
 
-    /// Add the presets of `other` this one does not hold, leaving its own as they are.
-    pub fn add_missing(&mut self, other: &Self) {
-        for (key, preset) in other.iter() {
-            if self.get(key).is_none() {
-                self.set(key, preset.clone());
-            }
-        }
-    }
-
     /// The presets as `synth_presets.json` holds them.
     #[must_use]
     pub fn to_json(&self) -> Value {
         Value::Object(self.0.clone())
-    }
-}
-
-/// The keys of a preset that hold a group of settings (an object).
-const PRESET_GROUPS: [&str; 16] = [
-    "vco1",
-    "vco2",
-    "vco3",
-    "noise",
-    "filter",
-    "filterEnv",
-    "envelope",
-    "modEnvelope",
-    "pitchEnv",
-    "fm",
-    "unison",
-    "lfo",
-    "lfo2",
-    "matrix",
-    "filter2",
-    "voice",
-];
-/// The keys of a preset that hold one number (`pitchPunch`: an older one,
-/// read as the pitch envelope).
-const PRESET_NUMBERS: [&str; 3] = ["pitchPunch", "subGain", "masterVolume"];
-
-/// Report group `value` of a preset at `at` when it is not an object, or a
-/// value of it no setting reads (a list, an object, `null`).
-fn group_issues(value: &Value, at: &str, issues: &mut Vec<Issue>) {
-    let Some(group) = value.as_object() else {
-        issues.push(Issue::new(at, refusal(value)));
-        return;
-    };
-    for (name, value) in group.iter() {
-        if matches!(value, Value::Array(_) | Value::Object(_) | Value::Null) {
-            issues.push(Issue::new(format!("{at}.{name}"), refusal(value)));
-        }
     }
 }
 
@@ -439,23 +363,6 @@ mod tests {
         let bypassed = synth_patch(&json::parse(preset).unwrap(), note);
         assert_eq!(bypassed.pitch_env, PitchEnv { amount: 12.0, decay: 0.2 });
         assert!(bypassed.bypass.pitch_env);
-    }
-
-    #[test]
-    fn what_a_patch_cannot_read_is_said() {
-        let text = r#"{"ok":{"vco1":{"wave":"saw","gain":0.5},"subGain":"0.2"},"flat":3,
-            "odd":{"filter":[1],"noise":{"mix":null},"masterVolume":"loud","style":"x"}}"#;
-        let presets = SynthPresets::from_json(&json::parse(text).unwrap()).unwrap();
-        let at: Vec<String> = presets.issues().into_iter().map(|i| i.at).collect();
-        assert_eq!(at, ["flat", "odd.filter", "odd.noise.mix", "odd.masterVolume"]);
-    }
-
-    #[test]
-    fn add_missing_keeps_what_is_there() {
-        let presets = |text: &str| SynthPresets::from_json(&json::parse(text).unwrap()).unwrap();
-        let mut saved = presets(r#"{"A":{"masterVolume":0.1}}"#);
-        saved.add_missing(&presets(r#"{"A":{"masterVolume":0.9},"B":{"masterVolume":0.5}}"#));
-        assert_eq!(saved, presets(r#"{"A":{"masterVolume":0.1},"B":{"masterVolume":0.5}}"#));
     }
 
     #[test]

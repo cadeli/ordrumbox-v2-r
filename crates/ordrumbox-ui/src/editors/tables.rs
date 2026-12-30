@@ -15,9 +15,9 @@ use ordrumbox_logic::generate;
 mod data;
 
 pub use data::{
-    FX_DEFS, FX_KNOBS, GAIN_STEP_DB, GENERATION_COMPOSE, GENERATION_ENGINE, GENERATION_GROOVY, GENERATION_MANUAL,
-    KIT_KNOBS, KNOB_BAR, LANE_PAIRS, LANES, LFO_TARGETS, LOCK_PROPS, LOOP_PROPS, NOTE_GROUPS, NOTE_KNOBS, SHAPE_KNOBS,
-    SHAPE_SWITCHES, SWITCH_LABELS,
+    FX_DEFS, FX_KNOBS, GAIN_STEP_DB, GENERATION_COMPOSE, GENERATION_DENSITY, GENERATION_ENGINE, GENERATION_GROOVY,
+    GENERATION_MANUAL, KIT_KNOBS, KNOB_BAR, LANE_PAIRS, LANES, LFO_TARGETS, LOCK_PROPS, LOOP_PROPS, NOTE_GROUPS,
+    NOTE_KNOBS, SHAPE_KNOBS, SHAPE_SWITCHES, SWITCH_LABELS,
 };
 
 /// An effect: the setting its on / off button reads and writes, its name,
@@ -93,9 +93,6 @@ pub const FX_COUNT: usize = 7;
 
 /// The filter types as their buttons are labelled (the font has no curves).
 pub const FILTER_ICONS: [&str; 4] = ["LP", "HP", "BP", "NT"];
-/// Cutoff a filter gets when switched on from its 20 Hz default, Hz (a
-/// lowpass at 20 Hz is silence).
-pub const FILTER_ON_CUTOFF: f64 = 1_000.0;
 
 /// Delay time multipliers, in beats, and their labels.
 pub(super) const DELAY_TIME_VALUES: [&str; 7] = ["0.0625", "0.125", "0.25", "0.5", "1", "2", "4"];
@@ -251,12 +248,12 @@ pub fn fx_label(key: &'static str) -> &'static str {
 }
 
 /// The label of the track's switch or select `key`, of [`SWITCH_LABELS`] or
-/// of the generation tables: what its row, its entry's title and the
+/// of the Groovy sub-tab: what its row, its entry's title and the
 /// history say.
 #[must_use]
 pub fn switch_label(key: &str) -> Option<&'static str> {
-    let rows = GENERATION_GROOVY.iter().chain(&GENERATION_ENGINE).filter_map(|row| match row {
-        GenerationRow::Toggle(k, label) | GenerationRow::Select(k, label) => Some((*k, *label)),
+    let rows = GENERATION_GROOVY.iter().filter_map(|row| match row {
+        GenerationRow::Toggle(k, label) => Some((*k, *label)),
         GenerationRow::Slider(_) => None,
     });
     SWITCH_LABELS.into_iter().chain(rows).find_map(|(k, label)| (k == key).then_some(label))
@@ -265,12 +262,11 @@ pub fn switch_label(key: &str) -> Option<&'static str> {
 /// The knob bar's decay: not a field of the track, but its sample's decay.
 pub const DECAY_KEY: &str = "decay";
 
-/// A row of the Groovy / Engine sub-tabs.
+/// A row of the Groovy sub-tab.
 #[derive(Debug, Clone, Copy)]
 pub enum GenerationRow {
     Slider(Prop),
     Toggle(&'static str, &'static str),
-    Select(&'static str, &'static str),
 }
 
 /// The titles of the note editor's cards after the note's own, one a group of [`NOTE_GROUPS`].

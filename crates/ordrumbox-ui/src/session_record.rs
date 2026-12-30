@@ -80,10 +80,11 @@ impl Session {
             self.message = "recording: the pattern must play, in pattern mode".into();
             return;
         }
-        let Some((p, (tick, end))) = self.playback.playing_pattern().zip(self.playback.pattern_place()) else {
+        let Some(playing) = self.playback.pattern_playing() else {
             self.message = "recording: Space plays the pattern first".into();
             return;
         };
+        let (p, tick, end) = (playing.pattern_index(), playing.exact_tick(), playing.end_tick());
         let Some(pattern) = self.editor.library().patterns.get(p) else { return };
         let Some(track) = pattern.tracks.get(t) else { return };
         let steps_per_beat = track.steps_per_beat();

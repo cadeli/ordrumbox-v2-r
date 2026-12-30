@@ -8,9 +8,8 @@
 
 use std::time::Instant;
 
-use ordrumbox_core::steps::absolute_step;
-use ordrumbox_core::{Pattern, Track};
-use ordrumbox_logic::block::{BEAT_UNITS, Block, StepAt, Zone, note_units, step_at, step_start};
+use ordrumbox_core::Pattern;
+use ordrumbox_logic::block::{BEAT_UNITS, Block, StepAt, Zone, note_units};
 
 use super::Session;
 use super::session_chrome::GridHold;
@@ -60,42 +59,17 @@ impl CellDrag {
     }
 }
 
-/// The steps per beat of track `t`; one when there is no such track.
-fn steps_per_beat(pattern: &Pattern, t: usize) -> i32 {
-    pattern.tracks.get(t).map_or(1, Track::steps_per_beat)
-}
-
 /// The units and rows `zone`, held by `drag`, moved by with the pointer at
-/// `x` on the step `drag.target`: whole steps of the track pressed, within the
-/// pattern.
-fn zone_delta(pattern: &Pattern, layout: &Layout, zone: &Zone, drag: CellDrag, x: i32) -> (i64, isize) {
-    let steps_per_beat = steps_per_beat(pattern, drag.anchor.track);
-    // The distance dragged, to the nearest step: a grip is pressed on the border of two.
-    let across = (layout.beat_under(x) - layout.beat_under(drag.press.0)) * f64::from(steps_per_beat);
-    let from = absolute_step(drag.anchor.beat, drag.anchor.step, steps_per_beat);
-    let moved = step_start(from + across.round() as i64, steps_per_beat) - step_start(from, steps_per_beat);
-    let total = i64::from(pattern.beat_count()) * BEAT_UNITS;
-    let units = moved.clamp(-zone.start_units, (total - zone.end_units).max(-zone.start_units));
-    let room = pattern.tracks.len().saturating_sub(zone.last_track + 1);
-    let rows =
-        (drag.target.track as isize - drag.anchor.track as isize).clamp(-(zone.first_track as isize), room as isize);
-    (units, rows)
+/// `x` on the step `drag.target`.
+fn zone_shift(pattern: &Pattern, layout: &Layout, zone: &Zone, drag: CellDrag, x: i32) -> (i64, isize) {
+    let beats = layout.beat_under(x) - layout.beat_under(drag.press.0);
+    zone.shift_within(pattern, drag.anchor, beats, drag.target.track as isize - drag.anchor.track as isize)
 }
 
-/// `zone` with the edge `grip` brought to the pointer, at `x` on step `at`; it keeps a step and a row.
-fn zone_resized(pattern: &Pattern, layout: &Layout, (grip, zone): (Grip, Zone), at: StepAt, x: i32) -> Zone {
-    let steps_per_beat = steps_per_beat(pattern, zone.first_track);
-    let area = layout.beats_area();
-    let units = (layout.beat_under(x.min(area.right() - 1)) * BEAT_UNITS as f64).floor() as i64;
-    let step = step_at(units, steps_per_beat);
-    let (first, last) = (step_at(zone.start_units, steps_per_beat), step_at(zone.end_units - 1, steps_per_beat));
-    match grip {
-        Grip::Left => Zone { start_units: step_start(step.min(last).max(0), steps_per_beat), ..zone },
-        Grip::Right => Zone { end_units: step_start(step.max(first) + 1, steps_per_beat), ..zone },
-        Grip::Top => Zone { first_track: at.track.min(zone.last_track), ..zone },
-        Grip::Bottom => Zone { last_track: at.track.max(zone.first_track), ..zone },
-        Grip::Move => zone,
-    }
+/// `zone` with the edge `grip` brought to the pointer, at `x` on row `row`.
+fn zone_resized(pattern: &Pattern, layout: &Layout, (grip, zone): (Grip, Zone), row: usize, x: i32) -> Zone {
+    let units = (layout.beat_under(x.min(layout.beats_area().right() - 1)) * BEAT_UNITS as f64).floor() as i64;
+    grip.edge().map_or(zone, |edge| zone.with_edge(pattern, edge, units, row))
 }
 
 impl Session {
@@ -207,13 +181,13 @@ impl Session {
             Grab::Note { .. } => {}
             Grab::Zone(zone) => {
                 let (Some(pattern), Some(layout)) = (self.pattern(), self.grid_layout(size)) else { return false };
-                drag.delta = zone_delta(pattern, &layout, &zone, drag, x);
+                drag.delta = zone_shift(pattern, &layout, &zone, drag, x);
                 self.selection.zone = Some(zone.shifted(drag.delta.0, drag.delta.1));
                 self.selection.selected = None;
             }
             Grab::Edge(grip, zone) => {
                 let (Some(pattern), Some(layout)) = (self.pattern(), self.grid_layout(size)) else { return false };
-                self.selection.zone = Some(zone_resized(pattern, &layout, (grip, zone), drag.target, x));
+                self.selection.zone = Some(zone_resized(pattern, &layout, (grip, zone), drag.target.track, x));
                 self.selection.zone_anchor = None;
                 self.selection.selected = None;
             }

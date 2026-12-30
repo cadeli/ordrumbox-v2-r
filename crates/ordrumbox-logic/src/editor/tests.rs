@@ -5,7 +5,7 @@ use ordrumbox_core::drum_taxonomy::{HAT_CHOKE_GROUP, pan_from_track_name};
 use ordrumbox_core::groove::PICKED_GROOVE_AMOUNT;
 use ordrumbox_core::note::ACCENTED_VELOCITY;
 use ordrumbox_core::track::MAX_TRACKS;
-use ordrumbox_core::{Groove, Note, Scales, Styles};
+use ordrumbox_core::{FilterType, Groove, Note, ReverbType, Scales, Styles};
 
 fn editor() -> Editor {
     let (library, _) = Library::parse(
@@ -181,6 +181,42 @@ fn an_equalizer_setting_switches_it_on_unless_the_edit_says_off() {
     assert!(!pattern(&e).tracks[0].eq_on, "another setting leaves it off");
     e.update_track(0, 0, &[("eqMidHz", Value::Number(400.0))], None, UndoStep::Own);
     assert!(pattern(&e).tracks[0].eq_on);
+}
+
+#[test]
+fn an_effect_s_type_puts_it_on_unless_the_edit_gives_its_amount() {
+    let mut e = editor();
+    let mut set = |updates: &[(&str, Value)]| {
+        e.update_track(0, 0, updates, None, UndoStep::Own);
+        pattern(&e).tracks[0].clone()
+    };
+    assert_eq!(set(&[("delayType", "slap".into())]).delay_mix, FX_ON_AMOUNT);
+    assert_eq!(set(&[("delayMix", 0.2.into())]).delay_mix, 0.2);
+    assert_eq!(set(&[("delayType", "tape".into())]).delay_mix, 0.2, "the amount it has stays");
+    let off = set(&[("reverbType", "hall".into()), ("reverbAmount", 0.0.into())]);
+    assert_eq!((off.reverb_type, off.reverb_mix), (ReverbType::Hall, 0.0), "off, as asked");
+    assert_eq!(set(&[("reverbType", "none".into())]).reverb_mix, 0.0);
+    assert_eq!(set(&[("saturationType", "loud".into())]).saturation_drive, 0.0, "no such type");
+    assert_eq!(set(&[("saturationType", "tube".into())]).saturation_drive, FX_ON_AMOUNT);
+    assert_eq!(set(&[("filterType", "lowpass".into())]).filter_cutoff, 1_000.0, "20 Hz would be silence");
+    set(&[("filterType", "allpass".into()), ("filterCutoff", 20.0.into())]);
+    let given = set(&[("filterType", "highpass".into()), ("filterCutoff", 60.0.into())]);
+    assert_eq!((given.filter_type, given.filter_cutoff), (FilterType::Highpass, 60.0));
+}
+
+#[test]
+fn a_groove_picked_gets_an_amount_unless_the_edit_gives_one() {
+    let mut e = editor();
+    let swing = Groove::preset("Swing 16th").unwrap().to_json();
+    let mut set = |updates: &[(&str, Value)]| {
+        e.update_track(0, 0, updates, None, UndoStep::Own);
+        pattern(&e).tracks[0].groove_amount
+    };
+    assert_eq!(set(&[("groove", Groove::default().to_json())]), 0.0, "straight time needs none");
+    assert_eq!(set(&[("groove", swing.clone()), ("grooveAmount", 0.0.into())]), 0.0, "none, as asked");
+    assert_eq!(set(&[("groove", swing.clone())]), PICKED_GROOVE_AMOUNT);
+    assert_eq!(set(&[("grooveAmount", 0.2.into())]), 0.2);
+    assert_eq!(set(&[("groove", swing)]), 0.2, "the amount it has stays");
 }
 
 #[test]
@@ -392,7 +428,7 @@ fn patterns_move_as_one_step() {
 #[test]
 fn patterns_are_added_resized_renamed_and_duplicated_one_step_each() {
     let mut e = editor();
-    assert!(!e.remove_pattern(0), "the last pattern stays");
+    assert_eq!(e.remove_pattern(0), Err("The last pattern of the library stays".into()));
     assert_eq!(e.add_pattern(None), 1);
     assert_eq!(e.add_pattern(Some("rock")), 2);
     let ids: Vec<_> = e.library().patterns.iter().map(|p| p.id.as_str()).collect();
@@ -420,7 +456,7 @@ fn patterns_are_added_resized_renamed_and_duplicated_one_step_each() {
     assert_eq!((pattern(&e).id.as_str(), pattern(&e).name.as_deref()), ("rock", Some("Rock II")));
     assert_eq!(e.history().next_undo(), Some("Rename pattern → \"Rock II\""));
     e.undo();
-    assert!(e.remove_pattern(1));
+    assert!(e.remove_pattern(1).is_ok());
     e.undo();
     assert_eq!(e.library().patterns.len(), 3);
     assert_eq!(e.duplicate_pattern(0), Some(3));
@@ -795,7 +831,7 @@ fn a_pattern_name_is_its_own_in_the_library() {
     let mut e = editor();
     assert_eq!(e.add_pattern(None), 1);
     assert_eq!(e.add_pattern(None), 2);
-    assert!(e.remove_pattern(1));
+    assert!(e.remove_pattern(1).is_ok());
     assert_eq!(e.new_pattern_name(), "NewPat_3", "NewPat_2 is taken");
     assert_eq!(e.duplicate_pattern(0), Some(2));
     assert_eq!(e.duplicate_pattern(0), Some(3));

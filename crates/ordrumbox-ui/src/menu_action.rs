@@ -28,6 +28,24 @@ pub enum MenuAction {
     Kit(KitAction),
 }
 
+impl MenuAction {
+    /// Whether its line opens a submenu beside the menu: the list then ends it with a mark.
+    #[must_use]
+    pub const fn opens_submenu(&self) -> bool {
+        match self {
+            Self::Grid(action) => action.opens_submenu(),
+            Self::Roll(action) => matches!(action, RollAction::ChordMenu { .. }),
+            Self::Automation(action) => matches!(action, AutomationAction::Instrument(_)),
+            Self::Instrument(action) => matches!(action, InstrumentAction::Category(_)),
+            Self::Pattern(action) => matches!(action, PatternAction::Style(_) | PatternAction::AddStyle(_)),
+            Self::SynthPreset(action) => matches!(action, SynthPresetAction::Group(..)),
+            Self::Song(_) | Self::Loop(_) | Self::LoadProject(_) | Self::Lane(_) | Self::Control(_) | Self::Kit(_) => {
+                false
+            }
+        }
+    }
+}
+
 /// Each menu's action as a line of an open menu.
 macro_rules! menu_action_from {
     ($($action:ident => $variant:ident),* $(,)?) => {$(
@@ -236,7 +254,7 @@ pub enum TrackAction {
 impl GridAction {
     /// Whether its line opens a submenu beside the menu.
     #[must_use]
-    pub const fn opens_submenu(self) -> bool {
+    const fn opens_submenu(self) -> bool {
         match self {
             Self::Track(_, action) => action.opens_submenu(),
             Self::Step(_, action) => matches!(action, StepAction::ChordMenu),

@@ -30,7 +30,7 @@ use ordrumbox_core::{Groove, Library, Note, Rng, Scales, SetField, Styles, Track
 
 use crate::UndoStep;
 use crate::compose;
-use crate::editor::Editor;
+use crate::editor::{Editor, changed_settings};
 use answers::{instruments, track_json};
 use arguments::{track_fields, track_index};
 use edits::{beat_and_step, grow_pattern};
@@ -344,11 +344,12 @@ impl Tools<'_> {
             self.editor.room_for_tracks(p, 1)?;
         }
         let description = format!("Update {name} in \"{}\"", pattern.display_name());
-        let (t, notes) = self.editor.try_batch(&description, |editor| {
+        let (t, before, notes) = self.editor.try_batch(&description, |editor| {
             let t = match existing {
                 Some(t) => t,
                 None => editor.add_track(p, &name, DEFAULT_STEPS_PER_BEAT)?,
             };
+            let before = editor.library().patterns[p].tracks[t].clone();
             // The steps per beat first, with the notes and the loop where they
             // play: a loop length given is counted in the new steps.
             if let Some(steps_per_beat) = steps_per_beat {
@@ -359,10 +360,13 @@ impl Tools<'_> {
             for n in 0..notes {
                 editor.update_note(p, t, n, &note_updates, None, UndoStep::Own);
             }
-            Ok::<_, String>((t, notes))
+            Ok::<_, String>((t, before, notes))
         })?;
         let track = &self.library().patterns[p].tracks[t];
-        let settings = updates.iter().map(|(key, _)| (*key, track.field(key).unwrap_or_default()));
+        // The settings asked for, then those they brought (an effect put on by its type).
+        let asked = updates.iter().map(|(key, _)| (*key, track.field(key).unwrap_or_default()));
+        let is_asked = |key: &str| updates.iter().any(|(asked, _)| *asked == key);
+        let settings = asked.chain(changed_settings(&before, track).filter(|(key, _)| !is_asked(key)));
         Ok(object([
             ("action", Value::from(if existing.is_some() { "updated" } else { "added" })),
             ("trackName", Value::from(track.name.as_str())),

@@ -39,9 +39,11 @@ fn patterns() -> Vec<Pattern> {
         .flat_map(|name| {
             let (library, report) = Library::from_json(&read_json(name));
             // engine_cases.json plays an arpeggio with an interval "x", left out on purpose,
-            // and three that are none: "nothing", an object without intervals, a number.
+            // three that are none ("nothing", an object without intervals, a number), and
+            // one of more notes than it can play.
             let expected: &[&str] = if *name == "engine_cases.json" {
                 &[
+                    "patterns[0].tracks[0].notes[3].retriggerCount",
                     "patterns[0].tracks[0].notes[4].arp",
                     "patterns[0].tracks[1].notes[0].arp",
                     "patterns[0].tracks[1].notes[2].arp",

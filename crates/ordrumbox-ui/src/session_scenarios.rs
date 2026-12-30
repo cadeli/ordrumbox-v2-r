@@ -86,7 +86,7 @@ fn run(session: &mut Session, audio: &mut AudioSide, frames: usize) -> f64 {
 }
 
 fn position(session: &Session) -> Option<Position> {
-    session.playback.position()
+    session.playback.controller()?.position()
 }
 
 fn mode(session: &Session) -> Mode {

@@ -19,14 +19,11 @@ use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;
 use ordrumbox_core::{Note, Pattern, Rng, Track};
 use ordrumbox_engine::Mode;
 use ordrumbox_logic::block::StepAt;
-use ordrumbox_logic::roll_block::RollZone;
 
 use super::session_labels::beat_label;
 use super::session_roll_bar::{bar_at, bar_hold};
-use super::session_roll_length::RollLengthDrag;
-use super::session_roll_move::RollDrag;
-use super::session_roll_zone::{RollZoneDrag, roll_span};
-use super::session_roll_zone_move::{RollZoneMove, RollZoneResize};
+use super::session_roll_state::RollGesture;
+use super::session_roll_zone::roll_span;
 use super::session_selection::NoteFocus;
 use super::session_types::{MainEditor, Move, WheelMode, Workspace};
 use super::{Session, session_panel};
@@ -38,61 +35,6 @@ use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme::TrackColor;
 use crate::ui_input::Button;
-use crate::view;
-
-/// The piano roll's view and what the mouse holds in it.
-#[derive(Debug, Default)]
-pub(super) struct RollState {
-    /// The beats shown: where they start and how many.
-    pub(super) window: view::BeatWindow,
-    /// The beats' scroll bar, held by the mouse.
-    pub(super) bar_drag: Option<view::BarHold>,
-    /// Highest row shown; `None`: centered on the track's pitch.
-    top: Option<i32>,
-    /// The keyboard cursor: step, row.
-    pub(super) cursor: Option<(i64, i32)>,
-    /// The cell Shift+arrows or Ctrl+click grow the zone from: the corner that stays put.
-    pub(super) zone_anchor: Option<(i64, i32)>,
-    /// The note pressed.
-    pub(super) drag: Option<RollDrag>,
-    /// The note last clicked, and when: a second click soon after deletes it.
-    pub(super) last_note_click: crate::gesture::LastClick<(usize, usize)>,
-    /// The edited value shown over the note.
-    pub(super) gauge: Option<String>,
-    /// The next chord progression, counted round them.
-    pub(super) progression_index: isize,
-    /// The note under the mouse.
-    hover: Option<usize>,
-    /// A Shift+press on a cell, which may become a zone.
-    pub(super) zone_drag: Option<RollZoneDrag>,
-    /// A press on a note of the zone, which may drag the zone's notes.
-    pub(super) zone_move: Option<RollZoneMove>,
-    /// A press on an edge of the zone, which resizes it.
-    pub(super) zone_resize: Option<RollZoneResize>,
-    /// A press on the right edge of a note, which draws it out.
-    pub(super) length_drag: Option<RollLengthDrag>,
-}
-
-impl RollState {
-    /// A note is held by the mouse.
-    pub(super) fn is_dragging(&self) -> bool {
-        self.drag.is_some() || self.length_drag.is_some()
-    }
-
-    /// Drop whatever the mouse holds, without finishing it (the view changed):
-    /// a zone being moved goes back to where it was, in `roll_zone`.
-    pub(super) fn abandon(&mut self, roll_zone: &mut Option<RollZone>) {
-        self.drag = None;
-        self.zone_drag = None;
-        self.zone_resize = None;
-        self.length_drag = None;
-        self.bar_drag = None;
-        self.gauge = None;
-        if let Some(moving) = self.zone_move.take() {
-            *roll_zone = Some(moving.zone());
-        }
-    }
-}
 
 /// Rows a notch of the wheel scrolls.
 const WHEEL_ROWS: i32 = 3;
@@ -368,7 +310,7 @@ impl Session {
         match (spot, button) {
             (RollSpot::ScrollBar(_), Button::Left) => {
                 if let Some((hold, at)) = bar {
-                    self.roll.bar_drag = Some(hold);
+                    self.roll.hold(RollGesture::Bar(hold));
                     self.roll_bar_held(at);
                 }
             }
@@ -397,26 +339,34 @@ impl Session {
         true
     }
 
-    /// The mouse moved while a note is pressed; whether to redraw.
-    pub fn roll_drag_move(&mut self, x: i32, y: i32) -> bool {
-        if self.roll.length_drag.is_some() {
-            return self.roll_length_move(x);
+    /// The mouse moved to `(x, y)` with `gesture` held; whether to redraw.
+    pub(super) fn roll_gesture_move(
+        &mut self,
+        gesture: RollGesture,
+        size: (i32, i32, Scale),
+        (x, y): (i32, i32),
+    ) -> bool {
+        match gesture {
+            RollGesture::Bar(_) => self.roll_bar_to(size, x),
+            RollGesture::Note(_) => self.roll_note_move(x, y),
+            RollGesture::Length(_) => self.roll_length_move(x),
+            RollGesture::ZoneDraw(_) => self.roll_zone_move(size, x, y),
+            RollGesture::ZoneMove(_) => self.roll_zone_move_to(size, x, y),
+            RollGesture::ZoneResize(_) => self.roll_zone_resize_to(size, x, y),
         }
-        self.roll_note_move(x, y)
     }
 
     /// The press ended: a press that did not drag is a click on its note
     /// (`session_roll_move.rs`).
     pub(super) fn roll_release(&mut self) {
-        self.roll.bar_drag = None;
-        self.roll.zone_resize = None;
-        self.roll_zone_release();
-        self.roll_zone_move_release();
-        if self.roll.length_drag.take().is_some() {
-            self.roll.gauge = None;
-            return;
+        match self.roll.let_go() {
+            Some(RollGesture::Note(drag)) => self.roll_note_release(drag),
+            Some(RollGesture::Length(_)) => self.roll.gauge = None,
+            Some(RollGesture::ZoneDraw(drag)) => self.roll_zone_release(drag),
+            Some(RollGesture::ZoneMove(drag)) => self.roll_zone_move_release(drag),
+            // The window and the zone are already where they were brought.
+            Some(RollGesture::Bar(_) | RollGesture::ZoneResize(_)) | None => {}
         }
-        self.roll_note_release();
     }
 
     /// The wheel over the piano roll: the keyboard; Ctrl zooms the beats
@@ -446,13 +396,14 @@ impl Session {
 
     /// The note under the mouse, for its tooltip; whether it changed.
     pub fn roll_hover(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
-        let hover = (self.workspace == Workspace::PianoRoll && self.roll.drag.is_none())
-            .then(|| {
-                let layout = self.roll_layout(size);
-                let view = self.roll_view(&layout)?;
-                (0..view.track.notes.len()).find(|&n| layout.note_rect(&view, n).is_some_and(|r| r.contains(x, y)))
-            })
-            .flatten();
+        let hover = (self.workspace == Workspace::PianoRoll
+            && !matches!(self.roll.gesture(), Some(RollGesture::Note(_))))
+        .then(|| {
+            let layout = self.roll_layout(size);
+            let view = self.roll_view(&layout)?;
+            (0..view.track.notes.len()).find(|&n| layout.note_rect(&view, n).is_some_and(|r| r.contains(x, y)))
+        })
+        .flatten();
         let changed = hover != self.roll.hover;
         self.roll.hover = hover;
         changed

@@ -1,4 +1,6 @@
-use super::generation_tab::variant_options;
+use super::generation_tab::{simple_head, simple_part_bottom, variant_options};
+use super::layout::{Rows, track_editor_head};
+use super::tabs::{fx_strip_bottom, sound_tab};
 use super::*;
 use crate::control::Style;
 use crate::panel::{EditorTab, GenerationTab, Id, Item};
@@ -16,6 +18,38 @@ use ordrumbox_logic::compose::{Settings, TrackCompose};
 /// The track editor's area, at the window's left, and beside the grid.
 const COLUMN: Rect = Rect::new(0, 0, 360, 600);
 const BESIDE: Rect = Rect::new(700, 30, 360, 600);
+
+/// The y under the Gen tab's Advanced settings or the FX tab's strips,
+/// whichever is lower (from `top`, under the main tabs); with the Sound
+/// tab's, where the note editor starts whatever the tab, so it never moves.
+fn tallest_tab_bottom(top: i32, scale: Scale) -> i32 {
+    let mut rows = Rows { x: 0, w: 0, y: top, scale, items: Vec::new() };
+    // The Generate tab: the simple card (its head, laid out as it is drawn, then the part), then Advanced.
+    rows.group("", |rows| {
+        simple_head(rows, &Track::default(), &EditorState::default());
+        rows.y = simple_part_bottom(rows.y, scale);
+    });
+    rows.group("", |rows| {
+        rows.row(); // Advanced
+        rows.tabs(&[]);
+        let sub_tabs =
+            [GENERATION_GROOVY.len(), GENERATION_ENGINE.len(), GENERATION_COMPOSE.len(), GENERATION_MANUAL.len()];
+        for _ in 0..sub_tabs.into_iter().max().unwrap() {
+            rows.row();
+        }
+    });
+    let fx_bottom = FX_DEFS.iter().fold(top, |y, fx| fx_strip_bottom(y, fx, scale));
+    rows.y.max(fx_bottom)
+}
+
+/// The track editor in `area` and the y under its tallest tab, the same whatever the tab shown.
+fn editor_and_bottom(view: &TrackView, state: &EditorState, area: Rect) -> (Vec<Item>, i32) {
+    // The Sound tab's height is the same whatever its track.
+    let (_, mut sound) = track_editor_head(view, state, area, Scale::ONE);
+    let top = sound.y;
+    sound_tab(&mut sound, view);
+    (track_editor(view, state, area, Scale::ONE), tallest_tab_bottom(top, Scale::ONE).max(sound.y))
+}
 
 /// The item of `id` among `items`, if there is one.
 fn item(items: &[Item], id: Id) -> Option<&Item> {
@@ -252,7 +286,7 @@ fn the_rows_stay_put_without_a_sample() {
                 view.sample = None;
             }
             let state = EditorState { tab, ..EditorState::default() };
-            let TrackEditor { items, bottom, .. } = track_editor(&view, &state, COLUMN, Scale::ONE);
+            let (items, bottom) = editor_and_bottom(&view, &state, COLUMN);
             let controls: Vec<_> = items.into_iter().filter_map(|i| Some((i.id?, i.rect))).collect();
             (controls, bottom)
         };
@@ -265,7 +299,7 @@ fn a_synth_track_greys_out_the_sample_controls_in_place() {
     let controls = |use_synth: bool| {
         let track = Track { name: "BASS".into(), use_synth, ..Track::default() };
         let state = EditorState { tab: EditorTab::Sound, ..EditorState::default() };
-        let items = track_editor(&view(&track), &state, COLUMN, Scale::ONE).items;
+        let items = track_editor(&view(&track), &state, COLUMN, Scale::ONE);
         let ids = [
             Id::Decay,
             Id::SampleKnob(SampleField::Start),
@@ -291,18 +325,18 @@ fn every_tab_builds() {
     for auto in [false, true] {
         track.auto_mode = auto;
         for state in every_tab() {
-            let TrackEditor { items, bottom, .. } = track_editor(&view(&track), &state, BESIDE, Scale::ONE);
+            let (items, bottom) = editor_and_bottom(&view(&track), &state, BESIDE);
             assert!(bottom > 30 && has(&items, Id::Decay));
         }
     }
     // Folded: the simple view only.
     let state = EditorState { tab: EditorTab::Generate, ..EditorState::default() };
-    let TrackEditor { items, .. } = track_editor(&view(&track), &state, COLUMN, Scale::ONE);
+    let items = track_editor(&view(&track), &state, COLUMN, Scale::ONE);
     assert!(has(&items, Id::Toggle("composeLock")));
     assert!(has(&items, Id::GenerationAdvanced));
     assert!(!has(&items, Id::Generation("autoPitchChance")));
     let state = EditorState { generation_advanced: true, ..state };
-    let TrackEditor { items, .. } = track_editor(&view(&track), &state, COLUMN, Scale::ONE);
+    let items = track_editor(&view(&track), &state, COLUMN, Scale::ONE);
     assert!(has(&items, Id::Generation("autoPitchChance")));
     assert!(!has(&items, Id::Generation("hitVariation")));
 }
@@ -320,7 +354,7 @@ fn the_engine_tab_shows_the_amounts_and_the_variants_a_track_can_use() {
         if instrument_family(&track.name).is_melodic() {
             view.compose = None;
         }
-        track_editor(&view, &state, COLUMN, Scale::ONE).items
+        track_editor(&view, &state, COLUMN, Scale::ONE)
     };
     let kick = Track { name: "KICK".into(), auto_mode: true, auto_hit_variation: Some(20.0), ..Track::default() };
     let groove = ids(&kick, GenerationTab::Groovy);
@@ -351,7 +385,7 @@ fn the_compose_tab_shows_the_style_values_until_set() {
         generation_advanced: true,
         ..EditorState::default()
     };
-    let TrackEditor { items, .. } = track_editor(&view(&track), &state, COLUMN, Scale::ONE);
+    let items = track_editor(&view(&track), &state, COLUMN, Scale::ONE);
     let shown = |key: &'static str| {
         item(&items, Id::Compose(key)).and_then(|i| match &i.kind {
             Kind::Value { value, text, spec, .. } => Some((*value, text.clone(), spec.default)),
@@ -366,7 +400,7 @@ fn the_compose_tab_shows_the_style_values_until_set() {
     // A melodic track has no Compose tab: the manual sliders show.
     let mut bass = view(&track);
     bass.compose = None;
-    let TrackEditor { items, .. } = track_editor(&bass, &state, COLUMN, Scale::ONE);
+    let items = track_editor(&bass, &state, COLUMN, Scale::ONE);
     assert!(has(&items, Id::Generation("hitVariation")));
 }
 
@@ -459,7 +493,7 @@ fn the_fx_tab_shows_every_effect_and_moves_nothing_when_one_goes_on() {
     };
     let mut places = Vec::new();
     for (track, lit) in [(&off, false), (&on, true)] {
-        let TrackEditor { items, bottom, .. } = track_editor(&view(track), &state, area, Scale::ONE);
+        let (items, bottom) = editor_and_bottom(&view(track), &state, area);
         assert_put(&mut places, &items, &format!("effects on {lit}"));
         for i in (0..).take(FX_DEFS.len()) {
             let power = items.iter().find(|item| item.id == Some(Id::FxPower(i))).map(|item| &item.kind);
@@ -492,7 +526,7 @@ fn the_lfo_tab_lists_the_lfos_that_are_on_and_holds_them_all() {
     let mut track = Track { name: "KICK".into(), pan: 0.5, ..Track::default() };
     let state = EditorState { tab: EditorTab::Lfo, ..EditorState::default() };
     let listed = |track: &Track| -> (Vec<u8>, Vec<Item>, i32) {
-        let TrackEditor { items, bottom, .. } = track_editor(&view(track), &state, area, Scale::ONE);
+        let (items, bottom) = editor_and_bottom(&view(track), &state, area);
         let of = |item: &Item| if let Some(Id::LfoEdit(i)) = item.id { Some(i) } else { None };
         (items.iter().filter_map(of).collect(), items, bottom)
     };
@@ -541,7 +575,7 @@ fn no_control_moves_whatever_the_tab_and_the_settings() {
                 [None, Some("autoMode")].map(|selected_prop| EditorState { selected_prop, ..state.clone() })
             });
             for state in states {
-                let TrackEditor { items, bottom, .. } = track_editor(&view, &state, area, Scale::ONE);
+                let (items, bottom) = editor_and_bottom(&view, &state, area);
                 let shown = format!("{name} auto {auto} slap {slap} lfo {with_lfo} compose {compose} {state:?}");
                 assert_put(&mut places, &items, &shown);
                 // Nothing under the track editor's tab moves either (its

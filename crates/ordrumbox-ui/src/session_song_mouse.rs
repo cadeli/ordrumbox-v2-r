@@ -36,7 +36,7 @@ impl Session {
                 if self.clip_double_click(clip) {
                     return true;
                 }
-                let first = self.song_scroll(&layout, rows.len()).0;
+                let first = self.first_song_measure(&layout);
                 let start = self.song().and_then(|s| s.clips.get(clip)).map_or(0, |c| c.start_measure);
                 let grab = layout.measure_at(x, first).saturating_sub(start);
                 self.press_song_drag(DragSource::Clip { clip, grab }, x, y);
@@ -88,7 +88,7 @@ impl Session {
                 if !self.selected_clips().contains(&clip) {
                     self.select_clip(clip);
                 }
-                let measure = layout.measure_at(x, self.song_scroll(layout, rows.len()).0);
+                let measure = layout.measure_at(x, self.first_song_measure(layout));
                 self.clip_menu(clip, measure, x, y);
             }
             SongSpot::Hill(clip) => self.hill_menu(clip, x, y),

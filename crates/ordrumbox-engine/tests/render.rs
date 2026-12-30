@@ -12,8 +12,8 @@ use std::sync::Arc;
 
 use ordrumbox_core::json;
 use ordrumbox_core::steps::TICK;
-use ordrumbox_core::{Library, Rng, Scales, expand_hits};
-use ordrumbox_engine::assign::{TrackSound, assign_pattern};
+use ordrumbox_core::{Library, Pattern, Rng, Scales, expand_hits};
+use ordrumbox_engine::assign::{TrackSound, assign_track};
 use ordrumbox_engine::pass::{PassContext, build_pass, frames_per_tick};
 use ordrumbox_engine::{Engine, SampleBank, SynthPresets};
 
@@ -34,6 +34,11 @@ fn bank() -> SampleBank {
     SampleBank::from_samples(drum_kit("test", &buffer))
 }
 
+/// What each track of `pattern` plays, the first of equal candidates.
+fn sounds_of(pattern: &Pattern, bank: &SampleBank, synths: &SynthPresets) -> Vec<TrackSound> {
+    pattern.tracks.iter().map(|track| assign_track(track, bank, "test", synths, &mut |_| 0)).collect()
+}
+
 /// A pass context at [`RATE`] from tick 0.
 fn context<'a>(
     bank: &'a SampleBank,
@@ -51,7 +56,7 @@ fn every_note_becomes_an_event_on_its_frame() {
     let scales = Scales::default();
     for pattern in &library.patterns {
         let synths = SynthPresets::default();
-        let sounds = assign_pattern(pattern, &bank, "test", &synths, &mut |_| 0);
+        let sounds = sounds_of(pattern, &bank, &synths);
         let pass = build_pass(pattern, 0, &mut Rng::new(1), context(&bank, &sounds, &scales, &synths), library.bpm);
         let flat = expand_hits(pattern, 0, &mut Rng::new(1), &scales);
         let per_tick = frames_per_tick(library.bpm, RATE);
@@ -84,7 +89,7 @@ fn rock_renders_clean_audio_starting_on_frame_zero() {
     let bank = Arc::new(bank());
     let rock = library.pattern("rock").expect("rock");
     let (scales, synths) = (Scales::default(), SynthPresets::default());
-    let sounds = assign_pattern(rock, &bank, "test", &synths, &mut |_| 0);
+    let sounds = sounds_of(rock, &bank, &synths);
     let context = context(&bank, &sounds, &scales, &synths);
     let pass = Arc::new(build_pass(rock, 0, &mut Rng::new(1), context, library.bpm));
     let frames = pass.frames as usize;

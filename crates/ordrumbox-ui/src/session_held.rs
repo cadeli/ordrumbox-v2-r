@@ -5,6 +5,7 @@
 use super::Session;
 use super::session_chrome::GridHold;
 use super::session_overlay::Overlay;
+use super::session_roll_state::RollGesture;
 use super::session_song_zoom::BarDrag;
 use crate::panel::Id;
 use crate::scale::Scale;
@@ -15,18 +16,10 @@ use crate::song_button::SongButton;
 pub(super) enum Held {
     /// The pattern loop's edge, on the ruler.
     PatternLoop,
-    /// Notes or a note's length in the piano roll.
-    RollNotes,
+    /// Something of the piano roll: a note, a zone, its scroll bar.
+    Roll(RollGesture),
     /// A sample's start or end on its waveform.
     Wave,
-    /// The piano roll's scroll bar.
-    RollBar,
-    /// A zone of the piano roll, moved.
-    RollZoneMove,
-    /// A zone of the piano roll, drawn.
-    RollZoneDrag,
-    /// A zone of the piano roll, resized.
-    RollZoneResize,
     /// A clip, a row or a lasso of the song panel.
     Song,
     /// Something of the grid, a player of the stage, or a chord of the wheel.
@@ -47,15 +40,7 @@ impl Session {
     /// What the pointer holds; with two at once (none should be), the first
     /// of [`Held`]'s order.
     pub(super) fn held(&self) -> Option<Held> {
-        let roll = [
-            (self.roll.is_dragging(), Held::RollNotes),
-            (self.is_wave_dragging(), Held::Wave),
-            (self.roll.bar_drag.is_some(), Held::RollBar),
-            (self.roll.zone_move.is_some(), Held::RollZoneMove),
-            (self.roll.zone_drag.is_some(), Held::RollZoneDrag),
-            (self.roll.zone_resize.is_some(), Held::RollZoneResize),
-            (self.song_panel.is_dragging(), Held::Song),
-        ];
+        let drags = [(self.is_wave_dragging(), Held::Wave), (self.song_panel.is_dragging(), Held::Song)];
         let bars = [
             (self.kit_editor.list.is_bar_held(), Held::KitBar),
             (self.is_mixer_bar_held(), Held::MixerBar),
@@ -65,7 +50,8 @@ impl Session {
         if self.transport.loop_drag.is_some() {
             return Some(Held::PatternLoop);
         }
-        first(&roll)
+        (self.roll.gesture().map(Held::Roll))
+            .or_else(|| first(&drags))
             .or_else(|| self.chrome.grid_hold.map(Held::Grid))
             .or_else(|| first(&bars))
             .or_else(|| self.song_panel.held_bar().map(Held::SongBar))
@@ -125,12 +111,8 @@ impl Session {
     pub(super) fn held_move(&mut self, held: Held, size: (i32, i32, Scale), (x, y): (i32, i32), shift: bool) -> bool {
         match held {
             Held::PatternLoop => self.pattern_loop_move(size, x),
-            Held::RollNotes => self.roll_drag_move(x, y),
+            Held::Roll(gesture) => self.roll_gesture_move(gesture, size, (x, y)),
             Held::Wave => self.wave_drag_move(x),
-            Held::RollBar => self.roll_bar_to(size, x),
-            Held::RollZoneMove => self.roll_zone_move_to(size, x, y),
-            Held::RollZoneDrag => self.roll_zone_move(size, x, y),
-            Held::RollZoneResize => self.roll_zone_resize_to(size, x, y),
             Held::Song => self.song_drag_move(size, (x, y), shift),
             Held::Grid(hold) => self.grid_hold_move(hold, size, x, y),
             Held::KitBar => self.kit_bar_to(size, y),

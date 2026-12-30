@@ -22,10 +22,10 @@ use crate::panel::{Id, Item, Kind, Skin, ViewButton};
 use crate::play_mode::PlayMode;
 use crate::rect::Rect;
 use crate::scale::Scale;
-use crate::spectrum::FFT_SIZE;
 use crate::theme;
 use crate::theme::Rgb;
 use crate::view::{self, HeaderCard, HeaderControls};
+use ordrumbox_engine::spectrum::FFT_SIZE;
 use std::time::Duration;
 
 /// The pattern list offers every length up to this one, in beats...

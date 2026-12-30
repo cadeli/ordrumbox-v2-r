@@ -1,7 +1,7 @@
-use super::link::Snapshot;
+use super::link::{Command, Snapshot};
 use super::*;
 use crate::ClockMessage;
-use crate::engine::HostTransport;
+use crate::engine::{HostTransport, Position};
 use ordrumbox_core::Library;
 use ordrumbox_core::steps::TICK;
 use ordrumbox_dsp::SampleBuffer;
@@ -46,6 +46,18 @@ fn under_a_host_midi_keys_play_the_tracks_and_the_notes_go_out() {
     assert_eq!(controller.keymaps.len(), 1, "a keymap once a host is seen");
     controller.update(&library);
     assert_eq!(controller.keymaps.len(), 1, "posted again only when it changes");
+    let newest = |controller: &Controller| controller.keymaps.back().cloned().unwrap();
+    let first = newest(&controller);
+    let mut quieter = library.clone();
+    quieter.patterns[0].tracks[0].volume = 0.25;
+    controller.update(&quieter);
+    let edited = newest(&controller);
+    assert_ne!(edited, first, "an edit posts its keymap");
+    controller.set_synths(&quieter, SynthPresets::default());
+    assert!(controller.keymap_source.is_none(), "built again with the new presets");
+    controller.update(&quieter);
+    assert!(Arc::ptr_eq(&newest(&controller), &edited), "the same keymap is not posted");
+    controller.update(&library);
 
     // Key 36 (Bass Drum 1) plays the KICK track, stopped or not.
     audio.trigger(ordrumbox_core::midi_keys::DRUM_CHANNEL, 36, 1.0, 0);
@@ -316,11 +328,12 @@ fn passes_are_released_only_from_their_last_holder() {
 #[test]
 fn the_position_is_read_as_written() {
     let published = Published::default();
-    let stopped = Snapshot { position: None, wants: None, host: None, lost: false };
+    let stopped = Snapshot { position: None, build: 0, wants: None, host: None, lost: false };
     assert_eq!(published.read(), stopped);
     let host = HostTransport { playing: true, bpm: 97.5, beat: 12.25 };
     let playing = Snapshot {
         position: Some(Position { pass: 3, frame: 10, frames: 100 }),
+        build: 7,
         wants: Some(3),
         host: Some(host),
         lost: true,
@@ -425,12 +438,17 @@ fn a_pass_plays_with_the_variation_set_for_it_until_stop() {
     assert_eq!(events(&controller), 2, "forgotten on Stop");
 }
 
+/// [`PatternPlaying::next_tick`], `None` when stopped.
+fn next_tick(controller: &Controller, lead_seconds: f64, every: u32) -> Option<u32> {
+    controller.pattern_playing()?.next_tick(lead_seconds, every)
+}
+
 #[test]
 fn the_next_tick_is_ahead_of_the_lead_on_its_grid_and_inside_the_pass() {
     let (library, _) =
         Library::parse(r#"{"patterns":[{"name":"p","bpm":120,"tracks":[{"name":"KICK","notes":[{}]}]}]}"#).unwrap();
     let (mut controller, mut audio) = controller();
-    assert_eq!(controller.next_tick(0.1, TICK), None, "stopped");
+    assert_eq!(next_tick(&controller, 0.1, TICK), None, "stopped");
     controller.play(&library, Mode::Pattern(0));
     let (mut l, mut r) = buffers();
     // A beat is 4000 frames: 16 blocks are just past beat 1.
@@ -438,16 +456,16 @@ fn the_next_tick_is_ahead_of_the_lead_on_its_grid_and_inside_the_pass() {
         controller.update(&library);
         audio.render(&mut l, &mut r);
     }
-    assert_eq!(controller.next_tick(0.0, TICK), Some(2 * TICK));
-    assert_eq!(controller.next_tick(0.5, TICK), Some(3 * TICK), "beat 2 is closer than the lead");
-    assert_eq!(controller.next_tick(0.0, TICK / 4), Some(TICK + TICK / 4), "a quarter beat on");
-    assert_eq!(controller.next_tick(0.0, TICK / 2), Some(TICK + TICK / 2));
+    assert_eq!(next_tick(&controller, 0.0, TICK), Some(2 * TICK));
+    assert_eq!(next_tick(&controller, 0.5, TICK), Some(3 * TICK), "beat 2 is closer than the lead");
+    assert_eq!(next_tick(&controller, 0.0, TICK / 4), Some(TICK + TICK / 4), "a quarter beat on");
+    assert_eq!(next_tick(&controller, 0.0, TICK / 2), Some(TICK + TICK / 2));
     // Past beat 3, the last: no beat left in the pass.
     for _ in 16..48 {
         controller.update(&library);
         audio.render(&mut l, &mut r);
     }
-    assert_eq!(controller.next_tick(0.0, TICK), None);
+    assert_eq!(next_tick(&controller, 0.0, TICK), None);
 }
 
 #[test]
@@ -506,4 +524,84 @@ fn a_start_from_the_top_after_one_at_the_cursor_sends_start() {
     controller.jump(&library, 0);
     assert_eq!(first_messages(&mut controller), [ClockMessage::Start]);
     assert!(controller.tick().is_some_and(|tick| tick < u64::from(TICK)), "the LFOs start again too");
+}
+
+/// A pattern of a beat (4000 frames at 120 bpm), a KICK at its start or silent.
+fn beat_pattern(notes: &str) -> Library {
+    let text = format!(
+        r#"{{"patterns":[{{"name":"p","bpm":120,"beatCount":1,"tracks":[{{"name":"KICK","notes":[{notes}]}}]}}]}}"#
+    );
+    Library::parse(&text).unwrap().0
+}
+
+#[test]
+fn an_edit_that_comes_as_the_next_pass_starts_is_heard_in_that_one() {
+    let (before, after) = (beat_pattern("{}"), beat_pattern(""));
+    let (mut controller, mut audio) = controller();
+    let (mut l, mut r) = buffers();
+    controller.play(&before, Mode::Pattern(0));
+    // Up to the last callback of the pass, the next one queued.
+    while controller.position().is_none_or(|at| at.frame + 256 < at.frames) {
+        controller.update(&before);
+        audio.render(&mut l, &mut r);
+    }
+    assert!(!controller.is_edit_missed());
+    // The edit's rebuild is posted once the callback that ends the pass has read the inbox.
+    let inbox = std::mem::take(&mut *lock(&controller.link.inbox));
+    controller.refresh(&after);
+    let rebuilt = std::mem::replace(&mut *lock(&controller.link.inbox), inbox);
+    audio.render(&mut l, &mut r);
+    *lock(&controller.link.inbox) = rebuilt;
+    assert_eq!(controller.position().map(|at| at.pass), Some(1));
+    assert!(!controller.is_edit_missed(), "not known yet: the rebuild is not taken");
+    audio.render(&mut l, &mut r);
+    assert!(controller.is_edit_missed(), "pass 1, built before the edit, plays");
+    controller.refresh(&after);
+    audio.render(&mut l, &mut r);
+    assert!(!controller.is_edit_missed());
+    assert_eq!(audio.engine.playing_build(), controller.build_count);
+    assert_eq!(controller.position().map(|at| at.pass), Some(1), "it goes on in the same pass");
+}
+
+#[test]
+fn samples_changed_are_taken_with_the_pass_that_names_them() {
+    let library = beat_pattern("{}");
+    let (mut controller, mut audio) = controller();
+    let (mut l, mut r) = buffers();
+    controller.set_live_midi(true);
+    controller.play(&library, Mode::Pattern(0));
+    controller.update(&library);
+    audio.render(&mut l, &mut r);
+    // Another sample takes the place of the kick, which moves on by one.
+    let kick = bank().samples()[0].clone();
+    let mut other = kick.clone();
+    (other.sample.key, other.sample.path) = (Some("SNARE".into()), "s".into());
+    controller.set_bank(&library, Arc::new(SampleBank::from_samples(vec![other, kick])));
+    {
+        let inbox = lock(&controller.link.inbox);
+        assert!(inbox.bank.is_some() && inbox.keymap.is_some());
+        let Some(Command::Replace(pass)) = &inbox.command else { panic!("no pass with the bank") };
+        assert!(matches!(pass.events[0].sound, crate::pass::Sound::Sample(voice) if voice.sample == 1));
+    }
+    let built = controller.build_count;
+    audio.render(&mut l, &mut r);
+    assert_eq!(audio.engine.playing_build(), built);
+}
+
+#[test]
+fn a_cue_waits_in_the_inbox_while_the_rest_is_taken() {
+    let library = beat_pattern("{}");
+    let (mut controller, mut audio) = controller();
+    let (mut l, mut r) = buffers();
+    let host = |playing| HostTransport { playing, bpm: 120.0, beat: 0.0 };
+    audio.render_synced(&mut l, &mut r, host(false));
+    controller.update(&library);
+    controller.panic();
+    audio.render_synced(&mut l, &mut r, host(false));
+    {
+        let inbox = lock(&controller.link.inbox);
+        assert!(inbox.cue.is_some() && !inbox.panic && inbox.keymap.is_none());
+    }
+    audio.render_synced(&mut l, &mut r, host(true));
+    assert!(lock(&controller.link.inbox).cue.is_none() && audio.engine.is_playing());
 }

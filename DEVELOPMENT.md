@@ -329,6 +329,20 @@ snapshots it rewrote, or "No snapshot changed". A change of the interface alone 
 `CHANGELOG.md`, the code says how it works. An entry says what was true when it was written; when a later change undoes
 part of it, that part is taken out of it, so that no two entries contradict each other.
 
+In a track, a `loopLength` or a `chokeGroup` of 0 is read as none (`Track::given_value`), from a file or an edit, and is not
+written back: the engine played the whole track, but Orbit showed a loop of a step, and an edit put a group of 0 in group 1. An
+edit keeps `probability` within 0 to 1, as a note's. Eleven spellings of keys are read no more (`probPitch` to `probArp`,
+`everyOffset`): they were written for a day, before the first release; the web version's (`prob_pitch`...) still are. No
+snapshot changed.
+
+The loading of a library that is not an object, of a song's or a project's text that is none, of an arpeggio of more notes than it
+plays, and of a synth preset's unknown names (`synth_preset/issues.rs`) is reported; what plays is the same. No snapshot changed.
+
+The samples of a kit that changes are posted to the engine with the pass and the key map that name them (`Controller::set_bank`),
+and a synth note held reads its random wave from the bank it started in. Each build of a pass has a number (`Pass::build`), which
+the engine publishes: a rebuild it was given too late, the next pass having started, is seen and made again
+(`Controller::is_edit_missed`). No snapshot changed.
+
 `settings.json` has a `toasts` key, `true` or `false`, written when they are turned on or off; without it they are shown. No
 snapshot changed.
 

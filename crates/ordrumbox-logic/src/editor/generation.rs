@@ -138,10 +138,13 @@ impl Editor {
     }
 
     /// EVOLVE: every unlocked track of pattern `p` in auto mode, or all out of
-    /// it; whether auto mode is now on. `None` without such a track.
+    /// it, with those linked to them in the song mode; whether auto mode is
+    /// now on. `None` without such a track.
     pub fn toggle_pattern_auto(&mut self, p: usize) -> Option<bool> {
-        let description = |on: &Option<bool>| if *on == Some(true) { "Auto on" } else { "Auto off" }.to_owned();
-        self.edit_named_by_result(p, description, generate::toggle_auto).flatten()
+        let mut made = self.library.patterns.get(p)?.clone();
+        let is_on = generate::toggle_auto(&mut made)?;
+        self.put_auto_mode(p, made, if is_on { "Auto on" } else { "Auto off" }.to_owned(), |_| true);
+        Some(is_on)
     }
 
     /// Perform mode on pattern `p` on or off; whether it is now on.
@@ -150,22 +153,9 @@ impl Editor {
         self.edit_named_by_result(p, description, generate::toggle_perform)
     }
 
-    /// Pattern `p` as `write` makes it, one undo step described from what it
-    /// answers; refused, the pattern as it was, when `write` is.
-    fn generate_in<R>(
-        &mut self,
-        p: usize,
-        description: impl FnOnce(&R) -> String,
-        write: impl FnOnce(&mut Pattern) -> Result<R, String>,
-    ) -> Result<R, String> {
-        let mut made = self.library.patterns.get(p).ok_or("no such pattern")?.clone();
-        let result = write(&mut made)?;
-        self.edit(p, |_| description(&result), None, |pattern| *pattern = made);
-        Ok(result)
-    }
-
-    /// [`Self::generate_in`] for a line asked for, the pattern before and
-    /// after among its tries; whether it changed.
+    /// Pattern `p` as `write` makes it, a line asked for, one undo step; the
+    /// pattern before and after are among its tries. Whether it changed;
+    /// refused, the pattern as it was, when `write` is.
     fn write_line(
         &mut self,
         p: usize,
@@ -174,24 +164,30 @@ impl Editor {
     ) -> Result<bool, String> {
         let revision = self.revision;
         let before = self.library.patterns.get(p).cloned().ok_or("no such pattern")?;
-        self.generate_in(p, |()| description, write)?;
+        let mut made = before.clone();
+        write(&mut made)?;
+        self.edit(p, |_| description, None, |pattern| *pattern = made);
         self.tries.add(&before, self.library.bpm);
         self.add_try(p);
         Ok(self.revision != revision)
     }
 
-    /// A part of pattern `p` in or out of auto mode; the lines written as it
-    /// goes in are among the pattern's tries. Whether it is now in.
+    /// A part of pattern `p`, the tracks of the families `is_in_part` takes, in
+    /// or out of auto mode, with those linked to them in the song mode; the
+    /// lines written as it goes in are among the pattern's tries. Whether it is
+    /// now in.
     fn toggle_part(
         &mut self,
         p: usize,
         [on, off]: [&str; 2],
+        is_in_part: impl Fn(InstrumentFamily) -> bool,
         toggle: impl FnOnce(&mut Pattern) -> bool,
     ) -> Result<bool, String> {
-        let before = self.library.patterns.get(p).cloned();
-        let is_on =
-            self.generate_in(p, |&is_on| if is_on { on } else { off }.to_owned(), |pattern| Ok(toggle(pattern)))?;
-        if let Some(before) = before.filter(|_| is_on) {
+        let before = self.library.patterns.get(p).cloned().ok_or("no such pattern")?;
+        let mut made = before.clone();
+        let is_on = toggle(&mut made);
+        self.put_auto_mode(p, made, if is_on { on } else { off }.to_owned(), is_in_part);
+        if is_on {
             self.tries.add(&before, self.library.bpm);
             self.add_try(p);
         }
@@ -226,7 +222,7 @@ impl Editor {
     ) -> Result<bool, String> {
         self.check_part(p, InstrumentFamily::is_drum)?;
         let options = Options::in_style(style);
-        self.toggle_part(p, ["Generate drums", "Drums auto off"], |pattern| {
+        self.toggle_part(p, ["Generate drums", "Drums auto off"], InstrumentFamily::is_drum, |pattern| {
             generate::toggle_drums(&mut AutoGenerator::new(scales, styles, rng), pattern, &options)
         })
     }
@@ -311,9 +307,12 @@ impl Editor {
             MelodicKind::Bass => ["Generate bass", "Bass auto off"],
             MelodicKind::Chords => ["Generate chords", "Chords auto off"],
         };
-        self.toggle_part(p, descriptions, |pattern| {
-            generate::toggle_melodic(&mut AutoGenerator::new(scales, styles, rng), pattern, kind)
-        })
+        self.toggle_part(
+            p,
+            descriptions,
+            |family| family == kind.family(),
+            |pattern| generate::toggle_melodic(&mut AutoGenerator::new(scales, styles, rng), pattern, kind),
+        )
     }
 
     /// Patterns from the MIDI file `bytes` named `file_name`, one undo step; `roots` are the

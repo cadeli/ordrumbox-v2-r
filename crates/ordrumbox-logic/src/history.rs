@@ -157,18 +157,6 @@ pub struct History {
 }
 
 impl History {
-    /// Whether there is a step to undo.
-    #[must_use]
-    pub fn can_undo(&self) -> bool {
-        !self.past.is_empty()
-    }
-
-    /// Whether there is a step to redo.
-    #[must_use]
-    pub fn can_redo(&self) -> bool {
-        !self.future.is_empty()
-    }
-
     /// The steps that can be undone.
     #[must_use]
     pub fn undo_len(&self) -> usize {
@@ -307,7 +295,7 @@ mod tests {
         assert_eq!(state.library.patterns[0].beat_count, 61);
         history.undo(state.target());
         history.record("new".into(), change(60, 3), None, 1e9);
-        assert!(!history.can_redo());
+        assert_eq!(history.redo(state.target()), None, "nothing left to redo");
     }
 
     #[test]

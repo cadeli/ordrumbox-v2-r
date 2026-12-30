@@ -79,16 +79,16 @@ json_record! {
         /// Takes the place of its sample's decay, ms, note by note ([`Track::lfo_decay_ms`]).
         decay_lfo: Option<Object> = None => "decayLfo",
         /// Per-note chances of the auto engine (files: 0–100).
-        auto_pitch_chance: Chance = Chance::new(0.5) => "autoPitchChance" | "probPitch" | "prob_pitch",
-        auto_velocity_chance: Chance = Chance::new(0.5) => "autoVelocityChance" | "probVelocity" | "prob_velocity",
-        auto_silence_chance: Chance = Chance::new(0.5) => "autoSilenceChance" | "probSilence" | "prob_silence",
-        auto_fill_chance: Chance = Chance::new(0.5) => "autoFillChance" | "probFill" | "prob_fill",
-        auto_ghost_chance: Chance = Chance::new(0.5) => "autoGhostChance" | "probGhost" | "prob_ghost",
-        auto_retrigger_chance: Chance = Chance::new(0.5) => "autoRetriggerChance" | "probRetrigger" | "prob_retrig",
-        auto_euclidean_chance: Chance = Chance::new(0.5) => "autoEuclideanChance" | "probEuclidean" | "prob_euclid",
-        auto_note_probability_chance: Chance = Chance::new(0.5) => "autoNoteProbabilityChance" | "probNote" | "prob_note",
-        auto_note_probability_range: f64 = 100.0 => "autoNoteProbabilityRange" | "probNoteDepth" | "prob_note_depth",
-        auto_arp_chance: Chance = Chance::new(0.5) => "autoArpChance" | "probArp" | "prob_arp",
+        auto_pitch_chance: Chance = Chance::new(0.5) => "autoPitchChance" | "prob_pitch",
+        auto_velocity_chance: Chance = Chance::new(0.5) => "autoVelocityChance" | "prob_velocity",
+        auto_silence_chance: Chance = Chance::new(0.5) => "autoSilenceChance" | "prob_silence",
+        auto_fill_chance: Chance = Chance::new(0.5) => "autoFillChance" | "prob_fill",
+        auto_ghost_chance: Chance = Chance::new(0.5) => "autoGhostChance" | "prob_ghost",
+        auto_retrigger_chance: Chance = Chance::new(0.5) => "autoRetriggerChance" | "prob_retrig",
+        auto_euclidean_chance: Chance = Chance::new(0.5) => "autoEuclideanChance" | "prob_euclid",
+        auto_note_probability_chance: Chance = Chance::new(0.5) => "autoNoteProbabilityChance" | "prob_note",
+        auto_note_probability_range: f64 = 100.0 => "autoNoteProbabilityRange" | "prob_note_depth",
+        auto_arp_chance: Chance = Chance::new(0.5) => "autoArpChance" | "prob_arp",
         /// Semitone span of pitch randomization, 1–24.
         pitch_range: f64 = 12.0 => "pitchRange" | "pitch_range",
         pitch_scale_lock: bool = false => "pitchScaleLock" | "pitch_scale_lock",
@@ -220,6 +220,10 @@ pub const DUCK_RELEASE_MS_RANGE: (f64, f64) = (10.0, 2000.0);
 
 /// The `samplePath` the web version writes for "no sample": read as `None`.
 const WEB_NO_SAMPLE: &str = "NOT_DEFINED";
+
+/// Settings that are a count when they have one, so 0 is none of it: no loop
+/// point, no choke group.
+const NONE_AT_ZERO: [&str; 2] = ["loopLength", "chokeGroup"];
 
 /// Table keys that are not track settings:
 /// an edit never sets them.
@@ -395,6 +399,15 @@ impl Track {
         VALUE_RANGES.iter().find(|(k, _, _)| *k == key).map(|&(_, min, max)| (min, max))
     }
 
+    /// `value` as the setting `key` takes it, from a file or an edit: 0 is
+    /// `null` where it means none.
+    #[must_use]
+    pub fn given_value<'a>(key: &str, value: &'a Value) -> &'a Value {
+        let is_none =
+            value.as_f64() == Some(0.0) && Self::canonical_key(key).is_some_and(|key| NONE_AT_ZERO.contains(&key));
+        if is_none { &Value::Null } else { value }
+    }
+
     /// Load a track: decode compact notes, take
     /// the pan from the name when the file has none, fill defaults, switch
     /// auto-assign off for synth tracks, fold note steps past their beat.
@@ -425,7 +438,7 @@ impl Track {
                 _ if Self::canonical_key(key)
                     .and_then(|field| LOADED_RANGES.iter().find(|(k, _)| *k == field))
                     .is_some_and(|(_, range)| out_of_range(value, range, format!("{at}.{key}"), issues)) => {}
-                _ => match track.set_field(key, value) {
+                _ => match track.set_field(key, Self::given_value(key, value)) {
                     SetField::Set => {}
                     SetField::WrongType if key == "pan" => {
                         let message = format!("not a number ({value}), pan taken from the track name");

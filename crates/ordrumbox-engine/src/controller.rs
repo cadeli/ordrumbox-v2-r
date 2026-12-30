@@ -15,11 +15,11 @@ use std::sync::{Arc, Mutex};
 
 use ordrumbox_core::song::playing_bpm;
 use ordrumbox_core::track::MAX_TRACKS;
-use ordrumbox_core::{AutomationTarget, Library, LoopVariation, Rng, Scales, Track};
+use ordrumbox_core::{AutomationTarget, Library, LoopVariation, Pattern, Rng, Scales, Track};
 use ordrumbox_dsp::{MasterSettings, ReturnSettings};
 
 use crate::assign::{TrackSound, assign_track};
-use crate::engine::{Engine, HostMix, Position};
+use crate::engine::{Engine, HostMix};
 use crate::kit::SampleBank;
 use crate::midi::{KeyMap, Target};
 use crate::pass::{HitsCache, Pass, SONG_PASS_TICKS, build_keymap, keymap_targets};
@@ -35,6 +35,7 @@ mod link;
 mod pass_start;
 mod pattern_loop;
 mod perform;
+mod playing;
 mod song_loop;
 #[cfg(test)]
 mod tests;
@@ -45,6 +46,7 @@ pub use link::SCOPE_SAMPLE_COUNT;
 use link::{Inbox, Link, Published, Scope, lock, release, release_but_newest};
 pub use pattern_loop::PatternLoop;
 use pattern_loop::{Seek, pattern_span};
+pub use playing::PatternPlaying;
 pub use song_loop::SongLoop;
 use song_loop::{song_pass_at, song_span};
 
@@ -96,7 +98,13 @@ pub struct Controller {
     /// Keymaps posted, oldest first, kept while the engine or the inbox may
     /// hold them (and the newest: the engine plays with it).
     keymaps: VecDeque<Arc<KeyMap>>,
+    /// What the last keymap was built from: it is not built again from the same.
+    keymap_source: Option<KeymapSource>,
     playing: bool,
+    /// Passes built so far, which numbers each build ([`Pass::build`]).
+    build_count: u64,
+    /// The last rebuild of the pass playing for an edit ([`Self::refresh`]).
+    last_edit: Option<EditedPass>,
     /// The followed clock's tempo the passes are built at, once its transport was seen.
     tempo: Option<f64>,
     /// What the cue posted was built from; `None`: none posted, or one to build again.
@@ -120,6 +128,24 @@ pub struct Controller {
     live_midi: bool,
     /// The host's blocks are not followed, until one that is not one is seen ([`Self::leave_host`]).
     host_left: bool,
+}
+
+/// What a keymap is built from, but for the bank and the synth presets:
+/// another of these forgets it.
+#[derive(Debug, Clone, PartialEq)]
+struct KeymapSource {
+    pattern: Pattern,
+    sounds: Vec<TrackSound>,
+    bpm: f64,
+}
+
+/// The pass an edit was to be heard in from where it is.
+#[derive(Debug, Clone, Copy)]
+struct EditedPass {
+    /// `None`: none was known to play yet.
+    number: Option<u64>,
+    /// The first build ([`Pass::build`]) that has the edit.
+    first_build: u64,
 }
 
 /// What a cue ([`Inbox::cue`]) is built from: a cue built from the same is
@@ -221,7 +247,10 @@ impl Controller {
             varied_next: None,
             previews: VecDeque::new(),
             keymaps: VecDeque::new(),
+            keymap_source: None,
             playing: false,
+            build_count: 0,
+            last_edit: None,
             tempo: None,
             cue: None,
             song_loop: None,
@@ -266,21 +295,6 @@ impl Controller {
         }
     }
 
-    /// The pattern of the pass playing now (pattern mode); `None` when
-    /// stopped, in song mode, or before the first pass has started.
-    #[must_use]
-    pub fn playing_pattern(&self) -> Option<usize> {
-        if !self.playing || !matches!(self.mode, Mode::Pattern(_)) {
-            return None;
-        }
-        self.pattern_of(self.playing_pass()?.0.number)
-    }
-
-    /// The pattern pass `number` was last built from.
-    fn pattern_of(&self, number: u64) -> Option<usize> {
-        self.pass_patterns.iter().rev().find(|(n, _)| *n == number).map(|(_, p)| *p)
-    }
-
     /// Master bus settings.
     #[must_use]
     pub fn master(&self) -> MasterSettings {
@@ -317,7 +331,10 @@ impl Controller {
     /// Per-track peak of the last rendered quantum (0–1), for VU meters.
     #[must_use]
     pub fn levels(&self) -> Vec<f32> {
-        lock(&self.link.levels).clone()
+        // Allocated before the lock: the audio side, finding it taken, would skip its levels.
+        let mut levels = vec![0.0; MAX_TRACKS];
+        levels.copy_from_slice(&lock(&self.link.levels));
+        levels
     }
 
     /// The stream's sample rate, in Hz.
@@ -344,26 +361,6 @@ impl Controller {
             Some((key, sound)) if key.matches(track) => sound.clone(),
             _ => assign_track(track, &self.sources.bank, &self.kit, &self.sources.synths, &mut |_| 0),
         }
-    }
-
-    /// The transport tick playing now (what the track LFOs are at); `None` when stopped.
-    #[must_use]
-    pub fn tick(&self) -> Option<u64> {
-        let (pass, at) = self.playing_pass()?;
-        Some(pass.first_tick + pass.tick_in(at.frame, at.frames))
-    }
-
-    /// The pass the engine plays and where it is in it. The latest build of
-    /// that pass: a rebuild replaced the earlier ones. The pass it was not
-    /// given in time is the one before, played again.
-    fn playing_pass(&self) -> Option<(&Pass, Position)> {
-        let position = self.position()?;
-        let mut newest_first = self.sent.iter().rev();
-        let given = newest_first.clone().find(|p| p.number == position.pass);
-        // Before a jump is taken, the position is not about the passes sent since.
-        let replayed = || newest_first.find(|p| p.number < position.pass).filter(|_| self.waiting_play().is_none());
-        let pass = given.or_else(replayed)?;
-        Some((pass, position))
     }
 
     /// The pattern MIDI keys play in pattern mode: the one playing, else
@@ -444,22 +441,6 @@ impl Controller {
         self.start_pass(library, 0);
     }
 
-    /// The tick of its pattern the playing pass is at; `None` when stopped.
-    /// Only a pattern's passes are about this.
-    #[must_use]
-    pub fn pattern_tick(&self) -> Option<u32> {
-        let (pass, at) = self.playing_pass()?;
-        let in_pass = u32::try_from(pass.tick_in(at.frame, at.frames)).unwrap_or(u32::MAX);
-        Some(pass.offset_ticks + in_pass.min(pass.ticks.saturating_sub(1)))
-    }
-
-    /// [`Self::pattern_tick`] with its fraction, and the tick the pass ends at.
-    #[must_use]
-    pub fn pattern_place(&self) -> Option<(f64, u32)> {
-        let (pass, at) = self.playing_pass()?;
-        Some((pass.place_in(at.frame, at.frames), pass.offset_ticks + pass.ticks))
-    }
-
     /// The lanes a control was taken back from (an instrument and its
     /// control), played without them: the pass playing is rebuilt.
     pub fn set_overridden(&mut self, library: &Library, overridden: &[(String, AutomationTarget)]) {
@@ -514,17 +495,29 @@ impl Controller {
     /// selected), when it is not what the engine has already: an edit, a
     /// new kit or tempo, another pattern. Nothing in song mode.
     fn post_keymap(&mut self, library: &Library) {
-        let Some(p) = self.shown_pattern() else { return };
-        let Some(pattern) = library.patterns.get(p) else { return };
+        if let Some(keymap) = self.new_keymap(library) {
+            lock(&self.link.inbox).keymap = Some(keymap);
+        }
+    }
+
+    /// What MIDI keys play now, to post when it is not what was posted last.
+    fn new_keymap(&mut self, library: &Library) -> Option<Arc<KeyMap>> {
+        let p = self.shown_pattern()?;
+        let pattern = library.patterns.get(p)?;
         let sounds = self.sounds(library, p);
-        let context = self.sources.context(&sounds, 0);
-        let keymap = build_keymap(pattern, context, self.bpm_of(library, self.mode));
+        let bpm = self.bpm_of(library, self.mode);
+        let is_built = |source: &KeymapSource| (&source.pattern, &source.sounds, source.bpm) == (pattern, &sounds, bpm);
+        if self.keymap_source.as_ref().is_some_and(is_built) {
+            return None;
+        }
+        let keymap = build_keymap(pattern, self.sources.context(&sounds, 0), bpm);
+        self.keymap_source = Some(KeymapSource { pattern: pattern.clone(), sounds, bpm });
         if self.keymaps.back().is_some_and(|posted| **posted == keymap) {
-            return;
+            return None;
         }
         let keymap = Arc::new(keymap);
         self.keymaps.push_back(keymap.clone());
-        lock(&self.link.inbox).keymap = Some(keymap);
+        Some(keymap)
     }
 
     /// Cut every sound now, the echoes and reverbs too, leaving the transport and the pass alone (a PANIC).
@@ -602,21 +595,32 @@ impl Controller {
     /// playing is rebuilt with them.
     pub fn set_synths(&mut self, library: &Library, synths: SynthPresets) {
         self.sources.synths = synths;
+        self.keymap_source = None;
         self.refresh(library);
     }
 
-    /// Replace the samples (after a reload); the engine switches on its next callback.
-    pub fn set_bank(&mut self, bank: Arc<SampleBank>) {
+    /// Replace the samples (after a reload); the engine switches on its next
+    /// callback. What it plays names a sample by its place in the bank: the
+    /// pass playing and the key map are built again and posted with the bank,
+    /// all taken together.
+    pub fn set_bank(&mut self, library: &Library, bank: Arc<SampleBank>) {
         self.old_banks.push(std::mem::replace(&mut self.sources.bank, bank.clone()));
-        lock(&self.link.inbox).bank = Some(bank);
         self.assigned.clear();
         self.tried = None;
         self.cue = None;
-    }
-
-    /// Playback position, `None` when stopped.
-    #[must_use]
-    pub fn position(&self) -> Option<Position> {
-        self.link.published.read().position
+        self.keymap_source = None;
+        let rebuilt = self.rebuild_playing(library);
+        let keymap = if self.keymaps.is_empty() { None } else { self.new_keymap(library) };
+        let mut inbox = lock(&self.link.inbox);
+        inbox.bank = Some(bank);
+        // Built from the old bank, and not taken yet.
+        inbox.preview = None;
+        inbox.cue = None;
+        if let Some(pass) = rebuilt {
+            inbox.post_rebuilt(pass);
+        }
+        if keymap.is_some() {
+            inbox.keymap = keymap;
+        }
     }
 }

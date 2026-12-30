@@ -11,9 +11,9 @@ use super::session_project_files::{IMPORT_LIBRARY, LOAD_STARTER};
 use super::{LibrarySource, Session, no_output};
 use crate::file_request::{FileTarget, Purpose};
 use crate::{assets, single_instance, store, user_data};
-use ordrumbox_core::Library;
 use ordrumbox_core::json::Object;
 use ordrumbox_core::wording::count_label;
+use ordrumbox_core::{Library, LoadReport};
 use std::path::{Path, PathBuf};
 
 /// The file File > Export library writes: never named as the library the
@@ -24,15 +24,17 @@ pub(super) const NO_USER_FOLDER: &str = "no user data folder";
 /// The refusal of an export a tool asks for without a user data folder.
 pub(super) const NO_EXPORTS_DIR: &str = "no user data folder to export to";
 
-/// A library file read: the library, and how many values were repaired.
-pub(super) fn read_library(path: &Path) -> Result<(Library, usize), String> {
-    let (library, report) = store::load_chosen(path)?.ok_or_else(|| format!("{}: not found", path.display()))?;
-    Ok((library, report.issues.len()))
+/// A library file read: the library, and what reading it repaired or left out.
+pub(super) fn read_library(path: &Path) -> Result<(Library, LoadReport), String> {
+    store::load_chosen(path)?.ok_or_else(|| format!("{}: not found", path.display()))
 }
 
-/// `message`, with the values repaired when there are some.
-fn with_repaired(message: String, repaired: usize) -> String {
-    if repaired == 0 { message } else { format!("{message} ({} repaired)", count_label(repaired, "value")) }
+/// `message`, then what loading the file at `path` repaired or left out.
+fn with_repaired(message: String, report: &LoadReport, path: &Path) -> String {
+    match report.summary(&store::shown_file_name(path)) {
+        Some(repaired) => format!("{message}; {repaired}"),
+        None => message,
+    }
 }
 
 impl Session {
@@ -79,7 +81,7 @@ impl Session {
     /// presets, replacing those of the same name; one undo step.
     pub(super) fn import_library_now(&mut self, path: &Path) {
         self.message = match read_library(path) {
-            Ok((mut library, repaired)) => {
+            Ok((mut library, report)) => {
                 let mut synths = self.editor.library().synths.clone().unwrap_or_default();
                 let imported: Vec<_> =
                     library.synths.iter().flat_map(Object::iter).filter(|(_, p)| !p.is_null()).collect();
@@ -94,7 +96,8 @@ impl Session {
                 self.put_library(library, IMPORT_LIBRARY);
                 self.with_missing_kit(with_repaired(
                     format!("library imported from {}{presets}", path.display()),
-                    repaired,
+                    &report,
+                    path,
                 ))
             }
             Err(e) => format!("not imported: {e}"),
@@ -108,11 +111,12 @@ impl Session {
             return;
         };
         self.message = match read_library(&path) {
-            Ok((library, repaired)) => {
+            Ok((library, report)) => {
                 self.put_library(library, LOAD_STARTER);
                 self.with_missing_kit(with_repaired(
                     "starter library loaded (Edit > Undo brings yours back)".to_owned(),
-                    repaired,
+                    &report,
+                    &path,
                 ))
             }
             Err(e) => format!("starter library not loaded: {e}"),
@@ -427,6 +431,11 @@ mod tests {
         s.undo();
         assert_eq!(s.synths.presets.get("lead").map(ordrumbox_core::json::Value::to_json).as_deref(), Some("{}"));
         s.redo();
+
+        // What had to be repaired is said with its place.
+        fs::write(&path, r#"{"patterns":[{"name":"mine","beatCount":"x"}]}"#).unwrap();
+        s.import_library_now(&path);
+        assert!(s.message.contains(": 1 value repaired, first: patterns[0].beatCount: "), "{}", s.message);
 
         // A file that is not a library: said, the library kept.
         fs::write(&path, "{").unwrap();

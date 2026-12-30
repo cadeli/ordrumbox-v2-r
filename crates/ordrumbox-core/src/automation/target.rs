@@ -310,8 +310,7 @@ mod tests {
         assert_eq!([transpose.value_label(0.495), transpose.value_label(0.5)], ["+0 st", "+0 st"], "no -0");
         assert_eq!(AutomationTarget::Groove.value_label(0.33), "33 %", "as the track's slider");
         assert_eq!(AutomationTarget::Probability.value_label(0.5), "50 %");
-        // A probability has no range of its own to clamp to: 0 to 1.
-        let without_range = [AutomationTarget::Mute, AutomationTarget::Solo, AutomationTarget::Probability];
+        let without_range = [AutomationTarget::Mute, AutomationTarget::Solo];
         for target in AutomationTarget::ALL {
             assert!(Track::value_range(target.track_key()).is_some() || without_range.contains(&target), "{target:?}");
         }

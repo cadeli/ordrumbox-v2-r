@@ -33,7 +33,7 @@ impl Session {
     /// The end `edge` of the measures' thumb pressed.
     pub(super) fn press_zoom_handle(&mut self, size: (i32, i32, Scale), edge: Edge) {
         let layout = self.song_layout(size);
-        let first = self.song_scroll(&layout, self.song_rows().len()).0;
+        let first = self.first_song_measure(&layout);
         let shown = layout.visible_measures();
         let span = self.song_measure_total(&layout).max(shown);
         let fixed = match edge {
@@ -80,7 +80,7 @@ impl Session {
         if self.song().is_none() || self.workspace != Workspace::Song || lines == 0 || !layout.grid.contains(x, y) {
             return false;
         }
-        let first = self.song_scroll(&layout, self.song_rows().len()).0;
+        let first = self.first_song_measure(&layout);
         let anchor = layout.measure_under(x, first);
         self.hold_song_view();
         let factor = if lines > 0 { ZOOM_STEP } else { 1.0 / ZOOM_STEP };
@@ -145,7 +145,7 @@ mod tests {
         s.song_panel.set_first_measure(40);
         let layout = s.song_layout(SIZE);
         let shown = layout.visible_measures();
-        let end = s.song_scroll(&layout, 1).0 + shown;
+        let end = s.first_song_measure(&layout) + shown;
         let total = s.song_measure_total(&layout) as usize;
         let (start, _) = layout.thumb(Axis::Horizontal, 40, shown as usize, total);
         let bar = layout.scroll_bar(Axis::Horizontal);
@@ -153,7 +153,7 @@ mod tests {
         // To the bar's start: from the first measure to the same end.
         s.mouse_move(SIZE, bar.x, bar.y + 2, false);
         let layout = s.song_layout(SIZE);
-        let first = s.song_scroll(&layout, 1).0;
+        let first = s.first_song_measure(&layout);
         assert!(first + layout.visible_measures() >= end && first <= 1, "{first} {end}");
         s.mouse_up();
     }
@@ -169,7 +169,7 @@ mod tests {
         assert!(s.song_zoom_wheel(SIZE, x, bar.y - 30, 3));
         assert!(s.song_panel.zoom().units() > MeasureZoom::default().units());
         let layout = s.song_layout(SIZE);
-        let first = s.song_scroll(&layout, 1).0;
+        let first = s.first_song_measure(&layout);
         assert!((layout.measure_under(x, first) - under).abs() < 1.0);
         assert!(s.song_zoom_wheel(SIZE, x, bar.y - 30, -6));
         assert!(s.song_panel.zoom().units() < MeasureZoom::default().units());

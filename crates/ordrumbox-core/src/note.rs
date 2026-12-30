@@ -71,7 +71,7 @@ json_record! {
         /// Rotation of the euclidean pattern, in steps.
         euclidean_rotation: i32 = 0 => "euclideanRotation",
         /// Phase in the cycle: fires on the pass where `(pass + cycle_offset) % cycle == 0`.
-        cycle_offset: i32 = 0 => "cycleOffset" | "everyOffset" | "pos",
+        cycle_offset: i32 = 0 => "cycleOffset" | "pos",
         /// Arpeggio scale picked in the note editor.
         arp_scale: Option<String> = None => "arpScale" | "_arpScale",
         /// Arpeggio direction picked in the note editor.
@@ -336,6 +336,9 @@ fn finish_arp(note: &mut Note, at: &str, issues: &mut Vec<Issue>) {
     upgrade_arp(&mut note.arp);
     if let Some(problem) = arp::problem(&note.arp) {
         issues.push(Issue::new(format!("{at}.arp"), problem));
+    } else if !note.arp.is_null() && note.retrigger_count > arp::MAX_ARP_NOTES {
+        let message = format!("an arpeggio plays {} notes at most ({})", arp::MAX_ARP_NOTES, note.retrigger_count);
+        issues.push(Issue::new(format!("{at}.retriggerCount"), message));
     }
 }
 

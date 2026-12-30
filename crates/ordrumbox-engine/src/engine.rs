@@ -195,6 +195,8 @@ pub struct Engine {
     old_bank: Option<Arc<SampleBank>>,
     /// Which of `voices` play a sample of `old_bank`.
     is_of_old_bank: [bool; MAX_VOICES],
+    /// Which of `synths` read their random wave from `old_bank`.
+    is_synth_of_old_bank: [bool; MAX_SYNTH_VOICES],
     current: Option<Arc<Pass>>,
     next: Option<Arc<Pass>>,
     /// Index of the pass being played (`current` is replayed when the next is late).
@@ -271,6 +273,7 @@ impl Engine {
             bank,
             old_bank: None,
             is_of_old_bank: [false; MAX_VOICES],
+            is_synth_of_old_bank: [false; MAX_SYNTH_VOICES],
             current: None,
             next: None,
             pass_number: 0,
@@ -319,11 +322,15 @@ impl Engine {
     }
 
     /// Replace the sample bank. Voices whose sample is not the same in the
-    /// new bank are released, and fade out from the old one. The caller keeps
-    /// a reference to the old bank while this one does (dropping the last
+    /// new bank are released, and fade out from the old one; a synth voice goes
+    /// on, its random wave read from the old one. The caller keeps a reference to the old bank while this one does (dropping the last
     /// one here would free memory on the audio thread).
     pub fn set_bank(&mut self, bank: Arc<SampleBank>) {
         let old = std::mem::replace(&mut self.bank, bank);
+        let is_changed = |index: usize| {
+            let buffer = |bank: &SampleBank| bank.get(index).map(|s| Arc::as_ptr(&s.buffer));
+            buffer(&old) != buffer(&self.bank)
+        };
         let mut is_old_heard = false;
         for (voice, is_of_old) in self.voices.iter_mut().zip(&mut self.is_of_old_bank).filter(|(v, _)| v.is_active()) {
             if *is_of_old {
@@ -331,9 +338,18 @@ impl Engine {
                 voice.silence();
                 continue;
             }
-            let buffer = |bank: &SampleBank| bank.get(voice.sample()).map(|s| Arc::as_ptr(&s.buffer));
-            if buffer(&old) != buffer(&self.bank) {
+            if is_changed(voice.sample()) {
                 voice.release(self.sample_rate);
+                *is_of_old = true;
+                is_old_heard = true;
+            }
+        }
+        let synths = self.synths.iter().zip(&mut self.synth_samples).zip(&mut self.is_synth_of_old_bank);
+        for ((_, sample), is_of_old) in synths.filter(|((synth, _), _)| synth.is_active()) {
+            if *is_of_old {
+                // Its bank is two banks back: without its random wave, it goes on.
+                *sample = None;
+            } else if sample.is_some_and(is_changed) {
                 *is_of_old = true;
                 is_old_heard = true;
             }
@@ -343,8 +359,10 @@ impl Engine {
 
     /// Let the bank before go once no voice fades out from it.
     fn forget_old_bank(&mut self) {
-        let is_heard =
-            || self.voices.iter().zip(&self.is_of_old_bank).any(|(v, is_of_old)| *is_of_old && v.is_active());
+        let is_heard = || {
+            self.voices.iter().zip(&self.is_of_old_bank).any(|(v, is_of_old)| *is_of_old && v.is_active())
+                || self.synths.iter().zip(&self.is_synth_of_old_bank).any(|(v, is_of_old)| *is_of_old && v.is_active())
+        };
         if self.old_bank.is_some() && !is_heard() {
             self.old_bank = None;
         }
@@ -617,6 +635,12 @@ impl Engine {
     pub fn position(&self) -> Option<Position> {
         let pass = self.current.as_ref()?;
         Some(Position { pass: self.pass_number, frame: self.frame, frames: pass.frames })
+    }
+
+    /// The build of the pass playing ([`Pass::build`]; 0 when stopped).
+    #[must_use]
+    pub(crate) fn playing_build(&self) -> u64 {
+        self.current.as_ref().map_or(0, |pass| pass.build)
     }
 
     /// Index of the pass the engine needs next, if it has none queued.

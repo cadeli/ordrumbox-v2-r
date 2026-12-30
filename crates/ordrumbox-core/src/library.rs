@@ -8,7 +8,7 @@ use crate::ids::{TakenIds, slugify};
 use crate::json::{self, Object, ParseError, Value};
 use crate::pattern::{Pattern, pattern_index};
 use crate::pattern_engine::{MAX_PASS_HITS, is_over_pass_hits};
-use crate::record::{Issue, refusal};
+use crate::record::{Issue, refusal, text_from_json};
 use crate::song::{DEFAULT_BPM, DroppedClip, Song, bpm_from_json, songs_from_json};
 use crate::wording::count_label;
 
@@ -68,12 +68,7 @@ impl LoadReport {
     pub fn summary(&self, file: &str) -> Option<String> {
         let mut parts = Vec::new();
         if let Some(first) = self.issues.first() {
-            parts.push(format!(
-                "{} repaired, first: {}: {}",
-                count_label(self.issues.len(), "value"),
-                first.at,
-                first.message
-            ));
+            parts.push(format!("{} repaired, first: {first}", count_label(self.issues.len(), "value"),));
         }
         if let Some(first) = self.dropped_clips.first() {
             parts.push(format!(
@@ -98,6 +93,9 @@ impl Library {
     /// checked against those ids.
     pub fn from_json(value: &Value) -> (Self, LoadReport) {
         let mut report = LoadReport::default();
+        if value.as_object().is_none() {
+            report.issues.push(Issue::new("", "not an object, nothing read"));
+        }
         let info = info_from_json(value, &mut report.issues);
 
         let raw_patterns = match value.get("patterns") {
@@ -267,11 +265,11 @@ impl Library {
             return None;
         }
         let (mut library, mut report) = Self::from_json(value);
-        let text = |key: &str| value.get(key).and_then(Value::to_text);
-        let name = text("name");
+        let mut text = |key: &str| text_from_json(value.get(key), key, &mut report.issues);
+        let name = Some(text("name")).filter(|name| !name.is_empty());
         library.info = info.clone();
-        for (key, v) in [("description", text("description")), ("date", text("date"))] {
-            library.info.insert(key, Value::from(v.unwrap_or_default().as_str()));
+        for key in ["description", "date"] {
+            library.info.insert(key, Value::from(text(key)));
         }
         // `selectedPatternIdx`, `selectedSongIdx`: the web version's keys, older saves.
         let selected_pattern = selected_index(value, ["selectedPattern", "selectedPatternIdx"], &mut report.issues);
@@ -365,6 +363,15 @@ mod tests {
         let (library, report) = Library::parse(r#"{"info":[1],"patterns":{"a":1}}"#).unwrap();
         assert!(library.info.is_empty() && library.patterns.is_empty());
         assert_eq!(issue_paths(&report), ["info", "patterns"]);
+        let (_, report) = Library::parse("[]").unwrap();
+        assert_eq!(
+            report.summary("a.json").as_deref(),
+            Some("a.json: 1 value repaired, first: not an object, nothing read")
+        );
+        let text = r#"{"name":[],"patterns":[],"description":{},"songs":[{"name":{},"description":[1]}]}"#;
+        let read = Library::from_project_record(&json::parse(text).unwrap(), &Object::new()).unwrap();
+        assert_eq!(issue_paths(&read.report), ["songs[0].name", "songs[0].description", "name", "description"]);
+        assert_eq!(read.name, None);
         let (_, report) = Library::parse("{}").unwrap();
         assert!(report.issues.is_empty());
     }

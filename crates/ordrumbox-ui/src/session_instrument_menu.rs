@@ -6,7 +6,7 @@
 use super::Session;
 use crate::menu;
 use crate::menu_action::InstrumentAction;
-use crate::panel::{Dropdown, Id, SUBMENU_MARK};
+use crate::panel::{Dropdown, Id};
 use ordrumbox_core::instruments::catalog;
 
 /// The lines of an instrument menu that open a category's instruments
@@ -23,7 +23,7 @@ pub(super) fn category_lines_where(keep: impl Fn(&str) -> bool) -> Vec<(Instrume
         .iter()
         .enumerate()
         .filter(|(_, (_, ids))| ids.iter().any(|id| keep(id)))
-        .map(|(i, (category, _))| (InstrumentAction::Category(i), format!("{category}{SUBMENU_MARK}")))
+        .map(|(i, (category, _))| (InstrumentAction::Category(i), (*category).to_owned()))
         .collect()
 }
 

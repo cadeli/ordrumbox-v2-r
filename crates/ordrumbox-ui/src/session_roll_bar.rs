@@ -3,6 +3,7 @@
 //! end stays), as on the grid's (`session_grid_bar.rs`).
 
 use super::Session;
+use super::session_roll_state::RollGesture;
 use crate::edge::Edge;
 use crate::piano_roll::{RollLayout, RollView};
 use crate::scale::Scale;
@@ -47,7 +48,7 @@ impl Session {
 
     /// The bar held at `at`; whether it moved the window.
     pub(super) fn roll_bar_held(&mut self, (centred, at, total): BarAt) -> bool {
-        let Some(hold) = self.roll.bar_drag else { return false };
+        let Some(RollGesture::Bar(hold)) = self.roll.gesture() else { return false };
         let before = self.roll.window;
         self.roll.window.hold(hold, centred, at, total);
         before != self.roll.window
@@ -101,7 +102,7 @@ mod tests {
         let (first, shown) = state(&s);
         assert!((10..=20).contains(&first) && shown == 4, "the middle of 32 beats: {first}");
         s.mouse_up();
-        assert_eq!(s.roll.bar_drag, None);
+        assert_eq!(s.roll.gesture(), None);
         // The end handle, dragged to twice as far: twice the beats, from the same first one.
         let layout = s.roll_layout(SIZE);
         let view = s.roll_view(&layout).unwrap();

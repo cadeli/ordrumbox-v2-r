@@ -55,25 +55,22 @@ impl Session {
     }
 
     /// The clips being dragged and the measure each would start at.
-    pub(super) fn song_dragged_clips(&self, layout: &SongLayout, row_count: usize) -> Vec<(usize, u32)> {
+    pub(super) fn song_dragged_clips(&self, layout: &SongLayout) -> Vec<(usize, u32)> {
         let Some(drag) = self.live_song_drag() else { return Vec::new() };
         let DragSource::Clip { clip, grab } = drag.source else { return Vec::new() };
-        let Some(song) = self.song() else { return Vec::new() };
-        let Some(from) = song.clips.get(clip).map(|c| c.start_measure) else { return Vec::new() };
-        let under = layout.measure_at(drag.x, self.song_scroll(layout, row_count).0);
+        let Some(from) = self.song().and_then(|song| song.clips.get(clip)).map(|c| c.start_measure) else {
+            return Vec::new();
+        };
+        let under = layout.measure_at(drag.x, self.first_song_measure(layout));
         let selected = self.selected_clips();
         let group = if selected.contains(&clip) { selected } else { vec![clip] };
-        let starts = || group.iter().filter_map(|&c| song.clips.get(c).map(|clip| (c, clip.start_measure)));
-        // They move together: none before the song's first measure.
-        let lowest = starts().map(|(_, start)| start).min().unwrap_or(from);
-        let delta = (i64::from(under.saturating_sub(grab)) - i64::from(from)).max(-i64::from(lowest));
-        starts().map(|(c, start)| (c, u32::try_from(i64::from(start) + delta).unwrap_or(u32::MAX))).collect()
+        self.editor.clips_moved(None, &group, i64::from(under.saturating_sub(grab)) - i64::from(from))
     }
 
     /// The clip whose right edge is dragged and the length it would take:
     /// whole repeats of its pattern, with Shift whole beats, one at least,
     /// the nearest to the pointer.
-    pub(super) fn song_resized_clip(&self, layout: &SongLayout, row_count: usize) -> Option<(usize, f64)> {
+    pub(super) fn song_resized_clip(&self, layout: &SongLayout) -> Option<(usize, f64)> {
         let drag = self.live_song_drag()?;
         let DragSource::ClipEnd(c) = drag.source else { return None };
         let clip = self.song()?.clips.get(c)?;
@@ -83,7 +80,7 @@ impl Session {
         } else {
             pattern.map_or(1.0, |p| measures_for_pattern(p.beat_count()))
         };
-        let first = self.song_scroll(layout, row_count).0;
+        let first = self.first_song_measure(layout);
         let under = layout.measure_under(drag.x, first) - f64::from(clip.start_measure);
         Some((c, (under / unit).round().max(1.0) * unit))
     }
@@ -150,8 +147,8 @@ impl Session {
             return false;
         };
         // Read while the drag still holds, then let it go.
-        let moves = self.song_dragged_clips(&layout, rows.len());
-        let resized = self.song_resized_clip(&layout, rows.len());
+        let moves = self.song_dragged_clips(&layout);
+        let resized = self.song_resized_clip(&layout);
         let pulled = self.song_pulled_hill(&layout);
         let row_drop = self.song_row_drop(&layout, &rows);
         self.song_panel.let_go();

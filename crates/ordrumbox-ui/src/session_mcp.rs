@@ -373,11 +373,11 @@ impl Session {
         let Some(controller) = self.playback.controller().filter(|c| c.is_playing()) else {
             return object([("playing", Value::Bool(false))]);
         };
-        let position = controller.position();
         match controller.mode() {
             Mode::Pattern(chosen) => {
                 // The one heard: another chosen since waits for the loop to end.
-                let p = controller.playing_pattern().unwrap_or(chosen);
+                let playing = controller.pattern_playing().map(|playing| (playing.pattern_index(), playing.position()));
+                let (p, position) = (playing.map_or(chosen, |(p, _)| p), playing.map(|(_, at)| at));
                 let pattern = library.patterns.get(p);
                 let next = library.patterns.get(chosen).filter(|_| chosen != p);
                 let beat = position

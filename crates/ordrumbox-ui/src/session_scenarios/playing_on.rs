@@ -224,7 +224,7 @@ fn a_tempo_or_a_loop_changed_keeps_the_place_in_the_pattern() {
     let (mut s, mut audio) = session(KICKS);
     s.toggle_play();
     run(&mut s, &mut audio, 2 * BEAT_FRAMES + BEAT_FRAMES / 2);
-    let place = |s: &Session| s.playback.pattern_place().expect("playing").0 / f64::from(TICK);
+    let place = |s: &Session| s.playback.pattern_playing().expect("playing").exact_tick() / f64::from(TICK);
     let before = place(&s);
     s.editor.set_bpm(60.0, ordrumbox_logic::UndoStep::Own);
     run(&mut s, &mut audio, CALLBACK_FRAMES);

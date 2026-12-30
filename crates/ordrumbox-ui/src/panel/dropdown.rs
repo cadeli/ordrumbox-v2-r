@@ -77,13 +77,18 @@ pub enum Choices {
 }
 
 /// The label end of a line that opens a submenu.
-pub const SUBMENU_MARK: &str = " >";
+const SUBMENU_MARK: &str = " >";
 
-/// The line of a group that opens its submenu: `name`, then how many it
-/// holds: `rock (12) >`.
+/// The line of a group: `name`, then how many it holds: `rock (12)`.
 #[must_use]
 pub fn group_line(name: &str, count: usize) -> String {
-    format!("{name} ({count}){SUBMENU_MARK}")
+    format!("{name} ({count})")
+}
+
+/// `action` and its line: `label`, with [`SUBMENU_MARK`] when it opens a submenu.
+fn action_line(action: MenuAction, label: String) -> (MenuAction, String) {
+    let label = if action.opens_submenu() { label + SUBMENU_MARK } else { label };
+    (action, label)
 }
 
 /// The mark of what opens a list or a menu: a select's, and a name's under
@@ -105,7 +110,7 @@ impl Dropdown {
         lines: impl IntoIterator<Item = (impl Into<MenuAction>, String)>,
         selected: usize,
     ) -> Self {
-        let (actions, labels) = lines.into_iter().map(|(action, label)| (action.into(), label)).unzip();
+        let (actions, labels) = lines.into_iter().map(|(action, label)| action_line(action.into(), label)).unzip();
         Self::with_choices(id, anchor, Choices::Actions(actions), labels, selected)
     }
 
@@ -301,7 +306,8 @@ impl Dropdown {
 
     /// Whether the highlighted line opens a submenu.
     pub fn opens_submenu(&self) -> bool {
-        self.picked().and_then(|at| self.lines.labels.get(at)).is_some_and(|l| l.ends_with(SUBMENU_MARK))
+        let Choices::Actions(actions) = &self.lines.choices else { return false };
+        self.picked().and_then(|at| actions.get(at)).is_some_and(MenuAction::opens_submenu)
     }
 
     /// Back to the menu above, `None` when there is none.

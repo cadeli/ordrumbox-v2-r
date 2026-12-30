@@ -145,21 +145,20 @@ const TRACK_VALUES: [(&str, &str); 95] = [
 ];
 
 /// Web-version note keys and the key each is saved under.
-const NOTE_WEB_KEYS: [(&str, &str); 10] = [
+const NOTE_WEB_KEYS: [(&str, &str); 9] = [
     ("beatStep", "step"),
     ("every", "cycle"),
     ("prob", "probability"),
     ("rate", "retriggerRate"),
     ("arpTriggerProbability", "retriggerProbability"),
     ("euclideanFill", "euclideanPulses"),
-    ("everyOffset", "cycleOffset"),
     ("pos", "cycleOffset"),
     ("_arpScale", "arpScale"),
     ("_arpType", "arpDirection"),
 ];
 
 /// Web-version track keys and the key each is saved under.
-const TRACK_WEB_KEYS: [(&str, &str); 45] = [
+const TRACK_WEB_KEYS: [(&str, &str); 35] = [
     ("useAutoAssignSound", "autoAssign"),
     ("sampleId", "samplePath"),
     ("loopAtStep", "loopLength"),
@@ -171,25 +170,15 @@ const TRACK_WEB_KEYS: [(&str, &str); 45] = [
     ("useSoftSynth", "useSynth"),
     ("variation", "hitVariation"),
     ("variation2", "noteVariation"),
-    ("probPitch", "autoPitchChance"),
     ("prob_pitch", "autoPitchChance"),
-    ("probVelocity", "autoVelocityChance"),
     ("prob_velocity", "autoVelocityChance"),
-    ("probSilence", "autoSilenceChance"),
     ("prob_silence", "autoSilenceChance"),
-    ("probFill", "autoFillChance"),
     ("prob_fill", "autoFillChance"),
-    ("probGhost", "autoGhostChance"),
     ("prob_ghost", "autoGhostChance"),
-    ("probRetrigger", "autoRetriggerChance"),
     ("prob_retrig", "autoRetriggerChance"),
-    ("probEuclidean", "autoEuclideanChance"),
     ("prob_euclid", "autoEuclideanChance"),
-    ("probNote", "autoNoteProbabilityChance"),
     ("prob_note", "autoNoteProbabilityChance"),
-    ("probNoteDepth", "autoNoteProbabilityRange"),
     ("prob_note_depth", "autoNoteProbabilityRange"),
-    ("probArp", "autoArpChance"),
     ("prob_arp", "autoArpChance"),
     ("pitch_range", "pitchRange"),
     ("pitch_scale_lock", "pitchScaleLock"),

@@ -4,6 +4,7 @@ use super::link::{Command, Inbox, Link, Scope, Snapshot, try_lock};
 use crate::engine::{Engine, HostMix, HostTransport};
 use crate::midi::BlockNote;
 use crate::midi_clock::BlockClock;
+use crate::pass::Pass;
 use std::sync::Arc;
 
 /// The audio-callback side: owns the [`Engine`].
@@ -95,9 +96,11 @@ impl AudioSide {
     /// Take what the controller posted, if the lock is free; `host`, the
     /// transport the engine follows, if any.
     fn take_inbox(&mut self, host: Option<HostTransport>) {
-        if let Some(mut inbox) = try_lock(&self.link.inbox) {
-            take(&mut self.engine, &mut inbox, host);
-        }
+        let Some(posted) = try_lock(&self.link.inbox).map(|mut inbox| inbox.take_for(&self.engine, host)) else {
+            return;
+        };
+        // The lock is let go: a PANIC, which clears every strip, does not make the UI wait.
+        apply(&mut self.engine, posted);
     }
 
     /// Publish levels, scope and position after rendering `left` and `right`.
@@ -118,51 +121,69 @@ impl AudioSide {
 
     /// What the engine publishes now.
     pub(super) fn snapshot(&self, host: Option<HostTransport>, lost: bool) -> Snapshot {
-        Snapshot { position: self.engine.position(), wants: self.engine.wants_pass(), host, lost }
+        let (position, build) = (self.engine.position(), self.engine.playing_build());
+        Snapshot { position, build, wants: self.engine.wants_pass(), host, lost }
     }
 }
 
-/// What the controller posted into `inbox`, taken by `engine`; under a
-/// transport followed that starts, the cue it posted when it is at its pass.
-pub(super) fn take(engine: &mut Engine, inbox: &mut Inbox, host: Option<HostTransport>) {
+impl Inbox {
+    /// All that was posted, but the cue, which waits here until the
+    /// transport followed (`host`) starts in its pass and `engine` is stopped.
+    fn take_for(&mut self, engine: &Engine, host: Option<HostTransport>) -> Self {
+        let mut posted = std::mem::take(self);
+        let is_playing = match posted.command {
+            Some(Command::Play(_)) => true,
+            Some(Command::Stop) => false,
+            Some(Command::Replace(_)) | None => engine.is_playing(),
+        };
+        let starts =
+            |cue: &Arc<Pass>| host.is_some_and(|host| host.rolling() && !is_playing && cue.holds_beat(host.beat));
+        if !posted.cue.as_ref().is_some_and(starts) {
+            self.cue = posted.cue.take();
+        }
+        posted
+    }
+}
+
+/// What the controller posted, given to `engine`; every pass and bank in it
+/// is moved or dropped with the controller keeping its own reference.
+fn apply(engine: &mut Engine, posted: Inbox) {
+    let Inbox { command, next, bank, master, returns, is_binaural, mix, preview, keymap, cue, panic } = posted;
     // Before the commands: a Play posted after the PANIC starts again.
-    if std::mem::take(&mut inbox.panic) {
+    if panic {
         engine.panic();
     }
-    if let Some(bank) = inbox.bank.take() {
+    if let Some(bank) = bank {
         engine.set_bank(bank);
     }
-    if let Some(master) = inbox.master.take() {
+    if let Some(master) = master {
         engine.set_master(master);
     }
-    if let Some(returns) = inbox.returns.take() {
+    if let Some(returns) = returns {
         engine.set_returns(returns);
     }
-    if let Some(is_binaural) = inbox.is_binaural.take() {
+    if let Some(is_binaural) = is_binaural {
         engine.set_binaural(is_binaural);
     }
-    if let Some(mix) = inbox.mix.take() {
+    if let Some(mix) = mix {
         engine.set_host_mix(mix);
     }
-    match inbox.command.take() {
+    match command {
         Some(Command::Play(pass)) => engine.play(pass),
         Some(Command::Replace(pass)) => engine.replace(pass),
         Some(Command::Stop) => engine.stop(),
         None => {}
     }
-    if let Some(next) = inbox.next.take() {
+    if let Some(next) = next {
         engine.queue(next);
     }
-    if let Some(preview) = inbox.preview.take() {
+    if let Some(preview) = preview {
         engine.preview(&preview);
     }
-    if let Some(keymap) = inbox.keymap.take() {
+    if let Some(keymap) = keymap {
         engine.set_keymap(keymap);
     }
-    if let Some(host) = host.filter(|host| host.rolling() && !engine.is_playing())
-        && let Some(cue) = inbox.cue.take_if(|cue| cue.holds_beat(host.beat))
-    {
-        // Moved, not dropped: the controller keeps its own reference.
+    if let Some(cue) = cue {
         engine.play(cue);
     }
 }

@@ -12,10 +12,10 @@
 
 use std::collections::HashSet;
 
+use ordrumbox_core::Track;
 use ordrumbox_core::drum_taxonomy::instrument_family;
 use ordrumbox_core::instruments::{self, Catalog};
 use ordrumbox_core::names::normalize_name;
-use ordrumbox_core::{Pattern, Track};
 
 use crate::kit::{BankSample, SampleBank};
 use crate::synth_preset::SynthPresets;
@@ -325,23 +325,10 @@ fn synth_named(name: &str, synths: &SynthPresets, pick: &mut impl FnMut(usize) -
     synths.keys().get(found).map(|key| (*key).to_owned())
 }
 
-/// What every track of `pattern` plays: synth tracks
-/// their preset (a random one when missing or unknown), tracks with
-/// auto-assign their sample by name in kit `kit`, the others the sample
-/// their `sampleId` names.
-pub fn assign_pattern(
-    pattern: &Pattern,
-    bank: &SampleBank,
-    kit: &str,
-    synths: &SynthPresets,
-    pick: &mut impl FnMut(usize) -> usize,
-) -> Vec<TrackSound> {
-    pattern.tracks.iter().map(|track| assign_track(track, bank, kit, synths, pick)).collect()
-}
-
-/// What `track` plays in kit `kit`: its sample, or its synth preset with
-/// the sample its random wave reads (`track_sample`); `pick` draws among
-/// equal candidates.
+/// What `track` plays in kit `kit`: a synth track its preset (a random one
+/// when missing or unknown) with the sample its random wave reads
+/// (`track_sample`), a track with auto-assign its sample by name, another the
+/// sample its `sampleId` names; `pick` draws among equal candidates.
 pub fn assign_track(
     track: &Track,
     bank: &SampleBank,

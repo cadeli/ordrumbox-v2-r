@@ -173,6 +173,16 @@ pub fn refusal(value: &Value) -> String {
     format!("{what} ({}), default kept", value.to_json())
 }
 
+/// The text of `value`, the one at `at` of a file, or `""` without one; a
+/// list or an object, which has none, is reported.
+pub(crate) fn text_from_json(value: Option<&Value>, at: &str, issues: &mut Vec<Issue>) -> String {
+    let Some(value) = value.filter(|value| !value.is_null()) else { return String::new() };
+    value.to_text().unwrap_or_else(|| {
+        issues.push(Issue::new(at, refusal(value)));
+        String::new()
+    })
+}
+
 /// Report `value` at `at` when it is a number out of `range`, what a file
 /// may give for this length, count, position or amount. Whether it was.
 pub(crate) fn out_of_range<T: Copy + Into<f64> + std::fmt::Display>(

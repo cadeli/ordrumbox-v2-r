@@ -113,21 +113,28 @@ impl Session {
     }
 
     /// First measure and first row shown (of `row_count`, the rows the grid
-    /// scrolls through): while the song plays and the view follows it, the
-    /// page the cursor is on;
-    /// else where the wheel left them.
+    /// scrolls through).
     pub(super) fn song_scroll(&self, layout: &SongLayout, row_count: usize) -> (u32, usize) {
         if self.song().is_none() {
             return (0, 0);
         }
+        let last_row = row_count.saturating_sub(layout.visible_rows());
+        (self.first_song_measure(layout), self.song_panel.scroll().1.min(last_row))
+    }
+
+    /// First measure shown: while the song plays and the view follows it, that
+    /// of the page the cursor is on; else where the wheel left it.
+    pub(super) fn first_song_measure(&self, layout: &SongLayout) -> u32 {
+        if self.song().is_none() {
+            return 0;
+        }
         let visible = layout.visible_measures();
         let last = self.song_measure_total(layout).saturating_sub(visible);
-        let x = if self.is_song_playing() && !self.song_panel.is_scroll_free() {
+        if self.is_song_playing() && !self.song_panel.is_scroll_free() {
             (self.song_cursor_measure() as u32 / visible * visible).min(last)
         } else {
             self.song_panel.scroll().0.min(last)
-        };
-        (x, self.song_panel.scroll().1.min(row_count.saturating_sub(layout.visible_rows())))
+        }
     }
 
     /// Measures the song's grid spans: the song, and the room to drop on.
@@ -165,8 +172,8 @@ impl Session {
             cursor: self.song_cursor_measure(),
             playing: self.is_song_playing(),
             scroll: self.song_scroll(layout, self.song_grid_rows_of(rows.len())),
-            dragged_clips: self.song_dragged_clips(layout, rows.len()),
-            resized_clip: self.song_resized_clip(layout, rows.len()),
+            dragged_clips: self.song_dragged_clips(layout),
+            resized_clip: self.song_resized_clip(layout),
             pulled_hill: self.song_pulled_hill(layout),
             row_drop: self.song_row_drop(layout, rows),
             room: self.song_room(layout),

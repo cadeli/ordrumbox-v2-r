@@ -507,8 +507,8 @@ const fn stutter_help(stutter: Stutter) -> Help {
 mod tests {
     use super::*;
     use crate::editors::{
-        FX_DEFS, FX_KNOBS, GENERATION_COMPOSE, GENERATION_ENGINE, GENERATION_GROOVY, GENERATION_MANUAL, GenerationRow,
-        KNOB_BAR, LOOP_PROPS, NOTE_GROUPS,
+        FX_DEFS, FX_KNOBS, GENERATION_COMPOSE, GENERATION_DENSITY, GENERATION_ENGINE, GENERATION_GROOVY,
+        GENERATION_MANUAL, GenerationRow, KNOB_BAR, LOOP_PROPS, NOTE_GROUPS,
     };
 
     #[test]
@@ -517,17 +517,19 @@ mod tests {
         keys.extend(
             FX_KNOBS.iter().chain(&GENERATION_MANUAL).chain(&GENERATION_COMPOSE).chain(&LOOP_PROPS).map(|p| p.key),
         );
-        for row in GENERATION_GROOVY.iter().chain(&GENERATION_ENGINE) {
+        for row in &GENERATION_GROOVY {
             keys.push(match row {
                 GenerationRow::Slider(p) => p.key,
-                GenerationRow::Toggle(key, _) | GenerationRow::Select(key, _) => key,
+                GenerationRow::Toggle(key, _) => key,
             });
         }
+        keys.extend(GENERATION_ENGINE.iter().chain([&GENERATION_DENSITY]).map(|p| p.key));
         keys.extend(NOTE_GROUPS.iter().flat_map(|g| g.iter()).map(|row| row.key()));
         keys.extend([
             "mono",
             "legato",
             "autoMode",
+            "autoVariant",
             "composeLock",
             "delayBeats",
             "filterSlope",

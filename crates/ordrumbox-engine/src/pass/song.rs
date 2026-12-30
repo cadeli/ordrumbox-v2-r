@@ -153,6 +153,7 @@ pub fn build_song_pass_at(
     let (strip_settings, lfos) = settings_and_lfos(song, context.patterns, &strips, span);
     Pass {
         number: first_tick / u64::from(SONG_PASS_TICKS),
+        build: 0,
         first_tick,
         transport_tick: first_tick,
         frames,

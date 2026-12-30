@@ -1,6 +1,6 @@
 //! The rows of a song muted and soloed: a row is every clip of one pattern.
 
-use super::Song;
+use super::{Song, SongClip};
 use crate::Switch;
 use crate::switch::is_silenced;
 
@@ -32,7 +32,23 @@ impl Song {
     /// is soloed, every row that is not; else a muted one.
     #[must_use]
     pub fn is_row_silent(&self, id: &str) -> bool {
-        let is_any_solo = self.clips.iter().any(|clip| self.is_row_switched(&clip.pattern_id, Switch::Solo));
+        self.is_silent_beside(id, self.is_any_row_soloed())
+    }
+
+    /// The clips that play, with their index: those of no silent row.
+    pub fn heard_clips(&self) -> impl Iterator<Item = (usize, &SongClip)> {
+        let is_any_solo = self.is_any_row_soloed();
+        self.clips.iter().enumerate().filter(move |(_, clip)| !self.is_silent_beside(&clip.pattern_id, is_any_solo))
+    }
+
+    /// Whether a row with clips is soloed.
+    fn is_any_row_soloed(&self) -> bool {
+        // Most songs solo no row: their clips are not gone through.
+        !self.solo_rows.is_empty() && self.clips.iter().any(|clip| self.is_row_switched(&clip.pattern_id, Switch::Solo))
+    }
+
+    /// Whether the row of pattern `id` is silent, some row being soloed or not.
+    fn is_silent_beside(&self, id: &str, is_any_solo: bool) -> bool {
         is_silenced(self.is_row_switched(id, Switch::Mute), self.is_row_switched(id, Switch::Solo), is_any_solo)
     }
 }
@@ -50,7 +66,12 @@ mod tests {
     #[test]
     fn a_solo_silences_the_other_rows_and_a_mute_its_own() {
         let mut s = song(r#"{"clips":[{"pattern":"a"},{"pattern":"b"}],"mutedRows":["a"]}"#);
-        let silent = |s: &Song| ["a", "b"].map(|id| s.is_row_silent(id));
+        let silent = |s: &Song| {
+            let heard: Vec<usize> = s.heard_clips().map(|(i, _)| i).collect();
+            let silent = ["a", "b"].map(|id| s.is_row_silent(id));
+            assert_eq!([0, 1].map(|i| !heard.contains(&i)), silent, "a clip is heard as its row is");
+            silent
+        };
         assert_eq!(silent(&s), [true, false]);
         s.toggle_row("a", Switch::Solo);
         assert_eq!(silent(&s), [false, true], "a soloed row plays, muted or not");
