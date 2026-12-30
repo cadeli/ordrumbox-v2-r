@@ -1,7 +1,7 @@
 //! A library played: the window's part on one thread, the audio callback's on
 //! another, and a machine whose MIDI clock is followed on a third.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 use std::{fs, thread};
 
@@ -10,8 +10,10 @@ use ordrumbox_core::song::DEFAULT_BPM;
 use ordrumbox_engine::{AudioSide, ClockMessage, HostTransport};
 use ordrumbox_ui::{Command, LibrarySource, Scale, Session, handed_output};
 
+use crate::block_times::BlockTimes;
 use crate::midi_sync::Clock;
 use crate::ring::Ring;
+use crate::thread_time;
 
 const RATE: u32 = 48_000;
 /// Frames per audio callback: short, for the two threads to meet often.
@@ -57,6 +59,8 @@ struct Shared {
     /// Messages for a MIDI output.
     sent: Ring<256>,
     clock: Clock,
+    /// Commands given.
+    command_count: AtomicUsize,
 }
 
 /// What the audio thread rendered.
@@ -66,10 +70,21 @@ struct Rendered {
     followed_count: usize,
     peak: f32,
     is_finite: bool,
+    times: BlockTimes,
+}
+
+/// How long a block lasts.
+pub fn block_period() -> Duration {
+    Duration::from_secs_f64(BLOCK as f64 / f64::from(RATE))
+}
+
+/// The command given at `count` (from 1), by name.
+pub fn command_name(count: usize) -> String {
+    count.checked_sub(1).map_or_else(|| "none".to_owned(), |at| format!("{:?}", COMMANDS[at % COMMANDS.len()]))
 }
 
 /// The library at `path` played for `time`.
-pub fn play(path: &str, time: Duration) {
+pub fn play(path: &str, time: Duration) -> BlockTimes {
     let (start, sides) = handed_output(RATE);
     let text = fs::read_to_string(path).unwrap_or_else(|error| panic!("{path}: {error}"));
     let mut session = Session::load(start, LibrarySource::Text(text));
@@ -83,7 +98,7 @@ pub fn play(path: &str, time: Duration) {
         shared.is_over.store(true, Ordering::Relaxed);
         (callbacks.join().expect("the audio thread ends"), command_count, sent_count)
     });
-    let Rendered { block_count, followed_count, peak, is_finite } = rendered;
+    let Rendered { block_count, followed_count, peak, is_finite, times } = rendered;
     println!(
         "{path}: {block_count} blocks ({followed_count} on a clock), {command_count} commands, {sent_count} MIDI messages, peak {peak:.2}"
     );
@@ -92,6 +107,7 @@ pub fn play(path: &str, time: Duration) {
     assert!(sent_count > 0, "{path}: nothing was sent");
     assert!(is_finite, "{path}: a sample is not a finite number");
     assert!(peak > 0.01 && peak <= 1.0, "{path}: silent, or over full scale: {peak}");
+    times
 }
 
 /// The window's thread, for `time`: the commands given and the MIDI messages received.
@@ -105,8 +121,9 @@ fn drive(session: &mut Session, shared: &Shared, time: Duration) -> (usize, usiz
         if matches!(command, Command::Panic) {
             touch_surface(session);
         }
-        session.run(command);
         command_count += 1;
+        shared.command_count.store(command_count, Ordering::Relaxed);
+        session.run(command);
         if command_count % COMMANDS_PER_CLOCK == 0 {
             shared.clock.set_following(!shared.clock.is_following());
         }
@@ -144,10 +161,13 @@ fn run_machine(shared: &Shared) {
 /// The audio thread, until the window's is over.
 fn render(audio: &mut AudioSide, shared: &Shared) -> Rendered {
     let (mut left, mut right) = ([0.0; BLOCK], [0.0; BLOCK]);
-    let mut rendered = Rendered { block_count: 0, followed_count: 0, peak: 0.0, is_finite: true };
+    let mut rendered =
+        Rendered { block_count: 0, followed_count: 0, peak: 0.0, is_finite: true, times: BlockTimes::default() };
     let mut followed = HostTransport { playing: false, bpm: DEFAULT_BPM, beat: 0.0 };
     while !shared.is_over.load(Ordering::Relaxed) {
+        let begun = thread_time::now();
         let is_followed = callback(audio, shared, &mut left, &mut right, &mut followed);
+        rendered.times.push(thread_time::now() - begun, shared.command_count.load(Ordering::Relaxed));
         rendered.followed_count += usize::from(is_followed && followed.playing);
         // `max` below ignores a NaN.
         rendered.is_finite &= left.iter().chain(&right).all(|v| v.is_finite());

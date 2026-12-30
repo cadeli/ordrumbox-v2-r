@@ -328,18 +328,22 @@ its tests: the corpus is not committed.
 `sanitize/` plays the shipped libraries with the window's thread and the audio thread running at the same time, while kits,
 patterns, songs, the tempo and the surface of JAM change under the music, and a third thread sends a MIDI clock, followed then
 let go. ThreadSanitizer looks for data races between them; RealtimeSanitizer for what may allocate, wait or call the system in
-the audio callback. The output must also be finite and stay under full scale. It is a workspace of its own, outside `cargo test`: it needs nightly Rust, on macOS or Linux.
+the audio callback. The output must also be finite and stay under full scale. A third check, `late`, plays them as released,
+with no sanitizer, and times each audio callback: one that takes more than half the time its block lasts (128 frames, 2.7 ms)
+is a failure. It is a workspace of its own, outside `cargo test`: it needs nightly Rust, on macOS or Linux.
 
 ```sh
 rustup toolchain install nightly --profile minimal   # once
-sanitize/run.sh 60              # both, 60 s each
-sanitize/run.sh 300 thread      # one of them, longer (thread, realtime)
+sanitize/run.sh 60              # all three, 60 s each
+sanitize/run.sh 300 thread      # one of them, longer (thread, realtime, late)
 ```
 
-Each first reports a fault made on purpose (`faults.rs`), else the script fails: a silent sanitizer proves nothing. What they do not see:
+Each first reports a fault made on purpose (`faults.rs`), else the script fails: a silent check proves nothing. What they do not see:
 
 - the standard library, which is not built with them, and the memory order of the `fence`s of `controller/link.rs`, which
   ThreadSanitizer does not follow;
+- a callback kept waiting for a processor: `late` counts the processor time of its thread alone, so that other programs
+  running change it little;
 - the callback of `cpal` itself: `callback` in `sanitize/src/play.rs` does what `ordrumbox-app/src/audio.rs` does, and changes with it;
 - `pthread_mutex_unlock`, left out in `rtsan.supp`: the audio side gives back the locks it took with `try_lock`.
 

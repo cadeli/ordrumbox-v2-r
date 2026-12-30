@@ -41,7 +41,7 @@ ordrumbox-app     window, input translation, audio output, MIDI     → core, en
 ordrumbox-test-support  what the tests share (dev-dependency only)  no deps
 xtask             `cargo xtask audit`, `cargo xtask release`        no deps
 fuzz/             the file readers fuzzed (nightly, own workspace)  → core, logic, engine, libfuzzer-sys
-sanitize/         the two playback threads under TSan and RTSan (nightly, own workspace)  → core, engine, ui
+sanitize/         the playback threads under TSan and RTSan, and timed (nightly, own workspace)  → core, engine, ui
 assets/           data/ (*.json, demos/*.json) and kits/**.wav, read at runtime; fonts/ and images/, built in
 vendor/           dependencies patched for orDrumbox (DEVELOPMENT.md, "Patched dependencies")
 ```
@@ -157,7 +157,7 @@ vendor/           dependencies patched for orDrumbox (DEVELOPMENT.md, "Patched d
   blocking lock, or does I/O.** This covers `Engine::render` and every
   render path of `ordrumbox-dsp`. Buffers are sized before the stream starts.
   `ordrumbox-app/tests/audio_allocations.rs` checks that no block allocates or frees. After a
-  change to what the two threads share, run `sanitize/run.sh 60` too (`DEVELOPMENT.md`, "Sanitizers").
+  change to what the two threads share, or to a render path, run `sanitize/run.sh 60` too (`DEVELOPMENT.md`, "Sanitizers").
 - The render path is written for speed first, then for elegance; a modern
   idiom that costs a cycle per sample stays out. Concretely:
   - Work per block, not per sample. Coefficients that depend on parameters

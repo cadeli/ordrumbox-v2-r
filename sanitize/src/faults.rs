@@ -1,8 +1,11 @@
-//! Faults made on purpose, which show that the sanitizer works.
+//! Faults made on purpose, which show that each check works.
 
 use std::cell::UnsafeCell;
 use std::sync::Mutex;
 use std::thread;
+
+use crate::block_times::BlockTimes;
+use crate::{check_times, play, thread_time};
 
 /// A count two threads write without a lock.
 struct Racy(UnsafeCell<u64>);
@@ -21,7 +24,8 @@ pub fn make(name: &str) {
             drop(mutex.lock());
             lock(&mutex);
         }
-        _ => panic!("unknown fault: {name} (race allocation lock)"),
+        "late" => late(),
+        _ => panic!("unknown fault: {name} (race allocation lock late)"),
     }
 }
 
@@ -46,4 +50,15 @@ fn allocation() {
 #[inline(never)]
 fn lock(mutex: &Mutex<u8>) {
     *mutex.lock().unwrap() += 1;
+}
+
+/// A block that takes longer than it lasts.
+fn late() {
+    let begun = thread_time::now();
+    while thread_time::now() - begun <= play::block_period() {
+        std::hint::spin_loop();
+    }
+    let mut times = BlockTimes::default();
+    times.push(thread_time::now() - begun, 0);
+    check_times("late", times);
 }

@@ -18,3 +18,8 @@ ordrumbox-ui = { path = "../crates/ordrumbox-ui" }
 [profile.dev]
 opt-level = 1
 debug = "line-tables-only"
+
+# As the program's.
+[profile.release]
+lto = "thin"
+codegen-units = 1
