@@ -4,7 +4,8 @@
 
 use super::{StageLayout, TEXT_LINE};
 use crate::canvas::Canvas;
-use crate::panel::{Rect, fill_rounded, hardware};
+use crate::panel::{fill_rounded, hardware};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme::{self, Look, cartoon};
 use crate::view::PERFORM_LABEL;

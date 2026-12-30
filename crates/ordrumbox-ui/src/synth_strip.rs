@@ -160,7 +160,7 @@ mod tests {
         for strip in strips {
             let r = strip.rect;
             assert!(r.x >= card.x && r.right() <= card.right() && r.y >= card.y && r.bottom() <= card.bottom());
-            let in_card = |i: crate::panel::Rect| i.x >= card.x && i.x < card.right();
+            let in_card = |i: crate::rect::Rect| i.x >= card.x && i.x < card.right();
             let inside = plain.items.iter().filter(|i| in_card(i.rect) && i.rect.y >= r.y && i.rect.y < r.bottom());
             for item in inside {
                 let i = item.rect;

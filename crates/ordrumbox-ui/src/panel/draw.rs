@@ -116,12 +116,7 @@ fn draw_item(canvas: &mut Canvas, item: &Item, scale: Scale) {
         Kind::TwoState { labels, selected, .. } => draw_two_state(canvas, r, labels, *selected, scale),
         Kind::Screen { labels, selected, lit, .. } => draw_screen(canvas, r, labels, *selected, *lit, scale),
         Kind::Spin { labels, selected, curve, .. } => draw_spin_item(canvas, r, (labels, *selected), curve, scale),
-        Kind::Toggle { on } => {
-            canvas.fill_rect(r.x, r.y, r.w, r.h, if *on { ON } else { theme::cell() });
-            let text = if *on { "ON" } else { "OFF" };
-            let color = if *on { theme::on_accent(theme::panel()) } else { theme::muted() };
-            canvas.text(r.x + (r.w - text_width(text, scale)) / 2, r.text_top(scale), text, scale, color);
-        }
+        Kind::Toggle { on } => draw_toggle(canvas, r, *on, scale),
         Kind::Led { on } => {
             let s = 6 * scale;
             let (x, y) = (r.x + (r.w - s) / 2, r.y + (r.h - s) / 2);
@@ -142,6 +137,14 @@ fn draw_item(canvas: &mut Canvas, item: &Item, scale: Scale) {
         }
         Kind::Envelope { points, overlay } => draw_envelope_item(canvas, r, points, overlay.as_ref(), scale),
     }
+}
+
+/// A switch that says ON or OFF, lit when it `is_on`.
+fn draw_toggle(canvas: &mut Canvas, r: Rect, is_on: bool, scale: Scale) {
+    let (text, ground, color) =
+        if is_on { ("ON", ON, theme::on_accent(theme::panel())) } else { ("OFF", theme::cell(), theme::muted()) };
+    canvas.fill_rect(r.x, r.y, r.w, r.h, ground);
+    canvas.text(r.x + (r.w - text_width(text, scale)) / 2, r.text_top(scale), text, scale, color);
 }
 
 /// A two-state switch: its two halves, `selected` lit.

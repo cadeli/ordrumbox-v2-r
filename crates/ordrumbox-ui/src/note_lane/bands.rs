@@ -4,7 +4,7 @@
 use super::{BarColor, LaneBars, LaneGeometry};
 use crate::canvas::{Canvas, text_width};
 use crate::editors::{self, Prop};
-use crate::panel::Rect;
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme;
 

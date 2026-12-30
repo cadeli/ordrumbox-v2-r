@@ -97,14 +97,14 @@ const TOOLS: &str = r#"[
    "inputSchema": {"type": "object", "properties": {"patternName": {"type": "string"}, "newName": {"type": "string"}}, "required": ["patternName"]}},
   {"name": "removePattern", "description": "Removes a pattern and its clips in every song; the last pattern stays.",
    "inputSchema": {"type": "object", "properties": {"patternName": {"type": "string"}}, "required": ["patternName"]}},
-  {"name": "savePatternToJson", "description": "Exports a pattern as JSON to the exports folder of the user data folder (as File > Export pattern).",
-   "inputSchema": {"type": "object", "properties": {"patternName": {"type": "string"}}, "required": ["patternName"]}},
-  {"name": "exportPatternWav", "description": "Renders a pattern, loopCount times (default 1), to a WAV file in the exports folder of the user data folder (as File > Export pattern as WAV).",
-   "inputSchema": {"type": "object", "properties": {"patternName": {"type": "string"}, "loopCount": {"type": "integer", "minimum": 1, "maximum": 64, "description": "How many loops of the pattern the file holds"}}, "required": ["patternName"]}},
-  {"name": "exportPatternStems", "description": "Renders each track of a pattern to a WAV file of its own, in a folder of the exports folder of the user data folder (as File > Export pattern stems). Tracks are taken before the master bus; silent ones are left out.",
-   "inputSchema": {"type": "object", "properties": {"patternName": {"type": "string"}}, "required": ["patternName"]}},
-  {"name": "exportPatternMidi", "description": "Exports a pattern, loopCount times (default 1), as a MIDI file to the exports folder of the user data folder (as File > Export pattern as MIDI).",
-   "inputSchema": {"type": "object", "properties": {"patternName": {"type": "string"}, "loopCount": {"type": "integer", "minimum": 1, "maximum": 64, "description": "How many loops of the pattern the file holds"}}, "required": ["patternName"]}},
+  {"name": "savePatternToJson", "description": "Exports a pattern as JSON to the exports folder of the user data folder (as File > Export pattern). Refused when that file exists, unless overwrite is true.",
+   "inputSchema": {"type": "object", "properties": {"overwrite": {"type": "boolean", "description": "Replace what a former export left there: only when the user agrees (default: false)"}, "patternName": {"type": "string"}}, "required": ["patternName"]}},
+  {"name": "exportPatternWav", "description": "Renders a pattern, loopCount times (default 1), to a WAV file in the exports folder of the user data folder (as File > Export pattern as WAV). Refused when that file exists, unless overwrite is true.",
+   "inputSchema": {"type": "object", "properties": {"overwrite": {"type": "boolean", "description": "Replace what a former export left there: only when the user agrees (default: false)"}, "patternName": {"type": "string"}, "loopCount": {"type": "integer", "minimum": 1, "maximum": 64, "description": "How many loops of the pattern the file holds"}}, "required": ["patternName"]}},
+  {"name": "exportPatternStems", "description": "Renders each track of a pattern to a WAV file of its own, in a folder of the exports folder of the user data folder (as File > Export pattern stems). Tracks are taken before the master bus; silent ones are left out. Refused when that folder exists, unless overwrite is true.",
+   "inputSchema": {"type": "object", "properties": {"overwrite": {"type": "boolean", "description": "Replace what a former export left there: only when the user agrees (default: false)"}, "patternName": {"type": "string"}}, "required": ["patternName"]}},
+  {"name": "exportPatternMidi", "description": "Exports a pattern, loopCount times (default 1), as a MIDI file to the exports folder of the user data folder (as File > Export pattern as MIDI). Refused when that file exists, unless overwrite is true.",
+   "inputSchema": {"type": "object", "properties": {"overwrite": {"type": "boolean", "description": "Replace what a former export left there: only when the user agrees (default: false)"}, "patternName": {"type": "string"}, "loopCount": {"type": "integer", "minimum": 1, "maximum": 64, "description": "How many loops of the pattern the file holds"}}, "required": ["patternName"]}},
   {"name": "importMidi", "description": "New patterns from a MIDI file (as File > Import MIDI file); the last one is shown.",
    "inputSchema": {"type": "object", "properties": {"filePath": {"type": "string", "minLength": 1, "description": "Absolute path of a .mid file"}}, "required": ["filePath"]}},
   {"name": "listStyles", "description": "The styles of styles.json and those learned from the library's tags: meter, tempo range, swing, tracks.",
@@ -183,14 +183,17 @@ const TOOLS: &str = r#"[
      "patternName": {"type": "string", "description": "Pattern name or id, when several clips start at startMeasure"},
      "song": {"type": ["string", "integer"], "description": "Song name or index (default: the selected one)"}},
      "required": ["startMeasure", "toMeasure"]}},
-  {"name": "exportSongWav", "description": "Renders a song whole to a WAV file in the exports folder of the user data folder (as File > Export song as WAV).",
+  {"name": "exportSongWav", "description": "Renders a song whole to a WAV file in the exports folder of the user data folder (as File > Export song as WAV). Refused when that file exists, unless overwrite is true.",
    "inputSchema": {"type": "object", "properties": {
+     "overwrite": {"type": "boolean", "description": "Replace what a former export left there: only when the user agrees (default: false)"},
      "song": {"type": ["string", "integer"], "description": "Song name or index (default: the selected one)"}}}},
-  {"name": "exportSongMidi", "description": "Exports a song whole, once from its start to its end, as a MIDI file to the exports folder of the user data folder (as File > Export song as MIDI): a track per instrument name, the clips' energy and the mute, solo, transpose and probability lanes followed; the lanes of the sound are not.",
+  {"name": "exportSongMidi", "description": "Exports a song whole, once from its start to its end, as a MIDI file to the exports folder of the user data folder (as File > Export song as MIDI): a track per instrument name, the clips' energy and the mute, solo, transpose and probability lanes followed; the lanes of the sound are not. Refused when that file exists, unless overwrite is true.",
    "inputSchema": {"type": "object", "properties": {
+     "overwrite": {"type": "boolean", "description": "Replace what a former export left there: only when the user agrees (default: false)"},
      "song": {"type": ["string", "integer"], "description": "Song name or index (default: the selected one)"}}}},
-  {"name": "exportSongStems", "description": "Renders each track of a song whole to a WAV file of its own, in a folder of the exports folder of the user data folder (as File > Export song stems). Tracks are taken before the master bus; silent ones are left out.",
+  {"name": "exportSongStems", "description": "Renders each track of a song whole to a WAV file of its own, in a folder of the exports folder of the user data folder (as File > Export song stems). Tracks are taken before the master bus; silent ones are left out. Refused when that folder exists, unless overwrite is true.",
    "inputSchema": {"type": "object", "properties": {
+     "overwrite": {"type": "boolean", "description": "Replace what a former export left there: only when the user agrees (default: false)"},
      "song": {"type": ["string", "integer"], "description": "Song name or index (default: the selected one)"}}}},
   {"name": "getMaster", "description": "The master bus settings: volume, pre-gain, compressor, low and high cut.",
    "inputSchema": {"type": "object", "properties": {}}},
@@ -264,8 +267,9 @@ const TOOLS: &str = r#"[
   {"name": "saveProject", "description": "Saves the project (patterns, songs) to the songs folder of the user data folder as <name>.odbox (as File > Save project). Refused when that file exists and the project was neither opened from it nor saved to it since orDrumbox started.",
    "inputSchema": {"type": "object", "properties": {
      "overwrite": {"type": "boolean", "description": "Replace that file all the same: only when the user agrees (default: false)"}}}},
-  {"name": "exportSong", "description": "Exports one song alone, with the patterns it plays and the synth presets they play, as <song name>.odbox to the exports folder of the user data folder (as File > Export selected song). openProject opens it as a project of that song.",
+  {"name": "exportSong", "description": "Exports one song alone, with the patterns it plays and the synth presets they play, as <song name>.odbox to the exports folder of the user data folder (as File > Export selected song). openProject opens it as a project of that song. Refused when that file exists, unless overwrite is true.",
    "inputSchema": {"type": "object", "properties": {
+     "overwrite": {"type": "boolean", "description": "Replace what a former export left there: only when the user agrees (default: false)"},
      "song": {"type": ["string", "integer"], "description": "Song name or index (default: the selected one)"}}}},
   {"name": "importSong", "description": "Adds the song of a song file (exportSong, File > Export selected song) to the project, with the patterns it plays and its synth presets, and selects it: one undo step. The project keeps all it has; a pattern or song whose name is taken gets a numbered one. openProject instead opens the file in the place of the project.",
    "inputSchema": {"type": "object", "properties": {"filePath": {"type": "string"}}, "required": ["filePath"]}},
@@ -288,8 +292,8 @@ const TOOLS: &str = r#"[
    "inputSchema": {"type": "object", "properties": {"folderPath": {"type": "string"}}, "required": ["folderPath"]}},
   {"name": "loadKitMapping", "description": "A kit mapping file (JSON, as exportKitMapping writes), replacing the kit of its name. Not an undo step.",
    "inputSchema": {"type": "object", "properties": {"filePath": {"type": "string"}}, "required": ["filePath"]}},
-  {"name": "exportKitMapping", "description": "Exports a kit's mapping (no audio) as JSON to the exports folder of the user data folder.",
-   "inputSchema": {"type": "object", "properties": {"kit": {"type": "string", "description": "Kit name (default: the kit in use)"}}}}
+  {"name": "exportKitMapping", "description": "Exports a kit's mapping (no audio) as JSON to the exports folder of the user data folder. Refused when that file exists, unless overwrite is true.",
+   "inputSchema": {"type": "object", "properties": {"overwrite": {"type": "boolean", "description": "Replace what a former export left there: only when the user agrees (default: false)"}, "kit": {"type": "string", "description": "Kit name (default: the kit in use)"}}}}
 ]"#;
 
 /// The schema of a setting whose default is `default`: its type, its range,

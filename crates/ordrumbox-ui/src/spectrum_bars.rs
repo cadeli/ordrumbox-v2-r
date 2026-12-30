@@ -4,8 +4,8 @@
 
 use crate::canvas::Canvas;
 use crate::meter;
-use crate::panel::Rect;
 use crate::panel::hardware::draw_screen;
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::spectrum::{Analyser, BAND_COUNT, FFT_SIZE, bands};
 use crate::theme::{self, Look};

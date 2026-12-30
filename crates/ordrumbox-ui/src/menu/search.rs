@@ -10,7 +10,8 @@ use crate::canvas::{Canvas, char_width, fit, text_width};
 use crate::command::Command;
 use crate::font;
 use crate::overlay_key::OverlayKey;
-use crate::panel::{self, Rect, in_sight};
+use crate::panel::{self, in_sight};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme::{self, ACCENT};
 

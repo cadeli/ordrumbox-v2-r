@@ -2,6 +2,7 @@
 
 use super::Song;
 use crate::Switch;
+use crate::switch::is_silenced;
 
 impl Song {
     /// Whether `switch` of the row of pattern `id` is on.
@@ -32,7 +33,7 @@ impl Song {
     #[must_use]
     pub fn is_row_silent(&self, id: &str) -> bool {
         let is_any_solo = self.clips.iter().any(|clip| self.is_row_switched(&clip.pattern_id, Switch::Solo));
-        if is_any_solo { !self.is_row_switched(id, Switch::Solo) } else { self.is_row_switched(id, Switch::Mute) }
+        is_silenced(self.is_row_switched(id, Switch::Mute), self.is_row_switched(id, Switch::Solo), is_any_solo)
     }
 }
 

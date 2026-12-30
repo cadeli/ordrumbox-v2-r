@@ -1,7 +1,7 @@
 //! The actions of the menus a right-click or a list opens: each menu has its
 //! enum, each line of it holds one action, picked as it is (`Session::pick`).
 
-use crate::view::TrackBox;
+use crate::track_switches::TrackBox;
 use ordrumbox_core::automation::AutomationTarget;
 use ordrumbox_engine::synth_preset::tags::Facet;
 use ordrumbox_logic::block::StepAt;
@@ -110,7 +110,7 @@ pub enum LoopAction {
 }
 
 /// An action of a piano roll menu, on the track it shows.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum RollAction {
     /// Every note of the track removed.
     Clear,

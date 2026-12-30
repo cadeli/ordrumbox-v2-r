@@ -2,7 +2,8 @@
 
 use super::session;
 use crate::command::Command;
-use crate::panel::{self, EditorTab, Id, Kind, LfoParam, Rect};
+use crate::panel::{self, EditorTab, Id, Kind, LfoParam};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::session::Session;
 use crate::view::{Shown, min_window_size};

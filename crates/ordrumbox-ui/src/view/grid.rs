@@ -5,9 +5,11 @@ use super::layout::{ADD_TRACK_LABEL, Layout, RULER_HEIGHT};
 use super::{CURSOR, LOOP_MARK, PAGE_STEPS_PER_BEAT, PLAYING, View};
 use crate::canvas::{Canvas, text_width};
 use crate::note_lane::{self, BarColor, LaneBars};
+use crate::note_look::flat_note_color;
 use crate::panel::scroll_thumb;
-use crate::panel::{Rect, stroke};
+use crate::panel::stroke;
 use crate::playhead;
+use crate::rect::Rect;
 use crate::theme;
 use crate::theme::{Look, Rgb, TrackColor, ZONE, ZONE_OPACITY};
 use crate::view::repeats::repeats;
@@ -15,7 +17,6 @@ use crate::view::{lock_marks, note_slice, row_colors, silent_color};
 use crate::zone_grips;
 use ordrumbox_core::pattern_engine::loop_restart_step;
 use ordrumbox_core::steps::{absolute_step, beat_ticks};
-use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;
 use ordrumbox_core::{Pattern, Track};
 use ordrumbox_logic::block::Zone;
 
@@ -23,7 +24,6 @@ mod notes;
 mod track_row;
 pub(super) use notes::NoteLook;
 use notes::{draw_selected_note, flash_playing};
-pub(crate) use notes::{flat_note_color, note_color};
 #[cfg(test)]
 pub(super) use track_row::draw_fx_marks;
 use track_row::draw_track_row;
@@ -33,12 +33,7 @@ use track_row::draw_track_row;
 pub(super) fn draw_ruler(canvas: &mut Canvas, pattern: &Pattern, view: &View, layout: &Layout) {
     let scale = layout.scale;
     let y = layout.top - RULER_HEIGHT * scale;
-    let steps_per_beat = view
-        .cursor
-        .and_then(|c| pattern.tracks.get(c.track))
-        .or(pattern.tracks.first())
-        .map_or(DEFAULT_STEPS_PER_BEAT, Track::steps_per_beat);
-    let ruler = layout.ruler(steps_per_beat);
+    let ruler = layout.ruler(pattern, view.cursor);
     ruler.draw_marks(canvas, &view.ruler_marks);
     let playing =
         view.playhead.map(|f| layout.start_beat + (f.clamp(0.0, 1.0) * f64::from(layout.beats)).floor() as i32);
@@ -182,8 +177,8 @@ struct TrackSteps<'a> {
     steps: i64,
     /// The page's first step, absolute.
     start: i64,
-    y: i32,
-    height: i32,
+    /// Its row.
+    index: usize,
 }
 
 impl<'a> TrackSteps<'a> {
@@ -195,8 +190,7 @@ impl<'a> TrackSteps<'a> {
             steps_per_beat,
             steps: i64::from(layout.beats) * i64::from(steps_per_beat),
             start: i64::from(layout.start_beat) * i64::from(steps_per_beat),
-            y: layout.row_top(index),
-            height: layout.row - layout.scale.px(),
+            index,
         }
     }
 
@@ -220,9 +214,7 @@ impl<'a> TrackSteps<'a> {
 
     /// The cell of page step `step`.
     fn cell(&self, step: i64) -> Rect {
-        let x = self.layout.step_x(step, self.steps_per_beat);
-        let width = (self.layout.step_x(step + 1, self.steps_per_beat) - x - self.gap()).max(1);
-        Rect::new(x, self.y, width, self.height)
+        self.layout.step_cell(self.index, step, self.steps_per_beat)
     }
 }
 
@@ -294,8 +286,8 @@ fn draw_loop_mark(canvas: &mut Canvas, track: &Track, grid: &TrackSteps) {
     let Some(loop_steps) = loop_restart_step(track, grid.pattern_ticks()) else { return };
     let local = grid.local(loop_steps);
     if grid.on_page(local) {
-        let gap = grid.gap();
-        canvas.fill_rect(grid.cell(local).x - gap, grid.y, gap * 2, grid.height, theme::on_ground(LOOP_MARK));
+        let (cell, gap) = (grid.cell(local), grid.gap());
+        canvas.fill_rect(cell.x - gap, cell.y, gap * 2, cell.h, theme::on_ground(LOOP_MARK));
     }
 }
 

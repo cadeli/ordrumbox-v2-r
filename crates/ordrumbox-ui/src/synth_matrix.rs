@@ -9,7 +9,8 @@ use ordrumbox_engine::synth_preset::{MATRIX_SOURCES, MATRIX_TARGET_OFF, MatrixFi
 
 use crate::control::{Format, Spec};
 use crate::panel::scroll_thumb;
-use crate::panel::{Item, Kind, Rect};
+use crate::panel::{Item, Kind};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::synth_control::field_id;
 

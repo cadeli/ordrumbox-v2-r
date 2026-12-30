@@ -2,7 +2,7 @@
 //! next the sound goes to, and the colour of its card under a curve.
 
 use crate::canvas::Canvas;
-use crate::panel::Rect;
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::synth_card::{Card, Family};
 use crate::theme::{self, Look, Rgb};

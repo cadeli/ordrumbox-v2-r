@@ -1,5 +1,5 @@
 use super::*;
-use crate::panel::Rect;
+use crate::rect::Rect;
 use crate::test_support::SIZE;
 use ordrumbox_core::Library;
 

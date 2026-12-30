@@ -6,7 +6,8 @@
 use crate::canvas::{Canvas, fit};
 use crate::editors::{self, LfoView, Prop};
 use crate::lfo_wave::{LaneLfo, WaveColumn};
-use crate::panel::{Rect, TAG, draw_lfo_tag, fill_rounded, step_under};
+use crate::panel::{TAG, draw_lfo_tag, fill_rounded, step_under};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme::{self, Look, Rgb};
 use ordrumbox_core::steps::{TICK, absolute_step};

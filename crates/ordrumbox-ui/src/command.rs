@@ -10,7 +10,6 @@ pub enum Command {
     Grid,
     Orbit,
     Stage,
-    /// Ctrl+J: the stage's side to play live, or back.
     /// The effects of the track edited as pedals, in the stage's place, or back.
     Pedals,
     SongView,

@@ -112,7 +112,7 @@ enum OpenString {
 /// The lines of `lines` without their comments and the inside of their
 /// string literals, raw ones (`r#"…"#`) too; a literal that spans lines
 /// (a usage text) blanks the lines it covers.
-fn strip_lines(lines: &[String]) -> Vec<String> {
+pub(super) fn strip_lines(lines: &[String]) -> Vec<String> {
     let mut open = OpenString::None;
     lines.iter().map(|line| strip(line, &mut open)).collect()
 }

@@ -173,25 +173,6 @@ impl Editor {
 
     // ─── Clips ───────────────────────────────────────────────────────────────
 
-    /// Place `clip` in song `song` (else the selected one): a length
-    /// of 0 or less is 1. Whether there was a song; refused past the longest
-    /// song a file may hold.
-    pub fn add_song_clip(&mut self, song: Option<usize>, clip: SongClip) -> Result<bool, String> {
-        let Some(s) = self.song_index(song) else { return Ok(false) };
-        if clip.pattern_id.is_empty() {
-            return Ok(false);
-        }
-        let length_measures = if clip.length_measures > 0.0 { clip.length_measures } else { 1.0 };
-        check_place(clip.start_measure, length_measures)?;
-        let clip = SongClip { length_measures, ..clip };
-        let description = add_description(&self.library, &clip);
-        self.edit_songs(description, None, |songs| {
-            songs[s].clips.push(clip);
-            follow_content(&mut songs[s]);
-        });
-        Ok(true)
-    }
-
     /// Remove the clips at `indices` (out of range ones ignored) in one undo
     /// step; whether one was removed.
     pub fn remove_song_clips(&mut self, song: Option<usize>, indices: &[usize]) -> bool {
@@ -212,23 +193,6 @@ impl Editor {
             follow_content(&mut songs[s]);
         });
         true
-    }
-
-    /// Move clip `index` to start at measure `start`; whether it moved.
-    /// Refused past the longest song a file may hold.
-    pub fn move_song_clip(&mut self, song: Option<usize>, index: usize, start: u32) -> Result<bool, String> {
-        let Some(s) = self.song_index(song) else { return Ok(false) };
-        let Some(clip) = self.library.songs[s].clips.get(index) else { return Ok(false) };
-        if clip.start_measure == start {
-            return Ok(false);
-        }
-        check_place(start, clip.length_measures)?;
-        let description = move_description(&self.library, clip, start);
-        self.edit_songs(description, None, |songs| {
-            songs[s].clips[index].start_measure = start;
-            follow_content(&mut songs[s]);
-        });
-        Ok(true)
     }
 
     /// Place a pattern (an id or a name) at `start` (0-based measure), for
@@ -255,17 +219,8 @@ impl Editor {
             offset_measures: 0.0,
             energy: 0.0,
         };
-        self.add_song_clip(Some(s), clip.clone())?;
+        self.add_song_clips(Some(s), std::slice::from_ref(&clip))?;
         Ok(clip)
-    }
-
-    /// Repeat the first clip starting at `start` as [`Self::repeat_song_clip`] does; the clip added.
-    pub fn repeat_pattern_at_measure(&mut self, start: u32, song: Option<usize>) -> Result<SongClip, String> {
-        let s = self.require_song(song)?;
-        let Some(c) = self.library.songs[s].clips.iter().position(|c| c.start_measure == start) else {
-            return Err(format!("no clip at measure {}", shown_measure(start)));
-        };
-        self.repeat_song_clip(c, Some(s))
     }
 
     /// Repeat clip `c` of song `song` (else the selected one) right after
@@ -283,7 +238,7 @@ impl Editor {
         }
         // From the top of its pattern, as intense as the clip it repeats.
         let repeated = SongClip { start_measure: next, offset_measures: 0.0, ..clip };
-        self.add_song_clip(Some(s), repeated.clone())?;
+        self.add_song_clips(Some(s), std::slice::from_ref(&repeated))?;
         Ok(repeated)
     }
 
@@ -322,28 +277,27 @@ impl Editor {
 
     // ─── Songs ────────────────────────────────────────────────────────
 
-    /// Append an empty song named `name` (trimmed; empty: "Untitled")
-    /// with a unique id, and select it; its index.
-    pub fn add_song(&mut self, name: &str) -> usize {
-        let name = match name.trim() {
-            "" => "Untitled",
-            name => name,
-        };
+    /// Append an empty song named `name`, trimmed, refused when empty or
+    /// another song's ([`Editor::free_song_name`]), with a unique id, and
+    /// select it; its index.
+    pub fn add_song(&mut self, name: &str) -> Result<usize, String> {
+        let name = self.free_song_name(name, None)?;
         let song = Song::new(free_song_id(&self.library.songs, name), name.to_owned());
         let index = self.library.songs.len();
         let previous = self.selected_song.min(index.saturating_sub(1));
         let description = format!("Add song \"{name}\"");
         self.edit_songs(description, Some((previous, index)), |songs| songs.push(song));
         self.selected_song = index;
-        index
+        Ok(index)
     }
 
-    /// Rename song `song`, else the selected one (trimmed; an empty
-    /// name keeps the old one). Its id stays. Whether the name changed.
+    /// Rename song `song`, else the selected one, the name trimmed, refused
+    /// when empty or another song's ([`Editor::free_song_name`]). Its id
+    /// stays. Whether the name changed.
     pub fn rename_song(&mut self, song: Option<usize>, name: &str) -> Result<bool, String> {
         let s = self.require_song(song)?;
-        let name = name.trim();
-        if name.is_empty() || self.library.songs[s].name == name {
+        let name = self.free_song_name(name, Some(s))?;
+        if self.library.songs[s].name == name {
             return Ok(false);
         }
         let description = format!("Rename song → \"{name}\"");

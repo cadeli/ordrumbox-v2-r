@@ -27,7 +27,9 @@ use ordrumbox_core::json::Object;
 use ordrumbox_engine::synth_model as model;
 
 use crate::frame;
-use crate::panel::{Item, Rect, Skin};
+use crate::frame::MIN_STATUS_LINES;
+use crate::panel::{Item, Skin};
+use crate::rect::Rect;
 use crate::synth_bar::{self, Bar};
 use crate::synth_card::{Block, Card, Family, HEAD_H, PAD_X, PAD_Y, PLOT_GAP, PLOT_W, Plot, Source};
 use crate::synth_cells::{KNOB_H, QUIET_H, VALUE_H, push_head, push_row};
@@ -38,7 +40,6 @@ use crate::synth_filters::{MERGED_GROUP, filter_block};
 use crate::synth_fold;
 use crate::synth_matrix::MatrixList;
 use crate::synth_rows::{self, Size};
-use crate::view::MIN_STATUS_LINES;
 
 /// The space between two cards (at scale 1).
 const CARD_GAP: i32 = 7;

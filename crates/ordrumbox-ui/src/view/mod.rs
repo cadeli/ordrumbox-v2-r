@@ -7,14 +7,15 @@
 //!
 //! [`Layout`] places everything; drawing and finding what is under the mouse both use it.
 
+use crate::track_switches::MuteSolo;
 use ordrumbox_core::Pattern;
 use ordrumbox_engine::kit::{file_name, folder};
 use ordrumbox_logic::block::{StepAt, Zone};
 
 use crate::lfo_wave::LaneLfo;
 use crate::pattern_ruler::RulerMarks;
-use crate::piano_roll::RollView;
-use crate::song_view::{GroundCache, SongView};
+use crate::piano_roll::{RollLayout, RollView};
+use crate::song_view::{GroundCache, SongLayout, SongView};
 use crate::theme;
 use crate::theme::Rgb;
 use std::cell::RefCell;
@@ -130,21 +131,15 @@ impl View<'_> {
     }
 }
 
-/// A track's mute and solo switches, as shown or as taken back from their lanes.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct MuteSolo {
-    pub mute: bool,
-    pub solo: bool,
-}
-
-/// The editor in the main place (top-left), with what it shows.
+/// The editor in the main place (top-left), with what it shows and the
+/// layout its hit tests read: it is drawn where it is clicked.
 #[derive(Debug)]
 pub enum MainView<'a> {
-    Kit(KitView<'a>),
+    Kit(KitView<'a>, KitLayout),
     /// The song panel, and where its ground is kept while the song plays.
-    Song(SongView<'a>, &'a RefCell<GroundCache>),
+    Song(SongView<'a>, SongLayout, &'a RefCell<GroundCache>),
     /// The piano roll and its title.
-    PianoRoll(RollView<'a>),
+    PianoRoll(RollView<'a>, RollLayout),
     /// The synth editor (the session paints it).
     Synth,
     /// The synth editor, on the family of its preset.
@@ -241,12 +236,11 @@ mod silence;
 mod tests;
 
 pub use beat_window::{BarHold, BeatWindow};
+pub(crate) use body::NOTE_GAP;
 #[cfg(test)]
 pub use body::TRACK_EDITOR_HEIGHT;
 pub use body::{Body, Shown, TRACK_EDITOR_WIDTH, min_window_size};
-pub(crate) use body::{MIN_STATUS_LINES, NOTE_GAP};
 pub use draw::draw;
-pub(crate) use grid::{flat_note_color, note_color};
 pub use grid_place::GridPlace;
 #[cfg(test)]
 pub use header::SPECTRUM_TITLE;
@@ -255,7 +249,7 @@ pub use header::{
     header_controls, right_badge_x, waiting_badge,
 };
 pub use kit::{KIT_DESC_LINES, KIT_FACTS, KitLayout, KitView};
-pub use layout::{Layout, Spot, TrackBox, page_beats};
+pub use layout::{Layout, Spot, page_beats};
 pub use live_bar::{
     ARRANGE_TITLE, EVOLVE_LABEL, GATE, GenerateControls, KEEP_LABEL, LiveBar, PERFORM_LABEL, STUTTER_LABEL,
     TRIES_TITLE, TRIGGER_GROUPS, TryControls, generate_title, led_label_x, live_bar,

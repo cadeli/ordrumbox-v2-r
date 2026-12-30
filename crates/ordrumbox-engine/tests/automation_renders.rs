@@ -129,6 +129,25 @@ fn a_track_a_solo_lane_silences_still_keys_the_sidechain_of_the_one_soloed() {
 }
 
 #[test]
+fn a_track_muted_and_soloed_is_heard_the_same_in_a_pattern_and_in_a_song() {
+    let sound = |settings: &str| {
+        let text = format!(
+            r#"{{"bpm":120,"patterns":[{{"id":"a","name":"A","beatCount":4,"tracks":[
+                {{"name":"SNARE","notes":{ON_THE_ONE}{settings}}},{{"name":"HAT","notes":{ON_THE_ONE}}}]}}],
+                "songs":[{{"id":"s","name":"S","clips":[{{"pattern":"a","startMeasure":0,"measureCount":1}}]}}]}}"#
+        );
+        let (library, _) = Library::parse(&text).expect("parses");
+        let level = |(left, _): offline::Stereo| rms(&left[..frame(TONE_SECONDS)]);
+        let pattern = offline::render_pattern(&library, 0, 1, &setup(), None).expect("renders");
+        [level(pattern), level(offline::render_song(&library, 0, &setup()).expect("renders"))]
+    };
+    let soloed = sound(r#","solo":true"#);
+    assert!(soloed.iter().all(|&level| level > 0.01), "{soloed:?}");
+    assert_eq!(sound(r#","solo":true,"mute":true"#), soloed, "its solo wins over its mute");
+    assert_ne!(sound(r#","mute":true"#), soloed, "the HAT alone");
+}
+
+#[test]
 fn a_solo_lane_silences_the_other_instruments() {
     // The KICK plays at 1.625 s, once the SNARE (1.5 s long) is over.
     let kick_late = r#"[{"beat":3,"beatStep":1}]"#;

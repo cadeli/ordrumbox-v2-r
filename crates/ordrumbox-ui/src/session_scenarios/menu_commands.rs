@@ -334,3 +334,18 @@ fn an_edit_is_told_as_done_and_a_clip_by_its_patterns_name() {
     s.undo();
     assert_eq!(s.message, "undone: delete clip \"Verse\"");
 }
+
+#[test]
+fn evolve_with_every_track_locked_says_there_is_none_to_write() {
+    let mut s = session(TRACKS).0;
+    for t in 0..2 {
+        cursor_on(&mut s, t, 0);
+        s.run(Command::LockTrack);
+    }
+    s.run(Command::AutoAll);
+    assert_eq!(s.message(), "evolve: no unlocked track to write lines for");
+    assert!(!s.is_pattern_auto());
+    s.run(Command::LockTrack);
+    s.run(Command::AutoAll);
+    assert_eq!(s.message(), "evolve: the unlocked tracks get new lines as they play");
+}

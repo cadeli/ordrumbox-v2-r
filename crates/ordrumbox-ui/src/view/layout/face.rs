@@ -2,7 +2,7 @@
 //! the slider leaves.
 
 use super::Layout;
-use crate::panel::Rect;
+use crate::rect::Rect;
 
 /// The room the slider's handle takes over its centre, per scale unit.
 const HANDLE_REACH: i32 = 5;

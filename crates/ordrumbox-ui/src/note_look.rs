@@ -1,10 +1,11 @@
 //! How a note looks in the pattern grid and in the piano roll, so that both
-//! views draw it alike: its light-to-dark gradient, and the small square of
+//! views draw it alike: its colour, its light-to-dark gradient, and the small square of
 //! a repeat it makes (euclidean, retrigger).
 
 use crate::canvas::Canvas;
-use crate::panel::Rect;
-use crate::theme::{self, Look, Rgb};
+use crate::rect::Rect;
+use crate::theme::{self, Look, Rgb, TrackColor};
+use ordrumbox_core::{Note, RetriggerSpacing};
 
 /// How much lighter the top of a note is than its colour, and how much darker the bottom.
 const NOTE_LIGHT: f64 = 0.18;
@@ -13,6 +14,31 @@ const NOTE_DARK: f64 = 0.12;
 const NOTE_LIGHT_PLAYING: f64 = 0.35;
 /// How far the colour of a note being played goes towards white.
 pub(crate) const PLAYING_LIGHT: f64 = 0.6;
+
+/// The colour of a note that is not plain, from its own properties: one that
+/// makes hits of its own (retrigger, euclidean) is [`theme::GENERATED`], one
+/// that may not play (probability, every Nth loop) [`theme::CHANCE`].
+fn marked_color(note: &Note) -> Option<Rgb> {
+    if note.euclidean_pulses > 0 || note.retrigger_count > 1 || note.retrigger_spacing != RetriggerSpacing::default() {
+        Some(theme::GENERATED)
+    } else {
+        (note.probability < 1.0 || note.cycle > 1).then_some(theme::CHANCE)
+    }
+}
+
+/// Base colour of a note in the flat look, the same in every view: a plain
+/// one is [`theme::LIVE`].
+#[must_use]
+pub fn flat_note_color(note: &Note) -> Rgb {
+    marked_color(note).unwrap_or(theme::LIVE)
+}
+
+/// Base colour of a note of a track of `colors` in the grid and in Orbit: that of
+/// [`flat_note_color`], but a plain one has its track's in the cartoon look.
+#[must_use]
+pub fn note_color(note: &Note, colors: TrackColor) -> Rgb {
+    marked_color(note).unwrap_or_else(|| colors.step_note(theme::LIVE))
+}
 
 /// The light-to-dark gradient of a note of `color`, lighter while it plays.
 #[must_use]

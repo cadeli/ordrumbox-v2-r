@@ -2,7 +2,7 @@
 //! again in the frames after it.
 
 use super::{Canvas, Rgb};
-use crate::panel::Rect;
+use crate::rect::Rect;
 
 impl Canvas<'_> {
     /// The rows of `r` in the canvas, each as a range of its pixels.

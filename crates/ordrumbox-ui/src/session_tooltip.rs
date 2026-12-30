@@ -8,7 +8,8 @@ use super::{PerformControl, Session};
 use crate::canvas::Canvas;
 use crate::control_help;
 use crate::editors;
-use crate::panel::{self, Id, Rect};
+use crate::panel::{self, Id};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::view::{self, Spot};
 

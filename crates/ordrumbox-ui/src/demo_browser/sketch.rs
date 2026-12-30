@@ -6,7 +6,8 @@ use ordrumbox_core::steps::{absolute_step, beat_ticks};
 use ordrumbox_core::{Pattern, Song, Track};
 
 use crate::canvas::Canvas;
-use crate::panel::{self, Rect};
+use crate::panel;
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme::{self, Rgb};
 

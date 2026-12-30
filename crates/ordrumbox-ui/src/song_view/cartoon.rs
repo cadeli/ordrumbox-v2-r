@@ -117,8 +117,8 @@ fn draw_notes(
     let line = f64::from(r.h - 2 * NOTES_MARGIN * s) / f64::from(NOTE_LINES);
     let (radius, left) = ((line * 0.32).max(0.8), layout.measure_x(f64::from(start), view.scroll.0));
     let measure = f64::from(layout.measure_width());
-    let hits: Vec<(f64, f64, f64)> =
-        pattern.tracks.iter().filter(|t| !t.mute).flat_map(|t| track_hits(t, pattern.beat_count())).collect();
+    let heard = pattern.tracks.iter().enumerate().filter(|&(t, _)| !pattern.is_track_silent(t));
+    let hits: Vec<(f64, f64, f64)> = heard.flat_map(|(_, track)| track_hits(track, pattern.beat_count())).collect();
     for (at, held, kind) in hits {
         let y = f64::from(r.y + NOTES_MARGIN * s) + (kind + 0.5) * line;
         let places = (0..).map(|k| (f64::from(k) + at) * unit - phase).take_while(|&place| place < length);

@@ -3,18 +3,16 @@
 
 use super::body::Body;
 use super::grid::draw_grid;
-use super::kit::{KitLayout, draw_kit};
+use super::kit::draw_kit;
 use super::{
     BREED_HELP, HELP, KIT_HELP, MAP_HELP, MIXER_HELP, MainView, ORBIT_HELP, PEDALS_HELP, PLAYING, ROLL_HELP, SONG_HELP,
     STAGE_HELP, SYNTH_HELP, View,
 };
 use crate::canvas::{Canvas, chars_width, fit};
+use crate::frame::jam_bands_top;
 use crate::frame::{LINE_HEIGHT, footer_top, info_line, live_bar_top, margin};
-use crate::jam_view::bands_top;
-use crate::panel::Rect;
-use crate::piano_roll::RollLayout;
+use crate::rect::Rect;
 use crate::scale::Scale;
-use crate::song_view::SongLayout;
 use crate::{menu, piano_roll, song_view, theme};
 
 /// Draw `view`; `scale` is the UI scale, in quarters (4 at 100 %).
@@ -28,30 +26,15 @@ pub fn draw(canvas: &mut Canvas, view: &View, scale: Scale) {
     // The main editor (top-left): exactly one of the song panel, the kit
     // editor, the synth editor (painted by the session), the piano roll, the grid.
     match &view.main {
-        MainView::Song(song, ground) => {
-            let layout = SongLayout::new(body.main_w, body.editor_h, scale, view.status.len(), song.zoom);
+        MainView::Song(song, layout, ground) => {
             // Above the footer, which changes as the song plays: nothing else is drawn there yet.
             let region = Rect::new(0, 0, body.main_w, footer_top(canvas.height(), scale, view.status.len()));
-            song_view::draw_cached(canvas, song, &layout, region, ground);
+            song_view::draw_cached(canvas, song, layout, region, ground);
         }
-        MainView::Kit(kit) => {
-            let layout = KitLayout::new(body.main_w, body.editor_h, scale, view.status.len());
-            draw_kit(canvas, kit, &layout);
-        }
+        MainView::Kit(kit, layout) => draw_kit(canvas, kit, layout),
         // Painted by the session (`draw_synth`, `draw_mixer`, `draw_orbit`, `draw_stage`, `draw_jam`, `draw_pedals`).
         MainView::Synth | MainView::Breed | MainView::Mixer | MainView::Orbit | MainView::Stage | MainView::Pedals => {}
-        MainView::PianoRoll(roll) => {
-            let steps_per_beat = roll.track.steps_per_beat();
-            let layout = RollLayout::new(
-                body.main_w,
-                body.editor_h,
-                scale,
-                view.status.len(),
-                (steps_per_beat, roll.shown_beats),
-                view.grid.lane_height,
-            );
-            piano_roll::draw(canvas, roll, &layout);
-        }
+        MainView::PianoRoll(roll, layout) => piano_roll::draw(canvas, roll, layout),
         MainView::Grid => {
             if let Some(pattern) = view.pattern {
                 let layout = view.grid.layout(&body, scale, pattern, view.status.len());
@@ -73,7 +56,7 @@ fn draw_footer(canvas: &mut Canvas, view: &View, scale: Scale) {
     let margin = margin(scale);
     let is_jam = matches!(view.main, MainView::Stage);
     let mut footer_y = if is_jam {
-        bands_top(canvas.height(), scale, view.status.len())
+        jam_bands_top(canvas.height(), scale, view.status.len())
     } else {
         footer_top(canvas.height(), scale, view.status.len()) + 4 * scale
     };
@@ -97,8 +80,8 @@ fn draw_footer(canvas: &mut Canvas, view: &View, scale: Scale) {
         (view.message.into(), theme::text())
     } else {
         let help = view.hint.unwrap_or(match view.main {
-            MainView::Kit(ref kit) if !kit.is_table_shown => MAP_HELP,
-            MainView::Kit(_) => KIT_HELP,
+            MainView::Kit(ref kit, _) if !kit.is_table_shown => MAP_HELP,
+            MainView::Kit(..) => KIT_HELP,
             MainView::Song(..) => SONG_HELP,
             MainView::PianoRoll(..) => ROLL_HELP,
             MainView::Synth => SYNTH_HELP,

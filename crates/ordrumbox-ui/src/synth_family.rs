@@ -5,7 +5,8 @@
 //! over its faders, the main envelope's curve right of its own. Each strip
 //! has its power LED and its title.
 
-use crate::panel::{Item, Rect};
+use crate::panel::Item;
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::synth_card::{Block, Card, Family, HEAD_H, PAD_X, PAD_Y, PLOT_GAP, Plot, Source, is_bypassed};
 use crate::synth_cells::{ENVELOPE_H, head_width, is_fader, push_head, push_row};

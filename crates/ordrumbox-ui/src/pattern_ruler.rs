@@ -5,7 +5,7 @@
 use crate::canvas::{Canvas, label_every};
 use crate::edge::Edge;
 use crate::loop_marks;
-use crate::panel::Rect;
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme;
 use crate::theme::Rgb;

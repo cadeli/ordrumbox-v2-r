@@ -4,7 +4,8 @@
 
 use crate::canvas::{Canvas, fit};
 use crate::panel::scroll_thumb::{self, MIN_THUMB};
-use crate::panel::{self, Item, Kind, Rect, row_at};
+use crate::panel::{self, Item, Kind, row_at};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::{font, menu, theme};
 

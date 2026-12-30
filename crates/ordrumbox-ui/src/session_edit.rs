@@ -153,7 +153,7 @@ impl Session {
         }
     }
 
-    /// Shift+arrows on the selected note: ↑↓ pitch, ←→ one step in time.
+    /// Alt+arrows on the selected note: ↑↓ pitch, ←→ one step in time.
     pub fn nudge(&mut self, direction: Move) {
         let Some((t, n)) = self.selection.selected else {
             self.message = "select a note first".into();

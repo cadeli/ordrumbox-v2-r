@@ -6,7 +6,8 @@
 //! preset does, so no control moves on its own.
 
 use crate::font;
-use crate::panel::{Item, Kind, Rect};
+use crate::panel::{Item, Kind};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::synth_card::{Block, Card, Family, HEAD_H, PAD_Y};
 use crate::synth_cells::{TITLE_X, TITLE_Y};
@@ -52,7 +53,8 @@ pub(crate) fn line(key: &str, is_folded: bool) -> String {
 
 #[cfg(test)]
 mod tests {
-    use crate::panel::{Id, Rect};
+    use crate::panel::Id;
+    use crate::rect::Rect;
     use crate::scale::Scale;
     use crate::synth_view::{Built, SynthLayout, build};
     use ordrumbox_core::json::Object;

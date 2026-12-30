@@ -330,13 +330,13 @@ fn clips_are_moved_and_repeated() {
             .iter()
             .any(|c| c.to_json() == r#"{"patternId":"jazz","patternName":"jazz","startMeasure":4,"measureCount":1}"#)
     );
-    assert!(call(&mut b, "moveClip", r#"{"startMeasure":2,"toMeasure":4}"#).is_err());
+    assert_eq!(call(&mut b, "moveClip", r#"{"startMeasure":2,"toMeasure":4}"#), Err("no clip at measure 2".to_owned()));
     let repeated = call(&mut b, "repeatClip", r#"{"startMeasure":0}"#).unwrap();
     assert_eq!(
         get(&repeated, &["clip"]).to_json(),
         r#"{"patternId":"rock","patternName":"rock","startMeasure":2,"measureCount":2}"#
     );
-    assert!(call(&mut b, "repeatClip", r#"{"startMeasure":1}"#).is_err());
+    assert_eq!(call(&mut b, "repeatClip", r#"{"startMeasure":1}"#), Err("no clip at measure 1".to_owned()));
     call(&mut b, "createSong", r#"{"name":"Other"}"#).unwrap();
     let taken = call(&mut b, "createSong", r#"{"name":" OTHER "}"#).unwrap_err();
     assert_eq!(taken, "name: the library has a song named \"OTHER\" already", "as renameSong refuses it");
@@ -367,6 +367,9 @@ fn patterns_are_generated() {
     assert!(call(&mut b, "regenerateTrack", r#"{"patternName":"rock","trackName":"KICK"}"#).is_err(), "locked");
     let auto = call(&mut b, "togglePatternAuto", r#"{"patternName":"rock"}"#);
     assert!(get(&auto.unwrap(), &["auto"]).as_bool().is_some());
+    call(&mut b, "createNewPattern", r#"{"patternName":"bare"}"#).unwrap();
+    let refused = call(&mut b, "togglePatternAuto", r#"{"patternName":"bare"}"#);
+    assert_eq!(refused, Err("the pattern has no unlocked track to put in auto mode".to_owned()));
     let perform = call(&mut b, "togglePatternPerform", r#"{"patternName":"rock"}"#).unwrap();
     assert_eq!(get(&perform, &["perform"]).as_bool(), Some(true));
     assert!(get(&call(&mut b, "listStyles", "{}").unwrap(), &["styles"]).as_array().is_some());

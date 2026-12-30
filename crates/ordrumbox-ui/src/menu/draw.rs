@@ -4,7 +4,8 @@
 use super::{Item, Menu, Open};
 use crate::canvas::{Canvas, char_width, fit, text_width};
 use crate::font;
-use crate::panel::{Rect, draw_bubble, stroke};
+use crate::panel::{draw_bubble, stroke};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme::{self, ACCENT, Look, Rgb};
 

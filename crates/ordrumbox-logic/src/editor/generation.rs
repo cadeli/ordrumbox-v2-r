@@ -138,10 +138,10 @@ impl Editor {
     }
 
     /// EVOLVE: every unlocked track of pattern `p` in auto mode, or all out of
-    /// it; whether auto mode is now on.
+    /// it; whether auto mode is now on. `None` without such a track.
     pub fn toggle_pattern_auto(&mut self, p: usize) -> Option<bool> {
-        let description = |on: &bool| if *on { "Auto on" } else { "Auto off" }.to_owned();
-        self.edit_named_by_result(p, description, generate::toggle_auto)
+        let description = |on: &Option<bool>| if *on == Some(true) { "Auto on" } else { "Auto off" }.to_owned();
+        self.edit_named_by_result(p, description, generate::toggle_auto).flatten()
     }
 
     /// Perform mode on pattern `p` on or off; whether it is now on.

@@ -2,16 +2,18 @@
 
 use super::{BEATS_PER_PAGE, BeatWindow, LABEL_CHARS, MIN_STEP_WIDTH, PAGE_BEATS, PAGE_STEPS_PER_BEAT, VOLUME_WIDTH};
 use crate::canvas::text_width;
-use crate::font;
 use crate::frame::{body_top, footer_top, margin};
 use crate::note_lane::{MAX_LANE, MAX_LANE_SET, MIN_LANE};
 use crate::panel::scroll_thumb::{self, BarSpot};
-use crate::panel::{Rect, row_at, step_under};
+use crate::panel::{row_at, step_under};
 use crate::pattern_ruler::PatternRuler;
+use crate::rect::Rect;
 use crate::scale::Scale;
+use crate::track_switches::TrackBox;
 use ordrumbox_core::num::non_negative;
+use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;
 use ordrumbox_core::{Pattern, Track};
-use ordrumbox_logic::block::{BEAT_UNITS, Zone};
+use ordrumbox_logic::block::{BEAT_UNITS, StepAt, Zone};
 
 mod face;
 mod fx_marks;
@@ -97,48 +99,14 @@ pub fn page_beats(width: i32, scale: Scale) -> i32 {
     PAGE_BEATS.into_iter().find(|&beats| fits(beats)).unwrap_or(BEATS_PER_PAGE)
 }
 
-/// The four switch boxes left of a track's name: mute and solo, and under
-/// them auto and lock.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TrackBox {
-    Mute,
-    Solo,
-    Auto,
-    Lock,
-}
-
-impl TrackBox {
-    pub const ALL: [Self; 4] = [Self::Mute, Self::Solo, Self::Auto, Self::Lock];
-
-    /// Its column (0 left) and line (0 top) in the block of four.
-    const fn place(self) -> (i32, i32) {
-        match self {
-            Self::Mute => (0, 0),
-            Self::Solo => (1, 0),
-            Self::Auto => (0, 1),
-            Self::Lock => (1, 1),
-        }
-    }
-
-    /// What it shows: a letter only where that letter is the key of the box
-    /// (M, S), a symbol where the box has no key.
-    #[must_use]
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::Mute => "M",
-            Self::Solo => "S",
-            Self::Auto => font::AUTO_MODE,
-            Self::Lock => font::LOCKED,
-        }
-    }
-
-    /// The spot it is on track `track`.
-    const fn spot(self, track: usize) -> Spot {
-        match self {
-            Self::Mute => Spot::Mute(track),
-            Self::Solo => Spot::Solo(track),
-            Self::Auto => Spot::Auto(track),
-            Self::Lock => Spot::Lock(track),
+impl Spot {
+    /// Switch box `b` of track `track`.
+    const fn of_box(b: TrackBox, track: usize) -> Self {
+        match b {
+            TrackBox::Mute => Self::Mute(track),
+            TrackBox::Solo => Self::Solo(track),
+            TrackBox::Auto => Self::Auto(track),
+            TrackBox::Lock => Self::Lock(track),
         }
     }
 }
@@ -281,10 +249,14 @@ impl Layout {
         Rect::new(self.grid_left, top, self.grid_width, self.lane_bottom - top)
     }
 
-    /// The ruler's beats and steps (those of a track of `steps_per_beat`),
-    /// above the rows.
+    /// The ruler above the rows: its beats, and the steps of the track of
+    /// `pattern` the `cursor` is on, else of the first.
     #[must_use]
-    pub fn ruler(&self, steps_per_beat: i32) -> PatternRuler {
+    pub fn ruler(&self, pattern: &Pattern, cursor: Option<StepAt>) -> PatternRuler {
+        let steps_per_beat = cursor
+            .and_then(|c| pattern.tracks.get(c.track))
+            .or(pattern.tracks.first())
+            .map_or(DEFAULT_STEPS_PER_BEAT, Track::steps_per_beat);
         let rect =
             Rect::new(self.grid_left, self.top - RULER_HEIGHT * self.scale, self.grid_width, RULER_HEIGHT * self.scale);
         PatternRuler::new(rect, (f64::from(self.start_beat), self.beat_width()), steps_per_beat, self.scale)
@@ -346,8 +318,16 @@ impl Layout {
         self.top + index(track).saturating_sub(index(self.first_track)).saturating_mul(self.row)
     }
 
+    /// Step `step` of the page, of a row of `steps_per_beat`, as it is drawn: the
+    /// gaps to the next step and row left out.
+    pub(super) fn step_cell(&self, track: usize, step: i64, steps_per_beat: i32) -> Rect {
+        let (x, gap) = (self.step_x(step, steps_per_beat), self.scale.px());
+        let width = (self.step_x(step + 1, steps_per_beat) - x - gap).max(1);
+        Rect::new(x, self.row_top(track), width, self.row - gap)
+    }
+
     /// The cell of a step of track `track` (`row_track`, its track, gives its steps per
-    /// beat); `None` when its beat is off the page.
+    /// beat), as it is drawn; `None` when its beat is off the page.
     #[must_use]
     pub fn cell_rect(&self, track: usize, beat: i32, step: i32, row_track: &Track) -> Option<Rect> {
         let steps_per_beat = row_track.steps_per_beat();
@@ -356,8 +336,7 @@ impl Layout {
             return None;
         }
         let at = i64::from(local_beat) * i64::from(steps_per_beat) + i64::from(step);
-        let x = self.step_x(at, steps_per_beat);
-        Some(Rect::new(x, self.row_top(track), self.step_x(at + 1, steps_per_beat) - x, self.row))
+        Some(self.step_cell(track, at, steps_per_beat))
     }
 
     /// Where `zone` is on the page: the rows shown and its time; `None` when
@@ -468,7 +447,7 @@ impl Layout {
         }
         let track = self.first_track + row_at(y, self.top, self.row).filter(|&t| t < self.tracks)?;
         if let Some(b) = TrackBox::ALL.into_iter().find(|&b| self.box_rect(track, b).contains(x, y)) {
-            return Some(b.spot(track));
+            return Some(Spot::of_box(b, track));
         }
         if x < self.grid_left {
             let on_name = x >= self.name_x && x < self.volume_x;

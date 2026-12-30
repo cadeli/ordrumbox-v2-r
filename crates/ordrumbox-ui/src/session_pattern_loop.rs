@@ -5,10 +5,8 @@
 //! clicked (the pattern goes on from there at once when it plays, and plays
 //! from there next time). A right-click opens the loop's menu.
 
-use ordrumbox_core::Track;
 use ordrumbox_core::pattern_engine::pattern_pass_ticks;
 use ordrumbox_core::steps::TICK;
-use ordrumbox_core::track::DEFAULT_STEPS_PER_BEAT;
 use ordrumbox_engine::{Mode, PatternLoop};
 
 use super::Session;
@@ -90,9 +88,7 @@ impl Session {
             let layout = self.roll_layout(size);
             return Some(layout.pattern_ruler(&self.roll_view(&layout)?));
         }
-        let layout = self.grid_layout(size)?;
-        let track = self.selection.cursor.and_then(|c| self.track(c.track)).or(self.pattern()?.tracks.first());
-        Some(layout.ruler(track.map_or(DEFAULT_STEPS_PER_BEAT, Track::steps_per_beat)))
+        Some(self.grid_layout(size)?.ruler(self.pattern()?, self.selection.cursor))
     }
 
     /// The steps of the pattern shown, counted by the ruler's lines.

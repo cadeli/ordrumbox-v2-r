@@ -2,7 +2,8 @@
 //! the stage show them pale, asleep, and never lit by the playhead.
 
 use crate::theme::{self, Rgb};
-use crate::view::MuteSolo;
+use crate::track_switches::MuteSolo;
+use ordrumbox_core::switch::is_silenced;
 
 /// How much of its colour what is not heard keeps.
 const SILENT_SHARE: f64 = 0.35;
@@ -27,11 +28,13 @@ impl Heard<'_> {
         ordrumbox_engine::host_muted(self.live_muted, t) || self.switches.get(t).is_some_and(|track| track.mute)
     }
 
-    /// Whether track `t` is not heard: muted, or not among those soloed.
+    /// Whether track `t` is not heard: by its mute, by a solo, or by a MIDI
+    /// controller, whose mute is over both.
     #[must_use]
     pub fn is_silent(self, t: usize) -> bool {
         let is_solo_on = self.switches.iter().any(|track| track.solo);
-        self.is_muted(t) || (is_solo_on && self.switches.get(t).is_some_and(|track| !track.solo))
+        ordrumbox_engine::host_muted(self.live_muted, t)
+            || self.switches.get(t).is_some_and(|track| is_silenced(track.mute, track.solo, is_solo_on))
     }
 }
 
@@ -49,6 +52,11 @@ mod tests {
         };
         assert_eq!(silent(&[plain, mute, plain], 0b100), [false, true, true]);
         assert_eq!(silent(&[plain, mute, solo], 0), [true, true, false]);
-        assert_eq!(silent(&[MuteSolo { mute: true, solo: true }, solo], 0), [true, false], "a mute wins over its solo");
+        assert_eq!(
+            silent(&[MuteSolo { mute: true, solo: true }, solo], 0),
+            [false, false],
+            "its solo wins over its mute"
+        );
+        assert_eq!(silent(&[plain, solo], 0b10), [true, true], "a MIDI controller's mute wins over a solo");
     }
 }

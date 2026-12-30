@@ -3,8 +3,8 @@
 
 use super::layout::compact_grid_height;
 use crate::editors;
-use crate::frame::{body_top, footer_top, margin};
-use crate::panel::Rect;
+use crate::frame::{MIN_STATUS_LINES, body_top, footer_top, margin};
+use crate::rect::Rect;
 use crate::scale::Scale;
 
 /// The room between the main editor and the note editor under it, per scale unit.
@@ -30,9 +30,6 @@ pub(super) const TRACK_EDITOR_ROUNDING: i32 = 9;
 /// synth editor's cards in five rows, the track editor's tabs. The smallest
 /// window is this wide even where the header and the live bar are narrower.
 const EDITORS_WIDTH: i32 = 1280;
-
-/// The footer status lines the smallest window leaves room for.
-pub(crate) const MIN_STATUS_LINES: usize = 1;
 
 /// What the window shows that sets the room the layout needs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

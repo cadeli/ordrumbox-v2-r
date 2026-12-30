@@ -119,10 +119,10 @@ impl Tools<'_> {
         Ok(answer)
     }
 
-    /// `togglePatternAuto`: every track of a pattern in or out of auto mode.
+    /// `togglePatternAuto`: every unlocked track of a pattern in or out of auto mode.
     pub(super) fn toggle_pattern_auto(&mut self, args: &Value) -> Result<Value, String> {
         let p = self.pattern_arg(args)?;
-        let on = self.editor.toggle_pattern_auto(p).ok_or("the pattern has no track to put in auto mode")?;
+        let on = self.editor.toggle_pattern_auto(p).ok_or("the pattern has no unlocked track to put in auto mode")?;
         Ok(object([("auto", Value::Bool(on))]))
     }
 

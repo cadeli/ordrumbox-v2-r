@@ -37,9 +37,12 @@ struct UpcomingLoop {
 /// it is asked does nothing and it never plays.
 #[derive(Default)]
 pub(super) struct Playback {
+    /// Before `controller`, as fields are dropped in order: the sound stops
+    /// first, so the audio thread never holds the last reference to what the
+    /// controller posted.
+    output: Option<Box<dyn AudioOutput>>,
     /// `None` when no audio device could be opened.
     controller: Option<Controller>,
-    output: Option<Box<dyn AudioOutput>>,
     /// What started `output`, to start it again when the session reloads
     /// (`None`: a session built without assets or by a test).
     start_output: Option<StartOutput>,
@@ -135,8 +138,11 @@ impl Playback {
         self.controller.as_mut()?.midi_track(editor.library(), channel, key)
     }
 
-    /// What started the sound, given up for a new session.
-    pub(super) fn take_start_output(&mut self) -> Option<StartOutput> {
+    /// Stop the sound for good; what started it, for a new session. Two
+    /// outputs never run at once: they would share the MIDI queues, which have
+    /// one reader and one writer.
+    pub(super) fn close_output(&mut self) -> Option<StartOutput> {
+        self.output = None;
         self.start_output.take()
     }
 

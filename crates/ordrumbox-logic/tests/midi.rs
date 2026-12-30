@@ -665,6 +665,8 @@ fn a_muted_track_stays_out_beside_one_of_its_name() {
     let tracks = r#"{"name":"KICK","notes":[{}]},{"name":"KICK","mute":true,"notes":[{"beat":1},{"beat":2}]}"#;
     assert_eq!(keys(&exported(tracks)).len(), 1);
     assert_eq!(keys(&exported(&tracks.replace("mute", "solo"))).len(), 2, "the one in solo alone");
+    let both = tracks.replace(r#""mute":true"#, r#""mute":true,"solo":true"#);
+    assert_eq!(keys(&exported(&both)).len(), 2, "its solo wins over its mute");
 }
 
 #[test]

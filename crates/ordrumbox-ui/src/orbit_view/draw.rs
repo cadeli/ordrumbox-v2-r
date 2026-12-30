@@ -13,11 +13,12 @@ use crate::canvas::{Canvas, text_width};
 use crate::character::{Character, outline_width};
 use crate::font;
 use crate::image::{Face, FaceCache};
+use crate::note_look::note_color;
 use crate::note_look::note_gradient;
 use crate::panel::hardware::{self, LCD_TEXT};
 use crate::theme::{self, Look, Rgb, TrackColor, WHITE};
 use crate::track_list::LineState;
-use crate::view::{Heard, note_color, repeats, silent_color};
+use crate::view::{Heard, repeats, silent_color};
 
 /// What Orbit shows.
 #[derive(Debug)]

@@ -1,5 +1,6 @@
 use super::*;
-use crate::view::{Body, MIN_STATUS_LINES, Shown, min_window_size};
+use crate::frame::MIN_STATUS_LINES;
+use crate::view::{Body, Shown, min_window_size};
 
 /// The pedals of `track_count` tracks in the smallest window of `scale`.
 fn smallest(scale: Scale, track_count: usize) -> (PedalLayout, Rect) {

@@ -13,7 +13,8 @@ use super::session_overlay::Overlay;
 use crate::file_request::{Export, FileTarget};
 use crate::frame;
 use crate::menu_action::MenuAction;
-use crate::panel::{Dropdown, Id, Rect};
+use crate::panel::{Dropdown, Id};
+use crate::rect::Rect;
 use crate::store;
 use crate::view::NoticeButton;
 use ordrumbox_core::{Library, ProjectRecord};
@@ -209,7 +210,7 @@ impl Session {
     /// own (one undo step), and selected; what was added, or why not.
     pub(super) fn import_song(&mut self, path: &Path) -> Result<String, String> {
         let record = self.project_file(path)?;
-        let synths = record.library.synths.clone().map(|presets| self.with_own_synths(presets));
+        let synths = record.library.synths.as_ref().map(|presets| self.with_own_synths(presets));
         let imported = self.editor.import_song(&record.library, synths)?;
         self.after_history(None);
         let mut message = format!(
@@ -235,7 +236,7 @@ impl Session {
         let name = record.name.clone().unwrap_or(fallback);
         let mut library = record.library;
         library.info.insert("name", Value::from(name.as_str()));
-        library.synths = library.synths.map(|presets| self.with_own_synths(presets));
+        library.synths = library.synths.map(|presets| self.with_own_synths(&presets));
         self.editor.load_library(library, record.selected_song);
         self.saving.project_file = Some(path.to_path_buf());
         self.show_library_put(record.selected_pattern);
@@ -246,7 +247,7 @@ impl Session {
     /// The library's own synth presets with those of a song file, `presets`,
     /// joined or replacing them: opening a song keeps the other presets.
     /// One the assets hold as it is stays theirs.
-    fn with_own_synths(&self, presets: Object) -> Object {
+    fn with_own_synths(&self, presets: &Object) -> Object {
         let mut own = self.editor.library().synths.clone().unwrap_or_default();
         let (shipped, others): (Vec<_>, Vec<_>) =
             presets.iter().partition(|(key, preset)| self.synths.assets.get(key) == Some(preset));

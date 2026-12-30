@@ -8,7 +8,8 @@ use ordrumbox_core::{Pattern, Track};
 use ordrumbox_logic::tries::Try;
 
 use crate::canvas::Canvas;
-use crate::panel::{Rect, fill_framed, fill_rounded, hardware};
+use crate::panel::{fill_framed, fill_rounded, hardware};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme::{self, Look, Rgb};
 use crate::view::repeats;

@@ -3,7 +3,8 @@
 //! the room shared evenly around them, so that a widened card has no empty
 //! end.
 
-use crate::panel::{Item, Rect};
+use crate::panel::Item;
+use crate::rect::Rect;
 
 /// `items` whose top-left corner is right of and under `(left, top)` (a
 /// card's controls, not its head) moved apart to share `room` more pixels

@@ -9,7 +9,8 @@ use super::layout::{DESCRIPTION_LINES, DemoLayout, TILE_COLUMNS};
 use super::{DemoBrowser, sketch, tile_row_count};
 use crate::canvas::{self, Canvas, fit, wrap_lines};
 use crate::font;
-use crate::panel::{self, Rect, scroll_thumb};
+use crate::panel::{self, scroll_thumb};
+use crate::rect::Rect;
 use crate::theme::{self, ACCENT, FOCUS, cartoon};
 
 /// The panel drawn: the grid of tiles or the list of the style open, and

@@ -8,11 +8,12 @@ use crate::canvas::{fit, text_width};
 use crate::control::Style;
 use crate::image;
 use crate::mixer::TrackKnob;
-use crate::panel::{Id, Item, Kind, Rect, Skin};
+use crate::panel::{Id, Item, Kind, Skin};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::stage_face;
 use crate::track_list::TrackList;
-use crate::view::MuteSolo;
+use crate::track_switches::MuteSolo;
 
 mod draw;
 mod performer;

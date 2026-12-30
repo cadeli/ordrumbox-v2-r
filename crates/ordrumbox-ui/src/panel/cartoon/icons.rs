@@ -2,7 +2,8 @@
 //! shows, and PLAY's triangle.
 
 use crate::canvas::Canvas;
-use crate::panel::{Rect, ViewButton};
+use crate::panel::ViewButton;
+use crate::rect::Rect;
 use crate::theme::Rgb;
 
 /// A stroke with round ends, from one point of the square to another.

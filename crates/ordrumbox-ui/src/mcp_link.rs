@@ -21,6 +21,7 @@ use ordrumbox_core::json::{self, Value};
 use ordrumbox_core::num;
 use ordrumbox_logic::tools::object;
 
+use crate::background::run_in_background;
 use crate::waker::Waker;
 use crate::{mcp, store};
 
@@ -89,7 +90,7 @@ impl Server {
         let (sender, requests) = mpsc::channel();
         let server = Self { requests, endpoint_text: text.to_file_text() };
         server.announce(endpoint)?;
-        thread::spawn(move || accept(&listener, &token, &sender, &waker));
+        run_in_background("mcp", move || accept(&listener, &token, &sender, &waker))?;
         Ok(server)
     }
 
@@ -146,17 +147,25 @@ fn accept(listener: &TcpListener, token: &str, sender: &Sender<Incoming>, waker:
             }
         };
         failing = false;
-        let (token, sender, waker) = (token.to_owned(), sender.clone(), waker.clone());
-        let slot = Arc::clone(&open);
-        thread::spawn(move || {
-            let _slot = slot;
-            // The bridge reports the error to its client; the window says it too.
-            if let Err(e) = serve(stream, &token, &sender, &waker)
-                && sender.send(Incoming::Failed(format!("MCP: a connection ended: {e}"))).is_ok()
-            {
-                waker.wake();
-            }
-        });
+        let served = {
+            let (token, sender, waker) = (token.to_owned(), sender.clone(), waker.clone());
+            let slot = Arc::clone(&open);
+            run_in_background("mcp connection", move || {
+                let _slot = slot;
+                // The bridge reports the error to its client; the window says it too.
+                if let Err(e) = serve(stream, &token, &sender, &waker)
+                    && sender.send(Incoming::Failed(format!("MCP: a connection ended: {e}"))).is_ok()
+                {
+                    waker.wake();
+                }
+            })
+        };
+        // Closed, its thread refused: the window says it, as for one that fails to open.
+        if let Err(e) = served
+            && report_failed_accept(sender, waker, &io::Error::other(e)).is_err()
+        {
+            return;
+        }
     }
 }
 

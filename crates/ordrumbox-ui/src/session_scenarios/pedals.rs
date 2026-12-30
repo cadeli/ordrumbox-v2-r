@@ -71,7 +71,7 @@ fn every_footswitch_changes_the_sound_and_gives_it_back() {
 }
 
 #[test]
-fn solo_plays_the_track_alone_and_a_muted_one_stays_silent() {
+fn solo_plays_the_track_alone_muted_or_not() {
     // The loudest of a beat: the KICK plays on 0 and 2, the SNARE on 0 and 1.
     let beats = |sound: &[f32]| [0, 1, 2].map(|beat| peak(&sound[beat * BEAT_FRAMES..][..BEAT_FRAMES]));
     let (mut s, mut audio, _dir) = pedals("pedals-solo", "");
@@ -83,8 +83,9 @@ fn solo_plays_the_track_alone_and_a_muted_one_stays_silent() {
     assert_eq!(beats(&heard(&mut s, &mut audio)), [together, snare, kick]);
 
     let (mut s, mut audio, _dir) = pedals("pedals-muted", r#","mute":true"#);
+    assert_eq!(beats(&heard(&mut s, &mut audio)), [kick, 0.0, kick], "muted");
     click(&mut s, Id::MixerToggle(1, Switch::Solo));
-    assert_eq!(peak(&heard(&mut s, &mut audio)), 0.0, "a mute wins over its solo");
+    assert_eq!(beats(&heard(&mut s, &mut audio)), [snare, snare, 0.0], "its solo wins over its mute");
 }
 
 #[test]

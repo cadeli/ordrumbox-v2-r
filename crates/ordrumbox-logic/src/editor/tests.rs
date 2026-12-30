@@ -596,7 +596,7 @@ fn a_batch_is_one_undo_step() {
         let t = e.add_track(0, "HH", 4).unwrap();
         e.add_note(0, t, 0, 1, 0.0);
         e.set_bpm(140.0, UndoStep::Own);
-        e.add_song("verse");
+        e.add_song("verse").unwrap();
         e.batch("inner", |e| e.set_pattern_tags(0, &[" rock ".into(), " ".into()]));
         t
     });
@@ -619,7 +619,7 @@ fn a_batch_is_one_undo_step() {
 fn song_settings() {
     let mut e = editor();
     assert!(e.set_song_settings(None, SongSettings { bpm: Some(90.0), ..SongSettings::default() }).is_err());
-    e.add_song("verse");
+    e.add_song("verse").unwrap();
     let settings = SongSettings { description: Some("intro"), bpm: Some(500.0), loop_measures: Some(8.0) };
     e.set_song_settings(None, settings).unwrap();
     let song = &e.library().songs[0];
@@ -633,8 +633,12 @@ fn song_settings() {
 fn a_song_is_renamed_in_one_step() {
     let mut e = editor();
     assert!(e.rename_song(None, "chorus").is_err());
-    e.add_song("verse");
-    assert_eq!(e.rename_song(None, "   "), Ok(false));
+    e.add_song("verse").unwrap();
+    e.add_song("bridge").unwrap();
+    e.set_selected_song(0);
+    assert_eq!(e.rename_song(None, "   "), Err("a song name cannot be empty".to_owned()));
+    let taken = Err("the library has a song named \"BRIDGE\" already".to_owned());
+    assert_eq!(e.rename_song(None, " BRIDGE "), taken);
     assert_eq!(e.rename_song(Some(0), " chorus "), Ok(true));
     assert_eq!(e.rename_song(None, "chorus"), Ok(false));
     let song = &e.library().songs[0];
@@ -649,7 +653,7 @@ fn clips_are_placed_by_id_or_name_and_refused_with_a_reason() {
     let mut e = editor();
     let no_song = Err("no song to edit: create a song first".to_owned());
     assert_eq!(e.add_pattern_at_measure("rock", 0, None, None), no_song);
-    e.add_song("verse");
+    e.add_song("verse").unwrap();
 
     let clip = e.add_pattern_at_measure("  ROCK ", 2, Some(0.75), None).unwrap();
     assert_eq!((clip.pattern_id.as_str(), clip.start_measure, clip.length_measures), ("rock", 2, 0.75));
@@ -662,14 +666,13 @@ fn clips_are_placed_by_id_or_name_and_refused_with_a_reason() {
         Err("no pattern named \"no such pattern\" in the library".to_owned())
     );
     assert_eq!(e.add_pattern_at_measure("", 0, None, None), Err("no pattern named \"\" in the library".to_owned()));
-    assert_eq!(e.repeat_pattern_at_measure(998, None), Err("no clip at measure 999".to_owned()));
     assert_eq!(e.remove_pattern_at_measure(998, None), Err("no clip at measure 999".to_owned()));
     assert_eq!(e.remove_pattern_clips("ghost", None), Ok(Vec::new()));
     assert_eq!(e.remove_pattern_clips("  ", None), Err("no pattern given to remove".to_owned()));
     assert_eq!(e.history().undo_len(), steps, "a refused edit is no step");
 
     // Repeated right after itself, on the next whole measure: 2 + 0.75 → measure 3, never on itself.
-    let repeat = e.repeat_pattern_at_measure(2, None).unwrap();
+    let repeat = e.repeat_song_clip(0, None).unwrap();
     assert_eq!((repeat.start_measure, repeat.length_measures), (3, 0.75));
     assert_eq!(e.library().songs[0].loop_measures, Some(3.75));
 
@@ -690,11 +693,12 @@ fn clips_are_placed_by_id_or_name_and_refused_with_a_reason() {
 #[test]
 fn songs_are_added_removed_and_selected_in_one_step() {
     let mut e = editor();
-    assert_eq!(e.add_song("  New one "), 0);
-    assert_eq!(e.add_song(""), 1);
-    assert_eq!(e.add_song("Untitled"), 2);
+    assert_eq!(e.add_song("  New one "), Ok(0));
+    assert_eq!(e.add_song(&e.new_song_name()), Ok(1));
+    assert_eq!(e.add_song(&e.new_song_name()), Ok(2));
+    assert!(e.add_song(" ").is_err() && e.add_song("new ONE").is_err());
     let songs: Vec<_> = e.library().songs.iter().map(|s| (s.id.as_str(), s.name.as_str())).collect();
-    assert_eq!(songs, [("new-one", "New one"), ("untitled", "Untitled"), ("untitled-2", "Untitled")]);
+    assert_eq!(songs, [("new-one", "New one"), ("untitled", "Untitled"), ("untitled-2", "Untitled 2")]);
     assert_eq!(e.selected_song(), 2, "a new song is selected");
     assert_eq!(e.set_selected_song(99), 2, "clamped to the list");
 
@@ -705,7 +709,7 @@ fn songs_are_added_removed_and_selected_in_one_step() {
     e.set_selected_song(1);
     assert!(e.remove_song(None));
     assert_eq!((e.library().songs.len(), e.selected_song()), (1, 0));
-    assert_eq!(e.history().next_undo(), Some("Delete song \"Untitled\""));
+    assert_eq!(e.history().next_undo(), Some("Delete song \"Untitled 2\""));
 
     // Undo selects the song it brings back, redo the one selected after the removal.
     e.undo();
@@ -719,7 +723,7 @@ fn songs_are_added_removed_and_selected_in_one_step() {
 #[test]
 fn a_moved_clip_takes_the_loop_along_in_one_step() {
     let mut e = editor();
-    e.add_song("verse");
+    e.add_song("verse").unwrap();
     let clip = ordrumbox_core::SongClip {
         pattern_id: "a".into(),
         start_measure: 0,
@@ -727,10 +731,11 @@ fn a_moved_clip_takes_the_loop_along_in_one_step() {
         offset_measures: 0.0,
         energy: 0.0,
     };
-    assert_eq!(e.add_song_clip(None, clip), Ok(true));
-    assert_eq!(e.move_song_clip(None, 0, 0), Ok(false));
-    assert_eq!(e.move_song_clip(None, 1, 3), Ok(false));
-    assert_eq!(e.move_song_clip(None, 0, 3), Ok(true));
+    assert!(e.add_song_clips(None, &[ordrumbox_core::SongClip { length_measures: 0.0, ..clip.clone() }]).is_err());
+    assert_eq!(e.add_song_clips(None, &[clip]), Ok(true));
+    assert_eq!(e.move_song_clips(None, &[(0, 0)]), Ok(false));
+    assert_eq!(e.move_song_clips(None, &[(1, 3)]), Ok(false));
+    assert_eq!(e.move_song_clips(None, &[(0, 3)]), Ok(true));
     let song = &e.library().songs[0];
     assert_eq!((song.clips[0].start_measure, song.loop_measures), (3, Some(5.0)));
     e.undo();

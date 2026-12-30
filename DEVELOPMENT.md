@@ -44,7 +44,8 @@ cargo build --release -p ordrumbox-app # target/release/ordrumbox(.exe)
 ```
 
 `cargo xtask audit` checks, over every crate: the dependencies against the
-table above, the banned names (`nb_`, `num_`, `_idx`, `get_`, `ctx`, `bar` for
+table above, the cycles between the modules of a crate (those there before the rule are listed in
+`crates/xtask/src/audit/module_cycles.rs`, a list that only gets shorter), the banned names (`nb_`, `num_`, `_idx`, `get_`, `ctx`, `bar` for
 a measure…), in identifiers and in file names (`helpers.rs`), a
 comment citing the web version's JS (`.js` files, "the JS"), `#[allow]`, `static mut`, `thread_local` and a `static` that can change (a lock, a cell, an atomic), a `pub use` outside `lib.rs` of
 something that is not one of the file's own submodules, the size of files
@@ -327,6 +328,15 @@ What changed a sound, how a file is read or written, a shipped kit, preset or de
 snapshots it rewrote, or "No snapshot changed". A change of the interface alone is not noted here: the user reads it in
 `CHANGELOG.md`, the code says how it works. An entry says what was true when it was written; when a later change undoes
 part of it, that part is taken out of it, so that no two entries contradict each other.
+
+`settings.json` has a `toasts` key, `true` or `false`, written when they are turned on or off; without it they are shown. No
+snapshot changed.
+
+A track both muted and soloed is heard in its pattern, as it was in a song and in the MIDI files: its solo wins, by one rule
+(`switch::is_silenced`) for the tracks and the rows, whatever plays, exports or shows them. A clip's energy follows it too: the
+light hits go to a track that is heard, where they could go to one a solo silences. `strip_settings` leaves the mute to its
+callers, so a muted track is heard when it is auditioned, as said below. Rewritten: `mapping_rust.txt`, the `volume` of the
+muted track `L` (1.7, its own; it was 0).
 
 A track silenced by another's solo still plays, unheard, as the sidechain key of a track that is heard, in a pattern and in a
 song (`Event::is_key_only`): the track soloed was not ducked any more, nor its compressor keyed. A track muted keys nothing,

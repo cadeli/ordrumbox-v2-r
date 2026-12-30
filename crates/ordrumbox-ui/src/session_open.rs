@@ -165,6 +165,7 @@ impl Session {
         session.load_color_scheme();
         session.load_controls();
         session.load_zoom();
+        session.load_toasts();
         session.load_resume();
         session
     }

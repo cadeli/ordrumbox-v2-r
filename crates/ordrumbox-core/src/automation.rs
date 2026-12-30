@@ -28,6 +28,7 @@ pub use target::{hertz_label, pan_label, percent_label};
 use crate::num::{db_to_gain, floor_u32, gain_to_db};
 use crate::song::BEATS_PER_MEASURE;
 use crate::steps::TICK;
+use crate::switch::is_silenced;
 use crate::{Pattern, Song, Track};
 
 /// Steps of a beat on an automation lane.
@@ -371,14 +372,14 @@ pub fn lanes_value_at_position(
 /// Whether track `t` of `tracks` is silent at `step` of a song with
 /// `lanes`: muted, or silenced by a solo. A solo lane that is on silences
 /// every instrument not soloed, in every pattern; without lanes this is the
-/// pattern's own mute and solo: with a track soloed, only the soloed ones play.
+/// pattern's own mute and solo ([`Pattern::is_track_silent`]).
 #[must_use]
 pub fn is_silent(tracks: &[Track], t: usize, lanes: &[AutomationLane], step: u32) -> bool {
     let Some(track) = tracks.get(t) else { return true };
     let solo =
         |track: &Track| lanes_value_at(lanes, &track.name, AutomationTarget::Solo, step).map_or(track.solo, is_on);
     let song_solo = lanes.iter().any(|lane| lane.plays(AutomationTarget::Solo) && lane.is_on_at(step) == Some(true));
-    if song_solo || tracks.iter().any(solo) { !solo(track) } else { is_muted(track, lanes, step) }
+    is_silenced(is_muted(track, lanes, step), solo(track), song_solo || tracks.iter().any(solo))
 }
 
 /// Whether `track` is muted at `step` of a song with `lanes`, the solos

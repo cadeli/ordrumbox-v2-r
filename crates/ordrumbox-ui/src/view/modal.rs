@@ -5,7 +5,8 @@
 //! its controls, outlined as the editors outline theirs.
 
 use crate::canvas::{Canvas, char_width, text_width};
-use crate::panel::{self, Id, Item, Kind, Rect, SPIN_SCREEN_H, Step};
+use crate::panel::{self, Id, Item, Kind, SPIN_SCREEN_H, Step};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::{font, menu, theme};
 

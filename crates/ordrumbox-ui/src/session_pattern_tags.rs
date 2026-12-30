@@ -5,7 +5,8 @@
 
 use super::Session;
 use crate::menu_action::{PatternAction, SongAction};
-use crate::panel::{Dropdown, Id, Rect, group_line};
+use crate::panel::{Dropdown, Id, group_line};
+use crate::rect::Rect;
 use ordrumbox_core::tags;
 
 /// What the patterns without a style are listed under.

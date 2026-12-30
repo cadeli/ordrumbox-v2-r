@@ -8,10 +8,11 @@ use ordrumbox_core::Switch;
 
 use crate::canvas::{Canvas, fit};
 use crate::character::{Character, Mood, outline_width};
-use crate::panel::{Id, Item, Kind, Rect, Skin, hardware};
+use crate::panel::{Id, Item, Kind, Skin, hardware};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme::{self, Look, TrackColor};
-use crate::view::MuteSolo;
+use crate::track_switches::MuteSolo;
 
 /// The width of the list, the space round what is in it, and the height of
 /// the line over it (at scale 1).

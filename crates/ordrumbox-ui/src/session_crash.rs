@@ -13,6 +13,6 @@ impl Session {
         };
         self.status.push(line);
         // Short, for the toast: the status line has the whole path.
-        self.say("orDrumbox crashed last time: see the line below");
+        self.say_also("orDrumbox crashed last time: see the line below");
     }
 }

@@ -86,7 +86,7 @@ impl App {
 
     /// Open the MIDI ports now chosen, the ones open closed first; what is
     /// open and what went wrong, to be said. Nothing when the ones open were
-    /// opened with the same settings.
+    /// opened with the same settings; what failed to open is tried again.
     fn open_midi(&mut self) -> Vec<String> {
         let mut said = Vec::new();
         let chosen = match ordrumbox_ui::MidiSettings::load(ordrumbox_ui::settings_path().as_deref()) {
@@ -113,24 +113,32 @@ impl App {
             ui: self.events_sender.clone(),
             waker: self.waker.clone(),
         };
+        // Whether each port chosen opened.
+        let mut is_open = true;
         match midi::open(&chosen.input, routes) {
             Ok(Some(input)) => {
                 said.push(format!("MIDI input: {}", input.name));
                 self.midi = Some(input);
             }
             Ok(None) => {}
-            Err(e) => said.push(e),
+            Err(e) => {
+                said.push(e);
+                is_open = false;
+            }
         }
         self.ui.session.set_midi_open(self.midi.is_some());
-        self.open_midi_out(&chosen, &mut said);
+        is_open &= self.open_midi_out(&chosen, &mut said);
         self.follow_midi_clock(chosen.clock_in, &mut said);
-        self.midi_chosen = Some(chosen);
+        self.midi_chosen = is_open.then_some(chosen);
         said
     }
 
-    /// Open the MIDI output now chosen, and send the clock through it if asked.
-    fn open_midi_out(&mut self, chosen: &ordrumbox_ui::MidiSettings, said: &mut Vec<String>) {
-        match midi_out::open(&chosen.output, self.midi_links.out.clone()) {
+    /// Open the MIDI output now chosen, and send the clock through it if asked;
+    /// `false` when it failed.
+    fn open_midi_out(&mut self, chosen: &ordrumbox_ui::MidiSettings, said: &mut Vec<String>) -> bool {
+        let opened = midi_out::open(&chosen.output, self.midi_links.out.clone());
+        let is_open = opened.is_ok();
+        match opened {
             Ok(Some(output)) => {
                 said.push(format!("MIDI output: {}", output.name()));
                 self.midi_out = Some(output);
@@ -139,6 +147,7 @@ impl App {
             Err(e) => said.push(e),
         }
         self.midi_links.out.set_clock(chosen.clock_out);
+        is_open
     }
 
     /// Follow the clock of the MIDI input, if `asked` and an input is open.
@@ -166,8 +175,9 @@ impl App {
             self.midi.as_ref().and_then(midi::Input::take_error),
             self.midi_out.as_ref().and_then(midi_out::Output::take_error),
         ];
-        for error in errors.into_iter().flatten() {
-            self.ui.session.say(&error);
+        let errors: Vec<String> = errors.into_iter().flatten().collect();
+        if !errors.is_empty() {
+            self.ui.session.say(errors.join("; "));
             redraw = true;
         }
         while let Ok(event) = self.events.try_recv() {
@@ -564,9 +574,9 @@ fn open_window(crash_log: ordrumbox_ui::CrashLog) -> Result<(), Box<dyn std::err
         screenshot: std::env::var_os("ORDRUMBOX_SCREENSHOT").filter(|v| !v.is_empty()).map(PathBuf::from),
         is_saved: false,
     };
-    let said = app.open_midi();
-    if !said.is_empty() {
-        app.ui.session.say(said.join("; "));
+    // After what the start said: a crash, a file opened.
+    for line in app.open_midi() {
+        app.ui.session.say_also(&line);
     }
     event_loop.run_app(&mut app)?;
     match app.error {

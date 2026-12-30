@@ -353,7 +353,7 @@ fn a_locked_track_holds_through_auto_mode_and_auto_leaves_it() {
     let mut rng = seeded(31.0);
     let (mut pattern, _) = generated("funk", &scales, &styles, &mut rng);
     pattern.tracks[0].compose_lock = true;
-    assert!(toggle_auto(&mut pattern));
+    assert_eq!(toggle_auto(&mut pattern), Some(true));
     assert!(!pattern.tracks[0].auto_mode && pattern.tracks[1..].iter().all(|t| t.auto_mode));
     let kick = pattern.tracks[0].clone();
     pattern.tracks[0].auto_mode = true;
@@ -362,6 +362,6 @@ fn a_locked_track_holds_through_auto_mode_and_auto_leaves_it() {
         run_loop(&mut g, &mut pattern, index);
     }
     assert_eq!(pattern.tracks[0].notes, kick.notes);
-    assert!(!toggle_auto(&mut pattern));
+    assert_eq!(toggle_auto(&mut pattern), Some(false));
     assert!(pattern.tracks[1..].iter().all(|t| !t.auto_mode));
 }

@@ -171,7 +171,7 @@ impl Session {
     fn list_key(
         &mut self,
         id: Id,
-        rect: panel::Rect,
+        rect: crate::rect::Rect,
         (values, labels, selected): (Vec<String>, Vec<String>, usize),
         key: PanelKey,
         up: UpKey,
@@ -220,7 +220,7 @@ impl Session {
     pub(super) fn open_select(
         &mut self,
         id: Id,
-        rect: panel::Rect,
+        rect: crate::rect::Rect,
         values: Vec<String>,
         labels: Vec<String>,
         selected: usize,

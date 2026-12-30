@@ -2,7 +2,7 @@
 //! step's cell each takes — side by side, in the track's order (as in the
 //! lane), when several are stacked.
 
-use crate::panel::Rect;
+use crate::rect::Rect;
 use ordrumbox_core::{Note, Track};
 
 /// The notes of `track` on step `step` of beat `beat`: their indices.

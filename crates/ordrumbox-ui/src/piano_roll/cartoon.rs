@@ -5,7 +5,8 @@
 use super::{BLACK_KEYS, RollLayout, RollView, note_midi, note_opacity, row_midi};
 use crate::canvas::Canvas;
 use crate::character::{Mood, draw_eyes};
-use crate::panel::{Rect, fill_rounded};
+use crate::panel::fill_rounded;
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme::{self, Rgb, WHITE};
 use crate::{font, theme::cartoon::pitch};

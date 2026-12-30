@@ -5,7 +5,8 @@
 
 use super::Session;
 use crate::menu_action::SynthPresetAction;
-use crate::panel::{Dropdown, Id, Rect, group_line};
+use crate::panel::{Dropdown, Id, group_line};
+use crate::rect::Rect;
 use ordrumbox_engine::synth_preset::tags::Facet;
 
 /// What the presets without an instrument are listed under.

@@ -12,7 +12,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::canvas::{Canvas, fit_end};
-use crate::panel::{self, Rect, next_matching, row_at};
+use crate::panel::{self, next_matching, row_at};
+use crate::rect::Rect;
 use crate::theme;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

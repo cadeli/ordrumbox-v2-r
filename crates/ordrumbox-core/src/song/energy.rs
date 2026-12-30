@@ -40,8 +40,8 @@ const BUSIEST: f64 = 8.0;
 pub fn written_energy(pattern: &Pattern) -> f64 {
     let ticks = pattern_ticks(pattern);
     let beats = ticks as f64 / f64::from(TICK);
-    let heard = pattern.tracks.iter().filter(|track| !track.mute);
-    let total: f64 = heard.map(|track| (onset_velocities(track, ticks) / beats).sqrt()).sum();
+    let heard = pattern.tracks.iter().enumerate().filter(|&(t, _)| !pattern.is_track_silent(t));
+    let total: f64 = heard.map(|(_, track)| (onset_velocities(track, ticks) / beats).sqrt()).sum();
     // Squared, so that a verse and a chorus, both busy, stand apart.
     (total / BUSIEST).min(1.0).powi(2)
 }
@@ -134,7 +134,7 @@ fn busiest_track(hits: &Hits, pattern: &Pattern, family: InstrumentFamily) -> Op
     let beats = pattern_ticks(pattern) as f64 / f64::from(TICK);
     let of_family = pattern.tracks.iter().enumerate();
     of_family
-        .filter(|(_, track)| !track.mute && instrument_family(&track.name) == family)
+        .filter(|&(t, track)| !pattern.is_track_silent(t) && instrument_family(&track.name) == family)
         .map(|(t, _)| (hits_of_track(hits, t).len(), t))
         .filter(|&(count, _)| count as f64 > ACCENTS_PER_BEAT * beats)
         .max_by_key(|&(count, t)| (count, std::cmp::Reverse(t)))
@@ -189,7 +189,9 @@ fn add_light_hits(hits: &mut Hits, pattern: &Pattern, t: usize, share: f64) {
 fn choked_places(hits: &Hits, pattern: &Pattern, t: usize) -> Vec<u32> {
     let Some(group) = pattern.tracks[t].choke() else { return Vec::new() };
     let is_other = |hit: &&Hit| {
-        hit.track != t && pattern.tracks.get(hit.track).is_some_and(|track| !track.mute && track.choke() == Some(group))
+        hit.track != t
+            && !pattern.is_track_silent(hit.track)
+            && pattern.tracks.get(hit.track).is_some_and(|track| track.choke() == Some(group))
     };
     hits.values().flatten().filter(is_other).map(|hit| hit.grid_tick).collect()
 }
@@ -198,6 +200,26 @@ fn choked_places(hits: &Hits, pattern: &Pattern, t: usize) -> Vec<u32> {
 mod tests {
     use super::*;
     use crate::{Library, Rng, Scales, expand_hits};
+
+    #[test]
+    fn the_tracks_that_count_are_those_heard() {
+        let (mut muted, mut soloed) = (pattern(), pattern());
+        muted.tracks[1].mute = true;
+        soloed.tracks[1].solo = true;
+        let hits = |pattern: &Pattern| {
+            let mut hits = expand_hits(pattern, 0, &mut Rng::new(1), &Scales::default());
+            shape_hits(&mut hits, pattern, ENERGY_MAX);
+            hits_of_track(&hits, 1).len()
+        };
+        assert_eq!(hits(&muted), 8, "no light hit on a hat not heard");
+        assert!(hits(&soloed) > 8);
+        let both = {
+            let mut both = soloed.clone();
+            both.tracks[1].mute = true;
+            both
+        };
+        assert_eq!((hits(&both), written_energy(&both)), (hits(&soloed), written_energy(&soloed)), "its solo wins");
+    }
 
     /// Four beats: a kick on each and one off it, eighth-note hats, a snare on 2 and 4, a bass line.
     fn pattern() -> Pattern {

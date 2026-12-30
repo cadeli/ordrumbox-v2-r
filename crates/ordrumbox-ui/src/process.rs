@@ -4,9 +4,9 @@
 use std::ffi::{OsStr, OsString};
 use std::process::Command;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
-use std::thread;
 
 use crate::Waker;
+use crate::background::run_in_background;
 
 /// `program` with `args`, without a console window flashing up on Windows
 /// (the release build has none of its own).
@@ -29,17 +29,18 @@ pub(crate) struct Opening(Receiver<Result<(), String>>);
 
 impl Opening {
     /// Open `target` ([`open_with_system`]); `waker` is called once it is known how that went.
-    pub(crate) fn start(target: OsString, waker: Option<Waker>) -> Self {
+    /// Why it cannot, when there is no thread for it.
+    pub(crate) fn start(target: OsString, waker: Option<Waker>) -> Result<Self, String> {
         let (sender, receiver) = mpsc::channel();
-        thread::spawn(move || {
+        run_in_background("opener", move || {
             // Unsent means the session is gone: no one left to tell.
             if sender.send(open_with_system(target)).is_ok()
                 && let Some(waker) = waker
             {
                 waker.wake();
             }
-        });
-        Self(receiver)
+        })?;
+        Ok(Self(receiver))
     }
 
     /// How it went, once known.

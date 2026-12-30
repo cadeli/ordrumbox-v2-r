@@ -4,7 +4,8 @@
 
 use crate::control::Style;
 use crate::editors::Choice;
-use crate::panel::{Id, Item, Kind, Rect, SynthButton};
+use crate::panel::{Id, Item, Kind, SynthButton};
+use crate::rect::Rect;
 use crate::scale::Scale;
 
 /// The bar's buttons: id, label, width (scale units).

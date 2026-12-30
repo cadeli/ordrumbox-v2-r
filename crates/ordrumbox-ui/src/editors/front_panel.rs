@@ -6,7 +6,8 @@
 use super::TrackView;
 use super::layout::{Rows, grey_out, knob_row_h};
 use crate::control::{Format, Spec};
-use crate::panel::{Id, Item, Kind, Rect};
+use crate::panel::{Id, Item, Kind};
+use crate::rect::Rect;
 use crate::synth_strip::wave_spin;
 use ordrumbox_core::json::Object;
 use ordrumbox_engine::synth_model as model;

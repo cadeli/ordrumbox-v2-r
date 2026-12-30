@@ -1,7 +1,8 @@
 use super::generation_tab::variant_options;
 use super::*;
 use crate::control::Style;
-use crate::panel::{EditorTab, GenerationTab, Id, Item, Rect};
+use crate::panel::{EditorTab, GenerationTab, Id, Item};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use ordrumbox_core::arp::ArpDirection;
 use ordrumbox_core::drum_taxonomy::instrument_family;

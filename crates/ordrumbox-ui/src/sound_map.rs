@@ -9,7 +9,8 @@ use crate::face_record::{FaceRecord, Member, NAME_H, RING};
 use crate::font;
 use crate::image::{Face, FaceCache};
 use crate::panel::hardware::{self, LCD_DIM, LCD_TEXT};
-use crate::panel::{Id, Item, Kind, MapControl, Rect, Skin};
+use crate::panel::{Id, Item, Kind, MapControl, Skin};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme;
 

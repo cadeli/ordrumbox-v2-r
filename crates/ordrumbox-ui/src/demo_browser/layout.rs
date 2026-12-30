@@ -1,7 +1,8 @@
 //! Where the parts of the demo browser are in a window.
 
 use crate::font;
-use crate::panel::{Rect, scroll_thumb};
+use crate::panel::scroll_thumb;
+use crate::rect::Rect;
 use crate::scale::Scale;
 
 /// Tiles in a row of the grid.

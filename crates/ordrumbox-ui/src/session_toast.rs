@@ -5,11 +5,16 @@
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
+use ordrumbox_core::json::Value;
+
 use super::Session;
 use crate::frame;
-use crate::panel::Rect;
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::view;
+
+/// The key of the toasts shown or not in `settings.json`.
+const TOASTS_KEY: &str = "toasts";
 
 /// How long a new message is shown as a toast.
 pub(super) const FLASH: Duration = Duration::from_secs(2);
@@ -85,8 +90,8 @@ pub(super) struct Flash {
 
 impl Flash {
     /// Toasts hidden (the footer takes the messages), or shown again.
-    fn toggle(&mut self) {
-        self.is_hidden = !self.is_hidden;
+    fn set_hidden(&mut self, is_hidden: bool) {
+        self.is_hidden = is_hidden;
         if self.is_hidden {
             self.toasts.clear();
         } else {
@@ -156,8 +161,29 @@ impl Session {
 
     /// View > Toasts: show or hide the messages that pop up over the window.
     pub fn toggle_toasts(&mut self) {
-        self.flash.toggle();
+        let saved = self.show_toasts(self.flash.is_hidden);
         self.message = if self.flash.is_hidden { "toasts off".into() } else { "toasts on".into() };
+        if let Err(e) = saved {
+            self.message = e;
+        }
+    }
+
+    /// The toasts shown when `is_shown`, else the messages in the footer; the
+    /// choice is kept in `settings.json`, or why it is not.
+    pub(super) fn show_toasts(&mut self, is_shown: bool) -> Result<(), String> {
+        self.flash.set_hidden(!is_shown);
+        self.saving.save_setting("toasts", TOASTS_KEY, Value::from(is_shown))
+    }
+
+    /// The toasts on or off, as the settings file says; shown when it does not.
+    pub(super) fn load_toasts(&mut self) {
+        let Some(value) = self.saving.setting(TOASTS_KEY) else { return };
+        match value.as_bool() {
+            Some(is_shown) => self.flash.set_hidden(!is_shown),
+            None => self
+                .status
+                .push(format!("settings.json: {TOASTS_KEY}: {} is not true or false, toasts shown", value.to_json())),
+        }
     }
 
     /// Before an input: the message shown, taken away so that what the

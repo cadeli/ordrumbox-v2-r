@@ -7,8 +7,8 @@ use std::time::Instant;
 use crate::canvas::{Canvas, fit, text_width};
 use crate::font;
 use crate::image::{Face, FaceCache};
-use crate::panel::Rect;
 use crate::panel::hardware::{self, LCD_TEXT};
+use crate::rect::Rect;
 use crate::scale::Scale;
 
 /// The height of the name under a record (at scale 1).

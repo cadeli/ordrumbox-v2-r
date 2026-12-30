@@ -119,8 +119,8 @@ impl Session {
         };
     }
 
-    /// The session loaded again from the user's files, as at start: the
-    /// sound output, the update check's waker, the MCP link, the action log
+    /// The session loaded again from the user's files, as at start: what
+    /// starts the sound output (closed first), the update check's waker, the MCP link, the action log
     /// and what the program was asked for or gave (its lock) kept; `message`
     /// shown, with the settings that could not be saved before. The library
     /// and the kits are written first ([`Self::write_pending`]).
@@ -130,7 +130,7 @@ impl Session {
         let action_log = std::mem::take(&mut self.action_log);
         let waker = self.updates.take_waker();
         let mcp = self.mcp.take();
-        let start_output = self.playback.take_start_output().unwrap_or_else(|| Box::new(no_output));
+        let start_output = self.playback.close_output().unwrap_or_else(|| Box::new(no_output));
         let offers = self.playback.offers();
         *self = Self::load(start_output, LibrarySource::UserFile);
         *self.playback.offers_mut() = offers;

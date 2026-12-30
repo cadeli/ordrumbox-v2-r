@@ -7,7 +7,8 @@ use ordrumbox_core::lfo::SYNC_RATES;
 
 use crate::editors::{LfoTarget, LfoView, MEASURE_RATES, grey_out, lfo_target};
 use crate::font;
-use crate::panel::{Id, Item, Kind, LfoControl, Rect};
+use crate::panel::{Id, Item, Kind, LfoControl};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme;
 

@@ -344,6 +344,24 @@ fn preview_sounds_while_stopped() {
 }
 
 #[test]
+fn a_muted_track_is_heard_when_auditioned_stopped_or_playing() {
+    let (library, _) =
+        Library::parse(r#"{"patterns":[{"name":"p","tracks":[{"name":"KICK","mute":true,"notes":[{}]}]}]}"#).unwrap();
+    for is_playing in [false, true] {
+        let (mut controller, mut audio) = controller();
+        let (mut l, mut r) = buffers();
+        if is_playing {
+            controller.play(&library, Mode::Pattern(0));
+        }
+        audio.render(&mut l, &mut r);
+        assert!(l.iter().all(|&s| s == 0.0), "muted: {is_playing}");
+        controller.preview(&library, 0, 0, None);
+        audio.render(&mut l, &mut r);
+        assert!(l.iter().any(|s| s.abs() > 0.01), "auditioned: {is_playing}");
+    }
+}
+
+#[test]
 fn a_chord_auditioned_sounds_all_its_notes_at_once() {
     let (library, _) = Library::parse(r#"{"patterns":[{"name":"p","tracks":[{"name":"KICK","notes":[]}]}]}"#).unwrap();
     let (mut controller, _audio) = controller();

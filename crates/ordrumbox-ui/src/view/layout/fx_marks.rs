@@ -3,7 +3,8 @@
 
 use super::Layout;
 use crate::editors::FX_COUNT;
-use crate::panel::{Rect, TAG};
+use crate::panel::TAG;
+use crate::rect::Rect;
 
 /// A mark of an effect under a row's volume slider, its gap to the next, and
 /// its gap under the slider's centre (the handle reaches 4 under it).

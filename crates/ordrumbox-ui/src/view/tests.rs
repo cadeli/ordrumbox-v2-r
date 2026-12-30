@@ -1,17 +1,20 @@
+use super::NOTE_GAP;
 use super::grid::{NoteLook, draw_fx_marks, draw_grid};
 use super::kit::{draw_kit, kit_counts};
 use super::layout::{COMPACT_ROWS, RULER_HEIGHT};
 use super::*;
-use super::{MIN_STATUS_LINES, NOTE_GAP};
 use crate::canvas::{Canvas, text_width};
+use crate::frame::MIN_STATUS_LINES;
 use crate::frame::{body_top, footer_top, margin};
 use crate::menu;
 use crate::note_lane::{MAX_LANE, MAX_LANE_SET, MIN_LANE};
+use crate::panel::ViewButton;
 use crate::panel::hardware::CARD_HEAD;
-use crate::panel::{Rect, ViewButton};
+use crate::rect::Rect;
 use crate::sample_overlay::{Overlay, Shape};
 use crate::scale::Scale;
 use crate::song_button::SongButton;
+use crate::track_switches::TrackBox;
 use ordrumbox_core::{Library, Note};
 
 #[test]

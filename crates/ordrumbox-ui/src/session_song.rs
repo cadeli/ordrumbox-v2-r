@@ -3,9 +3,6 @@
 //! song while the song mode is chosen. Its state and the gesture held in it
 //! are in `session_song_panel.rs`, its widgets in `session_song_cards.rs`.
 //!
-//! Projects are saved to `songs/` in the user data folder and, with Save as
-//! and Export, to a folder picked, as `.odbox` files.
-//!
 //! The mouse is in `session_song_mouse.rs`, the menus and the edits they
 //! lead to in `session_song_menu.rs`, project files in
 //! `session_project_files.rs`.
@@ -18,8 +15,9 @@ use ordrumbox_engine::Mode;
 use super::Session;
 use super::session_panel::PanelLayout;
 use super::session_types::{MainEditor, Workspace};
-use crate::panel::{Id, Item, Kind, Rect};
+use crate::panel::{Id, Item, Kind};
 use crate::play_mode::PlayMode;
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::song_button::SongButton;
 use crate::song_view::{self, Row, SongLayout, SongSpot, SongView};
@@ -174,7 +172,6 @@ impl Session {
             room: self.song_room(layout),
             loop_region: self.song_loop_marks(),
             is_loop_on: self.song_loop_region().is_some(),
-            zoom: self.song_panel.zoom(),
             taken_back: self.taken_back_lanes(),
             selected_clips: self.selected_clips(),
             lasso: self.song_lasso(layout),
@@ -236,14 +233,22 @@ impl Session {
         }
     }
 
-    /// A new song named `name`, selected; a song playing stops, as it is
-    /// not the one shown any more and the new one has nothing to play.
+    /// A new song named `name` (empty: a name of its own), selected; a song
+    /// playing stops, as it is not the one shown any more and the new one has
+    /// nothing to play. A name another song has is refused.
     pub(super) fn add_song(&mut self, name: &str) {
         let was_playing = self.is_song_playing();
+        let added = match name.trim() {
+            "" => self.editor.add_song(&self.editor.new_song_name()),
+            name => self.editor.add_song(name),
+        };
+        if let Err(refused) = added {
+            self.message = refused;
+            return;
+        }
         if was_playing {
             self.playback.stop();
         }
-        self.editor.add_song(name);
         self.song_panel.scroll_to_start();
         self.edited();
         if was_playing {
@@ -369,6 +374,18 @@ pub(super) mod tests {
         s.song_button(SongButton::New);
         type_entry(&mut s, "Second");
         assert_eq!((s.editor.selected_song(), s.song().unwrap().name.as_str()), (1, "Second"));
+        // A name another song has is refused; none at all is one of its own.
+        s.song_button(SongButton::New);
+        type_entry(&mut s, "second");
+        assert_eq!(s.message, "the library has a song named \"second\" already");
+        s.song_button(SongButton::Rename);
+        type_entry(&mut s, "S");
+        assert_eq!(s.message, "the library has a song named \"S\" already");
+        assert_eq!((s.editor.library().songs.len(), s.song().unwrap().name.as_str()), (2, "Second"));
+        s.song_button(SongButton::New);
+        type_entry(&mut s, "");
+        assert_eq!(s.song().unwrap().name, "Untitled");
+        s.undo();
         s.select_song(0);
         s.song_button(SongButton::Delete);
         assert_eq!((s.editor.selected_song(), s.editor.library().songs.len()), (0, 1));

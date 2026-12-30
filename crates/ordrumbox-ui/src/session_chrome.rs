@@ -310,7 +310,7 @@ pub(super) struct Chrome {
     /// What the help line says for what is under the pointer (`session_hints.rs`); `None`: the view's keys.
     pub(super) hint: Option<&'static str>,
     /// The control of a panel under the mouse that has a tooltip, and where it is.
-    pub(super) control_hover: Option<(Id, crate::panel::Rect)>,
+    pub(super) control_hover: Option<(Id, crate::rect::Rect)>,
     /// What the mouse holds on the grid.
     pub(super) grid_hold: Option<GridHold>,
     /// The last press on a track's name and when: a second one soon after opens the piano roll.

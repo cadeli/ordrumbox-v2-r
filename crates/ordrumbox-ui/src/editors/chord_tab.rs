@@ -7,7 +7,8 @@ use super::Choice;
 use super::layout::{Rows, share};
 use crate::chord_view::{CHORD_OCTAVES, ChordLength, ChordSettings};
 use crate::control::Spec;
-use crate::panel::{ChordControl, Id, Item, Kind, Rect};
+use crate::panel::{ChordControl, Id, Item, Kind};
+use crate::rect::Rect;
 use crate::theme;
 
 /// The height of the wheel (at scale 1).

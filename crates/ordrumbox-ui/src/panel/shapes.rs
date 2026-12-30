@@ -2,8 +2,9 @@
 //! (`hardware.rs`): centred labels, the arrows of a spin, waves; and the
 //! frame of a panel drawn over the window.
 
-use super::{Rect, cartoon};
+use super::cartoon;
 use crate::canvas::{Canvas, Direction, fit, text_width};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme::{self, Look, Rgb};
 

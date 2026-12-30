@@ -3,7 +3,8 @@
 
 use super::session;
 use crate::command::Command;
-use crate::panel::{self, Id, Kind, Rect};
+use crate::panel::{self, Id, Kind};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::view::{Shown, min_window_size};
 

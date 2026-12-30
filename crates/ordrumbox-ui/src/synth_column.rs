@@ -94,7 +94,7 @@ fn push_column(rows: Vec<Vec<Cell>>, (x, top): (i32, i32), row_h: i32, s: Scale)
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::panel::Rect;
+    use crate::rect::Rect;
     use crate::synth_card::Family;
     use crate::synth_cells::QUIET_H;
     use crate::synth_fields::all_fields;

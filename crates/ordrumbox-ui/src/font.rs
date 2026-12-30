@@ -60,9 +60,9 @@ pub const SMOOTH_QUARTERS: i32 = 6;
 
 /// A new line, a pattern made again.
 pub const REGENERATE: &str = "\u{266b}";
-/// Step to the choice before.
+/// Close what is open.
 pub const CLOSE: &str = "\u{d7}";
-/// The item before.
+/// Step to the choice before.
 pub const PREVIOUS: &str = "\u{25c4}";
 /// Step to the choice after; also a folded section.
 pub const NEXT: &str = "\u{25ba}";

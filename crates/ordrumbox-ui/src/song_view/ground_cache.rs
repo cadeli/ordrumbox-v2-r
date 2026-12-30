@@ -4,9 +4,9 @@
 use std::cell::RefCell;
 
 use super::draw::{draw_ground, draw_moving};
-use super::{MeasureZoom, Row, SongLayout, SongSpot, SongView};
+use super::{Row, SongLayout, SongSpot, SongView};
 use crate::canvas::Canvas;
-use crate::panel::Rect;
+use crate::rect::Rect;
 use crate::theme::{self, Rgb};
 use ordrumbox_core::{Pattern, Song};
 
@@ -36,7 +36,6 @@ struct GroundKey {
     room: u32,
     loop_region: Option<(u32, u32)>,
     is_loop_on: bool,
-    zoom: MeasureZoom,
     taken_back: Vec<bool>,
     selected_clips: Vec<usize>,
     hovered: Option<SongSpot>,
@@ -65,7 +64,6 @@ impl GroundKey {
             room,
             loop_region,
             is_loop_on,
-            zoom,
             taken_back,
             selected_clips,
             hovered,
@@ -85,7 +83,6 @@ impl GroundKey {
             room: *room,
             loop_region: *loop_region,
             is_loop_on: *is_loop_on,
-            zoom: *zoom,
             taken_back: taken_back.clone(),
             selected_clips: selected_clips.clone(),
             hovered: *hovered,
@@ -116,7 +113,6 @@ impl GroundKey {
             room,
             loop_region,
             is_loop_on,
-            zoom,
             taken_back,
             selected_clips,
             hovered,
@@ -133,7 +129,6 @@ impl GroundKey {
             && self.room == *room
             && self.loop_region == *loop_region
             && self.is_loop_on == *is_loop_on
-            && self.zoom == *zoom
             && self.taken_back == *taken_back
             && self.selected_clips == *selected_clips
             && self.current_pattern.as_deref() == *current_pattern
@@ -199,6 +194,7 @@ impl GroundCache {
 
 #[cfg(test)]
 mod tests {
+    use super::super::MeasureZoom;
     use super::*;
     use crate::scale::Scale;
     use ordrumbox_core::{Library, Note};
@@ -208,17 +204,16 @@ mod tests {
         let text = ordrumbox_test_support::asset_text("library.json");
         let library = Library::parse(&text).unwrap().0;
         let song = &library.songs[0];
-        let zoom = MeasureZoom::new(MeasureZoom::STEPS);
-        let layout = SongLayout::new(900, 600, Scale::ONE, 1, zoom);
+        let layout = SongLayout::new(900, 600, Scale::ONE, 1, MeasureZoom::default());
         let mut pixels = vec![0; 900 * 600];
         let canvas = Canvas::new(&mut pixels, 900, 600);
         let region = Rect::new(0, 0, 900, 600);
         let rows = super::super::rows(song, &library.patterns);
-        let view = SongView { rows: &rows, patterns: &library.patterns, ..key_view(song, zoom) };
+        let view = SongView { rows: &rows, patterns: &library.patterns, ..key_view(song) };
         let key = GroundKey::of(&view, &layout, region, &canvas);
         let is_kept = |patterns: &[Pattern]| {
             let rows = super::super::rows(song, patterns);
-            key.is_of(&SongView { rows: &rows, patterns, ..key_view(song, zoom) }, &layout, region, &canvas)
+            key.is_of(&SongView { rows: &rows, patterns, ..key_view(song) }, &layout, region, &canvas)
         };
         assert!(is_kept(&library.patterns), "nothing changed");
         let edited = |is_used: bool| {
@@ -233,7 +228,7 @@ mod tests {
     }
 
     /// A view of `song` playing, all else at rest; its rows and patterns to set.
-    fn key_view(song: &Song, zoom: MeasureZoom) -> SongView<'_> {
+    fn key_view(song: &Song) -> SongView<'_> {
         SongView {
             song: Some(song),
             rows: &[],
@@ -248,7 +243,6 @@ mod tests {
             room: 8,
             loop_region: None,
             is_loop_on: false,
-            zoom,
             taken_back: Vec::new(),
             selected_clips: Vec::new(),
             hovered: None,

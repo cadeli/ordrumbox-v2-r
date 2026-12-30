@@ -8,9 +8,9 @@ use ordrumbox_core::json::Object;
 use ordrumbox_engine::synth_model as model;
 
 use crate::canvas::Canvas;
-use crate::panel::Rect;
 use crate::panel::hardware::{self, LCD_DIM, LCD_GRID, LCD_TEXT};
 use crate::panel::scroll_thumb;
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::synth_card::{Card, Family, HEAD_H, PAD_Y, Plot};
 use crate::synth_matrix::MatrixList;

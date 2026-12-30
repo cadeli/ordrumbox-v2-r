@@ -4,7 +4,8 @@
 use super::keys_held::event;
 use super::{BEAT_FRAMES, listen, session};
 use crate::command::Command;
-use crate::panel::{self, EditorTab, Id, Item, Kind, LfoControl, Rect};
+use crate::panel::{self, EditorTab, Id, Item, Kind, LfoControl};
+use crate::rect::Rect;
 use crate::session::Session;
 use crate::session::session_panel::PanelKey;
 use crate::test_support::SIZE;

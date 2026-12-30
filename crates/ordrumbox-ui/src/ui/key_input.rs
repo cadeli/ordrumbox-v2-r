@@ -89,14 +89,7 @@ impl Ui {
         let code = event.key;
         let is_alt = code == Key::Alt;
         if !event.pressed {
-            // A Perform control let go, with Shift or not any more.
-            for held in [perform_key(code), jam_pad_key(code)].into_iter().flatten() {
-                if self.session.release_perform(Holder::Key, Some(held), Instant::now()) {
-                    return true;
-                }
-            }
-            // Alt pressed and released alone opens the menus, as on Windows.
-            return is_alt && std::mem::take(&mut self.alt_alone) && self.toggle_menu();
+            return self.key_released(code);
         }
         self.alt_alone = is_alt && !event.repeat;
         if is_alt {
@@ -146,15 +139,7 @@ impl Ui {
         // focus is (a button, a knob, an open list…), except while writing text: an open entry keeps it (it types a
         // space). Menus and the file picker are modal and take it first.
         if code == Key::Space && !control && !self.session.entry_open() {
-            if event.repeat {
-                return false;
-            }
-            if shift {
-                self.session.toggle_play_song();
-            } else {
-                self.session.toggle_play();
-            }
-            return true;
+            return self.play_key(event.repeat, shift);
         }
         // The keys of the rows (1-9 mute, Q-P hear) are read by their place, a
         // keyboard of its own on every layout; every other key is the one the
@@ -169,6 +154,31 @@ impl Ui {
         let size = self.size();
         let pressed = Pressed { code, key, is_row_key: row_key };
         session_key(&mut self.session, event, pressed, self.modifiers, size)
+    }
+
+    /// Space: play or stop the song with Shift, else the pattern. Whether to redraw.
+    fn play_key(&mut self, is_repeat: bool, is_song: bool) -> bool {
+        if is_repeat {
+            return false;
+        }
+        if is_song {
+            self.session.toggle_play_song();
+        } else {
+            self.session.toggle_play();
+        }
+        true
+    }
+
+    /// Key `code` let go. Whether to redraw.
+    fn key_released(&mut self, code: Key) -> bool {
+        // A Perform control let go, with Shift or not any more.
+        for held in [perform_key(code), jam_pad_key(code)].into_iter().flatten() {
+            if self.session.release_perform(Holder::Key, Some(held), Instant::now()) {
+                return true;
+            }
+        }
+        // Alt pressed and released alone opens the menus, as on Windows.
+        code == Key::Alt && std::mem::take(&mut self.alt_alone) && self.toggle_menu()
     }
 
     /// In JAM, the keys of the rows are the pads', 8 and 9 AUTO and EVOLVE:

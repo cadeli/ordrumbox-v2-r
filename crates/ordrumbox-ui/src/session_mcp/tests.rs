@@ -382,6 +382,21 @@ fn a_kit_tool_whose_kits_are_not_saved_fails() {
 }
 
 #[test]
+fn a_kit_tool_done_tells_the_samples_of_any_kit_not_loaded() {
+    let dir = scratch_dir("kits-sample-missing");
+    let mut s = session_with_kits(&dir);
+    let mapping = dir.join("holes.json");
+    std::fs::write(&mapping, r#"{"name":"holes","samples":[{"key":"SNARE","url":"gone.wav"}]}"#).unwrap();
+    let args = object([("filePath", Value::from(mapping.display().to_string()))]);
+    s.mcp_call("loadKitMapping", &args).unwrap();
+    // Kit "a" is changed and saved, whatever kit "holes" lacks.
+    let normalized = call(&mut s, "normalizeKit", r#"{"kit":"a"}"#).unwrap();
+    let told = get(&normalized, &["message"]).as_str().unwrap();
+    assert!(told.contains("1 sample not loaded, first: "), "{told}");
+    assert_eq!(s.message, told, "the window says it too");
+}
+
+#[test]
 fn kits_are_listed_chosen_and_changed() {
     let dir = scratch_dir("kits");
     let mut s = session_with_kits(&dir);
@@ -393,7 +408,7 @@ fn kits_are_listed_chosen_and_changed() {
     assert!(call(&mut s, "selectKit", r#"{"kit":"909"}"#).is_err());
 
     let normalized = call(&mut s, "normalizeKit", r#"{"kit":"a"}"#).unwrap();
-    assert_eq!(normalized.to_json(), r#"{"kit":"a","normalized":1}"#);
+    assert_eq!(get(&normalized, &["normalized"]).as_f64(), Some(1.0));
     let analyzed = call(&mut s, "analyzeSamples", r#"{"samples":["k.wav","none.wav"]}"#).unwrap();
     let results = get(&analyzed, &["results"]).as_array().unwrap();
     assert!(get(&results[0], &["peakDb"]).as_f64().is_some());

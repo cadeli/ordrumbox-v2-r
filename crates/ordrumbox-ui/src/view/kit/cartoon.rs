@@ -5,7 +5,8 @@
 use super::{KIT_ROW, KitLayout, KitView};
 use crate::canvas::Canvas;
 use crate::character::{Character, Mood, outline_width};
-use crate::panel::{Rect, fill_rounded};
+use crate::panel::fill_rounded;
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme::{self, Rgb, TrackColor};
 

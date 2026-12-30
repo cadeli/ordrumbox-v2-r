@@ -11,7 +11,7 @@ use ordrumbox_core::{Pattern, Song, Track};
 use ordrumbox_dsp::StripSettings;
 
 use super::strip_levels::{set_levels, set_per_tick};
-use crate::strip_settings::{StripLfo, strip_lfo, strip_settings, unmuted_volume};
+use crate::strip_settings::{StripLfo, strip_lfo, strip_settings};
 
 /// What the calmest clip adds to the high shelf of its tracks' equalizers, dB.
 const CALM_HIGH_DB: f64 = -10.0;
@@ -45,10 +45,6 @@ pub(super) fn settings_and_lfos(
         let track = &tracks[t];
         let volumes = volumes(song, tracks, t, &positions);
         let mut strip = strip_settings(track, span.bpm);
-        // The track's mute is `volume_at`'s: a lane can switch it off.
-        if track.mute && track.volume_lfo.is_none() {
-            strip.volume = unmuted_volume(track);
-        }
         let mut lfo =
             strip_lfo(i, track, span.first_tick, span.ticks).unwrap_or(StripLfo { track: i, ..StripLfo::default() });
         set_per_tick(&mut strip.volume, &mut lfo.volume, &volumes);

@@ -7,15 +7,18 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command as Process;
+use std::sync::{Arc, Mutex, Weak};
 use std::{env, fs, iter};
 
 use super::super::{LibrarySource, Session, no_output};
+use crate::audio_output::{AudioOutput, StartOutput};
 use crate::command::Command;
 use crate::overlay_key::OverlayKey;
 use crate::panel::Step;
 use crate::picker::Outcome;
 use crate::waker::Waker;
 use crate::{single_instance, store, user_data};
+use ordrumbox_engine::{Controller, SampleBank};
 use ordrumbox_test_support::scratch_dir;
 
 /// Set in the process of a test's own: the folder it lives in.
@@ -276,7 +279,7 @@ fn another_sound_output_never_costs_the_last_edits() {
             s.offer_devices(|| Ok(vec!["Speakers".into(), "Headphones".into()]));
             s.run(Command::Preferences);
             s.overlay_key(OverlayKey::Side(step));
-            // Past the metronome, the toasts, the text size and Cancel, to OK.
+            // Past the colour scheme, the text size, the toasts and Cancel, to OK.
             s.overlay_key(OverlayKey::Move(5));
             s.overlay_key(OverlayKey::Enter);
         };
@@ -304,6 +307,99 @@ fn another_sound_output_never_costs_the_last_edits() {
         choose_output(&mut s, Step::Previous);
         assert!(s.message.contains("your edits are in no file"), "{}", s.message);
         assert_eq!(shown_pattern(&s), "in memory");
+    });
+}
+
+#[test]
+fn toasts_turned_off_stay_off_at_the_next_start() {
+    in_own_user_folder("toasts_turned_off_stay_off_at_the_next_start", |_| {
+        let mut s = start();
+        assert!(!s.flash.is_hidden);
+        s.run(Command::Preferences);
+        // The toasts, past the colour scheme and the text size; then past Cancel, to OK.
+        s.overlay_key(OverlayKey::Move(2));
+        s.overlay_key(OverlayKey::Side(Step::Previous));
+        s.overlay_key(OverlayKey::Move(2));
+        s.overlay_key(OverlayKey::Enter);
+        assert_eq!((s.message(), s.flash.is_hidden), ("preferences kept", true));
+
+        let mut s = start();
+        assert!(s.flash.is_hidden, "kept by Preferences");
+        s.run(Command::ToggleToasts);
+        assert_eq!(s.message(), "toasts on");
+        assert!(!start().flash.is_hidden, "kept by View > Toasts");
+
+        set_setting("toasts", "3");
+        let s = start();
+        assert!(!s.flash.is_hidden);
+        let told = "settings.json: toasts: 3 is not true or false, toasts shown";
+        assert!(s.status.iter().any(|line| line == told), "{:?}", s.status);
+    });
+}
+
+#[test]
+fn preferences_kept_as_they_are_try_the_midi_ports_again() {
+    in_own_user_folder("preferences_kept_as_they_are_try_the_midi_ports_again", |_| {
+        let mut s = start();
+        s.offer_midi_outputs(|| Ok(vec!["Synth".into()]));
+        s.take_midi_change();
+        s.run(Command::Preferences);
+        // Past the MIDI output, its clock, the three settings of the window and Cancel, to OK.
+        s.overlay_key(OverlayKey::Move(6));
+        s.overlay_key(OverlayKey::Enter);
+        assert_eq!(s.message(), "preferences kept");
+        assert!(s.take_midi_change(), "the program opens those that failed");
+    });
+}
+
+/// A sound output that writes when it opens and closes, and whether the
+/// engine's controller, which holds the samples it plays, is then still there.
+#[derive(Debug)]
+struct TracedOutput {
+    trace: Arc<Mutex<Vec<&'static str>>>,
+    bank: Weak<SampleBank>,
+}
+
+impl AudioOutput for TracedOutput {
+    fn device(&self) -> &str {
+        "traced"
+    }
+
+    fn sample_rate(&self) -> u32 {
+        8000
+    }
+
+    fn take_error(&self) -> Option<String> {
+        None
+    }
+}
+
+impl Drop for TracedOutput {
+    fn drop(&mut self) {
+        let is_held = self.bank.strong_count() > 0;
+        self.trace.lock().unwrap().push(if is_held { "closed" } else { "closed after the samples" });
+    }
+}
+
+#[test]
+fn a_session_loaded_again_closes_its_sound_output_before_it_opens_another() {
+    in_own_user_folder("a_session_loaded_again_closes_its_sound_output_before_it_opens_another", |_| {
+        let trace = Arc::new(Mutex::new(Vec::new()));
+        let shared = Arc::clone(&trace);
+        let start_output: StartOutput = Box::new(move |bank, scales, synths| {
+            shared.lock().unwrap().push("opened");
+            let output = TracedOutput { trace: Arc::clone(&shared), bank: Arc::downgrade(&bank) };
+            // The audio side goes: what is left of the samples is the session's.
+            let (controller, _audio) = Controller::new(8000.0, bank, scales, synths);
+            Ok((Box::new(output) as Box<dyn AudioOutput>, controller))
+        });
+        let mut s = Session::load(start_output, LibrarySource::UserFile);
+        // The offline renders' samples: the controller's are then the last ones.
+        s.render = None;
+        s.reload("again".into());
+        s.render = None;
+        drop(s);
+        assert_eq!(*trace.lock().unwrap(), ["opened", "closed", "opened", "closed"]);
     });
 }
 

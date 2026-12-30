@@ -374,3 +374,17 @@ fn a_project_whose_kit_is_not_here_says_which_one_plays() {
     let told = format!("; no kit \"Kit of a friend\": kit {used} played");
     assert!(s.message.starts_with("project \"") && s.message.ends_with(&told), "{}", s.message);
 }
+
+#[test]
+fn what_the_start_says_is_not_hidden_by_the_files_opened_after() {
+    let dir = scratch_dir("start-says");
+    let mut s = demo_session(&dir).0;
+    s.say("your library starts as a copy");
+    for name in ["a.txt", "b.txt"] {
+        s.open_argument(&dir.join(name));
+    }
+    let lines: Vec<&str> = s.message().split("; ").collect();
+    assert_eq!(lines.len(), 3, "{lines:?}");
+    assert_eq!(lines[0], "your library starts as a copy");
+    assert!(lines[1].contains("a.txt: not a MIDI file") && lines[2].contains("b.txt: not a MIDI file"), "{lines:?}");
+}

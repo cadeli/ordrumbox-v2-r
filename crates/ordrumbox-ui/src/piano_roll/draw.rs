@@ -5,9 +5,9 @@ use ordrumbox_core::scales::OCTAVE;
 
 use super::*;
 use crate::note_lane::{BarColor, LaneBars};
+use crate::note_look::flat_note_color;
 use crate::note_look::{PLAYING_LIGHT, draw_ghost, note_gradient};
 use crate::theme::Look;
-use crate::view::flat_note_color;
 use crate::{font, playhead, zone_grips};
 
 /// Draw the piano roll; the list beside its title names the track.

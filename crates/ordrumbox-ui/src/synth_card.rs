@@ -5,7 +5,8 @@
 use ordrumbox_core::json::Object;
 use ordrumbox_engine::synth_model as model;
 
-use crate::panel::{Item, Rect};
+use crate::panel::Item;
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::synth_cells::{ENVELOPE_H, is_fader};
 use crate::synth_matrix::MatrixList;

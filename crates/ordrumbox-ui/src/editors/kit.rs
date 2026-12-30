@@ -8,7 +8,8 @@ use super::layout::*;
 use super::tables::{KIT_KNOBS, SHAPE_KNOBS, SHAPE_SLOTS, SHAPE_SWITCHES};
 use super::{KitControls, Shape};
 use crate::control::{Format, Spec};
-use crate::panel::{Id, Item, Kind, Rect};
+use crate::panel::{Id, Item, Kind};
+use crate::rect::Rect;
 use crate::scale::Scale;
 
 /// Knobs in a row of the kit editor.

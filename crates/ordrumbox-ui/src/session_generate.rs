@@ -97,7 +97,10 @@ impl Session {
 
     /// EVOLVE: every unlocked track in auto mode, or all out of it.
     pub fn toggle_pattern_auto(&mut self) {
-        let Some(on) = self.editor.toggle_pattern_auto(self.pattern_index) else { return };
+        let Some(on) = self.editor.toggle_pattern_auto(self.pattern_index) else {
+            self.message = "evolve: no unlocked track to write lines for".into();
+            return;
+        };
         self.edited();
         self.message =
             if on { "evolve: the unlocked tracks get new lines as they play".into() } else { "evolve off".into() };

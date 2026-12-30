@@ -31,7 +31,7 @@ fn one_track_ui() -> Ui {
 
 #[test]
 fn a_letter_on_a_switch_box_is_its_key() {
-    use crate::view::TrackBox;
+    use crate::track_switches::TrackBox;
     let boxes = [
         (TrackBox::Mute, Some(Command::Mute)),
         (TrackBox::Solo, Some(Command::Solo)),

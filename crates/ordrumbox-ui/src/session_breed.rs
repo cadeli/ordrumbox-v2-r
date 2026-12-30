@@ -17,7 +17,8 @@ use crate::breed_view::{DEFAULT_STRANGENESS, FACES, Family, FamilyLayout, child_
 use crate::canvas::Canvas;
 use crate::face_record::{jump_height, jump_progress};
 use crate::image;
-use crate::panel::{BreedControl, Id, Item, Rect};
+use crate::panel::{BreedControl, Id, Item};
+use crate::rect::Rect;
 use crate::scale::Scale;
 
 /// The part of a face's jumps the musicians play for: at rest before its end,

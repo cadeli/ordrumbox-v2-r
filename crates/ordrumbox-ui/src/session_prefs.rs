@@ -256,11 +256,11 @@ impl Session {
     /// OK: the draft applied. The sound output last: it reloads the session.
     pub(super) fn apply_preferences(&mut self) {
         let Some(Overlay::Preferences(prefs)) = self.chrome.overlay.take() else { return };
-        if prefs.toasts == self.flash.is_hidden {
-            self.toggle_toasts();
-        }
         self.message = "preferences kept".into();
         let mut errors = Vec::new();
+        if prefs.toasts == self.flash.is_hidden {
+            errors.extend(self.show_toasts(prefs.toasts).err());
+        }
         if prefs.text_size != self.text_size() {
             errors.extend(self.set_text_size(prefs.text_size).err());
         }
@@ -292,8 +292,8 @@ impl Session {
         Ok(())
     }
 
-    /// The MIDI rows of the draft that changed, saved: the program opens its
-    /// ports again. What could not be saved.
+    /// The MIDI rows of the draft that changed, saved: the program opens the
+    /// ports not open yet. What could not be saved.
     fn apply_midi_preferences(&mut self, prefs: &Prefs) -> Vec<String> {
         let rows = |row| prefs.rows.contains(&row);
         let settings = [
@@ -308,9 +308,10 @@ impl Session {
                 errors.push(format!("MIDI setting {key} not saved: {e}"));
                 continue;
             }
-            self.program.midi_changed = true;
             self.message = "MIDI settings chosen".into();
         }
+        // Changed or not: a port that failed to open is tried again.
+        self.program.midi_changed |= rows(Row::Midi) || rows(Row::MidiOut);
         errors
     }
 

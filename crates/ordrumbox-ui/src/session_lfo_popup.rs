@@ -13,7 +13,8 @@ use crate::editors::{self, DECAY_KEY, LfoView};
 use crate::lfo_popup::{LfoPopup, Shown};
 use crate::lfo_wave::LaneLfo;
 use crate::menu_action::ControlAction;
-use crate::panel::{self, Dropdown, Id, Item, Kind, LfoControl, Rect, SwingPath};
+use crate::panel::{self, Dropdown, Id, Item, Kind, LfoControl, SwingPath};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::ui_input::Button;
 

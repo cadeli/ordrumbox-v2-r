@@ -13,11 +13,13 @@ use ordrumbox_logic::block::StepAt;
 use crate::canvas::text_width;
 use crate::control::{Format, Spec};
 use crate::font;
-use crate::panel::{Id, Item, Kind, OrbitControl, Rect, Skin, Step};
+use crate::panel::{Id, Item, Kind, OrbitControl, Skin, Step};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme;
 use crate::track_list::{CONTROL_H, SWITCH_W, TrackList, fitting};
-use crate::view::{MuteSolo, Spot};
+use crate::track_switches::MuteSolo;
+use crate::view::Spot;
 
 mod draw;
 pub use draw::{OrbitView, draw};

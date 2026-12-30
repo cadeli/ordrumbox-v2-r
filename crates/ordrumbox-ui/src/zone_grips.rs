@@ -4,8 +4,8 @@
 //! resizes the selection.
 
 use crate::canvas::Canvas;
-use crate::panel::Rect;
 use crate::panel::scroll_thumb::Axis;
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme;
 use crate::ui_input::PointerShape;

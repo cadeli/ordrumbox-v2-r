@@ -4,7 +4,8 @@
 //! one shown filled with the colour of the header's STAGE.
 
 use crate::canvas::{Canvas, text_width};
-use crate::panel::{Rect, StageFace, fill_framed, fill_rounded};
+use crate::panel::{StageFace, fill_framed, fill_rounded};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme::{self, Look, WHITE, cartoon};
 

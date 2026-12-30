@@ -7,7 +7,8 @@
 
 use crate::editors::FX_COUNT;
 use crate::output;
-use crate::panel::{KNOB_SIZE, Rect};
+use crate::panel::KNOB_SIZE;
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::stage_face;
 

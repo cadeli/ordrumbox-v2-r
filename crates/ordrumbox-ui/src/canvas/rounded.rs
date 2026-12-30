@@ -4,7 +4,7 @@
 use std::ops::Range;
 
 use super::{Canvas, Rgb, lerp};
-use crate::panel::Rect;
+use crate::rect::Rect;
 
 /// No pixel of a row left unpainted.
 const NO_HOLE: Range<i32> = 0..0;

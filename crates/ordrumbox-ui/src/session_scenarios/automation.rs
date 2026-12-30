@@ -10,7 +10,7 @@ use crate::panel::Id;
 use crate::play_mode::PlayMode;
 use crate::stage_view::StageSpot;
 use crate::test_support::SIZE;
-use crate::view::MuteSolo;
+use crate::track_switches::MuteSolo;
 use ordrumbox_core::automation::{AutomationTarget, volume_level};
 
 /// Frames of a song step at 120 BPM.
@@ -145,7 +145,7 @@ fn the_lanes_taken_back_are_forgotten_with_their_song() {
     assert!(s.menu_state().has_overridden);
 
     let first = s.editor.selected_song();
-    let other = s.editor.add_song("other");
+    let other = s.editor.add_song("other").unwrap();
     s.editor.set_selected_song(other);
     run(&mut s, &mut audio, STEP);
     s.editor.set_selected_song(first);

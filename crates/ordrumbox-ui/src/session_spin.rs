@@ -108,7 +108,7 @@ mod tests {
     }
 
     /// The note editor's cycle spin: its rect and its choice shown.
-    fn cycle(s: &Session) -> (panel::Rect, usize) {
+    fn cycle(s: &Session) -> (crate::rect::Rect, usize) {
         let layout = s.panel_layout(SIZE.0, SIZE.1, SIZE.2);
         let item = panel::find(&layout.items, Id::NoteSpin("cycle")).expect("the cycle spin");
         let Kind::Spin { selected, .. } = item.kind else { panic!("{:?}", item.kind) };

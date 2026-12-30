@@ -9,6 +9,7 @@ use crate::json_record;
 use crate::pattern_macros::{Macro, Macros};
 use crate::record::{Issue, JsonField, SetField, TableField, out_of_range};
 use crate::steps::MAX_LOADED_BEAT_COUNT;
+use crate::switch::is_silenced;
 use crate::track::{MAX_TRACKS, Track};
 
 /// Keys read and dropped: `_revision` is runtime state; `application` and
@@ -86,6 +87,14 @@ impl Pattern {
     #[must_use]
     pub fn style_tag(&self) -> Option<&str> {
         self.tags.iter().map(|tag| tag.trim()).find(|tag| !tag.is_empty() && !crate::tags::is_feature(tag))
+    }
+
+    /// Whether track `t` is silent when the pattern plays by itself, without a
+    /// song's lanes: by its mute, or by a solo ([`is_silenced`]).
+    #[must_use]
+    pub fn is_track_silent(&self, t: usize) -> bool {
+        let is_any_soloed = self.tracks.iter().any(|track| track.solo);
+        self.tracks.get(t).is_none_or(|track| is_silenced(track.mute, track.solo, is_any_soloed))
     }
 
     /// The groove `track` plays and how much of it: its own when it has one,

@@ -91,8 +91,9 @@ pub fn is_slap(s: &StripSettings) -> bool {
     DelayMode::from_setting(f64::from(s.delay_mode)) == DelayMode::Slap
 }
 
-/// The strip parameters set for `track` on a new strip at `bpm`. Solo is not
-/// a track setting: the caller silences the other tracks.
+/// The strip parameters set for `track` on a new strip at `bpm`, its mute
+/// and solo aside: whether it is heard depends on the other tracks, and the
+/// caller silences it (an audition plays it all the same).
 #[must_use]
 pub fn strip_settings(track: &Track, bpm: f64) -> StripSettings {
     let mut s = StripSettings::default();
@@ -201,13 +202,10 @@ pub fn strip_settings(track: &Track, bpm: f64) -> StripSettings {
     s.reverb_send = fraction(track.reverb_send) as f32;
 
     if track.volume_lfo.is_none() {
-        s.volume = unmuted_volume(track);
+        s.volume = guarded(track.volume, defaults.volume, |s| s.volume);
     }
     if track.pan_lfo.is_none() {
         s.pan = guarded(track.pan, defaults.pan, |s| s.pan);
-    }
-    if track.mute {
-        s.volume = 0.0;
     }
     s
 }
@@ -281,12 +279,6 @@ pub fn set_strip_control(s: &mut StripSettings, target: AutomationTarget, value:
 /// `x` as a fraction, 0–1: 0 when not finite.
 fn fraction(x: f64) -> f64 {
     finite_or(x, 0.0).clamp(0.0, 1.0)
-}
-
-/// The volume of `track`'s strip, its mute aside: within the strip's range,
-/// the default's when it is not a number.
-pub(crate) fn unmuted_volume(track: &Track) -> f32 {
-    guarded(track.volume, Track::default().volume, |s| s.volume)
 }
 
 /// `x` as the strip plays it in the parameter `field` reads: `fallback` when

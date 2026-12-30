@@ -26,8 +26,9 @@ use crate::chord_view::{self, CHORD_OCTAVES, ChordLength, ChordWheel, WheelView,
 use crate::editors::ChordsView;
 use crate::face_record::jump_height;
 use crate::gesture::is_drag_start;
-use crate::panel::{self, ChordControl, EditorTab, Id, Item, Rect};
+use crate::panel::{self, ChordControl, EditorTab, Id, Item};
 use crate::piano_roll::{RollSpot, row_midi};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::view::Spot;
 

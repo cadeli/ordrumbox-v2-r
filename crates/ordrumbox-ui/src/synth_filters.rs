@@ -4,7 +4,7 @@
 //! series or in parallel) is a spin in its head. The faders and the curve
 //! take the height of the card's row.
 
-use crate::panel::Rect;
+use crate::rect::Rect;
 use crate::synth_card::{Block, Card, HEAD_H, PAD_X, PAD_Y, PLOT_GAP, PLOT_W, Plot, Source, is_bypassed};
 use crate::synth_cells::{GAP, KNOB_H, push_head, push_head_spin, push_row};
 use crate::synth_control::field_id;

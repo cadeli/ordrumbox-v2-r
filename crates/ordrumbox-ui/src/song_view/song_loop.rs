@@ -5,7 +5,7 @@
 use super::draw::Page;
 use super::*;
 use crate::loop_marks;
-use crate::panel::Rect;
+use crate::rect::Rect;
 use ordrumbox_core::automation::STEPS_PER_MEASURE;
 
 impl SongLayout {

@@ -113,8 +113,9 @@ impl Session {
     }
 
     /// The groups of tools of `session_mcp_tools.rs`, in the order they are asked.
-    const TOOL_GROUPS: [ToolGroup; 5] = [
+    const TOOL_GROUPS: [ToolGroup; 6] = [
         Session::mcp_song_tool,
+        Session::mcp_export_tool,
         Session::mcp_files_tool,
         Session::mcp_synth_tool,
         Session::mcp_kit_tool,
@@ -183,12 +184,19 @@ impl Session {
         Ok(summary)
     }
 
-    /// Where a tool writes `export` of `of`: the exports folder, under the
-    /// name the window would give.
-    pub(super) fn mcp_export_path(&self, export: Export, index: usize) -> Result<PathBuf, String> {
+    /// Where a tool writes `export` of the pattern, song or kit `index`: the
+    /// exports folder, under the name the window would give. What is there
+    /// already is replaced only when `args` say `overwrite`, as the window asks.
+    pub(super) fn mcp_export_path(&self, export: Export, index: usize, args: &Value) -> Result<PathBuf, String> {
         let dir = self.saving.exports_dir.as_ref().ok_or(NO_EXPORTS_DIR)?;
-        let name = self.export_file_name_of(export, index).ok_or(NOTHING_TO_EXPORT)?;
-        Ok(dir.join(name))
+        let path = dir.join(self.export_file_name_of(export, index).ok_or(NOTHING_TO_EXPORT)?);
+        if path.exists() && !optional_bool(args, "overwrite")?.unwrap_or(false) {
+            return Err(format!(
+                "{} already exists: pass overwrite once the user agrees to replace it",
+                path.display()
+            ));
+        }
+        Ok(path)
     }
 
     pub(super) fn mcp_import_midi(&mut self, args: &Value) -> Result<Value, String> {
@@ -470,7 +478,7 @@ impl Session {
     }
 
     /// Kit `k`, read from a folder or a mapping: the kits saved, its samples
-    /// told; `Err` when the kits were not saved or samples not loaded.
+    /// told; `Err` when the kits were not saved.
     pub(super) fn mcp_kit_added(&mut self, k: usize, message: String) -> Result<Value, String> {
         let told = self.kits_changed_told(message)?;
         let kit = &self.kits.kits()[k];

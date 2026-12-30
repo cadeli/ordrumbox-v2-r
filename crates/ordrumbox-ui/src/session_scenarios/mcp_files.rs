@@ -77,6 +77,28 @@ fn note_counts(pattern: &Pattern) -> Vec<(&str, usize)> {
 }
 
 #[test]
+fn an_export_already_there_is_replaced_only_when_asked() {
+    let dir = scratch_dir("mcp-export-twice");
+    let mut s = session(&dir);
+    for (tool, args) in [
+        ("savePatternToJson", r#""patternName":"beat""#),
+        ("exportPatternWav", r#""patternName":"beat""#),
+        ("exportPatternStems", r#""patternName":"beat""#),
+        ("exportPatternMidi", r#""patternName":"beat""#),
+        ("exportSongWav", r#""song":0"#),
+        ("exportSongMidi", r#""song":0"#),
+        ("exportSongStems", r#""song":0"#),
+        ("exportSong", r#""song":0"#),
+        ("exportKitMapping", r#""kit":"b""#),
+    ] {
+        let file = written(&mut s, tool, &format!("{{{args}}}"));
+        let refused = s.mcp_call(tool, &json::parse(&format!("{{{args}}}")).unwrap()).unwrap_err();
+        assert!(refused.contains("already exists: pass overwrite"), "{tool}: {refused}");
+        assert_eq!(written(&mut s, tool, &format!(r#"{{{args},"overwrite":true}}"#)), file, "{tool}");
+    }
+}
+
+#[test]
 fn a_pattern_exported_by_the_tools_is_read_back() {
     let dir = scratch_dir("mcp-pattern-files");
     let mut s = session(&dir);

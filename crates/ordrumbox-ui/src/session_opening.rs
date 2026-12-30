@@ -12,7 +12,10 @@ impl Session {
     pub(super) fn open_outside(&mut self, target: impl Into<OsString>) {
         let target = target.into();
         self.message = format!("opening {}", target.display());
-        self.program.openings.push(Opening::start(target, self.updates.waker().cloned()));
+        match Opening::start(target, self.updates.waker().cloned()) {
+            Ok(opening) => self.program.openings.push(opening),
+            Err(e) => self.message = format!("not opened: {e}"),
+        }
     }
 
     /// Tell what the system could not open since the last call; whether there was something.

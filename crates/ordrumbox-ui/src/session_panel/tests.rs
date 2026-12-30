@@ -189,7 +189,7 @@ fn every_track_editor_tab_fits_the_smallest_window() {
             }
         }
         let c = view::header_controls(width, scale);
-        let right = |r: panel::Rect| r.right();
+        let right = |r: crate::rect::Rect| r.right();
         assert!(right(c.track_editor) <= width && right(c.note_editor) <= width, "scale {scale}");
     }
     // The constant is the tallest tab, not more: the window is no taller than it needs.

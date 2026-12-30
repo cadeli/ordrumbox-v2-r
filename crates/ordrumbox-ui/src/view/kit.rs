@@ -5,7 +5,8 @@ use crate::canvas::{Canvas, Direction, chars_width, fit, fit_end, text_width};
 use crate::frame::{body_top, footer_top, margin, panels_bottom};
 use crate::panel::hardware::{self, CARD_HEAD, LCD_DIM, LCD_TEXT};
 use crate::panel::scroll_thumb;
-use crate::panel::{Rect, row_at, stroke};
+use crate::panel::{row_at, stroke};
+use crate::rect::Rect;
 use crate::sample_overlay::Overlay;
 use crate::scale::Scale;
 use crate::theme::{self, Look};
@@ -455,8 +456,8 @@ impl KitLayout {
         (i < count).then_some(i)
     }
 
-    /// Where the waveform goes: the screen inside its own card, under the
-    /// row the table and the sample share.
+    /// The waveform's screen, inside its own card, under the row the table
+    /// and the sample share: the waveform fills its [`hardware::screen_inside`].
     pub fn envelope_rect(&self) -> Rect {
         let s = self.scale;
         let y = self.wave_y + CARD_HEAD * s + 4 * s;
@@ -597,18 +598,18 @@ fn draw_kit_sample(canvas: &mut Canvas, kit: &KitView, layout: &KitLayout) {
 
     // The waveform, on a screen of its own: smoothed from the bottom, how it plays over it.
     hardware::draw_card(canvas, layout.wave_card(), Some(layout.head_h()), false, scale);
-    let Rect { x, y, w: width, h: height } = layout.envelope_rect();
-    if kit.envelope.is_empty() || width <= 0 || height <= 4 * scale {
+    let screen = layout.envelope_rect();
+    if kit.envelope.is_empty() || screen.w <= 0 || screen.h <= 4 * scale {
         return;
     }
-    hardware::draw_screen(canvas, Rect::new(x, y, width, height), scale);
-    let t = scale.px();
-    let (x, y, width, height) = (x + 2 * t, y + 2 * t, width - 4 * t, height - 4 * t);
+    hardware::draw_screen(canvas, screen, scale);
+    let wave = hardware::screen_inside(screen, scale);
+    let Rect { x, y, w: width, h: height } = wave;
     match theme::look() {
         Look::Flat => {
             canvas.draw_profile((x, y + height, width), height, (kit.envelope, 1.0), Direction::Up, ENVELOPE);
         }
-        Look::Cartoon => cartoon::draw_waveform(canvas, kit, Rect::new(x, y, width, height), scale),
+        Look::Cartoon => cartoon::draw_waveform(canvas, kit, wave, scale),
     }
     if let Some(overlay) = &kit.overlay {
         overlay.draw(canvas, (x, y, width, height), scale);

@@ -26,7 +26,7 @@ impl Tools<'_> {
     }
 
     pub(super) fn create_song(&mut self, args: &Value) -> Result<Value, String> {
-        let name = self.editor.free_song_name(text(args, "name")?, None).map_err(|e| format!("name: {e}"))?;
+        let name = text(args, "name")?.trim();
         let settings = song_settings(args)?;
         let clips = match args.get("clips") {
             None | Some(Value::Null) => Vec::new(),
@@ -36,7 +36,7 @@ impl Tools<'_> {
             }
         };
         let s = self.editor.try_batch(&format!("Add song \"{name}\""), |editor| {
-            let s = editor.add_song(name);
+            let s = editor.add_song(name).map_err(|e| format!("name: {e}"))?;
             for (id, start, length) in &clips {
                 editor.add_pattern_at_measure(id, *start, *length, Some(s))?;
             }
@@ -106,8 +106,7 @@ impl Tools<'_> {
 
     pub(super) fn rename_song(&mut self, args: &Value) -> Result<Value, String> {
         let s = find_song(self.editor, args)?;
-        let name = self.editor.free_song_name(text(args, "newName")?, Some(s)).map_err(|e| format!("newName: {e}"))?;
-        self.editor.rename_song(Some(s), name)?;
+        self.editor.rename_song(Some(s), text(args, "newName")?).map_err(|e| format!("newName: {e}"))?;
         Ok(song_json(self.library(), s))
     }
 
@@ -125,18 +124,24 @@ impl Tools<'_> {
             .map(|(i, _)| i)
             .collect();
         let index = match found.as_slice() {
-            [] => return Err(format!("no clip at measure {start}")),
+            [] => return Err(no_clip_at(start)),
             [index] => *index,
             _ => return Err(format!("several clips start at measure {start}: give patternName")),
         };
-        self.editor.move_song_clip(Some(s), index, to)?;
+        self.editor.move_song_clips(Some(s), &[(index, to)])?;
         Ok(song_json(self.library(), s))
     }
 
     pub(super) fn repeat_clip(&mut self, args: &Value) -> Result<Value, String> {
         let s = find_song(self.editor, args)?;
         let start = whole(args, "startMeasure")?;
-        let clip = self.editor.repeat_pattern_at_measure(start, Some(s))?;
+        let first = self.library().songs[s].clips.iter().position(|clip| clip.start_measure == start);
+        let clip = self.editor.repeat_song_clip(first.ok_or_else(|| no_clip_at(start))?, Some(s))?;
         Ok(object([("clip", clip_json(self.library(), &clip)), ("song", song_json(self.library(), s))]))
     }
+}
+
+/// Why no clip was found at `start`, the measure as the caller counts it: from 0.
+fn no_clip_at(start: u32) -> String {
+    format!("no clip at measure {start}")
 }

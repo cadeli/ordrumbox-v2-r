@@ -18,7 +18,8 @@ use crate::editors::{
     self, FX_DEFS, FX_KNOBS, GENERATION_COMPOSE, GENERATION_ENGINE, GENERATION_GROOVY, GENERATION_MANUAL,
     GenerationRow, KIT_KNOBS, KNOB_BAR, LOOP_PROPS, NOTE_GROUPS, NOTE_KNOBS, NoteRow,
 };
-use crate::panel::{EditorTab, Id, Item, Kind, Rect, Skin};
+use crate::panel::{EditorTab, Id, Item, Kind, Skin};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::{frame, view};
 

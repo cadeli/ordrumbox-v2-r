@@ -135,7 +135,7 @@ impl Session {
     /// click opens its list: `session_spin.rs`).
     fn press_spin(
         &mut self,
-        rect: panel::Rect,
+        rect: crate::rect::Rect,
         (id, values, selected): (Id, Vec<String>, usize),
         (x, y): (i32, i32),
         (scale, shift): (Scale, bool),
@@ -152,7 +152,7 @@ impl Session {
 
     /// The value of the button of `buttons` at `(x, y)`, if any: a button is
     /// one step a click, however fast the clicks, never a double-click.
-    fn step_button<T: Copy>(&mut self, buttons: [(panel::Rect, T); 2], x: i32, y: i32) -> Option<T> {
+    fn step_button<T: Copy>(&mut self, buttons: [(crate::rect::Rect, T); 2], x: i32, y: i32) -> Option<T> {
         let (_, value) = buttons.into_iter().find(|(r, _)| r.contains(x, y))?;
         self.chrome.widgets.last_click.forget();
         Some(value)

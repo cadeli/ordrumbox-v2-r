@@ -9,7 +9,7 @@ use ordrumbox_core::SoundChoice;
 use ordrumbox_core::arp::ArpDirection;
 use ordrumbox_core::groove::PICKED_GROOVE_AMOUNT;
 use ordrumbox_core::json::Value;
-use ordrumbox_core::{Groove, SetField, Track};
+use ordrumbox_core::{Groove, Note, Scales, SetField, Track};
 use ordrumbox_logic::UndoStep;
 
 use super::session_cartridge::{fx_switch, fx_type_updates};
@@ -227,7 +227,7 @@ impl Session {
 
     /// The Sound tab's instrument menus under `rect` (`current` is the
     /// track's instrument): the categories of the instruments that have samples.
-    pub(super) fn instrument_menu(&mut self, current: &str, rect: crate::panel::Rect) {
+    pub(super) fn instrument_menu(&mut self, current: &str, rect: crate::rect::Rect) {
         let sampled = self.sampled_instruments();
         let lines = session_instrument_menu::category_lines_where(|id| sampled.contains(id));
         let title = format!("Instrument: {current}");
@@ -325,19 +325,8 @@ impl Session {
         let name = self.track_name(t);
         match id {
             Id::TrackSelect(key) => {
-                // An effect's type turns the effect on, as a wave turns its LFO on.
                 let Some(track) = self.track(t) else { return };
-                let updates = match editors::fx_of_type(key) {
-                    Some(fx) => fx_type_updates(track, fx, value),
-                    None if key == "groove" => match groove_updates(track, value) {
-                        Some(updates) => updates,
-                        None => return,
-                    },
-                    None if editors::NUMERIC_SELECTS.contains(&key) => {
-                        vec![(key, Value::from(value).to_number().map_or(Value::Null, Value::Number))]
-                    }
-                    None => vec![(key, Value::String(value.to_owned()))],
-                };
+                let Some(updates) = select_updates(track, key, value) else { return };
                 self.update_track(t, &updates, &format!("{} on {name}", history_label(id)), UndoStep::Own);
             }
             Id::LfoAdd => {
@@ -366,27 +355,7 @@ impl Session {
             },
             Id::NoteSelect(key) => {
                 let Some(note) = self.shown_note(t) else { return };
-                let (field, arp) = if key == "arpScale" {
-                    (
-                        "arpScale",
-                        editors::arp_value(
-                            &note,
-                            &self.generators.scales,
-                            ArpChange { scale: Some(value), ..ArpChange::default() },
-                        ),
-                    )
-                } else {
-                    let direction = ArpDirection::from_name(value);
-                    (
-                        "arpDirection",
-                        editors::arp_value(
-                            &note,
-                            &self.generators.scales,
-                            ArpChange { direction, ..ArpChange::default() },
-                        ),
-                    )
-                };
-                let updates = [(field, Value::String(value.to_owned())), ("arp", arp)];
+                let updates = arp_updates(&note, &self.generators.scales, key, value);
                 self.update_note(t, &updates, &format!("Edit note {} on {name}", history_label(id)), UndoStep::Own);
             }
             _ => {}
@@ -510,6 +479,35 @@ impl Session {
             Err(e) => self.message = e,
         }
     }
+}
+
+/// What choosing `value` in the select of the setting `key` changes on
+/// `track`, `None` for a value it does not have. An effect's type turns the
+/// effect on, as a wave turns its LFO on.
+fn select_updates(track: &Track, key: &'static str, value: &str) -> Option<Vec<(&'static str, Value)>> {
+    if let Some(fx) = editors::fx_of_type(key) {
+        return Some(fx_type_updates(track, fx, value));
+    }
+    if key == "groove" {
+        return groove_updates(track, value);
+    }
+    let value = if editors::NUMERIC_SELECTS.contains(&key) {
+        Value::from(value).to_number().map_or(Value::Null, Value::Number)
+    } else {
+        Value::from(value)
+    };
+    Some(vec![(key, value)])
+}
+
+/// What choosing `value` as the arpeggio's scale or, for any other `key`, its
+/// direction changes on `note`.
+fn arp_updates(note: &Note, scales: &Scales, key: &str, value: &str) -> [(&'static str, Value); 2] {
+    let (field, change) = if key == "arpScale" {
+        ("arpScale", ArpChange { scale: Some(value), ..ArpChange::default() })
+    } else {
+        ("arpDirection", ArpChange { direction: ArpDirection::from_name(value), ..ArpChange::default() })
+    };
+    [(field, Value::from(value)), ("arp", editors::arp_value(note, scales, change))]
 }
 
 /// The updates the groove select `name` makes to `track`: none of its own

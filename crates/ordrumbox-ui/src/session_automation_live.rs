@@ -12,10 +12,11 @@
 
 use super::Session;
 use super::session_chrome::GridHold;
-use crate::panel::{Id, Item, Kind, Rect};
+use crate::panel::{Id, Item, Kind};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme::TAKEN_BACK;
-use crate::view::MuteSolo;
+use crate::track_switches::MuteSolo;
 use ordrumbox_core::automation::{
     AutomationKind, AutomationStroke, AutomationTarget, is_on, lanes_value_at_position, switch_value,
 };

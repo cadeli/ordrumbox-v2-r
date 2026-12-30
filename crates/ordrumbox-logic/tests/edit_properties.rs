@@ -52,7 +52,7 @@ const COMMAND_NAMES: [&str; 58] = [
     "add_pattern",
     "add_pattern_at_measure",
     "add_song",
-    "add_song_clip",
+    "add_song_clips",
     "add_track",
     "batch",
     "change_track_name",
@@ -67,7 +67,7 @@ const COMMAND_NAMES: [&str; 58] = [
     "next_steps_per_beat",
     "load_library",
     "move_pattern",
-    "move_song_clip",
+    "move_song_clips",
     "move_track",
     "nudge_note",
     "paste_step_notes",
@@ -83,7 +83,7 @@ const COMMAND_NAMES: [&str; 58] = [
     "remove_track",
     "rename_pattern",
     "rename_song",
-    "repeat_pattern_at_measure",
+    "repeat_song_clip",
     "set_pattern_beat_count",
     "set_bpm",
     "set_pattern_description",
@@ -441,17 +441,17 @@ impl Fuzz {
             41 => {
                 let (song, measure, count) = (self.song(), self.measure(), self.pick(&[0.0, -1.0, 0.75, 2.0]));
                 let pattern_id = if self.below(10) == 0 { String::new() } else { self.reference() };
-                let result = self.editor.add_song_clip(
+                let result = self.editor.add_song_clips(
                     song,
-                    SongClip {
+                    &[SongClip {
                         pattern_id,
                         start_measure: measure,
                         length_measures: count,
                         offset_measures: 0.0,
                         energy: 0.0,
-                    },
+                    }],
                 );
-                Outcome::new("add_song_clip", false).refused_if(&result)
+                Outcome::new("add_song_clips", false).refused_if(&result)
             }
             42 => {
                 let song = self.song();
@@ -465,8 +465,8 @@ impl Fuzz {
             }
             43 => {
                 let (song, index, measure) = (self.song(), self.below(6), self.measure());
-                let result = self.editor.move_song_clip(song, index, measure);
-                Outcome::new("move_song_clip", false).refused_if(&result)
+                let result = self.editor.move_song_clips(song, &[(index, measure)]);
+                Outcome::new("move_song_clips", false).refused_if(&result)
             }
             44 | 45 => {
                 let (reference, measure, song) = (self.reference(), self.measure(), self.song());
@@ -475,9 +475,9 @@ impl Fuzz {
                 Outcome::new("add_pattern_at_measure", false).refused_if(&result)
             }
             46 => {
-                let (measure, song) = (self.measure(), self.song());
-                let result = self.editor.repeat_pattern_at_measure(measure, song);
-                Outcome::new("repeat_pattern_at_measure", false).refused_if(&result)
+                let (index, song) = (self.below(6), self.song());
+                let result = self.editor.repeat_song_clip(index, song);
+                Outcome::new("repeat_song_clip", false).refused_if(&result)
             }
             47 => {
                 let (measure, song) = (self.measure(), self.song());
@@ -492,8 +492,8 @@ impl Fuzz {
             49 => {
                 let name = self.pick(&NAMES);
                 if self.coin() {
-                    self.editor.add_song(name);
-                    Outcome::new("add_song", false)
+                    let result = self.editor.add_song(name);
+                    Outcome::new("add_song", false).refused_if(&result)
                 } else {
                     let song = self.song();
                     let result = self.editor.rename_song(song, name);

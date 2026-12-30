@@ -18,8 +18,8 @@ use super::header::{
 use crate::canvas::text_width;
 use crate::frame::{LIVE_BAR_HEIGHT, live_bar_top, margin};
 use crate::image::{self, DJ_REST};
-use crate::panel::Rect;
 use crate::panel::hardware::{CARD_HEAD, card_title_y};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::song_button::SongButton;
 use crate::theme::{self, Look};
@@ -214,6 +214,18 @@ pub fn live_bar(width: i32, height: i32, scale: Scale) -> LiveBar {
     LiveBar { dj: Some(dj), ..lay_out(width, height, scale, room) }
 }
 
+/// The places of the arrangement's buttons from `left`, on the rows at
+/// `row_0` and `row_1`, all as wide as the widest, and where they end.
+fn arrange_places(left: i32, (row_0, row_1): (i32, i32), s: Scale) -> ([Rect; 16], i32) {
+    let widest = SongButton::arrange().map(|b| text_width(b.label(), s) + BUTTON_PAD * s).max().unwrap_or(0);
+    let ([[a0, a1, a2, a3], [a4, a5, a6, a7]], first_row_end) = groups(left, row_0, [[widest; 4]; 2], s);
+    let ([[a8, a9, a10]], exports_end) = groups(left, row_1, [[widest; 3]], s);
+    let ([[a11, a12]], measures_end) = groups(exports_end + GROUP_GAP * s, row_1, [[widest; 2]], s);
+    let ([[a13, a14, a15]], second_row_end) = groups(measures_end + GROUP_GAP * s, row_1, [[widest; 3]], s);
+    let places = [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15];
+    (places, first_row_end.max(second_row_end))
+}
+
 /// The live bar with its first card `shift` pixels from the left end.
 fn lay_out(width: i32, height: i32, scale: Scale, shift: i32) -> LiveBar {
     let s = scale;
@@ -245,12 +257,7 @@ fn lay_out(width: i32, height: i32, scale: Scale, shift: i32) -> LiveBar {
     let slider_x = variation_label_x + text_width(variation_label, s) + CONTROL_GAP * s;
     let variation = Rect::new(slider_x, row_1, SLIDER_W * s, ROW_H * s);
 
-    let widest = SongButton::arrange().map(|b| label_width(b.label())).max().unwrap_or(0);
-    let ([[a0, a1, a2, a3], [a4, a5, a6, a7]], first_row_end) = groups(left, row_0, [[widest; 4]; 2], s);
-    let ([[a8, a9, a10]], exports_end) = groups(left, row_1, [[widest; 3]], s);
-    let ([[a11, a12]], measures_end) = groups(exports_end + GROUP_GAP * s, row_1, [[widest; 2]], s);
-    let ([[a13, a14, a15]], second_row_end) = groups(measures_end + GROUP_GAP * s, row_1, [[widest; 3]], s);
-    let arrange_end = first_row_end.max(second_row_end);
+    let (arrange, arrange_end) = arrange_places(left, (row_0, row_1), s);
 
     // The band: Perform's LED and the title, Evolve's LED and its label after
     // it, or the arrangement's badge and title; the card is as wide as its widest row or its band.
@@ -286,7 +293,7 @@ fn lay_out(width: i32, height: i32, scale: Scale, shift: i32) -> LiveBar {
         variation_label_x,
         variation_text_y: variation.text_top(s),
         evolve,
-        arrange: [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15],
+        arrange,
         tries: TryControls { card: tries_card, places: [p0, p1, p2, p3, p4, p5, p6], keep },
         dj: None,
     }

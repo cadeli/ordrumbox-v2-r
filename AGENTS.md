@@ -249,7 +249,7 @@ vendor/           dependencies patched for orDrumbox (DEVELOPMENT.md, "Patched d
   arrows or symbols. A character the smooth font lacks is drawn by the pixel
   font, and one neither has by `font/symbols.rs`, which draws those the views
   use (`→ ← ↔ ► ◄ ▼ ♫ ↻ 🔒`) in pixels, on the font's cell. A symbol a view
-  draws is a constant of `font.rs` (`REGENERATE`, `PREVIOUS`, `NEXT`,
+  draws is a constant of `font.rs` (`REGENERATE`, `CLOSE`, `PREVIOUS`, `NEXT`,
   `UNFOLDED`, `PLAYS_AS`, `AUTO_MODE`, `LOCKED`, `ELLIPSIS`); a test checks
   that each is drawn at both sizes, and the arrows. A new one joins them,
   drawn in `symbols.rs` if the fonts lack it.
@@ -312,7 +312,7 @@ vendor/           dependencies patched for orDrumbox (DEVELOPMENT.md, "Patched d
 ## Structure: do and do not
 
 Decoupling, file size, naming, reuse. A rule here is checked in review, and
-by `cargo xtask audit` where a tool can (crate graph, names, file sizes,
+by `cargo xtask audit` where a tool can (crate graph, module cycles, names, file sizes,
 nesting, duplicates); a file or function that breaks one carries a comment
 saying why (`// audit: allow(<rule>): <why>` for the audit).
 

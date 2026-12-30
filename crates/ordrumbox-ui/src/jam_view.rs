@@ -5,8 +5,8 @@
 
 use ordrumbox_core::{Stutter, Trigger};
 
-use crate::frame::{self, LINE_HEIGHT, body_top, info_line};
-use crate::panel::Rect;
+use crate::frame::{self, body_top, jam_bands_top};
+use crate::rect::Rect;
 use crate::scale::Scale;
 
 mod draw;
@@ -93,7 +93,7 @@ impl JamLayout {
         let s = scale;
         let margin = frame::margin(s);
         let (top, inner_w) = (body_top(s), width - 2 * margin);
-        let bottom = bands_top(height, s, status_count) - GAP * s;
+        let bottom = jam_bands_top(height, s, status_count) - GAP * s;
         let scene_h = (f64::from(bottom - top) * SCENE_SHARE) as i32;
         let scene = Rect::new(margin, top, inner_w, scene_h.max(1));
         let desk_top = scene.bottom() + GAP * s;
@@ -112,13 +112,6 @@ impl JamLayout {
             surface: SurfaceLayout::new(surface, s),
         }
     }
-}
-
-/// The top of the problems' bands, right over the info line: JAM has no live bar.
-#[must_use]
-pub fn bands_top(height: i32, scale: Scale, status_count: usize) -> i32 {
-    let count = i32::try_from(status_count).unwrap_or(i32::MAX);
-    info_line(height, scale) - count.saturating_mul(LINE_HEIGHT * scale)
 }
 
 /// The places of the pads in `r`, row by row: the triggers', then the stutters'.

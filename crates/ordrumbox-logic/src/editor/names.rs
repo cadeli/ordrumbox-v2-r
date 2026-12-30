@@ -34,7 +34,7 @@ impl Editor {
     /// `name` as the name of a song, trimmed: refused when empty, or another
     /// song's name, any case (`renamed`, the song that takes it), since a
     /// tool finds a song by its name.
-    pub fn free_song_name<'a>(&self, name: &'a str, renamed: Option<usize>) -> Result<&'a str, String> {
+    pub(super) fn free_song_name<'a>(&self, name: &'a str, renamed: Option<usize>) -> Result<&'a str, String> {
         let name = name.trim();
         if name.is_empty() {
             return Err("a song name cannot be empty".into());
@@ -53,6 +53,13 @@ impl Editor {
         let patterns = &self.library.patterns;
         let names = (patterns.len()..).map(|n| format!("NewPat_{n}"));
         first_free(names, |name| is_pattern_name_taken(patterns, name, None))
+    }
+
+    /// The name of a new song given none: the first free `Untitled`,
+    /// `Untitled 2`…
+    #[must_use]
+    pub fn new_song_name(&self) -> String {
+        self.free_song_name_from("Untitled")
     }
 
     /// `base`, else the first free `base 2`, `base 3`… among the patterns.

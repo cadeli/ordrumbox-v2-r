@@ -12,7 +12,8 @@ use ordrumbox_engine::synth_model as model;
 use crate::canvas::text_width;
 use crate::control::{Format, Style};
 use crate::font;
-use crate::panel::{Id, Item, Kind, Rect, SPIN_SCREEN_H, spin_width};
+use crate::panel::{Id, Item, Kind, SPIN_SCREEN_H, spin_width};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme;
 

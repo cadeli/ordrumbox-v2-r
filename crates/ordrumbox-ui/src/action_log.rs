@@ -5,8 +5,9 @@ use std::cmp::Ordering;
 use std::collections::VecDeque;
 
 use crate::canvas::{Canvas, text_width};
+use crate::panel;
 use crate::panel::scroll_thumb::{self, MIN_THUMB};
-use crate::panel::{self, Rect};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme;
 

@@ -11,7 +11,7 @@ use ordrumbox_core::steps::TICK;
 use ordrumbox_core::{AutomationTarget, LoopVariation, Move, MoveKind, Pattern};
 
 use super::strip_levels::{set_levels, set_per_tick};
-use super::{Event, GridPlace, Pass, Sound, is_track_silent};
+use super::{Event, GridPlace, Pass, Sound};
 use crate::strip_settings::StripLfo;
 
 impl Pass {
@@ -23,7 +23,7 @@ impl Pass {
         let heard: Vec<usize> = variation
             .track_indices()
             .into_iter()
-            .filter(|&t| t < self.strips.len() && !is_track_silent(pattern, t))
+            .filter(|&t| t < self.strips.len() && !pattern.is_track_silent(t))
             .collect();
         let built = std::mem::take(&mut self.events);
         let mut events = self.rework_notes(built, variation, &heard);

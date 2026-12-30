@@ -20,7 +20,8 @@ use super::session_chrome::GridHold;
 use crate::editors::{self, LANES, Prop};
 use crate::menu_action::LaneAction;
 use crate::note_lane::{LaneBand, LaneGeometry};
-use crate::panel::{Dropdown, Id, Rect};
+use crate::panel::{Dropdown, Id};
+use crate::rect::Rect;
 use crate::view;
 
 /// Where the lane of a track is: the grid's layout, the track's steps per

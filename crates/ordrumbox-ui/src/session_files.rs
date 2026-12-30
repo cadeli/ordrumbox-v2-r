@@ -105,12 +105,16 @@ impl Session {
     /// A file given on the command line ("open with"): a MIDI file is
     /// imported, anything else is said, not ignored.
     pub fn open_argument(&mut self, path: &Path) {
+        let said = std::mem::take(&mut self.message);
         if path.extension().is_some_and(|e| midi::is_midi_extension(&e.to_string_lossy())) {
             self.import_midi(path);
         } else {
             let extensions: Vec<String> = midi::EXTENSIONS.iter().map(|e| format!(".{e}")).collect();
             self.say(format!("{}: not a MIDI file ({}), not opened", path.display(), extensions.join(", ")));
         }
+        // After what was said before it, at start.
+        let outcome = std::mem::replace(&mut self.message, said);
+        self.say_also(&outcome);
     }
 
     pub(super) fn open_picker(&mut self, purpose: Purpose) {

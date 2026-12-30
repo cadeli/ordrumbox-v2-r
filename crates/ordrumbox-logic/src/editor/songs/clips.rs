@@ -11,9 +11,13 @@ use crate::editor::Editor;
 impl Editor {
     /// Place `clips` in song `song` (else the selected one) in one undo
     /// step; whether there was a song and a clip. Refused, all of them, when
-    /// one goes past the longest song a file may hold.
+    /// one has no pattern or no length, or goes past the longest song a file
+    /// may hold.
     pub fn add_song_clips(&mut self, song: Option<usize>, clips: &[SongClip]) -> Result<bool, String> {
         let Some(s) = self.song_index(song).filter(|_| !clips.is_empty()) else { return Ok(false) };
+        if clips.iter().any(|clip| clip.pattern_id.is_empty() || clip.length_measures <= 0.0) {
+            return Err("a clip needs a pattern and a length above 0".into());
+        }
         clips.iter().try_for_each(|clip| check_place(clip.start_measure, clip.length_measures))?;
         let description = match clips {
             [one] => add_description(&self.library, one),

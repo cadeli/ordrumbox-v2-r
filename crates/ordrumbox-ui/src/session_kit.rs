@@ -19,7 +19,8 @@ use crate::editors::Choice;
 use crate::font;
 use crate::kits::KitSet;
 use crate::menu_action::InstrumentAction;
-use crate::panel::{Dropdown, Id, Item, Kind, MapControl, Rect};
+use crate::panel::{Dropdown, Id, Item, Kind, MapControl};
+use crate::rect::Rect;
 use crate::sample_overlay::{Overlay, Shape};
 use crate::scale::Scale;
 use crate::view::{KitLayout, KitView};
@@ -128,8 +129,9 @@ impl Session {
     }
 
     /// As [`Self::kits_changed`], for a tool, which must not answer "done"
-    /// when it was not: what the action's message now tells, `Err` when the
-    /// kits were not saved or samples were not loaded.
+    /// when it was not: what the action's message now tells, the samples of
+    /// any kit that could not be loaded with it; `Err` when the kits were not
+    /// saved.
     pub(super) fn kits_changed_told(&mut self, message: String) -> Result<String, String> {
         self.saving.kits.clear();
         self.track_analysis.borrow_mut().clear();
@@ -146,7 +148,7 @@ impl Session {
         let told = match (self.write_kits(), errors.first()) {
             (Err(e), _) => Err(e),
             (Ok(()), Some(first)) => {
-                Err(format!("{message} ({} not loaded, first: {first})", count_label(errors.len(), "sample")))
+                Ok(format!("{message} ({} not loaded, first: {first})", count_label(errors.len(), "sample")))
             }
             (Ok(()), None) => Ok(message),
         };
@@ -627,7 +629,7 @@ mod tests {
         // Under an open list, the wheel is the list's.
         let labels: Vec<String> = (0..60).map(|i| format!("line {i}")).collect();
         let list =
-            crate::panel::Dropdown::new(Id::Sample, crate::panel::Rect::new(x, y, 80, 12), labels.clone(), labels, 0);
+            crate::panel::Dropdown::new(Id::Sample, crate::rect::Rect::new(x, y, 80, 12), labels.clone(), labels, 0);
         s.chrome.widgets.open_dropdown(list);
         assert!(!s.kit_wheel(SIZE, x, y, -3));
         assert!(s.wheel(SIZE, x + 4, y + 20, -3, false, false));

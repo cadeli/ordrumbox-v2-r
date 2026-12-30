@@ -9,7 +9,9 @@ use ordrumbox_core::num::MS_PER_SECOND;
 use ordrumbox_engine::kit::edit::SampleField;
 
 use crate::kits::KitSet;
-use crate::panel::{Kind, Rect};
+use crate::panel::Kind;
+use crate::panel::hardware::screen_inside;
+use crate::rect::Rect;
 use crate::sample_overlay::{Handle, Overlay, Shape};
 use crate::scale::Scale;
 
@@ -25,7 +27,7 @@ pub(super) struct WaveDrag {
     handle: Handle,
 }
 
-/// A sample's waveform on screen: which sample, where.
+/// A sample's waveform on screen: which sample, and where it is drawn, inside its screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Wave {
     kit: usize,
@@ -62,16 +64,16 @@ impl Session {
     /// The waveform at `(x, y)`: the kit editor's, else the track editor's.
     fn wave_at(&self, size: (i32, i32, Scale), x: i32, y: i32) -> Option<Wave> {
         if let Some(sample) = self.kit_editor.sample.filter(|_| self.is_kit_table_shown()) {
-            let rect = self.kit_layout(size).envelope_rect();
-            if rect.contains(x, y) {
-                return Some(Wave { kit: self.kit_index, sample, rect });
+            let screen = self.kit_layout(size).envelope_rect();
+            if screen.contains(x, y) {
+                return Some(Wave { kit: self.kit_index, sample, rect: screen_inside(screen, size.2) });
             }
         }
         let (width, height, scale) = size;
         let layout = self.panel_layout(width, height, scale);
         let item = layout.items.iter().find(|i| matches!(i.kind, Kind::Envelope { .. }) && i.rect.contains(x, y))?;
         let (kit, sample) = self.editor_track().and_then(|t| self.track_kit_sample(t))?;
-        Some(Wave { kit, sample, rect: item.rect })
+        Some(Wave { kit, sample, rect: item.wave_rect(scale) })
     }
 
     /// The handle at `(x, y)`, and the waveform it is on.
@@ -135,9 +137,11 @@ fn wave_shape(kits: &KitSet, kit: usize, sample: usize) -> Option<Shape> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::canvas::Canvas;
     use crate::kits::KitSet;
     use crate::test_support::SIZE;
     use crate::ui_input::{Button, PointerShape};
+    use crate::{theme, view};
     use ordrumbox_core::Library;
     use ordrumbox_dsp::SampleBuffer;
     use ordrumbox_engine::kit::{BankSample, Kit, KitSample, SampleBank};
@@ -162,7 +166,7 @@ mod tests {
 
     /// The x of `fraction` of the kit editor's waveform, and its middle's y.
     fn at(s: &Session, fraction: f64) -> (i32, i32) {
-        let r = s.kit_layout(SIZE).envelope_rect();
+        let r = screen_inside(s.kit_layout(SIZE).envelope_rect(), SIZE.2);
         (r.x + (fraction * f64::from(r.w - 1)).round() as i32, r.y + r.h / 2)
     }
 
@@ -178,6 +182,35 @@ mod tests {
         s.mouse_up();
         assert_eq!(s.kits.sample(0, 0).unwrap().end_ms, Some(620.0), "on the crossing at 620 ms");
         assert!(s.kit_editor.wave_drag.is_none());
+    }
+
+    #[test]
+    fn a_handle_is_where_its_line_is_drawn_in_both_editors() {
+        for (scheme, scale) in [(1, Scale::ONE), (1, Scale::whole(2)), (theme::CARTOON, Scale::ONE)] {
+            assert!(theme::set_scheme(scheme));
+            let (w, h) = view::min_window_size(scale, view::Shown::all());
+            let size = (w, h, scale);
+            let mut s = session();
+            s.set_size(size);
+            s.chrome.color_scheme = scheme;
+            let item = s.panel_layout(w, h, scale).items.into_iter().find(|i| matches!(i.kind, Kind::Envelope { .. }));
+            let mut pixels = vec![0; (w * h) as usize];
+            s.draw(&mut Canvas::new(&mut pixels, w as usize, h as usize), scale);
+            for screen in [s.kit_layout(size).envelope_rect(), item.expect("the track editor's waveform").rect] {
+                // The lines of the start and of the end, near the foot of the screen, under the marks.
+                let y = screen.bottom() - 4 * scale;
+                let is_line = |x: &i32| pixels[(y * w + x) as usize] == theme::ACCENT;
+                let start = (screen.x..screen.right()).find(is_line).expect("the start's line");
+                // The first column of a line a pixel of the scale wide.
+                let end = (screen.x..screen.right()).rev().find(is_line).expect("the end's line") - scale.px() + 1;
+                let wave = s.wave_at(size, start, y).expect("a waveform");
+                assert_eq!(
+                    (wave.fraction(start), wave.fraction(end)),
+                    (0.0, 1.0),
+                    "scheme {scheme}, scale {scale}: {screen:?}"
+                );
+            }
+        }
     }
 
     #[test]

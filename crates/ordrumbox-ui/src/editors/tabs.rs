@@ -15,7 +15,8 @@ use super::values::{EditorState, fx_on, has_lfo, moved_value, number, select_cho
 use super::{Choice, TrackView};
 use crate::control::{Format, Style};
 use crate::font;
-use crate::panel::{Id, Item, Kind, Rect, label_width};
+use crate::panel::{Id, Item, Kind, label_width};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme;
 

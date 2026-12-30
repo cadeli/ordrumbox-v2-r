@@ -9,7 +9,8 @@ use super::values::{EditorState, flag, moved_value, number, select_choice, text_
 use super::{Choice, ComposeView};
 use crate::control::Format;
 use crate::font;
-use crate::panel::{GenerationTab, Id, Item, Kind, Rect};
+use crate::panel::{GenerationTab, Id, Item, Kind};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme;
 use crate::track_state::TrackState;

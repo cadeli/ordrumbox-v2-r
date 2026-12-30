@@ -6,7 +6,6 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::time::Instant;
 
-use ordrumbox_core::automation::is_silent;
 use ordrumbox_core::num::step_index;
 use ordrumbox_engine::TriedSample;
 use ordrumbox_engine::analysis::{SoundTraits, sound_traits};
@@ -15,7 +14,8 @@ use ordrumbox_engine::assign::samples_for_track;
 use super::Session;
 use crate::canvas::Canvas;
 use crate::face_record::jump_height;
-use crate::panel::{Id, Item, MapControl, Rect};
+use crate::panel::{Id, Item, MapControl};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::sound_map::{MapLayout, MapSound, PAGE, SoundMap};
 
@@ -162,7 +162,7 @@ impl Session {
     fn is_heard_in_pattern(&self, t: usize) -> bool {
         let playing = self.playback.controller().and_then(|controller| controller.playing_pattern());
         let Some(pattern) = self.pattern().filter(|_| playing == Some(self.pattern_index)) else { return false };
-        !is_silent(&pattern.tracks, t, &[], 0) && pattern.tracks.get(t).is_some_and(|track| !track.notes.is_empty())
+        !pattern.is_track_silent(t) && pattern.tracks.get(t).is_some_and(|track| !track.notes.is_empty())
     }
 
     /// The engine tries the sound under the mouse on the track, and none once

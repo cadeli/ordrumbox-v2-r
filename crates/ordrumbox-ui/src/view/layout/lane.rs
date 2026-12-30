@@ -4,7 +4,7 @@
 
 use super::{Layout, VOLUME_WIDTH};
 use crate::note_lane::{self, LANE_LIST_HEIGHT, LANE_NAME_HEIGHT, LaneGeometry, MIN_LANE};
-use crate::panel::Rect;
+use crate::rect::Rect;
 
 /// The gap between the add-track button and the lane, and the height of the
 /// strip under the lane that sets its height, per scale unit.

@@ -265,9 +265,8 @@ pub fn export(
     mut before_pass: impl FnMut(&mut Pattern, u64),
 ) -> Vec<u8> {
     let pattern_ticks = u64::from(TICK) * u64::from(pattern.beat_count().unsigned_abs());
-    let any_solo = pattern.tracks.iter().any(|t| t.solo);
-    let plays = |t: &Track| if any_solo { t.solo } else { !t.mute };
-    let names: Vec<&str> = pattern.tracks.iter().filter(|t| plays(t)).map(|t| t.name.as_str()).collect();
+    let heard = pattern.tracks.iter().enumerate().filter(|&(t, _)| !pattern.is_track_silent(t));
+    let names: Vec<&str> = heard.map(|(_, track)| track.name.as_str()).collect();
     let mut tracks = empty_tracks(&names, roots);
 
     let mut played = pattern.clone();
@@ -278,7 +277,7 @@ pub fn export(
         for (&tick, notes) in &flat {
             let tick = first_tick + u64::from(tick);
             // A silent track may share its name with one that plays.
-            for note in notes.iter().filter(|note| plays(&played.tracks[note.track])) {
+            for note in notes.iter().filter(|note| !played.is_track_silent(note.track)) {
                 let track = &played.tracks[note.track];
                 let plays_now = track.plays_by_lfo(tick, rng);
                 let Some((_, target, events)) =

@@ -4,8 +4,8 @@
 //! scrollbars choose, the header and the footer in their place.
 
 use crate::canvas::Canvas;
-use crate::panel::Rect;
 use crate::panel::scroll_thumb::{self, Axis};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::shown_part::{Bands, ShownPart};
 use crate::theme;

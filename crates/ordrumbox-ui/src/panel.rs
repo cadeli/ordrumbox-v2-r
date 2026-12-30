@@ -8,6 +8,7 @@
 use crate::canvas::{Canvas, char_width, fit, text_width};
 use crate::control::{Spec, Style};
 use crate::font;
+use crate::rect::Rect;
 use crate::sample_overlay::Overlay;
 use crate::scale::Scale;
 use crate::theme;
@@ -293,6 +294,16 @@ impl Item {
         if theme::look() == theme::Look::Cartoon { self.on_card() } else { self }
     }
 
+    /// Where the waveform of a [`Kind::Envelope`] is drawn: inside its screen
+    /// in the hardware look, over the whole item in the flat one.
+    #[must_use]
+    pub(crate) fn wave_rect(&self, scale: Scale) -> Rect {
+        match self.skin {
+            Skin::Flat => self.rect,
+            Skin::Card | Skin::Metal => hardware::screen_inside(self.rect, scale),
+        }
+    }
+
     /// Takes the keyboard focus (Tab cycles through these).
     pub fn focusable(&self) -> bool {
         self.id.is_some()
@@ -457,7 +468,6 @@ mod entry;
 pub(crate) mod hardware;
 mod id;
 mod lfo;
-mod rect;
 pub(crate) mod scroll_thumb;
 mod shapes;
 mod tabs;
@@ -468,7 +478,6 @@ pub use dropdown::{Choices, Dropdown, MENU_MARK, SUBMENU_MARK, group_line};
 pub use entry::{Entry, Field, draw_field};
 pub use id::{ChordControl, Id, LfoParam, Step};
 pub use lfo::{SwingPath, TAG, draw_lfo_tag, knob_tag_rect};
-pub use rect::Rect;
 #[cfg(test)]
 pub use shapes::is_whole;
 pub use shapes::{draw_label_in, draw_popup_frame};

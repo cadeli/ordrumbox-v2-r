@@ -17,13 +17,15 @@ use ordrumbox_core::json::Value;
 use ordrumbox_core::{LineSeed, Macros, Pattern, Style, Track};
 
 /// EVOLVE: every unlocked track of `pattern` in auto mode, or, when one is,
-/// all of them out of it. Whether auto mode is now on.
-pub fn toggle_auto(pattern: &mut Pattern) -> bool {
-    let on = !pattern.tracks.iter().any(|t| !t.compose_lock && t.auto_mode);
-    for track in pattern.tracks.iter_mut().filter(|t| !t.compose_lock) {
+/// all of them out of it. Whether auto mode is now on; `None`, nothing done,
+/// without an unlocked track.
+pub fn toggle_auto(pattern: &mut Pattern) -> Option<bool> {
+    let mut free: Vec<&mut Track> = pattern.tracks.iter_mut().filter(|t| !t.compose_lock).collect();
+    let on = !free.is_empty() && !free.iter().any(|t| t.auto_mode);
+    for track in &mut free {
         track.auto_mode = on;
     }
-    on
+    (!free.is_empty()).then_some(on)
 }
 
 /// A new line seed from `draw` (0–1): 1 to [`LineSeed::MAX`] - 1, never

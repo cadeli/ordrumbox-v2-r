@@ -4,12 +4,14 @@
 use super::{draw_track_steps, focused_track};
 use crate::canvas::{Canvas, chars_width, fit, text_width};
 use crate::character::{Character, Mood, outline_width};
-use crate::panel::{MENU_MARK, Rect, stroke};
+use crate::panel::{MENU_MARK, stroke};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme::{Look, Rgb, TrackColor};
 use crate::track_list::mood;
 use crate::track_state::TrackState;
-use crate::view::layout::{Layout, TrackBox};
+use crate::track_switches::TrackBox;
+use crate::view::layout::Layout;
 use crate::view::{AUTO, LABEL_CHARS, MUTE_ON, SOLO_ON, View, mute_live_color, row_colors};
 use crate::{editors, font, theme};
 use ordrumbox_core::Track;

@@ -9,6 +9,9 @@ use crate::shown_part::Bands;
 /// Height of a line of the footer, at scale 1.
 pub const LINE_HEIGHT: i32 = 10;
 
+/// The footer status lines the smallest window leaves room for.
+pub const MIN_STATUS_LINES: usize = 1;
+
 /// The window's outer margin.
 #[must_use]
 pub fn margin(scale: Scale) -> i32 {
@@ -69,6 +72,13 @@ pub const LIVE_BAR_HEIGHT: i32 = HEADER_CONTROLS_HEIGHT;
 #[must_use]
 pub fn live_bar_top(height: i32, scale: Scale) -> i32 {
     info_line(height, scale) - LIVE_BAR_HEIGHT * scale
+}
+
+/// The top of the problems' bands, right over the info line: JAM has no live bar.
+#[must_use]
+pub fn jam_bands_top(height: i32, scale: Scale, status_count: usize) -> i32 {
+    let count = i32::try_from(status_count).unwrap_or(i32::MAX);
+    info_line(height, scale) - count.saturating_mul(LINE_HEIGHT * scale)
 }
 
 /// Top of the footer: the problems at start, each a band, then the live

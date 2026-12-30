@@ -13,7 +13,8 @@ use super::layout::{Rows, default_of, value_spec};
 use super::tables::{DECAY_KEY, LANES, LFO_TARGETS, LfoTarget, lfo_unit};
 use super::values::number;
 use crate::control::{Format, Spec};
-use crate::panel::{Id, Item, Kind, LfoParam, Rect};
+use crate::panel::{Id, Item, Kind, LfoParam};
+use crate::rect::Rect;
 use crate::theme;
 
 /// An LFO's phase knob.

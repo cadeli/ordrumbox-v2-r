@@ -10,7 +10,8 @@ use super::Session;
 use super::session_panel::PanelLayout;
 use crate::canvas::{Canvas, small_char_width};
 use crate::command::Command;
-use crate::panel::{Id, JamControl, Rect, fill_rounded, stroke};
+use crate::panel::{Id, JamControl, fill_rounded, stroke};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme::{self, WHITE};
 

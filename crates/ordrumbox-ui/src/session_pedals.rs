@@ -12,8 +12,9 @@ use crate::editors::{self, FX_DEFS, FxDef};
 use crate::frame;
 use crate::mixer::TrackKnob;
 use crate::output;
-use crate::panel::{Id, Item, JamControl, Kind, Rect, Skin, StageFace};
+use crate::panel::{Id, Item, JamControl, Kind, Skin, StageFace};
 use crate::pedal_view::{self, PedalLayout, PedalView, Player};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::stage_view::SENDS;
 use crate::view::Heard;
@@ -66,7 +67,8 @@ impl Session {
         let solo = Item::new(Some(Id::MixerToggle(t, Switch::Solo)), places.solo, solo);
         layout.items.push(solo.skinned(Skin::Card));
         for ((i, fx), pedal) in (0..).zip(&FX_DEFS).zip(&places.pedals) {
-            let controls = editors::pedal_controls(&view, &self.editors, (i, fx), pedal, size.2);
+            let places = [pedal.knobs, pedal.screen, pedal.switch];
+            let controls = editors::pedal_controls(&view, &self.editors, (i, fx), places, size.2);
             layout.items.extend(controls.into_iter().map(Item::on_card));
         }
         layout.items.extend(editors::speaker_controls(&view, places.speaker_knobs).map(Item::on_card));

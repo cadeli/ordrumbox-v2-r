@@ -3,7 +3,7 @@
 
 use super::{LFO, knob_size, theme};
 use crate::canvas::Canvas;
-use crate::panel::Rect;
+use crate::rect::Rect;
 use crate::scale::Scale;
 
 /// A knob's travel: where it starts and how far it goes, in degrees (0: right, clockwise).

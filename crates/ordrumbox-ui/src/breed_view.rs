@@ -10,7 +10,8 @@ use crate::face_record::{FaceRecord, Member, NAME_H};
 use crate::font;
 use crate::image::{self, Face, FaceCache, Musician};
 use crate::panel::hardware::{self, LCD_TEXT};
-use crate::panel::{BreedControl, Id, Item, Kind, Rect, Skin};
+use crate::panel::{BreedControl, Id, Item, Kind, Skin};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme;
 

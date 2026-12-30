@@ -103,7 +103,7 @@ pub(super) fn draw_line_screen(
 pub(super) fn draw_waveform(canvas: &mut Canvas, r: Rect, points: &[f64], overlay: Option<&Overlay>, s: Scale) {
     draw_screen(canvas, r, s);
     let t = s.px();
-    let inside = r.inset(2 * t);
+    let inside = screen_inside(r, s);
     draw_mirrored(canvas, inside, points, (LCD_GRID, LCD_TEXT), t);
     if let Some(overlay) = overlay {
         overlay.draw(canvas, (inside.x, inside.y, inside.w, inside.h), s);

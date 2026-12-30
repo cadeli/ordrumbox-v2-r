@@ -4,7 +4,6 @@
 //!
 //! Built on the UI side (it allocates); the audio thread only reads it.
 
-use ordrumbox_core::automation::is_silent;
 use ordrumbox_core::midi_keys::{C3_KEY, semitone_ratio};
 use ordrumbox_core::num::ms_to_seconds;
 use ordrumbox_core::pattern_engine::pattern_pass_ticks;
@@ -316,12 +315,6 @@ fn event_for(frame: u64, sound: Sound, note: &Hit, track: &Track, midi: Option<M
     }
 }
 
-/// Whether track `t` of `pattern` is silent: muted, or silenced by another
-/// track's solo (no song lane, no automation).
-fn is_track_silent(pattern: &Pattern, t: usize) -> bool {
-    is_silent(&pattern.tracks, t, &[], 0)
-}
-
 /// The strip settings of each track of `pattern` at tempo `bpm`, a silent
 /// track's at volume 0.
 fn heard_strips(pattern: &Pattern, bpm: f64) -> Vec<StripSettings> {
@@ -331,10 +324,22 @@ fn heard_strips(pattern: &Pattern, bpm: f64) -> Vec<StripSettings> {
         .enumerate()
         .map(|(t, track)| {
             let mut settings = strip_settings(track, bpm);
-            if is_track_silent(pattern, t) {
+            if pattern.is_track_silent(t) {
                 settings.volume = 0.0;
             }
             settings
+        })
+        .collect()
+}
+
+/// The LFOs that move the strips over a pass of `ticks` from `first_tick`:
+/// those of a silent track without its volume's.
+fn heard_lfos(pattern: &Pattern, first_tick: u64, ticks: u32) -> Vec<StripLfo> {
+    let tracks = pattern.tracks.iter().enumerate();
+    tracks
+        .filter_map(|(t, track)| {
+            let lfo = strip_lfo(t, track, first_tick, ticks)?;
+            if pattern.is_track_silent(t) { lfo.silenced() } else { Some(lfo) }
         })
         .collect()
 }
@@ -366,8 +371,8 @@ pub fn build_pass(pattern: &Pattern, number: u64, rng: &mut Rng, context: PassCo
     for (&tick, notes) in &flat {
         for note in notes {
             let track = &pattern.tracks[note.track];
-            let is_silent = is_track_silent(pattern, note.track);
-            let is_key = || !track.mute && keys_a_heard_strip(&keys, note.track, |t| is_track_silent(pattern, t));
+            let is_silent = pattern.is_track_silent(note.track);
+            let is_key = || !track.mute && keys_a_heard_strip(&keys, note.track, |t| pattern.is_track_silent(t));
             if is_silent && !is_key() {
                 continue;
             }
@@ -390,15 +395,6 @@ pub fn build_pass(pattern: &Pattern, number: u64, rng: &mut Rng, context: PassCo
     events.sort_by_key(|e| e.frame); // stable: keeps the engine order within a frame
 
     let strips = heard_strips(pattern, bpm);
-    let lfos = pattern
-        .tracks
-        .iter()
-        .enumerate()
-        .filter_map(|(i, t)| {
-            let lfo = strip_lfo(i, t, context.first_tick, ticks)?;
-            if is_track_silent(pattern, i) { lfo.silenced() } else { Some(lfo) }
-        })
-        .collect();
     Pass {
         number,
         first_tick: context.first_tick,
@@ -408,7 +404,7 @@ pub fn build_pass(pattern: &Pattern, number: u64, rng: &mut Rng, context: PassCo
         events,
         strips,
         keys,
-        lfos,
+        lfos: heard_lfos(pattern, context.first_tick, ticks),
         patches,
         ..Pass::default()
     }

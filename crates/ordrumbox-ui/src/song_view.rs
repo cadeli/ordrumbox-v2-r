@@ -15,7 +15,8 @@ use ordrumbox_core::{Pattern, Song, SongClip, Switch};
 
 use crate::canvas::{Canvas, fit, text_width};
 use crate::frame;
-use crate::panel::{MENU_MARK, Rect, row_at};
+use crate::panel::{MENU_MARK, row_at};
+use crate::rect::Rect;
 use crate::theme;
 use crate::theme::Rgb;
 
@@ -111,8 +112,6 @@ pub struct SongView<'a> {
     pub loop_region: Option<(u32, u32)>,
     /// The loop plays (off, it is drawn dim).
     pub is_loop_on: bool,
-    /// How wide a measure is drawn.
-    pub zoom: MeasureZoom,
     /// For each automation lane, whether a control took it back: drawn dim,
     /// with a badge that re-enables it.
     pub taken_back: Vec<bool>,
@@ -531,7 +530,6 @@ mod tests {
             room: 0,
             loop_region: None,
             is_loop_on: false,
-            zoom: MeasureZoom::default(),
             taken_back: vec![],
             selected_clips: vec![],
             hovered: None,
@@ -589,7 +587,6 @@ mod tests {
                     room: 8,
                     loop_region: Some((20, 45)),
                     is_loop_on: playing,
-                    zoom,
                     taken_back: vec![true; 4],
                     selected_clips: vec![0, 1],
                     hovered: None,

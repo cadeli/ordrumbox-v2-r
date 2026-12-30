@@ -2,7 +2,7 @@
 //! AGENTS.md that a tool can check, over every crate.
 //!
 //! An *error* is a rule that holds today and must keep holding (the crate
-//! graph, the names, `#[allow]`); it fails the audit. A *warning* is a
+//! graph, the cycles of modules, the names, `#[allow]`); it fails the audit. A *warning* is a
 //! measure with known exceptions (a file or function that is too long, deep
 //! nesting, duplicated code); it fails only with `--strict`. A file that
 //! is exempt from a rule on purpose carries the line
@@ -11,6 +11,7 @@
 mod clippy;
 mod duplicates;
 mod graph;
+mod module_cycles;
 mod rules;
 mod sources;
 
@@ -59,6 +60,7 @@ pub fn run(args: &[String]) -> io::Result<()> {
     let files = sources::load(&root)?;
 
     let mut findings = graph::check(&root)?;
+    findings.extend(module_cycles::check(&files));
     findings.extend(rules::check(&files));
     findings.extend(sources::size_findings(&files));
     findings.extend(duplicates::check(&files));

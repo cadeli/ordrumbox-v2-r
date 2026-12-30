@@ -10,7 +10,7 @@ use ordrumbox_dsp::{MasterSettings, gain_reduction};
 use crate::canvas::{Canvas, text_width};
 use crate::control::{Format, Spec};
 use crate::font;
-use crate::panel::Rect;
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme;
 use crate::theme::Rgb;
@@ -41,7 +41,7 @@ impl Param {
 
 /// The master volume, a fader.
 pub const VOLUME: Param = param("volume", "Volume", Spec::fader(0.0, 2.0, 0.01, 1.0).percent(), Format::Percent, "")
-    .with_help("Master volume", "the whole mix's level, the mixer's master (not undoable)");
+    .with_help("Master volume", "the whole mix's level, the mixer's master");
 /// The pre-gain knob, ahead of the compressor.
 pub const PRE_GAIN: Param = param("preGain", "Pre-Gain", Spec::knob(-20.0, 20.0, 0.5, 0.0), Format::SignedDecibels, "")
     .with_help("Pre-gain", "the mix's level into the compressor, in dB");

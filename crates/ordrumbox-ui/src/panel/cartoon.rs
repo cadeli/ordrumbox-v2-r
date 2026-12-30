@@ -7,8 +7,9 @@ pub(super) mod frame;
 mod icons;
 
 use super::shapes::{choice_room, draw_label_in};
-use super::{Rect, TriggerLight, fill_framed, fill_rounded};
+use super::{TriggerLight, fill_framed, fill_rounded};
 use crate::canvas::{Canvas, fit};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme::{self, BLACK, Rgb, WHITE};
 

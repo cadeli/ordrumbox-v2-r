@@ -44,6 +44,9 @@
 - **PANIC cuts the echoes and the reverbs too**: it cut the notes alone, and the tails rang on. The pattern or the song still
   plays on; STOP still lets the tails ring out. **F10** is its key, from anywhere, a menu or a dialog open; the menus open
   with **Alt** alone, no longer with F10.
+- **A track both muted and soloed** is heard everywhere: its solo wins. It was silent while its pattern played, but heard in a
+  song and written in the MIDI files. The tracks and notes shown pale follow the same rule, and a muted track is heard again
+  when it is auditioned.
 - **SOLO keeps the sidechain**: a track soloed is still ducked, and compressed, by its Key track, which is not heard; it lost
   it. A Key track that is muted still keys nothing.
 - **One colour per instrument**: a track has the colour of its instrument, the same in every pattern, song and view; it was that
@@ -166,6 +169,21 @@
 - Undoing a new or duplicated pattern goes back to the pattern it was made from, not to the last one of the list.
 - The help line follows a change of view made with the keyboard, without waiting for the mouse to move.
 - Undoing an edit of a clip names its pattern as the song does; on macOS, the list of keys (F1) is aligned.
+- **MIDI out**: another sound device chosen, a restore or a factory reset no longer loses or doubles notes; a port that fails
+  as it opens is seen closed.
+- **A MIDI port that failed to open** is tried again by the **OK** of Edit > Preferences, the same port chosen; it took another
+  choice, or a new start.
+- **Toasts** turned off stay off at the next start: Edit > Preferences said the choice was kept, and it was not.
+- **EVOLVE** with every track locked says that there is none to write; it said that they would get new lines.
+- **The start** says all it has to: a crash, each file opened with the program and the MIDI ports, where the last hid the others.
+- The tooltip of the master volume no longer says that it is not undoable: it is.
+- **The handles of a waveform** (start, end, loop and decay), in the kit editor and in the track editor, are taken and dragged
+  where they are drawn: they were a little off towards the edges.
+- **Two songs no longer take the same name**: a new or renamed song is refused another's, in any case, or no name, and says so.
+  A new song given no name is **Untitled**, then **Untitled 2**...
+- **MCP**: an export no longer replaces, without a word, the file or folder of a former one: it is refused, unless
+  `overwrite` is true, once you agree. A change of a kit that is done and saved is told as done when a sample of any kit cannot
+  be loaded, which it says too. `repeatClip` counts the measure it does not find from 0, as `moveClip`.
 
 ## 0.1.7
 

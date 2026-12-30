@@ -479,8 +479,8 @@ impl Session {
         self.playback.offers_mut().set_midi_open(open);
     }
 
-    /// The MIDI ports or the clock chosen in Edit > Preferences changed
-    /// since the last call: the program opens what is now chosen.
+    /// The MIDI ports and the clock were chosen in Edit > Preferences, the same
+    /// ones maybe, since the last call: the program opens those not open yet.
     pub fn take_midi_change(&mut self) -> bool {
         std::mem::take(&mut self.program.midi_changed)
     }
@@ -520,6 +520,9 @@ impl Session {
 
     /// Say `text` after what was said, which stays shown.
     pub fn say_also(&mut self, text: &str) {
+        if text.is_empty() {
+            return;
+        }
         if !self.message.is_empty() {
             self.message.push_str("; ");
         }

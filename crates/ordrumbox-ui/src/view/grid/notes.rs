@@ -5,12 +5,12 @@
 use super::{TrackSteps, stroke};
 use crate::canvas::Canvas;
 use crate::character::{Character, outline_width};
-use crate::note_look::{PLAYING_LIGHT, draw_ghost, draw_note_shape, note_gradient};
-use crate::panel::Rect;
+use crate::note_look::{PLAYING_LIGHT, draw_ghost, draw_note_shape, note_color, note_gradient};
+use crate::rect::Rect;
 use crate::theme::{self, Look, Rgb, TrackColor};
 use crate::view::{note_slice, silent_color};
 use ordrumbox_core::steps::absolute_step;
-use ordrumbox_core::{Note, RetriggerSpacing, Track};
+use ordrumbox_core::{Note, Track};
 
 /// The smallest share of a cell a note fills, so the softest stays visible.
 const MIN_NOTE_FILL: f64 = 0.25;
@@ -100,29 +100,6 @@ impl NoteLook {
 /// The centre of `cell`, between pixels when it is even.
 fn middle(cell: Rect) -> (f64, f64) {
     (f64::from(cell.x) + f64::from(cell.w) / 2.0, f64::from(cell.y) + f64::from(cell.h) / 2.0)
-}
-
-/// The colour of a note that is not plain, from its own properties: one that
-/// makes hits of its own (retrigger, euclidean) is [`theme::GENERATED`], one
-/// that may not play (probability, every Nth loop) [`theme::CHANCE`].
-fn marked_color(note: &Note) -> Option<Rgb> {
-    if note.euclidean_pulses > 0 || note.retrigger_count > 1 || note.retrigger_spacing != RetriggerSpacing::default() {
-        Some(theme::GENERATED)
-    } else {
-        (note.probability < 1.0 || note.cycle > 1).then_some(theme::CHANCE)
-    }
-}
-
-/// Base colour of a note in the flat look, the same in every view: a plain
-/// one is [`theme::LIVE`].
-pub(crate) fn flat_note_color(note: &Note) -> Rgb {
-    marked_color(note).unwrap_or(theme::LIVE)
-}
-
-/// Base colour of a note of a track of `colors` in the grid and in Orbit: that of
-/// [`flat_note_color`], but a plain one has its track's in the cartoon look.
-pub(crate) fn note_color(note: &Note, colors: TrackColor) -> Rgb {
-    marked_color(note).unwrap_or_else(|| colors.step_note(theme::LIVE))
 }
 
 /// A ring round note `n`: round its share of the cell when notes are stacked.

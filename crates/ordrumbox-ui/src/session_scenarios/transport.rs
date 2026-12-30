@@ -79,7 +79,7 @@ fn a_loop_keeps_the_song_in_its_measures_and_playing_on() {
     assert!(s.message.starts_with("no loop"));
     // A loop of one song does not apply to another.
     s.loop_to(0);
-    s.editor.add_song("other");
+    s.editor.add_song("other").unwrap();
     s.select_song(1);
     assert_eq!(s.song_loop_region(), None);
 }

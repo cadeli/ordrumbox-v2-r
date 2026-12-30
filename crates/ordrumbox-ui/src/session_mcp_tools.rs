@@ -2,7 +2,6 @@
 //! (`session_mcp.rs`) asks each group in turn, and a library tool of
 //! `ordrumbox_logic::tools` answers what no group takes.
 
-use super::session_user_data::NO_EXPORTS_DIR;
 use ordrumbox_core::json::Value;
 use ordrumbox_core::names::same_name;
 use ordrumbox_engine::synth_model as model;
@@ -12,7 +11,7 @@ use ordrumbox_logic::tools::{
 };
 
 use super::Session;
-use super::session_files::{NOTHING_TO_EXPORT, WavSource};
+use super::session_files::WavSource;
 use super::session_mcp::{NO_AUDIO, Settings, exported, file_path, mcp_analyze, synth_settings};
 use crate::file_request::Export;
 use crate::{master, returns};
@@ -21,58 +20,66 @@ use ordrumbox_dsp::ReturnSettings;
 use ordrumbox_engine::Mode;
 
 impl Session {
-    /// Files: the exports, MIDI import and the projects saved. `Ok(None)` when `name` is not one of them.
-    pub(super) fn mcp_files_tool(&mut self, name: &str, args: &Value) -> Result<Option<Value>, String> {
+    /// The patterns and songs written to files. `Ok(None)` when `name` is not one of them.
+    pub(super) fn mcp_export_tool(&mut self, name: &str, args: &Value) -> Result<Option<Value>, String> {
         match name {
             "savePatternToJson" => {
                 let p = self.mcp_pattern(text(args, "patternName")?)?;
-                let path = self.mcp_export_path(Export::PatternJson, p)?;
+                let path = self.mcp_export_path(Export::PatternJson, p, args)?;
                 self.write_pattern_json(p, &path)?;
                 Ok(object([("filePath", Value::from(path.display().to_string()))]))
             }
             "exportPatternWav" => {
                 let p = self.mcp_pattern(text(args, "patternName")?)?;
                 let loop_count = loop_count(args)?;
-                let path = self.mcp_export_path(Export::PatternWav, p)?;
+                let path = self.mcp_export_path(Export::PatternWav, p, args)?;
                 Ok(exported(&path, self.write_wav(WavSource::Pattern { index: p, loop_count }, &path)?))
             }
             "exportPatternStems" => {
                 let p = self.mcp_pattern(text(args, "patternName")?)?;
-                let path = self.mcp_export_path(Export::PatternStems, p)?;
+                let path = self.mcp_export_path(Export::PatternStems, p, args)?;
                 Ok(exported(&path, self.write_stems(Mode::Pattern(p), &path)?))
             }
             "exportPatternMidi" => {
                 let p = self.mcp_pattern(text(args, "patternName")?)?;
                 let loop_count = loop_count(args)?;
-                let path = self.mcp_export_path(Export::PatternMidi, p)?;
+                let path = self.mcp_export_path(Export::PatternMidi, p, args)?;
                 Ok(exported(&path, self.write_midi(p, loop_count, &path)?))
             }
             "exportSongWav" => {
                 let s = find_song(&self.editor, args)?;
-                let path = self.mcp_export_path(Export::SongWav, s)?;
+                let path = self.mcp_export_path(Export::SongWav, s, args)?;
                 Ok(exported(&path, self.write_wav(WavSource::Song(s), &path)?))
             }
             "exportSongMidi" => {
                 let s = find_song(&self.editor, args)?;
-                let path = self.mcp_export_path(Export::SongMidi, s)?;
+                let path = self.mcp_export_path(Export::SongMidi, s, args)?;
                 Ok(exported(&path, self.write_song_midi(s, &path)?))
             }
             "exportSongStems" => {
                 let s = find_song(&self.editor, args)?;
-                let path = self.mcp_export_path(Export::SongStems, s)?;
+                let path = self.mcp_export_path(Export::SongStems, s, args)?;
                 Ok(exported(&path, self.write_stems(Mode::Song(s), &path)?))
             }
+            "exportSong" => {
+                let s = find_song(&self.editor, args)?;
+                let path = self.mcp_export_path(Export::Song, s, args)?;
+                self.message = self.write_song(s, &path)?;
+                Ok(exported(&path, self.message.clone()))
+            }
+            _ => return Ok(None),
+        }
+        .map(Some)
+    }
+
+    /// Files read and projects saved. `Ok(None)` when `name` is not one of them.
+    pub(super) fn mcp_files_tool(&mut self, name: &str, args: &Value) -> Result<Option<Value>, String> {
+        match name {
             "importMidi" => self.mcp_import_midi(args),
             "saveProject" => {
                 let dir = self.saving.projects_dir.as_ref().ok_or("no user data folder to save to")?;
                 let path = dir.join(self.project_file_name());
                 self.mcp_save_project(&path, optional_bool(args, "overwrite")?.unwrap_or(false))
-            }
-            "exportSong" => {
-                let s = find_song(&self.editor, args)?;
-                let path = self.mcp_export_path(Export::Song, s)?;
-                self.message = self.write_song(s, &path)?;
-                Ok(exported(&path, self.message.clone()))
             }
             "importSong" => {
                 let path = file_path(args)?;
@@ -171,24 +178,17 @@ impl Session {
                 Ok(object([("kit", Value::from(self.kits.kits()[index].name.as_str()))]))
             }
             "analyzeSamples" => mcp_analyze(&self.kits, args),
-            "normalizeKit" => {
-                let k = self.mcp_kit(args)?;
-                let done = self.kits.normalize(k)?;
-                self.kits_changed_told(done.message())?;
-                if done.failure.is_some() {
-                    return Err(done.message());
-                }
-                Ok(object([("kit", Value::from(self.kits.kits()[k].name.as_str())), ("normalized", count(done.count))]))
-            }
+            "normalizeKit" => self.mcp_normalize_kit(args),
             "addSampleToKit" => {
                 let k = self.mcp_kit(args)?;
                 let (sample, message) = self.kits.add_sample(k, file_path(args)?)?;
-                self.kits_changed_told(message)?;
+                let told = self.kits_changed_told(message)?;
                 let added = &self.kits.kits()[k].samples[sample];
                 Ok(object([
                     ("kit", Value::from(self.kits.kits()[k].name.as_str())),
                     ("key", added.key.as_deref().map_or(Value::Null, Value::from)),
                     ("path", Value::from(added.path.as_str())),
+                    ("message", Value::from(told)),
                 ]))
             }
             "replaceKitSample" => {
@@ -211,13 +211,27 @@ impl Session {
             }
             "exportKitMapping" => {
                 let k = self.mcp_kit(args)?;
-                let name = self.kits.mapping_file_name(k).ok_or(NOTHING_TO_EXPORT)?;
-                let path = self.saving.exports_dir.as_ref().ok_or(NO_EXPORTS_DIR)?.join(name);
+                let path = self.mcp_export_path(Export::KitMapping, k, args)?;
                 Ok(exported(&path, self.kits.export_mapping(k, &path)?))
             }
             _ => return Ok(None),
         }
         .map(Some)
+    }
+
+    /// Every sample of a kit at the kits' level; what was done before a failure is told with it.
+    fn mcp_normalize_kit(&mut self, args: &Value) -> Result<Value, String> {
+        let k = self.mcp_kit(args)?;
+        let done = self.kits.normalize(k)?;
+        let told = self.kits_changed_told(done.message())?;
+        if done.failure.is_some() {
+            return Err(told);
+        }
+        Ok(object([
+            ("kit", Value::from(self.kits.kits()[k].name.as_str())),
+            ("normalized", count(done.count)),
+            ("message", Value::from(told)),
+        ]))
     }
 
     /// Playback, the master, the returns and the sounds of the tracks. `Ok(None)` when `name` is not one of them.

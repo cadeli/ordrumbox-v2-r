@@ -6,7 +6,7 @@ use super::session;
 use crate::command::Command;
 use crate::editors::{LANE_PAIRS, LANES, note_prop, note_value};
 use crate::note_lane::LaneGeometry;
-use crate::panel::Rect;
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::session::Session;
 use crate::ui::Ui;

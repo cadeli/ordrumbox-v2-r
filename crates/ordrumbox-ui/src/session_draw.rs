@@ -2,6 +2,7 @@
 
 use super::Session;
 use super::session_chrome::EditorPane;
+use super::session_drag_preview::DragPreview;
 use super::session_overlay::Overlay;
 use super::session_types::{MainEditor, Workspace};
 use crate::action_log::LogLayout;
@@ -12,6 +13,7 @@ use crate::panel::Item;
 use crate::picker::PickerLayout;
 use crate::scale::Scale;
 use crate::shown_part::{Bands, ShownPart};
+use crate::song_view::Row;
 use crate::theme::{Ground, Look};
 use crate::view::{MainView, SongLine, View};
 use crate::{action_log, frame, image, menu, picker, theme, view};
@@ -119,59 +121,21 @@ impl Session {
 
     /// Draw the UI, without what opens over it.
     pub(crate) fn draw_view(&self, canvas: &mut Canvas, scale: Scale) {
-        // The scheme is per thread (`theme.rs`): set where the frame is drawn.
-        // Always one: the settings' number is checked when read (`session_color.rs`).
-        let is_scheme = theme::set_scheme(self.chrome.color_scheme);
-        debug_assert!(is_scheme, "colour scheme {}", self.chrome.color_scheme);
-        theme::set_ground(match self.main_editor() {
-            MainEditor::Grid => Ground::Grid,
-            MainEditor::PianoRoll => Ground::PianoRoll,
-            MainEditor::Synth => Ground::Synth,
-            MainEditor::Kit => Ground::Kit,
-            MainEditor::Mixer => Ground::Mixer,
-            MainEditor::Song => Ground::Song,
-            MainEditor::Orbit => Ground::Orbit,
-            MainEditor::Stage => Ground::Stage,
-        });
+        self.set_colors();
         let size = (canvas.width(), canvas.height(), scale);
         let layout = self.panel_layout(size.0, size.1, scale);
         let played = self.played_fraction();
         let shown_beats = self.shown_beats(size);
         let library = self.editor.library();
         let playing = self.playing_song(library).zip(self.playback.tick());
-        let waited = self.waiting().and_then(|waiting| library.patterns.get(waiting.pattern_heard));
-        let song = match waited {
-            // The grid shows the next one: the name of the one heard.
-            Some(heard) => Some(SongLine { text: format!("PATT {}", heard.display_name()), is_playing: true }),
-            None => song_text(library, playing, self.editor.selected_song()),
-        };
+        let song = self.song_line(playing);
         let preview = self.drag_preview();
         let pattern = preview.as_ref().map(|preview| &preview.pattern).or_else(|| self.pattern());
         // Smoothed per-track levels for the VU meter stripe (peak-hold + decay).
         let levels = self.levels_of(library, pattern);
         let selected = preview.as_ref().map_or(self.selection.selected, |preview| preview.selected);
-        let song_layout = self.song_layout(size);
         let rows = if self.workspace == Workspace::Song { self.song_rows() } else { Vec::new() };
-        let kit_first = self.kit_first(&self.kit_layout(size));
-        let roll_layout = self.roll_layout(size);
-        let main = match self.main_editor() {
-            MainEditor::Kit => self.kit_view(kit_first, &levels).map(MainView::Kit),
-            MainEditor::Song => Some(MainView::Song(self.song_view_data(&rows, &song_layout), &self.song_ground)),
-            MainEditor::PianoRoll => pattern.and_then(|shown| {
-                let mut view = self.roll_view_of(&roll_layout, shown)?;
-                if preview.is_some() {
-                    view.selected = selected.filter(|&(t, _)| Some(t) == self.editor_track()).map(|(_, n)| n);
-                }
-                Some(MainView::PianoRoll(view))
-            }),
-            MainEditor::Synth if self.synth_editor.breed.is_some() => Some(MainView::Breed),
-            MainEditor::Synth => Some(MainView::Synth),
-            MainEditor::Mixer => Some(MainView::Mixer),
-            MainEditor::Orbit => Some(MainView::Orbit),
-            MainEditor::Stage if self.is_pedals_open() => Some(MainView::Pedals),
-            MainEditor::Stage => Some(MainView::Stage),
-            MainEditor::Grid => None,
-        };
+        let main = self.main_view(size, (pattern, preview.as_ref()), &rows, &levels);
         let view = View {
             pattern,
             sounds: pattern.map_or_else(Vec::new, |p| (0..p.tracks.len()).map(|t| self.track_sound_lines(t)).collect()),
@@ -204,6 +168,68 @@ impl Session {
         self.draw_learn(canvas, &layout, scale);
         // The LFO popup, beside its control.
         crate::panel::draw(canvas, over, self.chrome.widgets.focus, scale);
+    }
+
+    /// The main editor and its layout, in a window of `size`: the song's `rows`, the roll of
+    /// `pattern` (the one of `preview` while a drag is shown, with its note selected) and the kit played at `levels`.
+    fn main_view<'a>(
+        &'a self,
+        size: (i32, i32, Scale),
+        (pattern, preview): (Option<&'a Pattern>, Option<&DragPreview>),
+        rows: &'a [Row],
+        levels: &[f32],
+    ) -> Option<MainView<'a>> {
+        match self.main_editor() {
+            MainEditor::Kit => {
+                let layout = self.kit_layout(size);
+                self.kit_view(self.kit_first(&layout), levels).map(|view| MainView::Kit(view, layout))
+            }
+            MainEditor::Song => {
+                let layout = self.song_layout(size);
+                Some(MainView::Song(self.song_view_data(rows, &layout), layout, &self.song_ground))
+            }
+            MainEditor::PianoRoll => {
+                let layout = self.roll_layout(size);
+                let mut view = self.roll_view_of(&layout, pattern?)?;
+                if let Some(preview) = preview {
+                    view.selected = preview.selected.filter(|&(t, _)| Some(t) == self.editor_track()).map(|(_, n)| n);
+                }
+                Some(MainView::PianoRoll(view, layout))
+            }
+            editor => Some(self.painted_view(editor)),
+        }
+    }
+
+    /// The colours of the frame to draw: the scheme, and the ground of the main editor.
+    fn set_colors(&self) {
+        // The scheme is per thread (`theme.rs`): set where the frame is drawn.
+        // Always one: the settings' number is checked when read (`session_color.rs`).
+        let is_scheme = theme::set_scheme(self.chrome.color_scheme);
+        debug_assert!(is_scheme, "colour scheme {}", self.chrome.color_scheme);
+        theme::set_ground(ground_of(self.main_editor()));
+    }
+
+    /// The view of an `editor` the session paints itself; the grid for the others.
+    fn painted_view(&self, editor: MainEditor) -> MainView<'static> {
+        match editor {
+            MainEditor::Synth if self.synth_editor.breed.is_some() => MainView::Breed,
+            MainEditor::Synth => MainView::Synth,
+            MainEditor::Mixer => MainView::Mixer,
+            MainEditor::Orbit => MainView::Orbit,
+            MainEditor::Stage if self.is_pedals_open() => MainView::Pedals,
+            MainEditor::Stage => MainView::Stage,
+            MainEditor::Grid | MainEditor::PianoRoll | MainEditor::Kit | MainEditor::Song => MainView::Grid,
+        }
+    }
+
+    /// The song at the right of the info line, `playing` at a tick or not.
+    fn song_line(&self, playing: Option<(&Song, u64)>) -> Option<SongLine> {
+        let library = self.editor.library();
+        match self.waiting().and_then(|waiting| library.patterns.get(waiting.pattern_heard)) {
+            // The grid shows the next one: the name of the one heard.
+            Some(heard) => Some(SongLine { text: format!("PATT {}", heard.display_name()), is_playing: true }),
+            None => song_text(library, playing, self.editor.selected_song()),
+        }
     }
 
     /// The song of `library` playing, if one is.
@@ -439,6 +465,20 @@ const POSE_BEATS: u64 = 2;
 pub(super) fn pose_at(tick: u64) -> usize {
     let pose_ticks = POSE_BEATS * u64::from(TICK) / image::POSE_COUNT as u64;
     (tick / pose_ticks) as usize % image::POSE_COUNT
+}
+
+/// The ground of the window behind `editor`.
+const fn ground_of(editor: MainEditor) -> Ground {
+    match editor {
+        MainEditor::Grid => Ground::Grid,
+        MainEditor::PianoRoll => Ground::PianoRoll,
+        MainEditor::Synth => Ground::Synth,
+        MainEditor::Kit => Ground::Kit,
+        MainEditor::Mixer => Ground::Mixer,
+        MainEditor::Song => Ground::Song,
+        MainEditor::Orbit => Ground::Orbit,
+        MainEditor::Stage => Ground::Stage,
+    }
 }
 
 #[cfg(test)]

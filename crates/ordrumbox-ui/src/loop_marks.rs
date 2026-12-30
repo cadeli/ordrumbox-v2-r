@@ -4,7 +4,7 @@
 
 use crate::canvas::Canvas;
 use crate::edge::Edge;
-use crate::panel::Rect;
+use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::theme;
 use crate::theme::Rgb;

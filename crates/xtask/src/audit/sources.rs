@@ -24,6 +24,13 @@ pub(super) struct Source {
 }
 
 impl Source {
+    /// The file at `path` of the crate `crate_name`, which holds `text`.
+    pub(super) fn new(path: String, crate_name: &str, text: &str) -> Self {
+        let lines: Vec<String> = text.lines().map(str::to_owned).collect();
+        let code = without_tests(&lines);
+        Self { path, crate_name: crate_name.to_owned(), lines, code }
+    }
+
     /// The lines of code, tests blanked.
     pub fn code(&self) -> &[String] {
         &self.code
@@ -68,9 +75,7 @@ fn collect(root: &Path, dir: &Path, crate_name: &str, found: &mut Vec<Source>) -
                 collect(root, &path, crate_name, found)?;
             }
         } else if name.ends_with(".rs") && name != "tests.rs" && name != "data.rs" && !name.ends_with("_tests.rs") {
-            let lines: Vec<String> = fs::read_to_string(&path)?.lines().map(str::to_owned).collect();
-            let code = without_tests(&lines);
-            found.push(Source { path: shown(root, &path), crate_name: crate_name.to_owned(), lines, code });
+            found.push(Source::new(shown(root, &path), crate_name, &fs::read_to_string(&path)?));
         }
     }
     Ok(())

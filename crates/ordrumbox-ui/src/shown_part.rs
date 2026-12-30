@@ -3,7 +3,7 @@
 //! opens over the UI (a menu, a list, a dialog, a tooltip) is placed in the
 //! window, beside what it is for as the window shows it.
 
-use crate::panel::Rect;
+use crate::rect::Rect;
 
 /// The bands of the UI that stay in the window as the middle scrolls, in pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

@@ -342,7 +342,7 @@ fn a_note_recorded_while_another_pattern_waits_goes_in_the_one_heard() {
 #[test]
 fn a_song_played_in_pattern_mode_is_told_and_its_moves_are_greyed_out_in_place() {
     /// The rect of every button of a move, and whether it is greyed out.
-    fn moves(s: &Session) -> Vec<(crate::panel::Rect, bool)> {
+    fn moves(s: &Session) -> Vec<(crate::rect::Rect, bool)> {
         let is_move = |id| matches!(id, Id::Command(Command::Perform(_)) | Id::Stutter(_));
         let items = s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items;
         let moves = items.into_iter().filter(|item| item.id.is_some_and(is_move));
@@ -359,7 +359,7 @@ fn a_song_played_in_pattern_mode_is_told_and_its_moves_are_greyed_out_in_place()
     assert_eq!(s.play_mode_heard(), Some(PlayMode::Song), "the badge says what is heard");
     let greyed = moves(&s);
     assert!(greyed.iter().all(|&(_, is_greyed)| is_greyed));
-    let rects = |moves: &[(crate::panel::Rect, bool)]| moves.iter().map(|&(rect, _)| rect).collect::<Vec<_>>();
+    let rects = |moves: &[(crate::rect::Rect, bool)]| moves.iter().map(|&(rect, _)| rect).collect::<Vec<_>>();
     assert_eq!(rects(&stopped), rects(&greyed), "greyed out where they are");
 
     s.run(Command::Perform(Trigger::Fill));

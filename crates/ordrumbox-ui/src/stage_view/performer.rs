@@ -3,7 +3,7 @@
 
 use crate::canvas::Canvas;
 use crate::image::{self, Image, Musician};
-use crate::panel::Rect;
+use crate::rect::Rect;
 use crate::theme::cartoon;
 
 const CONFETTI_COUNT: u64 = 60;

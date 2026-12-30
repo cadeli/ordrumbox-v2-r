@@ -435,7 +435,7 @@ mod tests {
             offset_measures: 0.0,
             energy: 0.0,
         };
-        assert_eq!(s.editor.add_song_clip(None, clip), Ok(true));
+        assert_eq!(s.editor.add_song_clips(None, &[clip]), Ok(true));
         s.set_size(SIZE);
         let (x, y) = find_spot(&s, |spot| spot == SongSpot::AddAutomation);
         assert!(s.song_click(SIZE, x, y, Button::Left));

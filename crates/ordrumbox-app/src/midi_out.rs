@@ -19,12 +19,13 @@
 //! takes the clock is stopped too.
 
 use ordrumbox_core::midi_bytes::{CHANNEL_MASK, CONTROL_CHANGE, DATA_MASK, NOTE_OFF, NOTE_ON, kind_of, status};
+use std::fmt::Display;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use midir::{MidiOutput, MidiOutputConnection};
+use midir::MidiOutput;
 use ordrumbox_engine::midi::{MidiNote, midi_velocity};
 use ordrumbox_engine::{AudioSide, ClockMessage};
 use ordrumbox_ui::MidiPort;
@@ -185,27 +186,43 @@ pub fn open(choice: &MidiPort, queue: Arc<Queue>) -> Result<Option<Output>, Stri
         };
     };
     let name = output.port_name(port).map_err(|e| format!("MIDI out: {e}"))?;
-    let connection = output.connect(port, "orDrumbox out").map_err(|e| format!("MIDI out {name}: {e}"))?;
-    // What the engine queued while no port was open is not for this one.
+    let mut connection = output.connect(port, "orDrumbox out").map_err(|e| format!("MIDI out {name}: {e}"))?;
+    start(name, queue, move |bytes| connection.send(bytes)).map(Some)
+}
+
+/// The output `name`, which sends what `queue` receives from now on through `send`.
+fn start<E: Display>(
+    name: String,
+    queue: Arc<Queue>,
+    send: impl FnMut(&[u8]) -> Result<(), E> + Send + 'static,
+) -> Result<Output, String> {
+    // What the engine queued, or asked to release, while no port was open is not for this one.
     // Emptied before the thread starts: the ring has one reader at a time.
     queue.messages.clear();
+    queue.is_released.store(false, Ordering::Relaxed);
+    // Open before the thread starts: it closes the queue when it cannot send.
+    queue.is_open.store(true, Ordering::Relaxed);
     let (stop, error) = (Arc::new(AtomicBool::new(false)), Arc::new(Mutex::new(None)));
     let thread = {
         let (queue, stop, error) = (queue.clone(), stop.clone(), error.clone());
-        std::thread::Builder::new()
-            .name("midi-out".into())
-            .spawn(move || run(connection, &queue, &stop, &error))
-            .map_err(|e| format!("MIDI out {name}: {e}"))?
+        std::thread::Builder::new().name("midi-out".into()).spawn(move || run(send, &queue, &stop, &error))
     };
-    queue.is_open.store(true, Ordering::Relaxed);
-    Ok(Some(Output { queue, stop, thread: Some(thread), error, name }))
+    let thread = thread.map_err(|e| {
+        queue.is_open.store(false, Ordering::Relaxed);
+        format!("MIDI out {name}: {e}")
+    })?;
+    Ok(Output { queue, stop, thread: Some(thread), error, name })
 }
 
 /// The thread: messages from the ring, each sent when its time comes; when
 /// stopped, the held notes released.
-fn run(mut connection: MidiOutputConnection, queue: &Queue, stop: &AtomicBool, error: &Mutex<Option<String>>) {
-    let result = send_until_stopped(&mut connection, queue, stop)
-        .and_then(|waiting| release_all(&waiting, queue, |bytes| connection.send(bytes)));
+fn run<E: Display>(
+    mut send: impl FnMut(&[u8]) -> Result<(), E>,
+    queue: &Queue,
+    stop: &AtomicBool,
+    error: &Mutex<Option<String>>,
+) {
+    let result = send_until_stopped(&mut send, queue, stop).and_then(|waiting| release_all(&waiting, queue, &mut send));
     if let Err(e) = result {
         *error.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(format!("MIDI out: {e}"));
         queue.is_open.store(false, Ordering::Relaxed);
@@ -240,17 +257,15 @@ fn release(waiting: &[(Instant, Timed)], queued: impl Iterator<Item = Timed>) ->
 
 /// Send each message of the ring when its time comes, until `stop`; the
 /// messages not yet due then.
-fn send_until_stopped(
-    connection: &mut MidiOutputConnection,
+fn send_until_stopped<E>(
+    mut send: impl FnMut(&[u8]) -> Result<(), E>,
     queue: &Queue,
     stop: &AtomicBool,
-) -> Result<Vec<(Instant, Timed)>, midir::SendError> {
+) -> Result<Vec<(Instant, Timed)>, E> {
     let mut waiting: Vec<(Instant, Timed)> = Vec::with_capacity(RING);
-    // Asked for while no port was open: not about this one.
-    queue.is_released.store(false, Ordering::Relaxed);
     while !stop.load(Ordering::Relaxed) {
         if queue.is_released.swap(false, Ordering::Relaxed) {
-            release_all(&waiting, queue, |bytes| connection.send(bytes))?;
+            release_all(&waiting, queue, &mut send)?;
             waiting.clear();
         }
         let now = Instant::now();
@@ -261,7 +276,7 @@ fn send_until_stopped(
         waiting.sort_by_key(|(due, _)| *due);
         let due = waiting.partition_point(|(due, _)| *due <= now);
         for (_, message) in waiting.drain(..due) {
-            connection.send(&message.bytes[..message.len])?;
+            send(&message.bytes[..message.len])?;
         }
         std::thread::sleep(POLL);
     }
@@ -316,6 +331,45 @@ mod tests {
         assert_eq!(&sent[..2], [[0x82, 60, 0], [0x89, 36, 0]], "the note-offs only");
         let all_off: Vec<[u8; 3]> = (0..16).map(|channel| [0xB0 | channel, 123, 0]).collect();
         assert_eq!(&sent[2..], all_off);
+    }
+
+    /// `is_done` within a second.
+    fn soon(is_done: impl Fn() -> bool) -> bool {
+        (0..1000).any(|_| {
+            std::thread::sleep(Duration::from_millis(1));
+            is_done()
+        })
+    }
+
+    #[test]
+    fn an_output_that_cannot_send_closes_its_queue_and_says_why() {
+        let queue = Arc::new(Queue::default());
+        let output = start("a port".into(), queue.clone(), |_: &[u8]| Err("unplugged")).unwrap();
+        assert!(queue.is_open.load(Ordering::Relaxed), "open from the start");
+        queue.release();
+        assert!(soon(|| !queue.is_open.load(Ordering::Relaxed)), "closed by its thread, and for good");
+        assert_eq!(output.close(), Err("MIDI out: unplugged".to_owned()));
+    }
+
+    #[test]
+    fn an_output_sends_what_comes_once_it_is_open_and_nothing_from_before() {
+        let queue = Arc::new(Queue::default());
+        let on = |key| Timed { micros: 0, bytes: [0x99, key, 100], len: 3 };
+        assert!(queue.push(on(36)));
+        queue.release();
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let kept = sent.clone();
+        let send = move |bytes: &[u8]| -> Result<(), String> {
+            kept.lock().unwrap().push(bytes.to_vec());
+            Ok(())
+        };
+        let output = start("a port".into(), queue.clone(), send).unwrap();
+        assert!(queue.push(on(38)));
+        assert!(soon(|| !sent.lock().unwrap().is_empty()));
+        assert_eq!(sent.lock().unwrap()[..], [vec![0x99, 38, 100]]);
+        assert_eq!(output.close(), Ok(()));
+        assert_eq!(sent.lock().unwrap().len(), 17, "then the notes held are released");
+        assert!(!queue.is_open.load(Ordering::Relaxed));
     }
 
     #[test]

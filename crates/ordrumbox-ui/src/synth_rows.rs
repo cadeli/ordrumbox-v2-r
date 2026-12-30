@@ -4,7 +4,7 @@
 //! make one block with straight edges, as on a hardware panel. A card of a
 //! fixed width takes no share.
 
-use crate::panel::Rect;
+use crate::rect::Rect;
 
 /// The size a card needs, and whether it keeps its width in its row
 /// (it takes no share of the room, unless no card of the row grows).

@@ -9,13 +9,13 @@
 
 use std::io;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
-use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use ordrumbox_core::json::{self, Object, Value};
 use ordrumbox_core::num;
 
 use crate::Waker;
+use crate::background::run_in_background;
 use crate::version::CURRENT;
 
 /// The latest release, as JSON (`tag_name`, `html_url`).
@@ -222,17 +222,17 @@ pub struct Check {
 }
 
 impl Check {
-    /// Start a check on a thread of its own.
-    pub fn start(origin: CheckOrigin, waker: &Waker) -> Self {
+    /// Start a check on a thread of its own, or why there is none.
+    pub fn start(origin: CheckOrigin, waker: &Waker) -> Result<Self, String> {
         let (sender, receiver) = mpsc::channel();
         let waker = waker.clone();
-        thread::spawn(move || {
+        run_in_background("update check", move || {
             // Unsent means the session is gone: no one left to tell.
             if sender.send(outcome(fetch())).is_ok() {
                 waker.wake();
             }
-        });
-        Self { receiver, origin }
+        })?;
+        Ok(Self { receiver, origin })
     }
 
     /// Whether it was asked from Help.

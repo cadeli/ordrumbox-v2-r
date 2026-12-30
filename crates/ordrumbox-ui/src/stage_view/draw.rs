@@ -14,11 +14,13 @@ use crate::font;
 use crate::image::ScaledCache;
 use crate::mixer::TrackKnob;
 use crate::note_look::note_gradient;
-use crate::panel::{Rect, StageFace, fill_rounded, hardware};
+use crate::panel::{StageFace, fill_rounded, hardware};
+use crate::rect::Rect;
 use crate::stage_face;
 use crate::theme::{self, Look, Rgb, TrackColor, WHITE, cartoon};
 use crate::track_list::{LineState, TrackList, mood};
-use crate::view::{Heard, MuteSolo, silent_color};
+use crate::track_switches::MuteSolo;
+use crate::view::{Heard, silent_color};
 
 /// What the stage shows.
 #[derive(Debug)]

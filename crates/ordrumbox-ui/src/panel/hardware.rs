@@ -233,6 +233,12 @@ pub(crate) fn draw_screen(canvas: &mut Canvas, r: Rect, s: Scale) {
     fill_rounded(canvas, r, screen_color(), screen_radius() * s);
 }
 
+/// The part of screen `r` its picture fills, inside its frame: what is drawn
+/// there and what the pointer reads there.
+pub(crate) const fn screen_inside(r: Rect, s: Scale) -> Rect {
+    r.inset(2 * s.px())
+}
+
 /// Draw `item` in its hardware skin; false for a kind the skin leaves to
 /// the flat look.
 pub(super) fn draw_item(canvas: &mut Canvas, item: &Item, s: Scale) -> bool {
@@ -274,41 +280,50 @@ pub(super) fn draw_item(canvas: &mut Canvas, item: &Item, s: Scale) -> bool {
         }
         Kind::Toggle { on } => draw_button(canvas, r, if *on { "ON" } else { "OFF" }, *on, s),
         Kind::Button { label, on } => draw_button(canvas, r, label, *on, s),
-        Kind::Trigger { label, color, light } if theme::look() == Look::Cartoon => {
-            cartoon::draw_trigger(canvas, r, (label, *color), *light, s);
-        }
-        Kind::Trigger { label, light, .. } => {
-            let colors = match light {
-                TriggerLight::Off => (cards.key, cards.label),
-                // Hollow, in the armed colour: it waits, and sounds nothing yet.
-                TriggerLight::Armed => (cards.key, theme::ARMED),
-                // The transport's green: the move is heard, as PLAY plays.
-                TriggerLight::Heard => (theme::LIVE, PLAY_ON_TEXT),
-            };
-            draw_key(canvas, r, label, colors, s);
-            if *light == TriggerLight::Armed {
-                stroke(canvas, r, 2 * s.px(), theme::ARMED);
-            }
-        }
+        Kind::Trigger { label, color, light } => draw_trigger(canvas, r, (label, *color), *light, s),
         Kind::Transport { playing } => {
             let colors = if *playing { (theme::LIVE, PLAY_ON_TEXT) } else { play_colors() };
             draw_key(canvas, r, transport_label(*playing), colors, s);
         }
         Kind::Led { on } => draw_led(canvas, r, *on, s),
         Kind::Select { labels, selected, .. } => {
-            let label = labels.get(*selected).map_or("", String::as_str);
-            if theme::look() == Look::Cartoon {
-                cartoon::draw_select(canvas, r, label, s);
-                return true;
-            }
-            draw_screen(canvas, r, s);
-            let ty = r.text_top(s);
-            canvas.text(r.x + 4 * s, ty, &fit(label, choice_room(r, s), s), s, LCD_TEXT);
-            canvas.text(r.right() - 10 * s, ty, MENU_MARK, s, LCD_DIM);
+            draw_select(canvas, r, labels.get(*selected).map_or("", String::as_str), s);
         }
         _ => return false,
     }
     true
+}
+
+/// A Perform trigger in `r`, its `label` in the track's `color` in the cartoon look.
+fn draw_trigger(canvas: &mut Canvas, r: Rect, (label, color): (&str, Rgb), light: TriggerLight, s: Scale) {
+    if theme::look() == Look::Cartoon {
+        cartoon::draw_trigger(canvas, r, (label, color), light, s);
+        return;
+    }
+    let cards = Cards::current();
+    let colors = match light {
+        TriggerLight::Off => (cards.key, cards.label),
+        // Hollow, in the armed colour: it waits, and sounds nothing yet.
+        TriggerLight::Armed => (cards.key, theme::ARMED),
+        // The transport's green: the move is heard, as PLAY plays.
+        TriggerLight::Heard => (theme::LIVE, PLAY_ON_TEXT),
+    };
+    draw_key(canvas, r, label, colors, s);
+    if light == TriggerLight::Armed {
+        stroke(canvas, r, 2 * s.px(), theme::ARMED);
+    }
+}
+
+/// A list's choice, `label`, on a screen in `r`, with the mark of a list.
+fn draw_select(canvas: &mut Canvas, r: Rect, label: &str, s: Scale) {
+    if theme::look() == Look::Cartoon {
+        cartoon::draw_select(canvas, r, label, s);
+        return;
+    }
+    draw_screen(canvas, r, s);
+    let ty = r.text_top(s);
+    canvas.text(r.x + 4 * s, ty, &fit(label, choice_room(r, s), s), s, LCD_TEXT);
+    canvas.text(r.right() - 10 * s, ty, MENU_MARK, s, LCD_DIM);
 }
 
 /// The point at `fraction` of a knob's travel, `radius` from `(cx, cy)`.

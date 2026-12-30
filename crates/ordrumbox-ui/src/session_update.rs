@@ -79,7 +79,13 @@ impl Session {
             self.message = "update check not available".into();
             return;
         };
-        self.updates.check = Some(update::Check::start(origin, waker));
+        match update::Check::start(origin, waker) {
+            Ok(check) => self.updates.check = Some(check),
+            Err(e) => {
+                self.message = format!("update check: {e}");
+                return;
+            }
+        }
         if origin == update::CheckOrigin::Help {
             self.message = "checking for updates...".into();
         }

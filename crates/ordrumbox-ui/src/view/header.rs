@@ -11,8 +11,9 @@ use super::layout::grid_columns;
 use crate::canvas::text_width;
 use crate::frame::{HEADER_CONTROLS_HEIGHT, content_top, margin};
 use crate::image::LOGO;
+use crate::panel::ViewButton;
 use crate::panel::hardware::{CARD_HEAD, CARD_PAD, card_content_top, column_width};
-use crate::panel::{Rect, ViewButton};
+use crate::rect::Rect;
 use crate::scale::Scale;
 use ordrumbox_core::Macro;
 
