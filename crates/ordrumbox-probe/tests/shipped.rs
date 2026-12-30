@@ -224,17 +224,18 @@ fn every_demo_pattern_plays_well_formed_notes() {
     }
 }
 
-/// Why a demo's track keeps its synth preset, where the kit could play it.
+/// Why a demo's track keeps its synth preset or its sample, where the kit could play it.
 const HELD: &str = "notes held longer than the samples of the kits";
 const GLIDES: &str = "legato notes that glide, which a sample does not";
 const SUBJECT: &str = "the sound is what the demo is about";
 const BOWED: &str = "held strings, where auto sample can give a pizzicato";
 const ZAPS: &str = "laser zaps, where the kits hold a dub siren";
+const SIREN: &str = "a dub siren, which one kit holds: another would play a hit or a crash";
 const STABS: &str = "chord stabs whose level goes from one pad to another by 25 dB";
 
-/// The tracks of the demos, melodic or an effect, that keep a synth preset though a kit holds their instrument:
+/// The tracks of the demos, melodic or an effect, that keep a synth preset or a sample though a kit holds their instrument:
 /// the start of the pattern's id, the track and why. Any other is in auto sample.
-const FIXED_SOUNDS: [(&str, &str, &str); 47] = [
+const FIXED_SOUNDS: [(&str, &str, &str); 51] = [
     ("amapiano-", "SYNTHPAD", HELD),
     ("ambient-pads", "SYNTHPAD", HELD),
     ("blues-organ", "ORGAN", HELD),
@@ -281,6 +282,10 @@ const FIXED_SOUNDS: [(&str, &str, &str); 47] = [
     ("disco-strings-brass", "STRINGS", BOWED),
     ("dub-techno-deep", "STRINGS", BOWED),
     ("electroclash-", "SYNTHEFFECT", ZAPS),
+    ("dub-reggae-", "SYNTHEFFECT", SIREN),
+    ("industrial-techno-", "SYNTHEFFECT", SIREN),
+    ("rockers-dub-", "SYNTHEFFECT", SIREN),
+    ("steppers-dub-", "SYNTHEFFECT", SIREN),
     ("space-age-parade-a", "SYNTHEFFECT", SUBJECT),
 ];
 

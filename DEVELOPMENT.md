@@ -357,6 +357,11 @@ snapshots it rewrote, or "No snapshot changed". A change of the interface alone 
 `CHANGELOG.md`, the code says how it works. An entry says what was true when it was written; when a later change undoes
 part of it, that part is taken out of it, so that no two entries contradict each other.
 
+A track in auto sample whose kit has neither its instrument nor a variant of it, and with no synth preset of its name, plays a
+catalog substitute of the selected kit (`subst`, in its order) before another kit's sample of its instrument, where it was the
+other way round. A melodic track takes only a melodic substitute there. 368 rows of `assign_tests/data.rs` were rewritten. The
+sirens of the demos (`SYNTHEFFECT`) name their sample, `zap/siren-c4.wav`, to keep it in every kit. No snapshot changed.
+
 246 melodic tracks of the demos and the starter library (basses, pianos, organs, brass, guitars, leads, bells, marimbas, a few pads) are in auto
 sample, where they had a synth preset or, in Feature Demo, a fixed sample ("Demos"). The volume of the dub guitars, of the
 Reggaeton piano and of the basses of Minimal Deep Tech, Dub Digital Riddim and Acid Squelch was lowered to match. A user's library keeps its
@@ -373,9 +378,7 @@ those of an unknown name, which can draw any sample. The dub guitars and the war
 louder, the lead of Electro-Punk Loop softer. No snapshot changed.
 
 `vintage60` has a string ensemble and `modal` a pizzicato (`STRINGS`), `zap` a dub siren (`SYNTHEFFECT`), which no kit had, rendered
-from `STRINGS_ENSEMBLE`, `STRINGS_PIZZ` and `DUB_SIREN`. The sirens of the demos are in auto sample: they play that sample, borrowed
-by the other kits. So does any
-`SYNTHEFFECT` track in auto sample, which had a crash or a hit as a stand-in. No
+from `STRINGS_ENSEMBLE`, `STRINGS_PIZZ` and `DUB_SIREN`. No
 row of `assign_tests/data.rs` and no snapshot changed.
 
 In a track, a `loopLength` or a `chokeGroup` of 0 is read as none (`Track::given_value`), from a file or an edit, and is not

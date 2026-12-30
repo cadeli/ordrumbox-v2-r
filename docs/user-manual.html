@@ -790,7 +790,7 @@ control of an effect that is off switches it on, and so does choosing its type, 
 <tr><td><strong>Mono</strong></td><td>A new note cuts the previous one.</td></tr>
 <tr><td><strong>Choke</strong></td><td>The track's choke group: <em>off</em>, or 1 to 8. A note of a track of the group cuts the sound of every track of it, its own included, as a closed hi-hat cuts an open one. A hi-hat track (CHH, OHH, a pedal or open hat…) added or renamed joins group 1, unless it is in one; the tracks of a pattern already made keep their setting.</td></tr>
 <tr><td><strong>Legato</strong></td><td>Each note lasts until the next one starts (the last one, until the end of the pattern). On a synth this sets the note length; a sample plays to its end unless Mono is on.</td></tr>
-<tr><td><strong>auto sample</strong> (LED)</td><td>Auto sample: the track's sound follows its name and the selected kit. It takes the kit's sample of its instrument, else of a variant of it (its tom for a HI_TOM track), else the synth preset of its name (<code>CLAP_SYNTH</code>, <code>BASS_FM</code>…), else another kit's sample, else a substitute. Made again at play and on a kit change.</td></tr>
+<tr><td><strong>auto sample</strong> (LED)</td><td>Auto sample: the track's sound follows its name and the selected kit. It takes the kit's sample of its instrument, else of a variant of it (its tom for a HI_TOM track), else the synth preset of its name (<code>CLAP_SYNTH</code>, <code>BASS_FM</code>…), else a sample of the kit that stands in for it (its tom for a CONGAS track), else another kit's sample of its instrument, else a substitute from any kit. Made again at play and on a kit change.</td></tr>
 <tr><td><strong>Instrument</strong></td><td>The instrument (KICK, SNARE, CHH, BASS…).</td></tr>
 <tr><td><strong>Sample</strong></td><td>A specific sample of the kits. <strong>File...</strong> loads a WAV file instead.</td></tr>
 <tr><td><strong>SYNTH</strong> (cartridge)</td><td>A synth preset instead of a sample (edit it in the <a href="#synth">synth editor</a>). Its LED switches the synth on (the track plays the preset shown) or off (back on its sample). The screen shows the preset: a click opens the list, ◄ and ► step to the preset before or after. With the LED off they only choose the preset, kept for when it goes on.</td></tr>
@@ -1402,7 +1402,7 @@ rendered from synth presets, the last eighteen's named after them (<code>TR808_K
   <li><strong>ghost</strong>: an acoustic kit heard through a wall, made from the timbres of recorded drums: muffled kick, snare and toms, soft hats, crash, ride and cowbell, each note a little different from the last, with a bass, an electric piano, a saw lead and a brass stab.</li>
   <li><strong>drone</strong>: percussion that rings on, for slow music: a long kick and toms that beat and waver, a snare and clap whose resonance sweeps, long hats and crash, a resonant perc a struck chord for a hit and a sub bass.</li>
 </ul>
-<p>A sound a kit lacks is borrowed from another kit, these included (a woodblock track finds latin_perc's).</p>
+<p>A sound a kit lacks is played by one of the kit that stands in for it (its tom for a conga), else borrowed from another kit, these included (a woodblock track finds latin_perc's).</p>
 <p>The description of a demo ends with the kit recommended for it, one that has its basses, keys and leads. Loading the demo does not
 change the kit: select it yourself.</p>
 

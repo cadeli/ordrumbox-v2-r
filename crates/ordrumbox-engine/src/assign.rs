@@ -2,13 +2,15 @@
 //!
 //! A track with auto-assign on gets a sound by name, in tiers: its instrument
 //! (or a variant of it) in the selected kit, then the synth preset of its name,
-//! then an exact key in another kit, then the catalog's substitutes, then any
-//! sample. Each tier picks at random among
+//! then one of the catalog's substitutes in the selected kit (the kit keeps its
+//! colour), then an exact key in another kit, then a substitute from any kit, then
+//! any sample. Each tier picks at random among
 //! its candidates; `pick(n)` makes that choice (an index below `n`), so a
 //! test can reproduce the choices. A synth track without a valid preset gets a
 //! random one. The same matching picks a synth preset for a track name
 //! ([`synth_for`]), the presets standing as one kit. A melodic track that no sample of its
-//! instrument plays gets the synth preset of its name instead of a substitute.
+//! instrument plays gets the synth preset of its name instead of a substitute, and
+//! only a melodic one of the selected kit stands in for it, never a drum.
 
 use std::collections::HashSet;
 
@@ -167,11 +169,24 @@ impl<'a, P: FnMut(usize) -> usize> AutoAssign<'a, P> {
         self.pick_from(&tier1)
     }
 
-    /// The candidate that matches the track name `name`: by key, then by the
-    /// catalog's substitutes.
+    /// A candidate of the selected kit whose key is a catalog substitute of the track name `name`,
+    /// in the catalog's order. A melodic instrument takes only a melodic one: no tom for a bass.
+    fn substitute_in_kit(&mut self, name: &str) -> Option<usize> {
+        let catalog = self.catalog;
+        let instrument = catalog.by_exact_id(&resolve_instrument_id(catalog, name))?;
+        let fits = |id: &str| !instrument.is_melodic || catalog.by_exact_id(id).is_some_and(|i| i.is_melodic);
+        let mut fitting = instrument.substitutes.iter().filter(|id| fits(id));
+        fitting.find_map(|id| self.in_kit_by(&[normalize_name(id)]))
+    }
+
+    /// The candidate that matches the track name `name`: by key in the selected kit,
+    /// by a substitute there, by key in another kit, then by a substitute from any.
     fn matching(&mut self, name: &str) -> Option<usize> {
         let (names, match_name) = self.names_for(name);
         if let Some(found) = self.in_kit_by(&names) {
+            return Some(found);
+        }
+        if let Some(found) = self.substitute_in_kit(name) {
             return Some(found);
         }
         let kit = self.kit;
@@ -401,6 +416,10 @@ fn assign_sound(
     if let Some(key) = synth_named(&track.name, synths, pick) {
         return synth(key);
     }
+    // No preset either: what stands in for it in the selected kit, before another kit's sample.
+    if let Some(i) = AutoAssign::new(bank, kit, pick).substitute_in_kit(&track.name) {
+        return TrackSound::Sample(i);
+    }
     let sample = AutoAssign::new(bank, kit, pick).sample_for(&track.name);
     let own = sample.filter(|&i| substitute_for(&track.name, bank.samples()[i].sample.key.as_deref()).is_none());
     if let Some(i) = own {
@@ -537,6 +556,37 @@ mod tests {
         );
         // No preset of its name: the sample of another kit.
         assert_eq!(assign_track(&track("TOM"), &bank, "a", &presets, &mut first), TrackSound::Sample(2));
+    }
+
+    #[test]
+    fn a_substitute_in_the_kit_comes_before_another_kits_sample() {
+        let sample = |(kit, key): (&str, &str)| BankSample {
+            kit: kit.to_owned(),
+            sample: KitSample { key: Some(key.to_owned()), path: format!("{kit}/{key}.wav"), ..KitSample::default() },
+            buffer: ordrumbox_dsp::SampleBuffer::mono(vec![0.0], 44_100).into(),
+        };
+        let sounds = [
+            ("a", "TOM"),
+            ("a", "CLAP"),
+            ("b", "CONGAS"),
+            ("b", "KICK"),
+            ("b", "GUITAR"),
+            ("c", "HI_TOM"),
+            ("c", "BASS"),
+        ];
+        let bank = SampleBank::from_samples(sounds.map(sample).into());
+        let played = |name: &str, kit: &str| {
+            let track = Track { name: name.to_owned(), ..Track::default() };
+            match assign_track(&track, &bank, kit, &synths(&[]), &mut |_| 0) {
+                TrackSound::Sample(i) => bank.samples()[i].sample.path.clone(),
+                sound => format!("{sound:?}"),
+            }
+        };
+        assert_eq!(played("CONGAS", "a"), "a/TOM.wav");
+        assert_eq!(played("CONGAS", "b"), "b/CONGAS.wav", "its own sample first");
+        assert_eq!(played("KICK", "a"), "b/KICK.wav", "a clap is no substitute for a kick");
+        assert_eq!(played("GUITAR", "c"), "c/BASS.wav");
+        assert_eq!(played("BASS", "a"), "c/BASS.wav", "a tom does not stand in for a melodic track");
     }
 
     #[test]
