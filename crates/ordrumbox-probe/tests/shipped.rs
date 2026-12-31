@@ -236,7 +236,7 @@ const STABS: &str = "chord stabs whose level goes from one pad to another by 25 
 
 /// The tracks of the demos, melodic or an effect, that keep a synth preset or a sample though a kit holds their instrument:
 /// the start of the pattern's id, the track and why. Any other is in auto sample.
-const FIXED_SOUNDS: [(&str, &str, &str); 51] = [
+const FIXED_SOUNDS: [(&str, &str, &str); 52] = [
     ("amapiano-", "SYNTHPAD", HELD),
     ("ambient-pads", "SYNTHPAD", HELD),
     ("blues-organ", "ORGAN", HELD),
@@ -264,6 +264,7 @@ const FIXED_SOUNDS: [(&str, &str, &str); 51] = [
     ("future-bass-drop", "SYNTHPAD", SUBJECT),
     ("hyperpop", "BASS", GLIDES),
     ("hyperpop", "SYNTHLEAD", SUBJECT),
+    ("hyperpop-rush-", "SYNTHPAD", SUBJECT),
     ("industrial-techno-", "SYNTHPAD", HELD),
     ("juke-", "BASS", GLIDES),
     ("juke-", "SYNTHLEAD", SUBJECT),

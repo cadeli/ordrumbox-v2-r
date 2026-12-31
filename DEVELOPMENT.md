@@ -388,6 +388,11 @@ snapshots it rewrote, or "No snapshot changed". A change of the interface alone 
 `CHANGELOG.md`, the code says how it works. An entry says what was true when it was written; when a later change undoes
 part of it, that part is taken out of it, so that no two entries contradict each other.
 
+A synth preset, `TRAP_BASS_HARD`: `TRAP_BASS` with its lowpass at 3.5 kHz (600 Hz there) and more drive, a sine sub-oscillator sent past
+both (`sub.direct`, `octave` 0), as the folded wave alone loses its fundamental, and legato for its glide. It gives the energy of `TRAP_BASS`
+(−24.2 dB). The drop and the glitch break of a new demo song, Hyperpop Rush (`demos/14-modern.json`), play it; its verse plays
+`TRAP_BASS`. No snapshot changed.
+
 The master bus ends with a limiter that reads 1.5 ms ahead (`master_bus/limiter.rs`, `ceiling`, −1 dB), where it rounded what was over
 0.9, and has a colour before its volume (`master_bus/color.rs`): `presence` (0.4), a lift of the mids and highs, then `saturation` (0.5),
 a tape saturation over 150 Hz. Its compressor is softer by default (−24 dB, 3:1, 20 ms, 200 ms, knee 12, makeup 12, where it was −18 dB, 8:1,

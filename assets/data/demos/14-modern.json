@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Phonk, Future Bass & More",
-    "description": "Drift phonk, future bass, hyperpop and IDM, from 112 to 160 BPM."
+    "description": "Drift phonk, future bass, hyperpop with big 808s and IDM, from 112 to 160 BPM."
   },
   "bpm": 120,
   "songs": [
@@ -1092,6 +1092,632 @@
             },
             {
               "step": 640,
+              "value": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hyperpop-rush",
+      "name": "Hyperpop Rush",
+      "description": "A hyperpop song in B minor at 156 BPM built on big 808s: intro, verse, build, drop, glitch break, verse, build, drop and outro on the five Hyperpop Rush patterns. The chords' filter opens over the intro and each build, and the last drop goes up a tone halfway through. Recommended kit: trap_808.",
+      "bpm": 156,
+      "loopMeasures": 76,
+      "clips": [
+        {
+          "patternId": "hyperpop-rush-intro",
+          "startMeasure": 0,
+          "measureCount": 8
+        },
+        {
+          "patternId": "hyperpop-rush-verse",
+          "startMeasure": 8,
+          "measureCount": 8
+        },
+        {
+          "patternId": "hyperpop-rush-build",
+          "startMeasure": 16,
+          "measureCount": 4
+        },
+        {
+          "patternId": "hyperpop-rush-drop",
+          "startMeasure": 20,
+          "measureCount": 16
+        },
+        {
+          "patternId": "hyperpop-rush-glitch",
+          "startMeasure": 36,
+          "measureCount": 8
+        },
+        {
+          "patternId": "hyperpop-rush-verse",
+          "startMeasure": 44,
+          "measureCount": 8
+        },
+        {
+          "patternId": "hyperpop-rush-build",
+          "startMeasure": 52,
+          "measureCount": 4
+        },
+        {
+          "patternId": "hyperpop-rush-drop",
+          "startMeasure": 56,
+          "measureCount": 16
+        },
+        {
+          "patternId": "hyperpop-rush-intro",
+          "startMeasure": 72,
+          "measureCount": 4
+        }
+      ],
+      "automations": [
+        {
+          "instrument": "SYNTHPAD",
+          "target": "cutoff",
+          "points": [
+            {
+              "step": 0,
+              "value": 0.45
+            },
+            {
+              "step": 2,
+              "value": 0.454
+            },
+            {
+              "step": 4,
+              "value": 0.458
+            },
+            {
+              "step": 6,
+              "value": 0.462
+            },
+            {
+              "step": 8,
+              "value": 0.466
+            },
+            {
+              "step": 10,
+              "value": 0.47
+            },
+            {
+              "step": 12,
+              "value": 0.473
+            },
+            {
+              "step": 14,
+              "value": 0.477
+            },
+            {
+              "step": 16,
+              "value": 0.481
+            },
+            {
+              "step": 18,
+              "value": 0.485
+            },
+            {
+              "step": 20,
+              "value": 0.489
+            },
+            {
+              "step": 22,
+              "value": 0.493
+            },
+            {
+              "step": 24,
+              "value": 0.497
+            },
+            {
+              "step": 26,
+              "value": 0.501
+            },
+            {
+              "step": 28,
+              "value": 0.505
+            },
+            {
+              "step": 30,
+              "value": 0.509
+            },
+            {
+              "step": 32,
+              "value": 0.512
+            },
+            {
+              "step": 34,
+              "value": 0.516
+            },
+            {
+              "step": 36,
+              "value": 0.52
+            },
+            {
+              "step": 38,
+              "value": 0.524
+            },
+            {
+              "step": 40,
+              "value": 0.528
+            },
+            {
+              "step": 42,
+              "value": 0.532
+            },
+            {
+              "step": 44,
+              "value": 0.536
+            },
+            {
+              "step": 46,
+              "value": 0.54
+            },
+            {
+              "step": 48,
+              "value": 0.544
+            },
+            {
+              "step": 50,
+              "value": 0.548
+            },
+            {
+              "step": 52,
+              "value": 0.552
+            },
+            {
+              "step": 54,
+              "value": 0.555
+            },
+            {
+              "step": 56,
+              "value": 0.559
+            },
+            {
+              "step": 58,
+              "value": 0.563
+            },
+            {
+              "step": 60,
+              "value": 0.567
+            },
+            {
+              "step": 62,
+              "value": 0.571
+            },
+            {
+              "step": 64,
+              "value": 0.575
+            },
+            {
+              "step": 66,
+              "value": 0.579
+            },
+            {
+              "step": 68,
+              "value": 0.583
+            },
+            {
+              "step": 70,
+              "value": 0.587
+            },
+            {
+              "step": 72,
+              "value": 0.591
+            },
+            {
+              "step": 74,
+              "value": 0.595
+            },
+            {
+              "step": 76,
+              "value": 0.598
+            },
+            {
+              "step": 78,
+              "value": 0.602
+            },
+            {
+              "step": 80,
+              "value": 0.606
+            },
+            {
+              "step": 82,
+              "value": 0.61
+            },
+            {
+              "step": 84,
+              "value": 0.614
+            },
+            {
+              "step": 86,
+              "value": 0.618
+            },
+            {
+              "step": 88,
+              "value": 0.622
+            },
+            {
+              "step": 90,
+              "value": 0.626
+            },
+            {
+              "step": 92,
+              "value": 0.63
+            },
+            {
+              "step": 94,
+              "value": 0.634
+            },
+            {
+              "step": 96,
+              "value": 0.637
+            },
+            {
+              "step": 98,
+              "value": 0.641
+            },
+            {
+              "step": 100,
+              "value": 0.645
+            },
+            {
+              "step": 102,
+              "value": 0.649
+            },
+            {
+              "step": 104,
+              "value": 0.653
+            },
+            {
+              "step": 106,
+              "value": 0.657
+            },
+            {
+              "step": 108,
+              "value": 0.661
+            },
+            {
+              "step": 110,
+              "value": 0.665
+            },
+            {
+              "step": 112,
+              "value": 0.669
+            },
+            {
+              "step": 114,
+              "value": 0.673
+            },
+            {
+              "step": 116,
+              "value": 0.677
+            },
+            {
+              "step": 118,
+              "value": 0.68
+            },
+            {
+              "step": 120,
+              "value": 0.684
+            },
+            {
+              "step": 122,
+              "value": 0.688
+            },
+            {
+              "step": 124,
+              "value": 0.692
+            },
+            {
+              "step": 126,
+              "value": 0.696
+            },
+            {
+              "step": 128,
+              "value": null
+            },
+            {
+              "step": 256,
+              "value": 0.55
+            },
+            {
+              "step": 258,
+              "value": 0.562
+            },
+            {
+              "step": 260,
+              "value": 0.575
+            },
+            {
+              "step": 262,
+              "value": 0.587
+            },
+            {
+              "step": 264,
+              "value": 0.599
+            },
+            {
+              "step": 266,
+              "value": 0.612
+            },
+            {
+              "step": 268,
+              "value": 0.624
+            },
+            {
+              "step": 270,
+              "value": 0.636
+            },
+            {
+              "step": 272,
+              "value": 0.649
+            },
+            {
+              "step": 274,
+              "value": 0.661
+            },
+            {
+              "step": 276,
+              "value": 0.673
+            },
+            {
+              "step": 278,
+              "value": 0.686
+            },
+            {
+              "step": 280,
+              "value": 0.698
+            },
+            {
+              "step": 282,
+              "value": 0.71
+            },
+            {
+              "step": 284,
+              "value": 0.723
+            },
+            {
+              "step": 286,
+              "value": 0.735
+            },
+            {
+              "step": 288,
+              "value": 0.747
+            },
+            {
+              "step": 290,
+              "value": 0.76
+            },
+            {
+              "step": 292,
+              "value": 0.772
+            },
+            {
+              "step": 294,
+              "value": 0.784
+            },
+            {
+              "step": 296,
+              "value": 0.797
+            },
+            {
+              "step": 298,
+              "value": 0.809
+            },
+            {
+              "step": 300,
+              "value": 0.821
+            },
+            {
+              "step": 302,
+              "value": 0.834
+            },
+            {
+              "step": 304,
+              "value": 0.846
+            },
+            {
+              "step": 306,
+              "value": 0.858
+            },
+            {
+              "step": 308,
+              "value": 0.871
+            },
+            {
+              "step": 310,
+              "value": 0.883
+            },
+            {
+              "step": 312,
+              "value": 0.895
+            },
+            {
+              "step": 314,
+              "value": 0.908
+            },
+            {
+              "step": 316,
+              "value": null
+            },
+            {
+              "step": 832,
+              "value": 0.55
+            },
+            {
+              "step": 834,
+              "value": 0.562
+            },
+            {
+              "step": 836,
+              "value": 0.575
+            },
+            {
+              "step": 838,
+              "value": 0.587
+            },
+            {
+              "step": 840,
+              "value": 0.599
+            },
+            {
+              "step": 842,
+              "value": 0.612
+            },
+            {
+              "step": 844,
+              "value": 0.624
+            },
+            {
+              "step": 846,
+              "value": 0.636
+            },
+            {
+              "step": 848,
+              "value": 0.649
+            },
+            {
+              "step": 850,
+              "value": 0.661
+            },
+            {
+              "step": 852,
+              "value": 0.673
+            },
+            {
+              "step": 854,
+              "value": 0.686
+            },
+            {
+              "step": 856,
+              "value": 0.698
+            },
+            {
+              "step": 858,
+              "value": 0.71
+            },
+            {
+              "step": 860,
+              "value": 0.723
+            },
+            {
+              "step": 862,
+              "value": 0.735
+            },
+            {
+              "step": 864,
+              "value": 0.747
+            },
+            {
+              "step": 866,
+              "value": 0.76
+            },
+            {
+              "step": 868,
+              "value": 0.772
+            },
+            {
+              "step": 870,
+              "value": 0.784
+            },
+            {
+              "step": 872,
+              "value": 0.797
+            },
+            {
+              "step": 874,
+              "value": 0.809
+            },
+            {
+              "step": 876,
+              "value": 0.821
+            },
+            {
+              "step": 878,
+              "value": 0.834
+            },
+            {
+              "step": 880,
+              "value": 0.846
+            },
+            {
+              "step": 882,
+              "value": 0.858
+            },
+            {
+              "step": 884,
+              "value": 0.871
+            },
+            {
+              "step": 886,
+              "value": 0.883
+            },
+            {
+              "step": 888,
+              "value": 0.895
+            },
+            {
+              "step": 890,
+              "value": 0.908
+            },
+            {
+              "step": 892,
+              "value": null
+            }
+          ]
+        },
+        {
+          "instrument": "BASS",
+          "target": "transpose",
+          "points": [
+            {
+              "step": 1024,
+              "value": 0.542
+            },
+            {
+              "step": 1152,
+              "value": null
+            }
+          ]
+        },
+        {
+          "instrument": "SYNTHPAD",
+          "target": "transpose",
+          "points": [
+            {
+              "step": 1024,
+              "value": 0.542
+            },
+            {
+              "step": 1152,
+              "value": null
+            }
+          ]
+        },
+        {
+          "instrument": "SYNTHLEAD",
+          "target": "transpose",
+          "points": [
+            {
+              "step": 1024,
+              "value": 0.542
+            },
+            {
+              "step": 1152,
+              "value": null
+            }
+          ]
+        },
+        {
+          "instrument": "CROMAPERC",
+          "target": "transpose",
+          "points": [
+            {
+              "step": 1024,
+              "value": 0.542
+            },
+            {
+              "step": 1152,
               "value": null
             }
           ]
@@ -5286,6 +5912,4755 @@
               1,
               -5,
               3
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hyperpop-rush-intro",
+      "name": "Hyperpop Rush Intro",
+      "beatCount": 16,
+      "description": "The intro and outro of the Hyperpop Rush demo, 4 measures in B minor (G A Bm F#m) at 156 BPM: the hook on a robot voice an octave up, over supersaw chords held under a closed filter and a glassy bell.",
+      "tags": [
+        "hyperpop",
+        "synth"
+      ],
+      "tracks": [
+        {
+          "name": "SYNTHPAD",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.12,
+          "filterType": "lowpass",
+          "filterCutoff": 1400,
+          "reverbType": "hall",
+          "reverbMix": 0.4,
+          "autoAssign": true,
+          "useSynth": true,
+          "synthPreset": "SYNTHLEAD_SUPERSAW",
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.75,
+              0,
+              0,
+              7,
+              15
+            ],
+            [
+              0.72,
+              0,
+              0,
+              11,
+              15
+            ],
+            [
+              0.69,
+              0,
+              0,
+              14,
+              15
+            ],
+            [
+              0.66,
+              0,
+              0,
+              18,
+              15
+            ],
+            [
+              0.75,
+              4,
+              0,
+              9,
+              15
+            ],
+            [
+              0.72,
+              4,
+              0,
+              13,
+              15
+            ],
+            [
+              0.69,
+              4,
+              0,
+              16,
+              15
+            ],
+            [
+              0.66,
+              4,
+              0,
+              20,
+              15
+            ],
+            [
+              0.75,
+              8,
+              0,
+              11,
+              15
+            ],
+            [
+              0.72,
+              8,
+              0,
+              14,
+              15
+            ],
+            [
+              0.69,
+              8,
+              0,
+              18,
+              15
+            ],
+            [
+              0.66,
+              8,
+              0,
+              21,
+              15
+            ],
+            [
+              0.75,
+              12,
+              0,
+              6,
+              15
+            ],
+            [
+              0.72,
+              12,
+              0,
+              9,
+              15
+            ],
+            [
+              0.69,
+              12,
+              0,
+              13,
+              15
+            ],
+            [
+              0.66,
+              12,
+              0,
+              16,
+              15
+            ]
+          ]
+        },
+        {
+          "name": "SYNTHLEAD",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.3,
+          "eqHighDb": 6,
+          "autoAssign": true,
+          "useSynth": true,
+          "synthPreset": "SYNTHLEAD_VOX",
+          "mono": true,
+          "delayType": "pingpong",
+          "delayBeats": 0.75,
+          "delayMix": 0.25,
+          "delayFeedback": 0.35,
+          "reverbType": "plate",
+          "reverbMix": 0.25,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.8,
+              0,
+              0,
+              18,
+              2
+            ],
+            [
+              0.8,
+              0,
+              3,
+              18,
+              2
+            ],
+            [
+              0.8,
+              1,
+              2,
+              21,
+              2
+            ],
+            [
+              0.8,
+              2,
+              0,
+              23,
+              3
+            ],
+            [
+              0.8,
+              3,
+              0,
+              21,
+              2
+            ],
+            [
+              0.8,
+              3,
+              2,
+              18,
+              2
+            ],
+            [
+              0.8,
+              4,
+              0,
+              16,
+              2
+            ],
+            [
+              0.8,
+              4,
+              3,
+              16,
+              2
+            ],
+            [
+              0.8,
+              5,
+              2,
+              18,
+              2
+            ],
+            [
+              0.8,
+              6,
+              0,
+              21,
+              3
+            ],
+            [
+              0.8,
+              7,
+              0,
+              16,
+              2
+            ],
+            [
+              0.8,
+              7,
+              2,
+              14,
+              2
+            ],
+            [
+              0.8,
+              8,
+              0,
+              14,
+              2
+            ],
+            [
+              0.8,
+              8,
+              3,
+              18,
+              2
+            ],
+            [
+              0.8,
+              9,
+              2,
+              23,
+              2
+            ],
+            [
+              0.8,
+              10,
+              0,
+              26,
+              3
+            ],
+            [
+              0.8,
+              11,
+              0,
+              25,
+              2
+            ],
+            [
+              0.8,
+              11,
+              2,
+              23,
+              2
+            ],
+            [
+              0.8,
+              12,
+              0,
+              21,
+              2
+            ],
+            [
+              0.8,
+              12,
+              3,
+              18,
+              2
+            ],
+            [
+              0.8,
+              13,
+              2,
+              16,
+              2
+            ],
+            [
+              0.8,
+              14,
+              0,
+              13,
+              3
+            ],
+            [
+              0.8,
+              15,
+              0,
+              30,
+              1
+            ],
+            [
+              0.8,
+              15,
+              1,
+              18,
+              1
+            ],
+            [
+              0.8,
+              15,
+              2,
+              30,
+              1
+            ],
+            [
+              0.8,
+              15,
+              3,
+              18,
+              1
+            ]
+          ]
+        },
+        {
+          "name": "CROMAPERC",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.13,
+          "autoAssign": true,
+          "pan": 0.25,
+          "delayType": "pingpong",
+          "delayBeats": 0.75,
+          "delayMix": 0.3,
+          "delayFeedback": 0.4,
+          "reverbType": "plate",
+          "reverbMix": 0.3,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.7,
+              0,
+              2,
+              19,
+              1
+            ],
+            [
+              0.7,
+              1,
+              1,
+              23,
+              1
+            ],
+            [
+              0.7,
+              1,
+              3,
+              26,
+              1
+            ],
+            [
+              0.7,
+              2,
+              2,
+              30,
+              1
+            ],
+            [
+              0.7,
+              3,
+              1,
+              26,
+              1
+            ],
+            [
+              0.7,
+              3,
+              3,
+              23,
+              1
+            ],
+            [
+              0.7,
+              4,
+              2,
+              21,
+              1
+            ],
+            [
+              0.7,
+              5,
+              1,
+              25,
+              1
+            ],
+            [
+              0.7,
+              5,
+              3,
+              28,
+              1
+            ],
+            [
+              0.7,
+              6,
+              2,
+              32,
+              1
+            ],
+            [
+              0.7,
+              7,
+              1,
+              28,
+              1
+            ],
+            [
+              0.7,
+              7,
+              3,
+              25,
+              1
+            ],
+            [
+              0.7,
+              8,
+              2,
+              23,
+              1
+            ],
+            [
+              0.7,
+              9,
+              1,
+              26,
+              1
+            ],
+            [
+              0.7,
+              9,
+              3,
+              30,
+              1
+            ],
+            [
+              0.7,
+              10,
+              2,
+              33,
+              1
+            ],
+            [
+              0.7,
+              11,
+              1,
+              30,
+              1
+            ],
+            [
+              0.7,
+              11,
+              3,
+              26,
+              1
+            ],
+            [
+              0.7,
+              12,
+              2,
+              18,
+              1
+            ],
+            [
+              0.7,
+              13,
+              1,
+              21,
+              1
+            ],
+            [
+              0.7,
+              13,
+              3,
+              25,
+              1
+            ],
+            [
+              0.7,
+              14,
+              2,
+              28,
+              1
+            ],
+            [
+              0.7,
+              15,
+              1,
+              25,
+              1
+            ],
+            [
+              0.7,
+              15,
+              3,
+              21,
+              1
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hyperpop-rush-verse",
+      "name": "Hyperpop Rush Verse",
+      "beatCount": 16,
+      "description": "The verse of the Hyperpop Rush demo, 4 measures in B minor at 156 BPM: half-time drums, a gliding 808 with its sub kept clean, hats that roll, the robot voice down an octave and plucked chords.",
+      "tags": [
+        "hyperpop",
+        "trap",
+        "synth"
+      ],
+      "tracks": [
+        {
+          "name": "KICK",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.62,
+          "hardClip": 0.25,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0.8,
+              2,
+              2
+            ],
+            [
+              1,
+              4,
+              0
+            ],
+            [
+              0.75,
+              5,
+              3
+            ],
+            [
+              1,
+              8,
+              0
+            ],
+            [
+              0.8,
+              10,
+              2
+            ],
+            [
+              1,
+              12,
+              0
+            ],
+            [
+              0.8,
+              13,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "SNARE",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.42,
+          "reverbType": "gated",
+          "reverbMix": 0.2,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.95,
+              2,
+              0
+            ],
+            [
+              0.95,
+              6,
+              0
+            ],
+            [
+              0.95,
+              10,
+              0
+            ],
+            [
+              0.95,
+              14,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "CHH",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.3,
+          "pan": -0.2,
+          "eqHighDb": 1.5,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "retriggerRate",
+            "retriggerCount",
+            "retriggerFade"
+          ],
+          "notes": [
+            [
+              0.75,
+              0,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.5,
+              0,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              0.75,
+              1,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.5,
+              1,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              0.75,
+              2,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.5,
+              2,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              0.75,
+              3,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.5,
+              3,
+              2,
+              4,
+              4,
+              0.3
+            ],
+            [
+              0.75,
+              4,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.5,
+              4,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              0.75,
+              5,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.5,
+              5,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              0.75,
+              6,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.5,
+              6,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              0.75,
+              7,
+              0,
+              4,
+              4,
+              0.3
+            ],
+            [
+              0.5,
+              7,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              0.75,
+              8,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.5,
+              8,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              0.75,
+              9,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.5,
+              9,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              0.75,
+              10,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.5,
+              10,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              0.75,
+              11,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.5,
+              11,
+              2,
+              2,
+              8,
+              0.5
+            ],
+            [
+              0.75,
+              12,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.5,
+              12,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              0.75,
+              13,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.5,
+              13,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              0.75,
+              14,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.5,
+              14,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              0.75,
+              15,
+              0,
+              4,
+              4,
+              0
+            ],
+            [
+              0.5,
+              15,
+              2,
+              1,
+              1,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "BASS",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.4,
+          "saturationMix": 0.45,
+          "saturationSplitHz": 90,
+          "duckAmount": 0.35,
+          "autoAssign": true,
+          "useSynth": true,
+          "synthPreset": "TRAP_BASS",
+          "mono": true,
+          "saturationType": "hard",
+          "sidechainSource": "KICK",
+          "duckReleaseMs": 70,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.95,
+              0,
+              0,
+              -5,
+              9
+            ],
+            [
+              0.95,
+              2,
+              2,
+              -5,
+              4
+            ],
+            [
+              0.95,
+              3,
+              2,
+              7,
+              2
+            ],
+            [
+              0.95,
+              4,
+              0,
+              -3,
+              7
+            ],
+            [
+              0.95,
+              5,
+              3,
+              -3,
+              8
+            ],
+            [
+              0.95,
+              8,
+              0,
+              -1,
+              9
+            ],
+            [
+              0.95,
+              10,
+              2,
+              -1,
+              3
+            ],
+            [
+              0.95,
+              11,
+              1,
+              11,
+              3
+            ],
+            [
+              0.95,
+              12,
+              0,
+              -6,
+              6
+            ],
+            [
+              0.95,
+              13,
+              2,
+              -6,
+              6
+            ],
+            [
+              0.95,
+              15,
+              0,
+              6,
+              2
+            ],
+            [
+              0.95,
+              15,
+              2,
+              -6,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "PIANO",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.17,
+          "autoAssign": true,
+          "reverbType": "plate",
+          "reverbMix": 0.2,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.7,
+              0,
+              0,
+              7,
+              2
+            ],
+            [
+              0.67,
+              0,
+              0,
+              11,
+              2
+            ],
+            [
+              0.64,
+              0,
+              0,
+              14,
+              2
+            ],
+            [
+              0.61,
+              0,
+              0,
+              18,
+              2
+            ],
+            [
+              0.7,
+              1,
+              2,
+              7,
+              2
+            ],
+            [
+              0.67,
+              1,
+              2,
+              11,
+              2
+            ],
+            [
+              0.64,
+              1,
+              2,
+              14,
+              2
+            ],
+            [
+              0.61,
+              1,
+              2,
+              18,
+              2
+            ],
+            [
+              0.7,
+              3,
+              0,
+              7,
+              2
+            ],
+            [
+              0.67,
+              3,
+              0,
+              11,
+              2
+            ],
+            [
+              0.64,
+              3,
+              0,
+              14,
+              2
+            ],
+            [
+              0.61,
+              3,
+              0,
+              18,
+              2
+            ],
+            [
+              0.7,
+              4,
+              0,
+              9,
+              2
+            ],
+            [
+              0.67,
+              4,
+              0,
+              13,
+              2
+            ],
+            [
+              0.64,
+              4,
+              0,
+              16,
+              2
+            ],
+            [
+              0.61,
+              4,
+              0,
+              20,
+              2
+            ],
+            [
+              0.7,
+              5,
+              2,
+              9,
+              2
+            ],
+            [
+              0.67,
+              5,
+              2,
+              13,
+              2
+            ],
+            [
+              0.64,
+              5,
+              2,
+              16,
+              2
+            ],
+            [
+              0.61,
+              5,
+              2,
+              20,
+              2
+            ],
+            [
+              0.7,
+              7,
+              0,
+              9,
+              2
+            ],
+            [
+              0.67,
+              7,
+              0,
+              13,
+              2
+            ],
+            [
+              0.64,
+              7,
+              0,
+              16,
+              2
+            ],
+            [
+              0.61,
+              7,
+              0,
+              20,
+              2
+            ],
+            [
+              0.7,
+              8,
+              0,
+              11,
+              2
+            ],
+            [
+              0.67,
+              8,
+              0,
+              14,
+              2
+            ],
+            [
+              0.64,
+              8,
+              0,
+              18,
+              2
+            ],
+            [
+              0.61,
+              8,
+              0,
+              21,
+              2
+            ],
+            [
+              0.7,
+              9,
+              2,
+              11,
+              2
+            ],
+            [
+              0.67,
+              9,
+              2,
+              14,
+              2
+            ],
+            [
+              0.64,
+              9,
+              2,
+              18,
+              2
+            ],
+            [
+              0.61,
+              9,
+              2,
+              21,
+              2
+            ],
+            [
+              0.7,
+              11,
+              0,
+              11,
+              2
+            ],
+            [
+              0.67,
+              11,
+              0,
+              14,
+              2
+            ],
+            [
+              0.64,
+              11,
+              0,
+              18,
+              2
+            ],
+            [
+              0.61,
+              11,
+              0,
+              21,
+              2
+            ],
+            [
+              0.7,
+              12,
+              0,
+              6,
+              2
+            ],
+            [
+              0.67,
+              12,
+              0,
+              9,
+              2
+            ],
+            [
+              0.64,
+              12,
+              0,
+              13,
+              2
+            ],
+            [
+              0.61,
+              12,
+              0,
+              16,
+              2
+            ],
+            [
+              0.7,
+              13,
+              2,
+              6,
+              2
+            ],
+            [
+              0.67,
+              13,
+              2,
+              9,
+              2
+            ],
+            [
+              0.64,
+              13,
+              2,
+              13,
+              2
+            ],
+            [
+              0.61,
+              13,
+              2,
+              16,
+              2
+            ],
+            [
+              0.7,
+              15,
+              0,
+              6,
+              2
+            ],
+            [
+              0.67,
+              15,
+              0,
+              9,
+              2
+            ],
+            [
+              0.64,
+              15,
+              0,
+              13,
+              2
+            ],
+            [
+              0.61,
+              15,
+              0,
+              16,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "SYNTHLEAD",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.36,
+          "eqHighDb": 6,
+          "autoAssign": true,
+          "useSynth": true,
+          "synthPreset": "SYNTHLEAD_VOX",
+          "mono": true,
+          "delayType": "pingpong",
+          "delayBeats": 0.75,
+          "delayMix": 0.25,
+          "delayFeedback": 0.35,
+          "reverbType": "plate",
+          "reverbMix": 0.25,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.85,
+              0,
+              0,
+              14,
+              3
+            ],
+            [
+              0.85,
+              1,
+              0,
+              14,
+              1
+            ],
+            [
+              0.85,
+              1,
+              2,
+              16,
+              2
+            ],
+            [
+              0.85,
+              2,
+              0,
+              18,
+              5
+            ],
+            [
+              0.85,
+              3,
+              2,
+              16,
+              2
+            ],
+            [
+              0.85,
+              4,
+              0,
+              16,
+              3
+            ],
+            [
+              0.85,
+              5,
+              0,
+              16,
+              1
+            ],
+            [
+              0.85,
+              5,
+              2,
+              18,
+              2
+            ],
+            [
+              0.85,
+              6,
+              0,
+              13,
+              6
+            ],
+            [
+              0.85,
+              8,
+              0,
+              14,
+              3
+            ],
+            [
+              0.85,
+              9,
+              0,
+              14,
+              1
+            ],
+            [
+              0.85,
+              9,
+              2,
+              18,
+              2
+            ],
+            [
+              0.85,
+              10,
+              0,
+              21,
+              4
+            ],
+            [
+              0.85,
+              11,
+              0,
+              18,
+              2
+            ],
+            [
+              0.85,
+              11,
+              2,
+              16,
+              2
+            ],
+            [
+              0.85,
+              12,
+              0,
+              13,
+              3
+            ],
+            [
+              0.85,
+              13,
+              0,
+              13,
+              1
+            ],
+            [
+              0.85,
+              13,
+              2,
+              16,
+              2
+            ],
+            [
+              0.85,
+              14,
+              0,
+              18,
+              7
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hyperpop-rush-build",
+      "name": "Hyperpop Rush Build",
+      "beatCount": 16,
+      "description": "The build of the Hyperpop Rush demo, 4 measures in B minor at 156 BPM: a snare roll from quarters to 32nds under supersaw chords that open, the hook chopped shorter and shorter, and a beat of silence before the drop.",
+      "tags": [
+        "hyperpop",
+        "synth"
+      ],
+      "tracks": [
+        {
+          "name": "SNARE",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.36,
+          "filterType": "highpass",
+          "filterCutoff": 250,
+          "reverbType": "hall",
+          "reverbMix": 0.25,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "retriggerRate",
+            "retriggerCount",
+            "retriggerFade"
+          ],
+          "notes": [
+            [
+              0.45,
+              0,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.48,
+              1,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.52,
+              2,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.55,
+              3,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.58,
+              4,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.62,
+              5,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.65,
+              6,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.68,
+              7,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.71,
+              8,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.73,
+              8,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              0.74,
+              9,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.75,
+              9,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              0.77,
+              10,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.78,
+              10,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              0.79,
+              11,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.81,
+              11,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              0.84,
+              12,
+              0,
+              4,
+              2,
+              0
+            ],
+            [
+              0.84,
+              12,
+              1,
+              4,
+              2,
+              0
+            ],
+            [
+              0.85,
+              12,
+              2,
+              4,
+              2,
+              0
+            ],
+            [
+              0.85,
+              12,
+              3,
+              4,
+              2,
+              0
+            ],
+            [
+              0.86,
+              13,
+              0,
+              4,
+              2,
+              0
+            ],
+            [
+              0.86,
+              13,
+              1,
+              4,
+              2,
+              0
+            ],
+            [
+              0.87,
+              13,
+              2,
+              4,
+              2,
+              0
+            ],
+            [
+              0.88,
+              13,
+              3,
+              4,
+              2,
+              0
+            ],
+            [
+              0.88,
+              14,
+              0,
+              4,
+              2,
+              0
+            ],
+            [
+              0.89,
+              14,
+              1,
+              4,
+              2,
+              0
+            ],
+            [
+              0.89,
+              14,
+              2,
+              4,
+              2,
+              0
+            ],
+            [
+              0.9,
+              14,
+              3,
+              4,
+              2,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "SYNTHPAD",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.12,
+          "filterType": "lowpass",
+          "filterCutoff": 1800,
+          "reverbType": "hall",
+          "reverbMix": 0.3,
+          "autoAssign": true,
+          "useSynth": true,
+          "synthPreset": "SYNTHLEAD_SUPERSAW",
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.8,
+              0,
+              0,
+              7,
+              3
+            ],
+            [
+              0.77,
+              0,
+              0,
+              11,
+              3
+            ],
+            [
+              0.74,
+              0,
+              0,
+              14,
+              3
+            ],
+            [
+              0.71,
+              0,
+              0,
+              18,
+              3
+            ],
+            [
+              0.8,
+              1,
+              0,
+              7,
+              3
+            ],
+            [
+              0.77,
+              1,
+              0,
+              11,
+              3
+            ],
+            [
+              0.74,
+              1,
+              0,
+              14,
+              3
+            ],
+            [
+              0.71,
+              1,
+              0,
+              18,
+              3
+            ],
+            [
+              0.8,
+              2,
+              0,
+              7,
+              3
+            ],
+            [
+              0.77,
+              2,
+              0,
+              11,
+              3
+            ],
+            [
+              0.74,
+              2,
+              0,
+              14,
+              3
+            ],
+            [
+              0.71,
+              2,
+              0,
+              18,
+              3
+            ],
+            [
+              0.8,
+              3,
+              0,
+              7,
+              3
+            ],
+            [
+              0.77,
+              3,
+              0,
+              11,
+              3
+            ],
+            [
+              0.74,
+              3,
+              0,
+              14,
+              3
+            ],
+            [
+              0.71,
+              3,
+              0,
+              18,
+              3
+            ],
+            [
+              0.8,
+              4,
+              0,
+              9,
+              3
+            ],
+            [
+              0.77,
+              4,
+              0,
+              13,
+              3
+            ],
+            [
+              0.74,
+              4,
+              0,
+              16,
+              3
+            ],
+            [
+              0.71,
+              4,
+              0,
+              20,
+              3
+            ],
+            [
+              0.8,
+              5,
+              0,
+              9,
+              3
+            ],
+            [
+              0.77,
+              5,
+              0,
+              13,
+              3
+            ],
+            [
+              0.74,
+              5,
+              0,
+              16,
+              3
+            ],
+            [
+              0.71,
+              5,
+              0,
+              20,
+              3
+            ],
+            [
+              0.8,
+              6,
+              0,
+              9,
+              3
+            ],
+            [
+              0.77,
+              6,
+              0,
+              13,
+              3
+            ],
+            [
+              0.74,
+              6,
+              0,
+              16,
+              3
+            ],
+            [
+              0.71,
+              6,
+              0,
+              20,
+              3
+            ],
+            [
+              0.8,
+              7,
+              0,
+              9,
+              3
+            ],
+            [
+              0.77,
+              7,
+              0,
+              13,
+              3
+            ],
+            [
+              0.74,
+              7,
+              0,
+              16,
+              3
+            ],
+            [
+              0.71,
+              7,
+              0,
+              20,
+              3
+            ],
+            [
+              0.8,
+              8,
+              0,
+              11,
+              3
+            ],
+            [
+              0.77,
+              8,
+              0,
+              14,
+              3
+            ],
+            [
+              0.74,
+              8,
+              0,
+              18,
+              3
+            ],
+            [
+              0.71,
+              8,
+              0,
+              21,
+              3
+            ],
+            [
+              0.8,
+              9,
+              0,
+              11,
+              3
+            ],
+            [
+              0.77,
+              9,
+              0,
+              14,
+              3
+            ],
+            [
+              0.74,
+              9,
+              0,
+              18,
+              3
+            ],
+            [
+              0.71,
+              9,
+              0,
+              21,
+              3
+            ],
+            [
+              0.8,
+              10,
+              0,
+              11,
+              3
+            ],
+            [
+              0.77,
+              10,
+              0,
+              14,
+              3
+            ],
+            [
+              0.74,
+              10,
+              0,
+              18,
+              3
+            ],
+            [
+              0.71,
+              10,
+              0,
+              21,
+              3
+            ],
+            [
+              0.8,
+              11,
+              0,
+              11,
+              3
+            ],
+            [
+              0.77,
+              11,
+              0,
+              14,
+              3
+            ],
+            [
+              0.74,
+              11,
+              0,
+              18,
+              3
+            ],
+            [
+              0.71,
+              11,
+              0,
+              21,
+              3
+            ],
+            [
+              0.8,
+              12,
+              0,
+              6,
+              3
+            ],
+            [
+              0.77,
+              12,
+              0,
+              9,
+              3
+            ],
+            [
+              0.74,
+              12,
+              0,
+              13,
+              3
+            ],
+            [
+              0.71,
+              12,
+              0,
+              16,
+              3
+            ],
+            [
+              0.8,
+              13,
+              0,
+              6,
+              3
+            ],
+            [
+              0.77,
+              13,
+              0,
+              9,
+              3
+            ],
+            [
+              0.74,
+              13,
+              0,
+              13,
+              3
+            ],
+            [
+              0.71,
+              13,
+              0,
+              16,
+              3
+            ],
+            [
+              0.8,
+              14,
+              0,
+              6,
+              3
+            ],
+            [
+              0.77,
+              14,
+              0,
+              9,
+              3
+            ],
+            [
+              0.74,
+              14,
+              0,
+              13,
+              3
+            ],
+            [
+              0.71,
+              14,
+              0,
+              16,
+              3
+            ]
+          ]
+        },
+        {
+          "name": "SYNTHLEAD",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.24,
+          "eqHighDb": 6,
+          "autoAssign": true,
+          "useSynth": true,
+          "synthPreset": "SYNTHLEAD_VOX",
+          "mono": true,
+          "delayType": "pingpong",
+          "delayBeats": 0.75,
+          "delayMix": 0.25,
+          "delayFeedback": 0.35,
+          "reverbType": "plate",
+          "reverbMix": 0.25,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.8,
+              0,
+              0,
+              18,
+              2
+            ],
+            [
+              0.8,
+              0,
+              3,
+              18,
+              2
+            ],
+            [
+              0.8,
+              1,
+              2,
+              21,
+              2
+            ],
+            [
+              0.8,
+              2,
+              0,
+              23,
+              3
+            ],
+            [
+              0.8,
+              3,
+              0,
+              21,
+              2
+            ],
+            [
+              0.8,
+              3,
+              2,
+              18,
+              2
+            ],
+            [
+              0.8,
+              4,
+              0,
+              16,
+              2
+            ],
+            [
+              0.8,
+              4,
+              3,
+              16,
+              2
+            ],
+            [
+              0.8,
+              5,
+              2,
+              18,
+              2
+            ],
+            [
+              0.8,
+              6,
+              0,
+              21,
+              3
+            ],
+            [
+              0.8,
+              7,
+              0,
+              16,
+              2
+            ],
+            [
+              0.8,
+              7,
+              2,
+              14,
+              2
+            ],
+            [
+              0.8,
+              8,
+              0,
+              23,
+              1
+            ],
+            [
+              0.8,
+              8,
+              2,
+              23,
+              1
+            ],
+            [
+              0.8,
+              9,
+              0,
+              23,
+              1
+            ],
+            [
+              0.8,
+              9,
+              2,
+              23,
+              1
+            ],
+            [
+              0.8,
+              10,
+              0,
+              23,
+              1
+            ],
+            [
+              0.8,
+              10,
+              2,
+              23,
+              1
+            ],
+            [
+              0.8,
+              11,
+              0,
+              23,
+              1
+            ],
+            [
+              0.8,
+              11,
+              2,
+              23,
+              1
+            ],
+            [
+              0.8,
+              12,
+              0,
+              26,
+              1
+            ],
+            [
+              0.8,
+              12,
+              1,
+              26,
+              1
+            ],
+            [
+              0.8,
+              12,
+              2,
+              26,
+              1
+            ],
+            [
+              0.8,
+              12,
+              3,
+              26,
+              1
+            ],
+            [
+              0.8,
+              13,
+              0,
+              26,
+              1
+            ],
+            [
+              0.8,
+              13,
+              1,
+              26,
+              1
+            ],
+            [
+              0.8,
+              13,
+              2,
+              26,
+              1
+            ],
+            [
+              0.8,
+              13,
+              3,
+              26,
+              1
+            ],
+            [
+              0.8,
+              14,
+              0,
+              30,
+              1
+            ],
+            [
+              0.8,
+              14,
+              1,
+              30,
+              1
+            ],
+            [
+              0.8,
+              14,
+              2,
+              30,
+              1
+            ],
+            [
+              0.8,
+              14,
+              3,
+              30,
+              1
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hyperpop-rush-drop",
+      "name": "Hyperpop Rush Drop",
+      "beatCount": 16,
+      "description": "The drop of the Hyperpop Rush demo, 4 measures in B minor at 156 BPM: a huge 808, its sub clean and all above it clipped hard, under clipped kicks and a gated snare on 3; the hook on a hard-sync lead, supersaw chords pumped by the kick and a chip arpeggio.",
+      "tags": [
+        "hyperpop",
+        "trap",
+        "synth"
+      ],
+      "tracks": [
+        {
+          "name": "KICK",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.68,
+          "hardClip": 0.4,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0.85,
+              1,
+              2
+            ],
+            [
+              0.9,
+              2,
+              2
+            ],
+            [
+              1,
+              4,
+              0
+            ],
+            [
+              0.85,
+              5,
+              2
+            ],
+            [
+              0.9,
+              6,
+              2
+            ],
+            [
+              0.8,
+              7,
+              2
+            ],
+            [
+              1,
+              8,
+              0
+            ],
+            [
+              0.85,
+              9,
+              2
+            ],
+            [
+              0.9,
+              10,
+              2
+            ],
+            [
+              0.75,
+              11,
+              1
+            ],
+            [
+              1,
+              12,
+              0
+            ],
+            [
+              0.85,
+              13,
+              2
+            ],
+            [
+              0.9,
+              14,
+              2
+            ],
+            [
+              0.85,
+              15,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "SNARE",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.46,
+          "hardClip": 0.2,
+          "reverbType": "gated",
+          "reverbMix": 0.25,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              1,
+              2,
+              0
+            ],
+            [
+              1,
+              6,
+              0
+            ],
+            [
+              1,
+              10,
+              0
+            ],
+            [
+              1,
+              14,
+              0
+            ],
+            [
+              0.6,
+              15,
+              3
+            ]
+          ]
+        },
+        {
+          "name": "CLAP",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.4,
+          "pan": 0.1,
+          "eqHighDb": 2,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.85,
+              2,
+              0
+            ],
+            [
+              0.85,
+              6,
+              0
+            ],
+            [
+              0.85,
+              10,
+              0
+            ],
+            [
+              0.85,
+              14,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "CHH",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.36,
+          "pan": -0.2,
+          "eqHighDb": 1.5,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "retriggerRate",
+            "retriggerCount",
+            "retriggerFade"
+          ],
+          "notes": [
+            [
+              0.75,
+              0,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.5,
+              0,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              0.75,
+              1,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.5,
+              1,
+              2,
+              4,
+              4,
+              0.3
+            ],
+            [
+              0.75,
+              2,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.5,
+              2,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              0.75,
+              3,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.5,
+              3,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              0.75,
+              4,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.5,
+              4,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              0.75,
+              5,
+              0,
+              2,
+              8,
+              0.4
+            ],
+            [
+              0.5,
+              5,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              0.75,
+              6,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.5,
+              6,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              0.75,
+              7,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.5,
+              7,
+              2,
+              4,
+              4,
+              0
+            ],
+            [
+              0.75,
+              8,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.5,
+              8,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              0.75,
+              9,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.5,
+              9,
+              2,
+              4,
+              4,
+              0.3
+            ],
+            [
+              0.75,
+              10,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.5,
+              10,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              0.75,
+              11,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.5,
+              11,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              0.75,
+              12,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.5,
+              12,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              0.75,
+              13,
+              0,
+              2,
+              8,
+              0.4
+            ],
+            [
+              0.5,
+              13,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              0.75,
+              14,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.5,
+              14,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              0.75,
+              15,
+              0,
+              4,
+              4,
+              0
+            ],
+            [
+              0.5,
+              15,
+              2,
+              1,
+              1,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "OHH",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.27,
+          "pan": 0.2,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.7,
+              1,
+              0
+            ],
+            [
+              0.7,
+              5,
+              0
+            ],
+            [
+              0.7,
+              9,
+              0
+            ],
+            [
+              0.7,
+              13,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "CRASH",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.24,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              0.7,
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "BASS",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.42,
+          "saturationMix": 0.5,
+          "saturationSplitHz": 90,
+          "saturationTone": 0.6,
+          "hardClip": 0.2,
+          "duckAmount": 0.35,
+          "autoAssign": true,
+          "useSynth": true,
+          "synthPreset": "TRAP_BASS_HARD",
+          "mono": true,
+          "saturationType": "hard",
+          "sidechainSource": "KICK",
+          "duckReleaseMs": 70,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              1,
+              0,
+              0,
+              -5,
+              5.5
+            ],
+            [
+              1,
+              1,
+              2,
+              -5,
+              3.5
+            ],
+            [
+              1,
+              2,
+              2,
+              -5,
+              5
+            ],
+            [
+              1,
+              4,
+              0,
+              -3,
+              5.5
+            ],
+            [
+              1,
+              5,
+              2,
+              -3,
+              4
+            ],
+            [
+              1,
+              6,
+              2,
+              9,
+              2
+            ],
+            [
+              1,
+              7,
+              0,
+              -3,
+              3.5
+            ],
+            [
+              1,
+              8,
+              0,
+              -1,
+              5.5
+            ],
+            [
+              1,
+              9,
+              2,
+              -1,
+              3.5
+            ],
+            [
+              1,
+              10,
+              2,
+              -1,
+              5
+            ],
+            [
+              1,
+              12,
+              0,
+              -6,
+              5.5
+            ],
+            [
+              1,
+              13,
+              2,
+              -6,
+              4
+            ],
+            [
+              1,
+              14,
+              2,
+              6,
+              1.5
+            ],
+            [
+              1,
+              15,
+              0,
+              6,
+              2
+            ],
+            [
+              1,
+              15,
+              2,
+              -6,
+              1.5
+            ]
+          ]
+        },
+        {
+          "name": "SYNTHPAD",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.17,
+          "filterType": "highpass",
+          "filterCutoff": 250,
+          "eqHighDb": 8,
+          "reverbType": "hall",
+          "reverbMix": 0.2,
+          "autoAssign": true,
+          "useSynth": true,
+          "synthPreset": "SYNTHLEAD_SUPERSAW",
+          "sidechainSource": "KICK",
+          "duckAmount": 0.7,
+          "duckReleaseMs": 180,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.95,
+              0,
+              0,
+              7,
+              3
+            ],
+            [
+              0.92,
+              0,
+              0,
+              11,
+              3
+            ],
+            [
+              0.89,
+              0,
+              0,
+              14,
+              3
+            ],
+            [
+              0.86,
+              0,
+              0,
+              18,
+              3
+            ],
+            [
+              0.95,
+              0,
+              3,
+              7,
+              3
+            ],
+            [
+              0.92,
+              0,
+              3,
+              11,
+              3
+            ],
+            [
+              0.89,
+              0,
+              3,
+              14,
+              3
+            ],
+            [
+              0.86,
+              0,
+              3,
+              18,
+              3
+            ],
+            [
+              0.95,
+              1,
+              2,
+              7,
+              2
+            ],
+            [
+              0.92,
+              1,
+              2,
+              11,
+              2
+            ],
+            [
+              0.89,
+              1,
+              2,
+              14,
+              2
+            ],
+            [
+              0.86,
+              1,
+              2,
+              18,
+              2
+            ],
+            [
+              0.95,
+              2,
+              0,
+              7,
+              4
+            ],
+            [
+              0.92,
+              2,
+              0,
+              11,
+              4
+            ],
+            [
+              0.89,
+              2,
+              0,
+              14,
+              4
+            ],
+            [
+              0.86,
+              2,
+              0,
+              18,
+              4
+            ],
+            [
+              0.95,
+              3,
+              0,
+              7,
+              2
+            ],
+            [
+              0.92,
+              3,
+              0,
+              11,
+              2
+            ],
+            [
+              0.89,
+              3,
+              0,
+              14,
+              2
+            ],
+            [
+              0.86,
+              3,
+              0,
+              18,
+              2
+            ],
+            [
+              0.95,
+              3,
+              2,
+              7,
+              2
+            ],
+            [
+              0.92,
+              3,
+              2,
+              11,
+              2
+            ],
+            [
+              0.89,
+              3,
+              2,
+              14,
+              2
+            ],
+            [
+              0.86,
+              3,
+              2,
+              18,
+              2
+            ],
+            [
+              0.95,
+              4,
+              0,
+              9,
+              3
+            ],
+            [
+              0.92,
+              4,
+              0,
+              13,
+              3
+            ],
+            [
+              0.89,
+              4,
+              0,
+              16,
+              3
+            ],
+            [
+              0.86,
+              4,
+              0,
+              20,
+              3
+            ],
+            [
+              0.95,
+              4,
+              3,
+              9,
+              3
+            ],
+            [
+              0.92,
+              4,
+              3,
+              13,
+              3
+            ],
+            [
+              0.89,
+              4,
+              3,
+              16,
+              3
+            ],
+            [
+              0.86,
+              4,
+              3,
+              20,
+              3
+            ],
+            [
+              0.95,
+              5,
+              2,
+              9,
+              2
+            ],
+            [
+              0.92,
+              5,
+              2,
+              13,
+              2
+            ],
+            [
+              0.89,
+              5,
+              2,
+              16,
+              2
+            ],
+            [
+              0.86,
+              5,
+              2,
+              20,
+              2
+            ],
+            [
+              0.95,
+              6,
+              0,
+              9,
+              4
+            ],
+            [
+              0.92,
+              6,
+              0,
+              13,
+              4
+            ],
+            [
+              0.89,
+              6,
+              0,
+              16,
+              4
+            ],
+            [
+              0.86,
+              6,
+              0,
+              20,
+              4
+            ],
+            [
+              0.95,
+              7,
+              0,
+              9,
+              2
+            ],
+            [
+              0.92,
+              7,
+              0,
+              13,
+              2
+            ],
+            [
+              0.89,
+              7,
+              0,
+              16,
+              2
+            ],
+            [
+              0.86,
+              7,
+              0,
+              20,
+              2
+            ],
+            [
+              0.95,
+              7,
+              2,
+              9,
+              2
+            ],
+            [
+              0.92,
+              7,
+              2,
+              13,
+              2
+            ],
+            [
+              0.89,
+              7,
+              2,
+              16,
+              2
+            ],
+            [
+              0.86,
+              7,
+              2,
+              20,
+              2
+            ],
+            [
+              0.95,
+              8,
+              0,
+              11,
+              3
+            ],
+            [
+              0.92,
+              8,
+              0,
+              14,
+              3
+            ],
+            [
+              0.89,
+              8,
+              0,
+              18,
+              3
+            ],
+            [
+              0.86,
+              8,
+              0,
+              21,
+              3
+            ],
+            [
+              0.95,
+              8,
+              3,
+              11,
+              3
+            ],
+            [
+              0.92,
+              8,
+              3,
+              14,
+              3
+            ],
+            [
+              0.89,
+              8,
+              3,
+              18,
+              3
+            ],
+            [
+              0.86,
+              8,
+              3,
+              21,
+              3
+            ],
+            [
+              0.95,
+              9,
+              2,
+              11,
+              2
+            ],
+            [
+              0.92,
+              9,
+              2,
+              14,
+              2
+            ],
+            [
+              0.89,
+              9,
+              2,
+              18,
+              2
+            ],
+            [
+              0.86,
+              9,
+              2,
+              21,
+              2
+            ],
+            [
+              0.95,
+              10,
+              0,
+              11,
+              4
+            ],
+            [
+              0.92,
+              10,
+              0,
+              14,
+              4
+            ],
+            [
+              0.89,
+              10,
+              0,
+              18,
+              4
+            ],
+            [
+              0.86,
+              10,
+              0,
+              21,
+              4
+            ],
+            [
+              0.95,
+              11,
+              0,
+              11,
+              2
+            ],
+            [
+              0.92,
+              11,
+              0,
+              14,
+              2
+            ],
+            [
+              0.89,
+              11,
+              0,
+              18,
+              2
+            ],
+            [
+              0.86,
+              11,
+              0,
+              21,
+              2
+            ],
+            [
+              0.95,
+              11,
+              2,
+              11,
+              2
+            ],
+            [
+              0.92,
+              11,
+              2,
+              14,
+              2
+            ],
+            [
+              0.89,
+              11,
+              2,
+              18,
+              2
+            ],
+            [
+              0.86,
+              11,
+              2,
+              21,
+              2
+            ],
+            [
+              0.95,
+              12,
+              0,
+              6,
+              3
+            ],
+            [
+              0.92,
+              12,
+              0,
+              9,
+              3
+            ],
+            [
+              0.89,
+              12,
+              0,
+              13,
+              3
+            ],
+            [
+              0.86,
+              12,
+              0,
+              16,
+              3
+            ],
+            [
+              0.95,
+              12,
+              3,
+              6,
+              3
+            ],
+            [
+              0.92,
+              12,
+              3,
+              9,
+              3
+            ],
+            [
+              0.89,
+              12,
+              3,
+              13,
+              3
+            ],
+            [
+              0.86,
+              12,
+              3,
+              16,
+              3
+            ],
+            [
+              0.95,
+              13,
+              2,
+              6,
+              2
+            ],
+            [
+              0.92,
+              13,
+              2,
+              9,
+              2
+            ],
+            [
+              0.89,
+              13,
+              2,
+              13,
+              2
+            ],
+            [
+              0.86,
+              13,
+              2,
+              16,
+              2
+            ],
+            [
+              0.95,
+              14,
+              0,
+              6,
+              4
+            ],
+            [
+              0.92,
+              14,
+              0,
+              9,
+              4
+            ],
+            [
+              0.89,
+              14,
+              0,
+              13,
+              4
+            ],
+            [
+              0.86,
+              14,
+              0,
+              16,
+              4
+            ],
+            [
+              0.95,
+              15,
+              0,
+              6,
+              2
+            ],
+            [
+              0.92,
+              15,
+              0,
+              9,
+              2
+            ],
+            [
+              0.89,
+              15,
+              0,
+              13,
+              2
+            ],
+            [
+              0.86,
+              15,
+              0,
+              16,
+              2
+            ],
+            [
+              0.95,
+              15,
+              2,
+              6,
+              2
+            ],
+            [
+              0.92,
+              15,
+              2,
+              9,
+              2
+            ],
+            [
+              0.89,
+              15,
+              2,
+              13,
+              2
+            ],
+            [
+              0.86,
+              15,
+              2,
+              16,
+              2
+            ]
+          ]
+        },
+        {
+          "name": "SYNTHLEAD",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.17,
+          "eqHighDb": 8,
+          "autoAssign": true,
+          "useSynth": true,
+          "synthPreset": "SYNTHLEAD_SYNC",
+          "mono": true,
+          "saturationType": "soft",
+          "saturationMix": 0.3,
+          "delayType": "pingpong",
+          "delayBeats": 0.5,
+          "delayMix": 0.18,
+          "delayFeedback": 0.3,
+          "reverbType": "plate",
+          "reverbMix": 0.15,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.95,
+              0,
+              0,
+              18,
+              2
+            ],
+            [
+              0.95,
+              0,
+              3,
+              18,
+              2
+            ],
+            [
+              0.95,
+              1,
+              2,
+              21,
+              2
+            ],
+            [
+              0.95,
+              2,
+              0,
+              23,
+              3
+            ],
+            [
+              0.95,
+              3,
+              0,
+              21,
+              2
+            ],
+            [
+              0.95,
+              3,
+              2,
+              18,
+              2
+            ],
+            [
+              0.95,
+              4,
+              0,
+              16,
+              2
+            ],
+            [
+              0.95,
+              4,
+              3,
+              16,
+              2
+            ],
+            [
+              0.95,
+              5,
+              2,
+              18,
+              2
+            ],
+            [
+              0.95,
+              6,
+              0,
+              21,
+              3
+            ],
+            [
+              0.95,
+              7,
+              0,
+              16,
+              2
+            ],
+            [
+              0.95,
+              7,
+              2,
+              14,
+              2
+            ],
+            [
+              0.95,
+              8,
+              0,
+              14,
+              2
+            ],
+            [
+              0.95,
+              8,
+              3,
+              18,
+              2
+            ],
+            [
+              0.95,
+              9,
+              2,
+              23,
+              2
+            ],
+            [
+              0.95,
+              10,
+              0,
+              26,
+              3
+            ],
+            [
+              0.95,
+              11,
+              0,
+              25,
+              2
+            ],
+            [
+              0.95,
+              11,
+              2,
+              23,
+              2
+            ],
+            [
+              0.95,
+              12,
+              0,
+              21,
+              2
+            ],
+            [
+              0.95,
+              12,
+              3,
+              18,
+              2
+            ],
+            [
+              0.95,
+              13,
+              2,
+              16,
+              2
+            ],
+            [
+              0.95,
+              14,
+              0,
+              13,
+              3
+            ],
+            [
+              0.95,
+              15,
+              0,
+              30,
+              1
+            ],
+            [
+              0.95,
+              15,
+              1,
+              18,
+              1
+            ],
+            [
+              0.95,
+              15,
+              2,
+              30,
+              1
+            ],
+            [
+              0.95,
+              15,
+              3,
+              18,
+              1
+            ]
+          ]
+        },
+        {
+          "name": "CROMAPERC",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.17,
+          "eqHighDb": 4,
+          "autoAssign": true,
+          "pan": 0.25,
+          "delayType": "pingpong",
+          "delayBeats": 0.75,
+          "delayMix": 0.3,
+          "delayFeedback": 0.4,
+          "reverbType": "plate",
+          "reverbMix": 0.3,
+          "bitcrush": 0.35,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.7,
+              0,
+              2,
+              19,
+              1
+            ],
+            [
+              0.7,
+              1,
+              1,
+              23,
+              1
+            ],
+            [
+              0.7,
+              1,
+              3,
+              26,
+              1
+            ],
+            [
+              0.7,
+              2,
+              2,
+              30,
+              1
+            ],
+            [
+              0.7,
+              3,
+              1,
+              26,
+              1
+            ],
+            [
+              0.7,
+              3,
+              3,
+              23,
+              1
+            ],
+            [
+              0.7,
+              4,
+              2,
+              21,
+              1
+            ],
+            [
+              0.7,
+              5,
+              1,
+              25,
+              1
+            ],
+            [
+              0.7,
+              5,
+              3,
+              28,
+              1
+            ],
+            [
+              0.7,
+              6,
+              2,
+              32,
+              1
+            ],
+            [
+              0.7,
+              7,
+              1,
+              28,
+              1
+            ],
+            [
+              0.7,
+              7,
+              3,
+              25,
+              1
+            ],
+            [
+              0.7,
+              8,
+              2,
+              23,
+              1
+            ],
+            [
+              0.7,
+              9,
+              1,
+              26,
+              1
+            ],
+            [
+              0.7,
+              9,
+              3,
+              30,
+              1
+            ],
+            [
+              0.7,
+              10,
+              2,
+              33,
+              1
+            ],
+            [
+              0.7,
+              11,
+              1,
+              30,
+              1
+            ],
+            [
+              0.7,
+              11,
+              3,
+              26,
+              1
+            ],
+            [
+              0.7,
+              12,
+              2,
+              18,
+              1
+            ],
+            [
+              0.7,
+              13,
+              1,
+              21,
+              1
+            ],
+            [
+              0.7,
+              13,
+              3,
+              25,
+              1
+            ],
+            [
+              0.7,
+              14,
+              2,
+              28,
+              1
+            ],
+            [
+              0.7,
+              15,
+              1,
+              25,
+              1
+            ],
+            [
+              0.7,
+              15,
+              3,
+              21,
+              1
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hyperpop-rush-glitch",
+      "name": "Hyperpop Rush Glitch",
+      "beatCount": 16,
+      "description": "The glitch break of the Hyperpop Rush demo, 4 measures in B minor at 156 BPM: the 808 alone at its dirtiest, folded, against stuttered hats and claps and a crushed chip voice that repeats the first notes of the hook.",
+      "tags": [
+        "hyperpop",
+        "experimental",
+        "synth"
+      ],
+      "tracks": [
+        {
+          "name": "KICK",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.66,
+          "hardClip": 0.5,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step"
+          ],
+          "notes": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              1,
+              4,
+              0
+            ],
+            [
+              1,
+              8,
+              0
+            ],
+            [
+              1,
+              12,
+              0
+            ],
+            [
+              0.8,
+              14,
+              3
+            ]
+          ]
+        },
+        {
+          "name": "CLAP",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.36,
+          "bitcrush": 0.4,
+          "reverbType": "room",
+          "reverbMix": 0.15,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "retriggerRate",
+            "retriggerCount",
+            "retriggerFade"
+          ],
+          "notes": [
+            [
+              0.9,
+              2,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.9,
+              6,
+              0,
+              2,
+              6,
+              0.5
+            ],
+            [
+              0.9,
+              10,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0.9,
+              14,
+              0,
+              4,
+              6,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "CHH",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.5,
+          "pan": 0.3,
+          "bitcrush": 0.3,
+          "eqHighDb": 5,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "retriggerRate",
+            "retriggerCount",
+            "retriggerFade"
+          ],
+          "notes": [
+            [
+              0.7,
+              3,
+              0,
+              2,
+              8,
+              0
+            ],
+            [
+              0.7,
+              7,
+              0,
+              4,
+              8,
+              0
+            ],
+            [
+              0.7,
+              11,
+              0,
+              1,
+              16,
+              0.4
+            ],
+            [
+              0.7,
+              15,
+              0,
+              2,
+              8,
+              0
+            ]
+          ]
+        },
+        {
+          "name": "BASS",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.42,
+          "saturationMix": 0.6,
+          "saturationSplitHz": 90,
+          "saturationTone": 0.6,
+          "hardClip": 0.2,
+          "duckAmount": 0.3,
+          "autoAssign": true,
+          "useSynth": true,
+          "synthPreset": "TRAP_BASS_HARD",
+          "mono": true,
+          "saturationType": "fold",
+          "sidechainSource": "KICK",
+          "duckReleaseMs": 70,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              1,
+              0,
+              0,
+              -5,
+              8
+            ],
+            [
+              1,
+              2,
+              0,
+              7,
+              2
+            ],
+            [
+              1,
+              2,
+              2,
+              -5,
+              5.5
+            ],
+            [
+              1,
+              4,
+              0,
+              -3,
+              8
+            ],
+            [
+              1,
+              6,
+              0,
+              9,
+              2
+            ],
+            [
+              1,
+              6,
+              2,
+              -3,
+              5.5
+            ],
+            [
+              1,
+              8,
+              0,
+              -1,
+              8
+            ],
+            [
+              1,
+              10,
+              0,
+              11,
+              2
+            ],
+            [
+              1,
+              10,
+              2,
+              -1,
+              5.5
+            ],
+            [
+              1,
+              12,
+              0,
+              -6,
+              8
+            ],
+            [
+              1,
+              14,
+              0,
+              6,
+              2
+            ],
+            [
+              1,
+              14,
+              2,
+              -6,
+              3
+            ],
+            [
+              1,
+              15,
+              1,
+              6,
+              2.5
+            ]
+          ]
+        },
+        {
+          "name": "SYNTHLEAD",
+          "beatCount": 16,
+          "loopLength": 64,
+          "volume": 0.24,
+          "eqHighDb": 3,
+          "autoAssign": true,
+          "useSynth": true,
+          "synthPreset": "CHIP_LEAD",
+          "mono": true,
+          "bitcrush": 0.5,
+          "delayType": "pingpong",
+          "delayBeats": 0.25,
+          "delayMix": 0.25,
+          "delayFeedback": 0.4,
+          "noteKeys": [
+            "velocity",
+            "beat",
+            "step",
+            "pitch",
+            "lengthSteps"
+          ],
+          "notes": [
+            [
+              0.85,
+              0,
+              2,
+              18,
+              1
+            ],
+            [
+              0.85,
+              0,
+              3,
+              18,
+              1
+            ],
+            [
+              0.85,
+              1,
+              0,
+              30,
+              1
+            ],
+            [
+              0.85,
+              1,
+              2,
+              18,
+              1
+            ],
+            [
+              0.85,
+              1,
+              3,
+              30,
+              1
+            ],
+            [
+              0.85,
+              3,
+              0,
+              21,
+              1
+            ],
+            [
+              0.85,
+              3,
+              1,
+              33,
+              1
+            ],
+            [
+              0.85,
+              3,
+              2,
+              21,
+              1
+            ],
+            [
+              0.85,
+              4,
+              2,
+              18,
+              1
+            ],
+            [
+              0.85,
+              4,
+              3,
+              18,
+              1
+            ],
+            [
+              0.85,
+              5,
+              0,
+              30,
+              1
+            ],
+            [
+              0.85,
+              5,
+              2,
+              18,
+              1
+            ],
+            [
+              0.85,
+              5,
+              3,
+              30,
+              1
+            ],
+            [
+              0.85,
+              7,
+              0,
+              21,
+              1
+            ],
+            [
+              0.85,
+              7,
+              1,
+              33,
+              1
+            ],
+            [
+              0.85,
+              7,
+              2,
+              21,
+              1
+            ],
+            [
+              0.85,
+              8,
+              2,
+              18,
+              1
+            ],
+            [
+              0.85,
+              8,
+              3,
+              18,
+              1
+            ],
+            [
+              0.85,
+              9,
+              0,
+              30,
+              1
+            ],
+            [
+              0.85,
+              9,
+              2,
+              18,
+              1
+            ],
+            [
+              0.85,
+              9,
+              3,
+              30,
+              1
+            ],
+            [
+              0.85,
+              11,
+              0,
+              21,
+              1
+            ],
+            [
+              0.85,
+              11,
+              1,
+              33,
+              1
+            ],
+            [
+              0.85,
+              11,
+              2,
+              21,
+              1
+            ],
+            [
+              0.85,
+              12,
+              2,
+              18,
+              1
+            ],
+            [
+              0.85,
+              12,
+              3,
+              18,
+              1
+            ],
+            [
+              0.85,
+              13,
+              0,
+              30,
+              1
+            ],
+            [
+              0.85,
+              13,
+              2,
+              18,
+              1
+            ],
+            [
+              0.85,
+              13,
+              3,
+              30,
+              1
+            ],
+            [
+              0.85,
+              15,
+              0,
+              21,
+              1
+            ],
+            [
+              0.85,
+              15,
+              1,
+              33,
+              1
+            ],
+            [
+              0.85,
+              15,
+              2,
+              21,
+              1
             ]
           ]
         }

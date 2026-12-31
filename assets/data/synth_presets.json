@@ -10887,6 +10887,104 @@
       "accent": 0.0
     }
   },
+  "TRAP_BASS_HARD": {
+    "instrument": "BASS",
+    "style": "trap",
+    "masterVolume": 0.203,
+    "vco1": {
+      "gain": 1,
+      "octave": -1,
+      "detune": 0,
+      "wave": "fold",
+      "width": 0.7,
+      "subWave": "sine"
+    },
+    "vco2": {
+      "gain": 0,
+      "octave": 0,
+      "detune": 0,
+      "wave": "sine"
+    },
+    "vco3": {
+      "gain": 0,
+      "octave": 0,
+      "detune": 0,
+      "wave": "sine"
+    },
+    "subGain": 1,
+    "noise": {
+      "mix": 0,
+      "filterType": "highpass",
+      "filterFreq": 1000,
+      "filterQ": 1
+    },
+    "filter": {
+      "type": "lowpass",
+      "freq": 3500,
+      "Q": 0.7,
+      "drive": 0.9,
+      "slope": 12
+    },
+    "filterEnv": {
+      "filterEnvelopeAmount": 0
+    },
+    "pitchEnv": {
+      "amount": 24,
+      "decay": 0.04
+    },
+    "fm": {
+      "amount": 0,
+      "algo": 0
+    },
+    "envelope": {
+      "attack": 0.003,
+      "decay": 1.6,
+      "sustain": 0.75,
+      "release": 0.18
+    },
+    "modEnvelope": {
+      "attack": 0.001,
+      "decay": 0.018,
+      "sustain": 0,
+      "release": 0.02
+    },
+    "lfo": {
+      "wave": "sine",
+      "freq": 0,
+      "sync": "off"
+    },
+    "lfo2": {
+      "wave": "sine",
+      "freq": 0,
+      "sync": "off"
+    },
+    "matrix": {
+      "source1": "velocity",
+      "target1": "vco1.width",
+      "amount1": 0.25,
+      "source2": "key",
+      "target2": "filter.freq",
+      "amount2": 0.3,
+      "source3": "velocity",
+      "target3": "filter.open",
+      "amount3": 0.08,
+      "source4": "modEnv",
+      "target4": "noise.mix",
+      "amount4": 0.2
+    },
+    "voice": {
+      "mode": "legato",
+      "glide": 0.09,
+      "accent": 0
+    },
+    "sub": {
+      "octave": 0,
+      "direct": true
+    },
+    "phase": {
+      "restart": true
+    }
+  },
   "TRAP_SNARE": {
     "instrument": "SNARE",
     "style": "trap",
