@@ -23,10 +23,10 @@ use stages::mix_out;
 
 mod blocks;
 mod curves;
-mod eq;
+pub(crate) mod eq;
 mod lines;
 mod rest;
-mod saturation;
+pub(crate) mod saturation;
 mod stages;
 
 pub use blocks::DelayMode;

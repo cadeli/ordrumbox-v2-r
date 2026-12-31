@@ -156,7 +156,6 @@ pub mod synth;
 pub mod voice;
 
 pub use binaural::Binaural;
-pub use knee::gain_reduction;
 pub use master_bus::{MasterBus, MasterSettings};
 pub use mix_filter::MixFilter;
 pub use returns::ReturnSettings;

@@ -5,6 +5,7 @@ use crate::engine::{Engine, HostMix, HostTransport};
 use crate::midi::BlockNote;
 use crate::midi_clock::BlockClock;
 use crate::pass::Pass;
+use ordrumbox_dsp::{MasterSettings, ReturnSettings};
 use std::sync::Arc;
 
 /// The audio-callback side: owns the [`Engine`].
@@ -32,6 +33,11 @@ impl AudioSide {
         self.engine.set_host_mix(mix);
     }
 
+    /// The master bus and the returns set before anything plays ([`Engine::settle_output`]).
+    pub fn settle_output(&mut self, master: MasterSettings, returns: ReturnSettings) {
+        self.engine.settle_output(master, returns);
+    }
+
     /// Play MIDI key `key` of channel `channel` at `velocity` (0–1),
     /// `offset` frames into the next block: the track of the pattern that
     /// has the note, at its pitch ([`crate::midi`]). Called before rendering the block.
@@ -53,6 +59,12 @@ impl AudioSide {
     /// Send the MIDI clock from now on (or stop sending it).
     pub fn set_clock_out(&mut self, on: bool) {
         self.engine.set_clock_out(on);
+    }
+
+    /// Frames the mix comes out late by ([`Engine::latency_frames`]).
+    #[must_use]
+    pub fn latency_frames(&self) -> usize {
+        self.engine.latency_frames()
     }
 
     /// Render one callback's worth of stereo frames.

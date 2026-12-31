@@ -10,7 +10,7 @@ use super::session_types::{MainEditor, Workspace};
 use crate::canvas::{Canvas, fit, text_width};
 use crate::control::{Format, Spec};
 use crate::mixer::{self, MasterView, MixerLayout, MixerView, TRACK_KNOBS, TrackKnob};
-use crate::output::{self, Param};
+use crate::output::{self, Param, STAGES};
 use crate::panel::{EditorTab, Id, Item, Kind, Skin, Step};
 use crate::rect::Rect;
 use crate::scale::Scale;
@@ -18,7 +18,7 @@ use crate::track_switches::MuteSolo;
 use crate::view::Spot;
 use crate::{editors, frame, master, meter, returns, theme};
 use ordrumbox_core::Switch;
-use ordrumbox_core::automation::switch_value;
+use ordrumbox_core::automation::{is_on, switch_value};
 use ordrumbox_core::json::Value;
 use ordrumbox_core::{AutomationTarget, Track, num};
 use ordrumbox_dsp::MasterSettings;
@@ -28,8 +28,6 @@ use std::time::Duration;
 
 /// A track's fader: its volume.
 const TRACK_FADER: Spec = Spec::fader(0.0, 1.0, 0.01, 1.0).percent();
-/// How far above the compressor's button its name sits (at scale 1).
-const COMP_LABEL_RISE: i32 = 11;
 
 /// The mixer's state: the first track strip shown, its scroll bar held or
 /// not; the master's meter. Its spectrum is the header's analysis
@@ -161,9 +159,9 @@ impl Session {
                 self.click(Spot::Name(t));
                 self.editors.tab = EditorTab::Fx;
             }
-            Id::Master(master::COMP_BYPASS) => {
-                let bypass = !self.output_panel.master().is_bypassed();
-                self.set_master_value(master::COMP_BYPASS, switch_value(bypass));
+            Id::Master(key) if output::stage(key).is_some() => {
+                let is_set = is_on(master::SECTION.get(&self.output_panel.master(), key));
+                self.set_master_value(key, switch_value(!is_set));
             }
             _ => {}
         }
@@ -269,7 +267,7 @@ impl Session {
         over
     }
 
-    /// The mixer's strips, meters, curve and spectrum, under its controls.
+    /// The mixer's strips, meters and spectrum, under its controls.
     pub(super) fn draw_mixer(&self, canvas: &mut Canvas, scale: Scale, levels: &[f32]) {
         if !self.mixer_open() {
             return;
@@ -314,16 +312,18 @@ fn master_items(settings: &MasterSettings, mixer: &MixerLayout, scale: Scale, it
         let kind = knob(param.spec, value, label, text.clone());
         (Item::new(Some(Id::Master(param.key)), rect, kind).skinned(Skin::Card), text)
     };
-    let knobs = [&output::PRE_GAIN].into_iter().chain(&output::COMPRESSOR).chain(&output::FILTERS);
-    items.extend(knobs.zip(strip.knobs).map(|(param, rect)| item(param, param.label, rect).0));
+    for (stage, place) in STAGES.iter().zip(&strip.stages) {
+        let is_on = stage.is_on(settings);
+        items.push(Item::new(Some(Id::Master(stage.switch)), place.power, Kind::Led { on: is_on }).skinned(Skin::Card));
+        let color = if is_on { theme::text() } else { theme::muted() };
+        items.push(Item::text(place.name.x, place.name.y, stage.title, color, scale).skinned(Skin::Card));
+        items.extend(
+            stage.params.iter().zip(&place.knobs).map(|(param, &rect)| item(param, stage.label(param), rect).0),
+        );
+    }
     // Alone on its card, away from the master's: it says whose volume it is.
     let (volume, text) = item(&output::VOLUME, "Master", strip.fader);
     fader(items, volume, &text, scale);
-    // The compressor's on/off button (lit: on), named above it.
-    let comp = Item::text(strip.bypass.x, strip.bypass.y - COMP_LABEL_RISE * scale, "Comp", theme::muted(), scale);
-    items.push(comp.skinned(Skin::Card));
-    let kind = Kind::Toggle { on: !settings.is_bypassed() };
-    items.push(Item::new(Some(Id::Master(master::COMP_BYPASS)), strip.bypass, kind).skinned(Skin::Card));
 }
 
 #[cfg(test)]
@@ -497,9 +497,21 @@ mod tests {
         wheel_on(&mut s, Id::Master("volume"), -10);
         assert!((s.output_panel.master().master - 0.9).abs() < 1e-6);
         assert!(s.saving.output.is_pending());
-        let bypass = rect_of(&s, Id::Master(master::COMP_BYPASS));
-        click(&mut s, bypass.x + 2, bypass.y + 2);
-        assert_eq!(s.output_panel.master().bypass, 1.0);
+        // Each stage goes off and on again by itself, and nothing moves.
+        let places = |s: &Session| -> Vec<Rect> {
+            s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items.iter().filter(|i| i.id.is_some()).map(|i| i.rect).collect()
+        };
+        let before = places(&s);
+        for stage in &STAGES {
+            let states = |s: &Session| STAGES.map(|other| other.is_on(&s.output_panel.master()));
+            let (x, y) = rect_of(&s, Id::Master(stage.switch)).center();
+            click(&mut s, x, y);
+            assert_eq!(states(&s), STAGES.map(|other| other != *stage), "{} alone off", stage.title);
+            assert_eq!(s.message, format!("master: {} off", stage.title.to_lowercase()));
+            click(&mut s, x, y);
+            assert_eq!(states(&s), [true; STAGES.len()], "{} back on", stage.title);
+        }
+        assert_eq!(places(&s), before);
         // The levels are faders.
         let level = panel::find(&s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items, Id::Returns("reverbLevel")).cloned();
         assert!(

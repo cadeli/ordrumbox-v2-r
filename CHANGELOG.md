@@ -3,6 +3,12 @@
 ## Unreleased
 
 ### New
+- **A tape, a presence and a limiter on the master**, in the mixer: **Tape**, a saturation that fills the mids and leaves the lows
+  clean, **Presence**, a lift of the mids and highs, and **Limiter**, which holds the peaks under its ceiling.
+- **A switch for each stage of the master**: the compressor, the low cut, the presence, the tape and the limiter each
+  have a card with an LED that turns it on and off, its settings kept. The compressor's curve and the high cut are gone.
+- **Multiband**, a knob of the master's compressor: turned up, the lows, the mids and the highs are each compressed on their
+  own, so that the kick no longer pulls the rest down. At 0 %, its default, the compressor is as it was.
 - **A recommended kit for each demo**, at the end of its description, and the sounds it needs in that kit: fifteen kits have new
   basses, pianos, organs, leads, pads, bells, marimbas, brass and guitars to play notes with.
 - **Strings and a dub siren in the kits**: a string ensemble in vintage60, a pizzicato in modal, a dub siren in zap.
@@ -46,6 +52,9 @@
   what the song panel's REN does.
 
 ### Changed
+- **Patterns and songs sound fuller and louder**: the master's compressor is gentler by default and lets the hits' fronts
+  through, and the new tape, presence and limiter are on. If you had set the master yourself, your settings stay, with
+  these added; double-click a knob for its new default, and switch Tape and Presence off for the sound without them.
 - **Auto sample keeps to the kit**: a sound the selected kit lacks, with no synth preset of its name, is played by one of that kit
   that stands in for it (its tom for a conga, its bass for a guitar) before the sample of another kit.
 - **The demos follow the kit in their melodies too**: their basses, pianos, organs, guitars, brass and leads are in **Auto
@@ -166,6 +175,8 @@
   plurals.
 
 ### Fixed
+- **A WAV export plays the master as you set it**: volume, knobs and switches. It used the default master
+  whatever the mixer said. The echo and reverb returns have your settings from its very first frame too.
 - **A MIDI note recorded goes to the track heard**: with a track that has no sound, it could be written on that track while
   another one played it.
 - **`TRAP_BASS` plays in tune**: it sounded a major third too high, and an octave under the other basses. The bass of the

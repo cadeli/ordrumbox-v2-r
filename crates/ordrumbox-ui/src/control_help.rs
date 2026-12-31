@@ -161,10 +161,10 @@ pub fn help(id: Id) -> Option<Help> {
             ["Record automation", "while the song plays, the mixer's faders, M and S write its automation lanes"]
         }
         Id::Transport => ["Play / Stop", "the pattern in a loop, or the song in song mode"],
-        Id::Master(crate::master::COMP_BYPASS) => {
-            ["Compressor", "lit: the mix goes through the master's compressor; off: around it"]
-        }
-        Id::Master(key) => crate::output::find(key)?.help,
+        Id::Master(key) => match crate::output::stage(key) {
+            Some(stage) => stage.help,
+            None => crate::output::find(key)?.help,
+        },
         Id::Returns(key) => crate::output::find_return(key)?.help,
         Id::Panic => ["Panic", "every sound cut at once, the echoes and reverbs too"],
         Id::PatternList => ["Pattern", "the pattern shown, by style; typing searches every pattern by name"],

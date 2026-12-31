@@ -17,12 +17,12 @@ use std::sync::Arc;
 
 use ordrumbox_core::json::{self};
 use ordrumbox_core::{Library, Rng, Scales};
-use ordrumbox_dsp::MasterSettings;
 use ordrumbox_dsp::SampleBuffer;
+use ordrumbox_dsp::{MasterSettings, ReturnSettings};
 use ordrumbox_engine::kit::{BankSample, KitSample};
 use ordrumbox_engine::offline::{self, EXPORT_RATE, RenderSetup};
 use ordrumbox_engine::{AudioSide, Controller, Mode, SampleBank, SynthPresets, TrackSound};
-use ordrumbox_test_support::{correlation, demo_song_text, peak, rms};
+use ordrumbox_test_support::{AUDIO_TOLERANCE, correlation, demo_song_text, peak, rms};
 
 mod demo_kit;
 
@@ -50,6 +50,7 @@ fn setup(seed: u64) -> RenderSetup {
         kit: "a".into(),
         sample_rate: EXPORT_RATE,
         seed,
+        master: Default::default(),
         returns: Default::default(),
         is_binaural: false,
     }
@@ -76,7 +77,7 @@ fn run(controller: &mut Controller, audio: &mut AudioSide, library: &Library, fr
 }
 
 /// What playback of `mode` gives from a cold start with `setup`: the left
-/// channel of [`run`].
+/// channel of [`run`], on time as an export is.
 fn play_live(library: &Library, mode: Mode, frames: usize, chunk: usize, setup: &RenderSetup) -> Vec<f32> {
     let (mut controller, mut audio) = Controller::with_rng(
         setup.sample_rate as f32,
@@ -87,7 +88,8 @@ fn play_live(library: &Library, mode: Mode, frames: usize, chunk: usize, setup: 
     );
     controller.set_kit(&setup.kit);
     controller.play(library, mode);
-    run(&mut controller, &mut audio, library, frames, chunk)
+    let late = audio.latency_frames();
+    run(&mut controller, &mut audio, library, frames + late, chunk).split_off(late)
 }
 
 /// A library of the demo patterns and one song made of `clips`
@@ -113,6 +115,40 @@ fn with_song(bpm: f64, loop_measures: u32, clips: &[(&str, u32, f64)]) -> Librar
 /// RMS of each block of 1024 frames.
 fn envelope(signal: &[f32]) -> Vec<f64> {
     signal.chunks(1024).map(rms).collect()
+}
+
+#[test]
+fn the_wav_export_has_the_master_and_the_returns_of_playback_from_its_first_frame() {
+    let mut library = library();
+    let p = library.patterns.iter().position(|p| p.id == "rock").expect("rock");
+    for track in &mut library.patterns[p].tracks {
+        (track.echo_send, track.reverb_send) = (0.4, 0.4);
+    }
+    let default = setup(3);
+    let master = MasterSettings { master: 0.3, saturation: 1.0, presence: 0.0, ceiling: -6.0, ..default.master };
+    // The echo's wow turns on its own while the player waits: without it, the two start alike.
+    let returns = ReturnSettings { echo_wow: 0.0, echo_beats: 0.5, reverb_level: 0.3, ..default.returns };
+    let changed = RenderSetup { master, returns, ..default.clone() };
+    let export = |setup: &RenderSetup| offline::render_pattern(&library, p, 1, setup, None).expect("renders").0;
+
+    // The player had its settings long before it plays (whole quanta, to cut the pass as the export does).
+    let (mut controller, mut audio) = Controller::with_rng(
+        EXPORT_RATE as f32,
+        changed.bank.clone(),
+        changed.scales.clone(),
+        changed.synths.clone(),
+        Rng::new(changed.seed),
+    );
+    controller.set_kit(&changed.kit);
+    controller.set_master(master);
+    controller.set_returns(returns);
+    run(&mut controller, &mut audio, &library, 400 * 128, 128);
+    controller.play(&library, Mode::Pattern(p));
+    let (exported, late) = (export(&changed), audio.latency_frames());
+    let live = run(&mut controller, &mut audio, &library, exported.len() + late, 128).split_off(late);
+    let worst = live.iter().zip(&exported).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
+    assert!(worst < AUDIO_TOLERANCE, "playback differs from the export by {worst}");
+    assert!(rms(&exported) < 0.6 * rms(&export(&default)), "the master's volume is in the file");
 }
 
 #[test]

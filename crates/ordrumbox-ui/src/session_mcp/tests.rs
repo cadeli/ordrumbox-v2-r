@@ -357,13 +357,15 @@ fn session_with_kits(dir: &Path) -> Session {
 }
 
 #[test]
-fn a_kit_change_keeps_the_returns_of_the_renders() {
+fn a_kit_change_keeps_the_master_and_the_returns_of_the_renders() {
     let dir = scratch_dir("kit-returns");
     let mut s = session_with_kits(&dir);
     let returns = ordrumbox_dsp::ReturnSettings { echo_beats: 2.0, ..Default::default() };
     s.use_returns(returns);
+    s.use_master(ordrumbox_dsp::MasterSettings { master: 0.5, ..Default::default() });
     s.kits_changed("kits changed".into());
     assert_eq!(s.render.as_ref().map(|r| r.returns.echo_beats), Some(2.0));
+    assert_eq!(s.render.as_ref().map(|r| r.master.master), Some(0.5));
 }
 
 #[test]

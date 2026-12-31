@@ -27,7 +27,7 @@ impl Landing {
     }
 
     /// Add the rest of the way, if any, to the block `left`, `right`, and note its last frame.
-    /// It comes after the master's limit: it takes only the room a new sound leaves under full scale.
+    /// It comes after the master's limiter: it takes only the room a new sound leaves under full scale.
     pub(super) fn process(&mut self, left: &mut [f32], right: &mut [f32]) {
         if self.level > 0.0 {
             let [from_left, from_right] = self.from;

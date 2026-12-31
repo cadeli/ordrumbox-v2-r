@@ -1,7 +1,7 @@
 //! The mixer, a main view as the grid is: a strip for each track (its
 //! name, its equalizer, its echo and reverb sends, its pan, mute and solo, an LED per
 //! effect of the track editor's FX tab, its fader and level meter), then
-//! the shared echo and reverb returns, then the master bus (its compressor and filters, the compressor's curve, its fader and
+//! the shared echo and reverb returns, then the master bus (a card for each of its stages, then its fader and
 //! meter). The spectrum runs under them all, low: the height goes to the faders.
 //! The track strips that do not fit scroll sideways, along a scroll bar
 //! under them; the returns and the master keep their place at the right.
@@ -10,12 +10,12 @@
 //! strip a card on the metal, its name in the card's title band.
 //!
 //! [`MixerLayout`] places everything; the controls are panel items, the
-//! metal, the strips' cards, the meters, the curve and the spectrum are drawn here.
+//! metal, the strips' cards, the meters and the spectrum are drawn here.
 
 use crate::canvas::Canvas;
 use crate::control::{Format, Spec};
 use crate::editors::{FX_COUNT, GAIN_STEP_DB};
-use crate::output;
+use crate::output::{self, STAGES};
 use crate::panel::fill_rounded;
 use crate::panel::hardware::{self, CARD_HEAD, card_title_y};
 use crate::panel::scroll_thumb;
@@ -62,10 +62,10 @@ const METER_WIDTH: i32 = 6;
 const EDGE_MARGIN: i32 = 6;
 /// The line of a fader's value, under it.
 const VALUE_LINE: i32 = 10;
-/// The compressor's on/off button.
-const BYPASS_SIZE: (i32, i32) = (36, 14);
-/// The compressor's curve, beside its button.
-const CURVE_SIZE: (i32, i32) = (96, 72);
+/// A stage's switch at the left of its card's title band, and where its title starts.
+const POWER_WIDTH: i32 = 14;
+const POWER_INSET: i32 = 3;
+const STAGE_TITLE_X: i32 = 18;
 /// The gap over the spectrum, at the foot of the mixer.
 const SPECTRUM_GAP: i32 = 4;
 /// The spectrum's row, its lowest, and the shortest fader before it gives way.
@@ -151,19 +151,26 @@ pub struct ReturnStrip {
     pub(crate) fader: Rect,
 }
 
-/// The master strip's knobs: its pre-gain, then the compressor's, then the filters'.
-const MASTER_KNOB_COUNT: usize = 1 + output::COMPRESSOR.len() + output::FILTERS.len();
+/// Where the parts of a stage of the master are.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StageCard {
+    pub(crate) back: Rect,
+    pub(crate) power: Rect,
+    pub(crate) name: Rect,
+    /// Its knobs, in the order of its `output::Stage::params`.
+    pub(crate) knobs: Vec<Rect>,
+}
 
 /// Where the master's parts are.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MasterStrip {
-    /// The strip, down to the others' foot.
+    /// All of it, down to the strips' foot.
+    pub(crate) area: Rect,
+    /// A card per stage, in the order of [`output::STAGES`].
+    pub(crate) stages: [StageCard; STAGES.len()],
+    /// The card of its fader.
     pub(crate) back: Rect,
     pub(crate) name: Rect,
-    /// Pre-gain, the compressor's six knobs, the two filters.
-    pub(crate) knobs: [Rect; MASTER_KNOB_COUNT],
-    pub(crate) bypass: Rect,
-    pub(crate) curve: Rect,
     pub(crate) fader: Rect,
     pub(crate) meter: Rect,
 }
@@ -358,24 +365,52 @@ fn return_strip(back: Rect, knob_count: usize, fader_h: i32, s: Scale) -> Return
     }
 }
 
-/// The master strip in `back`, its fader in line with the others, under the last column.
-fn master_strip(back: Rect, fader_h: i32, s: Scale) -> MasterStrip {
+/// The card of a stage over `back`, its `knob_count` knobs as many abreast as
+/// it holds columns of a strip's width, in the middle.
+fn stage_card(back: Rect, knob_count: usize, s: Scale) -> StageCard {
     let column = STRIP_WIDTH * s;
-    let knobs = std::array::from_fn(|i| {
-        let (col, row) = ((i as i32) % MASTER_COLUMNS, (i as i32) / MASTER_COLUMNS);
-        knob_rect(back.x + col * column, column, back.y, row, s)
-    });
-    let row3 = knob_row(back.y, 3, s);
-    let (bw, bh) = (BYPASS_SIZE.0 * s, BYPASS_SIZE.1 * s);
-    let bypass = Rect::new(back.x + 6 * s, row3 + 14 * s, bw, bh);
-    // Under the knobs, the curve beside the button.
-    let plots_right = back.x + MASTER_COLUMNS * column - 4 * s;
-    let curve_x = bypass.x + bw + 8 * s;
-    let curve_h = (CURVE_SIZE.1 * s).min(back.bottom() - 4 * s - (row3 + 2 * s)).max(0);
-    let curve = Rect::new(curve_x, row3 + 2 * s, (CURVE_SIZE.0 * s).min(plots_right - curve_x).max(0), curve_h);
-    let fader_w = fader_beside_meter(column, s);
-    let fader = fader_rect(back.right() - column + 2 * s, fader_w, back.y, fader_h, s);
-    MasterStrip { back, name: name_rect(back, s), knobs, bypass, curve, fader, meter: meter_rect(fader, s) }
+    let columns = (back.w / column).min(i32::try_from(knob_count).unwrap_or(i32::MAX)).max(1);
+    let left = back.x + (back.w - columns * column) / 2;
+    let name = name_rect(back, s);
+    let title_x = back.x + STAGE_TITLE_X * s;
+    StageCard {
+        back,
+        power: Rect::new(back.x + POWER_INSET * s, back.y + s.px(), POWER_WIDTH * s, CARD_HEAD * s),
+        name: Rect::new(title_x, name.y, (name.right() - title_x).max(0), name.h),
+        knobs: (0..knob_count as i32)
+            .map(|i| knob_rect(left + i % columns * column, column, back.y, i / columns, s))
+            .collect(),
+    }
+}
+
+/// The master in `area`: the compressor's card across it, the low cut's and
+/// the presence's abreast, then the tape's over the limiter's, beside the
+/// fader's, the fader in line with the others under the last column.
+fn master_strip(area: Rect, fader_h: i32, s: Scale) -> MasterStrip {
+    let (column, gap) = (STRIP_WIDTH * s, STRIP_GAP * s);
+    let card_height = |rows: i32| (NAME_HEIGHT + rows * KNOB_HEIGHT) * s;
+    let (tall, short) = (card_height(3), card_height(1));
+    let half = (area.w - gap) / 2;
+    let beside_fader = area.w - column - gap;
+    let pair_top = area.y + tall + gap;
+    let fader_card_top = pair_top + short + gap;
+    let backs = [
+        Rect::new(area.x, area.y, area.w, tall),
+        Rect::new(area.x, pair_top, half, short),
+        Rect::new(area.right() - half, pair_top, half, short),
+        Rect::new(area.x, fader_card_top, beside_fader, short),
+        Rect::new(area.x, fader_card_top + short + gap, beside_fader, short),
+    ];
+    let back = Rect::new(area.right() - column, fader_card_top, column, (area.bottom() - fader_card_top).max(0));
+    let fader = fader_rect(back.x + 2 * s, fader_beside_meter(column, s), area.y, fader_h, s);
+    MasterStrip {
+        area,
+        stages: std::array::from_fn(|i| stage_card(backs[i], STAGES[i].params.len(), s)),
+        back,
+        name: name_rect(back, s),
+        fader,
+        meter: meter_rect(fader, s),
+    }
 }
 
 /// What the mixer draws besides its controls.
@@ -408,7 +443,7 @@ const METER_HOT: Rgb = theme::ALERT;
 const METER_HOT_DB: f64 = -3.0;
 
 /// The metal over `metal`, the strips' cards (the edited track's marked in its
-/// band), the meters, the curve and the spectrum.
+/// band, the master's stages dark while they are off), the meters and the spectrum.
 pub fn draw(canvas: &mut Canvas, view: &MixerView<'_>, layout: &MixerLayout, metal: Rect) {
     let s = layout.scale;
     hardware::draw_metal(canvas, metal);
@@ -429,14 +464,14 @@ pub fn draw(canvas: &mut Canvas, view: &MixerView<'_>, layout: &MixerLayout, met
         card(canvas, strip.back);
     }
     card(canvas, layout.master.back);
+    for (stage, place) in STAGES.iter().zip(&layout.master.stages) {
+        hardware::draw_card(canvas, place.back, Some(CARD_HEAD * s), !stage.is_on(&view.master.settings), s);
+    }
     if layout.scrolls() {
         scroll_thumb::draw_across(canvas, layout.scroll_bar, layout.thumb(), s);
     }
-    let MasterView { settings, level, spectrum } = &view.master;
+    let MasterView { level, spectrum, .. } = &view.master;
     draw_meter(canvas, layout.master.meter, *level);
-    if layout.master.curve.h > 8 * s {
-        output::draw_curve(canvas, settings, layout.master.curve, s);
-    }
     if layout.spectrum.h > 8 * s {
         output::draw_spectrum(canvas, spectrum, layout.spectrum, s);
     }
@@ -482,7 +517,7 @@ mod tests {
             .iter()
             .map(|t| t.back)
             .chain(layout.returns.iter().map(|r| r.back))
-            .chain([layout.master.back])
+            .chain([layout.master.area])
             .collect();
         assert!(backs.windows(2).all(|w| w[0].x + w[0].w <= w[1].x), "no strip over another");
         assert!(backs.iter().all(|b| b.x >= AREA.x && b.right() <= AREA.right() && b.bottom() <= AREA.bottom()));
@@ -515,10 +550,9 @@ mod tests {
         }
         assert_eq!(layout.returns[0].knobs.len(), 4, "time, feedback, tone, to reverb");
         assert_eq!(layout.returns[1].knobs.len(), 3, "size, damping, spring");
-        let m = layout.master;
+        let m = &layout.master;
         let spectrum = layout.spectrum;
-        assert!(m.curve.w > 40 && m.curve.h > 40 && spectrum.h > 60, "{m:?}");
-        assert!(m.curve.bottom() <= m.fader.y, "the curve over the fader");
+        assert!(spectrum.h > 60, "{spectrum:?}");
         assert!(m.fader.h > spectrum.h, "the height is the faders': {m:?}");
         // The graph, inset on all four sides, under every strip and the scroll row.
         let margin = SPECTRUM_MARGIN;
@@ -532,11 +566,28 @@ mod tests {
             (AREA.x + EDGE_MARGIN, layout.returns[0].back.x - SECTION_GAP),
             "under the track strips"
         );
-        assert!(m.meter.right() <= m.back.right(), "{m:?}");
+        assert!(m.meter.right() <= m.back.right() && m.fader.y > m.name.bottom(), "{m:?}");
         assert!(backs.iter().all(|b| b.y == AREA.y + EDGE_MARGIN), "a margin over the strips");
         assert_eq!(m.back.right(), AREA.right() - EDGE_MARGIN);
-        assert!(m.knobs.iter().chain([&m.curve]).all(|r| r.right() <= m.back.right()));
-        assert!(m.knobs.iter().all(|k| k.bottom() <= m.curve.y), "the plots under the knobs");
+        let cards: Vec<Rect> = m.stages.iter().map(|stage| stage.back).chain([m.back]).collect();
+        for (i, card) in cards.iter().enumerate() {
+            assert!(card.x >= m.area.x && card.right() <= m.area.right() && card.bottom() <= m.area.bottom(), "{m:?}");
+            let is_apart = |other: &Rect| {
+                card.right() <= other.x
+                    || other.right() <= card.x
+                    || card.bottom() <= other.y
+                    || other.bottom() <= card.y
+            };
+            assert!(cards[i + 1..].iter().all(is_apart), "no card over another: {m:?}");
+        }
+        for (stage, place) in STAGES.iter().zip(&m.stages) {
+            assert_eq!(place.knobs.len(), stage.params.len());
+            let is_inside = |k: &Rect| {
+                k.y >= place.power.bottom() && k.bottom() <= place.back.bottom() && k.right() <= place.back.right()
+            };
+            assert!(place.knobs.iter().all(is_inside), "{}: {place:?}", stage.title);
+            assert!(crate::canvas::text_width(stage.title, Scale::ONE) <= place.name.w, "{} fits", stage.title);
+        }
     }
 
     #[test]

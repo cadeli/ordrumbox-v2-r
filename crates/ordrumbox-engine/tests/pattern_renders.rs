@@ -151,6 +151,7 @@ fn render(case: &Case) -> (Vec<f32>, Vec<f32>) {
         kit: "kit".into(),
         sample_rate: case.sample_rate,
         seed: SEED,
+        master: Default::default(),
         returns: Default::default(),
         is_binaural: false,
     };

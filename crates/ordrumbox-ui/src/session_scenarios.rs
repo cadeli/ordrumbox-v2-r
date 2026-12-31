@@ -382,6 +382,7 @@ fn a_pattern_built_in_the_grid_is_saved_reloaded_and_exported() {
         kit: "x".into(),
         sample_rate: EXPORT_RATE,
         seed: 1,
+        master: Default::default(),
         returns: Default::default(),
         is_binaural: false,
     };

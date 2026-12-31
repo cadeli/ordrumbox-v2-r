@@ -15,7 +15,7 @@ use crate::kit::SampleBank;
 use crate::pass::{frames_per_tick, song_strips};
 use crate::synth_preset::SynthPresets;
 use ordrumbox_core::track::MAX_TRACKS;
-use ordrumbox_dsp::ReturnSettings;
+use ordrumbox_dsp::{MasterSettings, ReturnSettings};
 
 /// Sample rate of the exports.
 pub const EXPORT_RATE: u32 = 44_100;
@@ -33,6 +33,8 @@ pub struct RenderSetup {
     pub sample_rate: u32,
     /// Seed of the random choices (sound assignment, probabilities, variations).
     pub seed: u64,
+    /// The master bus the mix goes through; the stems are taken before it.
+    pub master: MasterSettings,
     /// The shared echo and reverb the tracks send to.
     pub returns: ReturnSettings,
     /// The tracks placed for headphones, not panned.
@@ -89,8 +91,8 @@ fn render(
         Rng::new(setup.seed),
     );
     controller.set_kit(&setup.kit);
-    controller.set_returns(setup.returns);
     controller.set_binaural(setup.is_binaural);
+    audio.settle_output(setup.master, setup.returns);
     let track_count = match output {
         Output::Mix => 0,
         Output::Stems { track_count } => track_count.min(MAX_TRACKS),
@@ -99,22 +101,29 @@ fn render(
     audio.set_host_mix(HostMix { split: if track_count == 0 { 0 } else { EVERY_TRACK }, ..HostMix::default() });
     loop_start(&mut library, &mut controller, 0);
     controller.play(&library, mode);
-    let (mut left, mut right) = (vec![0.0; length], vec![0.0; length]);
+    // The mix comes out late: that much more is rendered, and taken off its start.
+    let late = audio.latency_frames();
+    let rendered = length + late;
+    let (mut left, mut right) = (vec![0.0; rendered], vec![0.0; rendered]);
     let mut stems: Vec<Stereo> = (0..track_count).map(|_| (vec![0.0; length], vec![0.0; length])).collect();
-    for from in (0..length).step_by(CHUNK) {
-        let to = (from + CHUNK).min(length);
+    for from in (0..rendered).step_by(CHUNK) {
+        let to = (from + CHUNK).min(rendered);
         if let Some(number) = controller.pending_pass() {
             loop_start(&mut library, &mut controller, number);
         }
         controller.update(&library);
         audio.render_split(&mut left[from..to], &mut right[from..to], |track, at, l, r| {
             if let Some((stem_left, stem_right)) = stems.get_mut(track) {
-                let start = from + at;
-                stem_left[start..start + l.len()].copy_from_slice(l);
-                stem_right[start..start + r.len()].copy_from_slice(r);
+                // On time, a stem ends before the mix does.
+                let start = (from + at).min(length);
+                let frames = l.len().min(length - start);
+                stem_left[start..start + frames].copy_from_slice(&l[..frames]);
+                stem_right[start..start + frames].copy_from_slice(&r[..frames]);
             }
         });
     }
+    left.drain(..late);
+    right.drain(..late);
     ((left, right), stems)
 }
 
@@ -251,6 +260,7 @@ mod tests {
             kit: "x".into(),
             sample_rate: EXPORT_RATE,
             seed: 7,
+            master: Default::default(),
             returns: Default::default(),
             is_binaural: false,
         }

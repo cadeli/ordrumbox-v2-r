@@ -118,6 +118,7 @@ fn a_damaged_synth_preset_plays_numbers_or_is_refused_never_a_panic() {
                     kit: String::new(),
                     sample_rate: 8000,
                     seed: 1,
+                    master: Default::default(),
                     returns: Default::default(),
                     is_binaural: false,
                 };

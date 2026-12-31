@@ -349,6 +349,7 @@ fn run_choke(arguments: &[String]) -> Result<(), String> {
         kit: String::new(),
         sample_rate: EXPORT_RATE,
         seed: 1,
+        master: Default::default(),
         returns: ReturnSettings::default(),
         is_binaural: false,
     };

@@ -96,14 +96,15 @@ fn rock_renders_clean_audio_starting_on_frame_zero() {
 
     let mut engine = Engine::new(RATE as f32, bank.clone());
     engine.play(pass.clone());
+    let late = engine.latency_frames();
     let (mut left, mut right) = (vec![0.0; frames], vec![0.0; frames]);
     engine.render(&mut left, &mut right);
 
     assert!(left.iter().chain(&right).all(|s| s.is_finite() && s.abs() <= 1.0));
     // The kick on beat 1 starts at frame 0: sound appears where the sample's
-    // own leading silence ends, resampled from 44.1 to 48 kHz.
+    // own leading silence ends, resampled from 44.1 to 48 kHz, late by the master's limiter.
     let lead = bank.samples()[0].buffer.left().iter().position(|s| s.abs() > 1e-6).expect("sample has sound");
-    let expected = lead as f64 * RATE / 44_100.0;
+    let expected = lead as f64 * RATE / 44_100.0 + late as f64;
     let first = left.iter().position(|s| s.abs() > 1e-6).expect("some sound");
     assert!((first as f64 - expected).abs() <= 2.0, "sound from frame {first}, expected about {expected}");
     let energy: f64 = left.iter().map(|&s| f64::from(s).powi(2)).sum();

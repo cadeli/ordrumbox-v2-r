@@ -1437,23 +1437,26 @@ then the <strong>Master</strong> bus. The track editor stays on the right.</p>
 there, a double-click back to its default, a right-click types a value. Every fader, including the master's, is the
 same height. The spectrum runs under the strips.</p>
 <h3>The master</h3>
+<p>Each stage of the master has its own card, in the order the sound goes through them, and the LED at the left of its title turns
+it on and off, its settings kept. The volume comes just before the limiter.</p>
 <table>
 <tr><th>Group</th><th>Control</th><th>Range</th><th>Default</th><th>What it does</th></tr>
-<tr><td rowspan="3"><strong>Volume</strong></td><td>Fader</td><td>0–200 %</td><td>100 %</td><td>Master volume, with the level meter beside it.</td></tr>
+<tr><td rowspan="2"><strong>Volume</strong></td><td>Fader</td><td>0–200 %</td><td>100 %</td><td>Master volume, with the level meter beside it.</td></tr>
 <tr><td>Spectrum</td><td></td><td></td><td>The spectrum of what plays (−100 to −30 dB), under every strip.</td></tr>
-<tr><td>Comp button</td><td></td><td></td><td>See the compressor.</td></tr>
-<tr><td rowspan="9"><strong>Compressor</strong></td><td>Pre-Gain</td><td>−20 to +20 dB</td><td>0</td><td>Gain before the compressor.</td></tr>
-<tr><td>Threshold</td><td>−60 to 0 dB</td><td>−18</td><td>Where compression starts.</td></tr>
-<tr><td>Ratio</td><td>1:1–20:1</td><td>8:1</td><td>How hard it compresses.</td></tr>
-<tr><td>Attack</td><td>1–1000 ms</td><td>2</td><td>How fast it reacts.</td></tr>
-<tr><td>Release</td><td>10–1000 ms</td><td>80</td><td>How fast it lets go.</td></tr>
-<tr><td>Knee</td><td>0–40 dB</td><td>3</td><td>Softness of the curve.</td></tr>
-<tr><td>Makeup</td><td>0–24 dB</td><td>8</td><td>Gain after compression.</td></tr>
-<tr><td>On / off button</td><td></td><td></td><td>Compressor on, or bypassed (<em>BYPASSED</em> over the curve).</td></tr>
-<tr><td>Transfer curve</td><td></td><td></td><td>Output level against input level, with the threshold marked.</td></tr>
-<tr><td rowspan="2"><strong>Filters</strong></td><td>Low Cut</td><td>10–500 Hz</td><td>35</td><td>Removes the lowest frequencies.</td></tr>
-<tr><td>High Cut</td><td>1–22 kHz</td><td>18.5 kHz</td><td>Removes the highest frequencies.</td></tr>
+<tr><td rowspan="8"><strong>Compressor</strong></td><td>Pre-Gain</td><td>−20 to +20 dB</td><td>0</td><td>Gain before the compressor; switched off with it, as Makeup is.</td></tr>
+<tr><td>Threshold</td><td>−60 to 0 dB</td><td>−24</td><td>Where compression starts.</td></tr>
+<tr><td>Ratio</td><td>1:1–20:1</td><td>3:1</td><td>How hard it compresses.</td></tr>
+<tr><td>Attack</td><td>1–1000 ms</td><td>20</td><td>How fast it reacts.</td></tr>
+<tr><td>Release</td><td>10–1000 ms</td><td>200</td><td>How fast it lets go.</td></tr>
+<tr><td>Knee</td><td>0–40 dB</td><td>12</td><td>Softness of the curve.</td></tr>
+<tr><td>Makeup</td><td>0–24 dB</td><td>12</td><td>Gain after compression.</td></tr>
+<tr><td>Multiband</td><td>0–100 %</td><td>0 %</td><td>At 0 %, one gain for the whole mix: a loud kick pulls everything down with it. Turned up, the lows (under 140 Hz), the mids and the highs (over 2.5 kHz) are each compressed on their own: the rest holds under the kick, but the balance of the mix may change from one song to another, and the pumping goes.</td></tr>
+<tr><td><strong>Low cut</strong></td><td>Cutoff</td><td>10–500 Hz</td><td>20</td><td>Removes the rumble under the kick and the bass, which would work the compressor and the limiter for nothing.</td></tr>
+<tr><td><strong>Presence</strong></td><td>Amount</td><td>0–100 %</td><td>40 %</td><td>Lifts the mids (around 1.8 kHz, up to 3 dB) and the highs (over 8 kHz, up to 5 dB).</td></tr>
+<tr><td><strong>Tape</strong></td><td>Drive</td><td>0–100 %</td><td>50 %</td><td>How much of the mix goes through a tape saturation: fuller, denser mids. What is under 150 Hz stays clean.</td></tr>
+<tr><td><strong>Limiter</strong></td><td>Ceiling</td><td>−12 to 0 dB</td><td>−1</td><td>The level the peaks are held under. Switched off, a mix that is too loud clips at 0 dB.</td></tr>
 </table>
+<p>The WAV exports of a pattern and of a song play the master as it is set here, its volume included. The stems are taken before it.</p>
 
 <h3>The returns: shared echo and reverb</h3>
 <p>Every track can send to a tape echo and a spring reverb that all the tracks share (the sends of its strip). They are not the track's own Delay and Room, which each track has apart and which
@@ -1638,8 +1641,8 @@ in the list of Edit › MIDI controls, so a controller plays it all without the 
 <tr><td>Pattern as JSON</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></td><td><code>ordrumbox-&lt;name&gt;.json</code></td></tr>
 <tr><td>Song as MIDI</td><td></td><td>The whole song once, type 1, in 4/4 at the song's tempo, one track per instrument name whatever the pattern. It holds the notes the song plays: the clips' energy, the rows and tracks muted or soloed, and the mute, solo, transpose and probability lanes. The lanes of the sound (volume, pan, filter, sends) and the groove are not in it.</td></tr>
 <tr><td>Pattern as MIDI</td><td><kbd>Ctrl</kbd>+<kbd>M</kbd> (macOS: <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>)</td><td>Type 1, 96 PPQN; drums on channel 10 at their GM keys, melodic instruments on their own channels at the sample's root note. Its measures are the pattern's: 3/4 for 3 beats, 5/4 for 5, 4/4 for 4, 8 or 16. Tracks in Evolve change their line loop after loop, in the WAV file alike.</td></tr>
-<tr><td>Pattern as WAV</td><td><kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>16-bit, 44.1 kHz, as many loops as chosen (1 to 64), no tail.</td></tr>
-<tr><td>Song as WAV</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd></td><td>The whole selected song.</td></tr>
+<tr><td>Pattern as WAV</td><td><kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>16-bit, 44.1 kHz, as many loops as chosen (1 to 64), no tail, through the master and the returns as they are set.</td></tr>
+<tr><td>Song as WAV</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd></td><td>The whole selected song, through the master and the returns as they are set.</td></tr>
 <tr><td>Project file</td><td>File › Save project / Save project as</td><td><code>.odbox</code></td></tr>
 <tr><td>One song</td><td>File › Export selected song</td><td><code>&lt;song name&gt;.odbox</code>: the song, its patterns, their synth presets</td></tr>
 <tr><td>Library</td><td>File › Export library</td><td><code>ordrumbox-library.json</code>, synth presets included</td></tr>
@@ -1771,8 +1774,8 @@ two rows that play, read by their place: <kbd>1</kbd>–<kbd>9</kbd> (mute, <kbd
 <p>A track with a sidechain <strong>Key</strong> listens to that track's sound: its compressor reacts to it, and the duck lowers the volume by the
 <strong>Duck</strong> amount while the key is loud. Soloed, it still does, though the key is not heard; a key that is muted has no effect.</p>
 <h3>Master bus</h3>
-<pre>Mix bus → Pre-gain → Compressor → Low cut → High cut → Volume → Soft limit → Output (and spectrum)</pre>
-<p>The soft limit leaves the signal unchanged under 0.9 and rounds it toward ±1 above, so loud mixes do not clip harshly.</p>
+<pre>Mix bus → Pre-gain → Compressor → Low cut → Presence → Tape → Volume → Limiter → Output (and spectrum)</pre>
+<p>The limiter reads the mix 1.5 ms ahead and turns it down before a peak comes out, so a loud mix does not clip; what is under its ceiling is left as it is. The sound comes out 1.5 ms later for it; a WAV export starts on time.</p>
 
 <!-- ───────────────────────────────────────────────────────────── -->
 <h2 id="midi">19. MIDI in and out</h2>
@@ -1804,8 +1807,8 @@ from 84 up. The ports and the clock are chosen in <strong>Edit › Preferences</
 <p><strong>Edit › MIDI controls...</strong> lists every control and what it is bound to, the bound ones first (the master volume, the shared echo's
 feedback, the filter and the echo of the whole mix, then the actions below, then the volume, pan, cutoff, mute, echo send and reverb send of each of the pattern's first 16 tracks). Click
 <strong>LEARN</strong> on a line (or choose it with <kbd>↑</kbd> <kbd>↓</kbd> and press <kbd>Enter</kbd>), then turn the knob or hit the pad; <kbd>Esc</kbd> stops waiting. Turning a knob already bound goes to its line. One knob or pad has one control, and a control one knob or pad;
-<strong>CLEAR</strong> (<kbd>Backspace</kbd>) lets it go. A knob moves its control on top of what the track has: nothing is saved with the library and no
-undo step is made. A volume goes from silence to the one set; a pan or a cutoff is the one set with the knob in the middle; a send
+<strong>CLEAR</strong> (<kbd>Backspace</kbd>) lets it go. A knob moves its control on top of what the track has: nothing is saved with the library, no
+undo step is made, and the exports do not have it. A volume goes from silence to the one set; a pan or a cutoff is the one set with the knob in the middle; a send
 or the feedback goes from the one set up to its most; a mute is on from the middle of the knob up.</p>
 <p>The actions are those of <a href="#jam">JAM</a>, and work in every view: the 13 triggers and the 4 stutters (held as long as the pad
 is), PERFORM, EVOLVE, play, panic, the pattern before and after, tap tempo, record, the metronome, the kit before and after, and the stage shown or left (JAM), for a pad; the variation and the tempo

@@ -13,6 +13,8 @@ pub struct Section<T: 'static> {
     name: &'static str,
     numbers: &'static [&'static str],
     switches: &'static [&'static str],
+    /// The keys of settings an earlier release had: read past without a word.
+    retired: &'static [&'static str],
     /// The field holding a key of `numbers` or `switches`.
     field: for<'a> fn(&'a mut T, &str) -> &'a mut f32,
     clamped: fn(&T) -> T,
@@ -27,7 +29,12 @@ impl<T> Section<T> {
         field: for<'a> fn(&'a mut T, &str) -> &'a mut f32,
         clamped: fn(&T) -> T,
     ) -> Self {
-        Self { name, numbers, switches, field, clamped }
+        Self { name, numbers, switches, retired: &[], field, clamped }
+    }
+
+    /// The same, `retired` the keys it no longer has.
+    pub const fn without(self, retired: &'static [&'static str]) -> Self {
+        Self { retired, ..self }
     }
 
     /// Its key in `settings.json`.
@@ -74,7 +81,7 @@ impl<T: Copy + Default> Section<T> {
                     Some(number) => settings = self.set(settings, key, number),
                     None => issues.push(format!("{name}.{key}: not a number ({v}), default kept")),
                 }
-            } else {
+            } else if !self.retired.contains(&key) {
                 issues.push(format!("{name}.{key}: unknown setting, ignored"));
             }
         }

@@ -23,7 +23,7 @@ const NEUTRAL: f64 = 0.001;
 
 /// The state of the saturation, [left, right].
 #[derive(Debug, Clone, Copy, Default)]
-pub(super) struct SaturationState {
+pub(crate) struct SaturationState {
     sides: [Side; 2],
 }
 
@@ -40,7 +40,7 @@ struct Side {
 
 impl SaturationState {
     /// Ready for a block of `block`: a part turned back on starts from silence.
-    pub(super) fn prepare(&mut self, block: Option<&SaturationBlock>) {
+    pub(crate) fn prepare(&mut self, block: Option<&SaturationBlock>) {
         for side in &mut self.sides {
             if block.is_none_or(|b| b.split_step.is_none()) {
                 side.split_low = 0.0;
@@ -59,7 +59,7 @@ impl SaturationState {
 
     /// One frame through the saturation.
     #[inline]
-    pub(super) fn process(&mut self, block: &SaturationBlock, l: f64, r: f64) -> (f64, f64) {
+    pub(crate) fn process(&mut self, block: &SaturationBlock, l: f64, r: f64) -> (f64, f64) {
         if block.is_plain {
             return (block.process_plain(l), block.process_plain(r));
         }
@@ -70,7 +70,7 @@ impl SaturationState {
 
 /// The saturation of a block, when it is mixed in.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct SaturationBlock {
+pub(crate) struct SaturationBlock {
     curve: Saturation,
     drive: f64,
     /// How far off centre the curve is driven, and its output there, taken off.
@@ -97,7 +97,7 @@ struct Tone {
 }
 
 impl SaturationBlock {
-    pub(super) fn new(s: &StripSettings, sample_rate: f64) -> Option<Self> {
+    pub(crate) fn new(s: &StripSettings, sample_rate: f64) -> Option<Self> {
         // Off by its switch alone: at a blend of 0, its output gain still plays.
         if s.saturation_on <= 0.0 {
             return None;

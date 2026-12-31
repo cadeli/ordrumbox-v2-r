@@ -24,13 +24,13 @@ const BAND_COUNT: usize = 3;
 
 /// The state of the equalizer: each band's filters, [left, right].
 #[derive(Debug, Clone, Copy, Default)]
-pub(super) struct Eq {
+pub(crate) struct Eq {
     bands: [[Svf; 2]; BAND_COUNT],
 }
 
 impl Eq {
     /// Ready for a block of `block`: a band turned back on starts from silence.
-    pub(super) fn prepare(&mut self, block: Option<&EqBlock>) {
+    pub(crate) fn prepare(&mut self, block: Option<&EqBlock>) {
         for (i, state) in self.bands.iter_mut().enumerate() {
             if block.is_none_or(|block| block.bands[i].is_none()) {
                 *state = [Svf::default(); 2];
@@ -40,7 +40,7 @@ impl Eq {
 
     /// One frame through the bands.
     #[inline]
-    pub(super) fn process(&mut self, block: &EqBlock, mut l: f64, mut r: f64) -> (f64, f64) {
+    pub(crate) fn process(&mut self, block: &EqBlock, mut l: f64, mut r: f64) -> (f64, f64) {
         for (band, [left, right]) in block.bands.iter().zip(&mut self.bands) {
             if let Some(band) = band {
                 l = band.process(left, l);
@@ -53,13 +53,13 @@ impl Eq {
 
 /// The equalizer of a block, when a band is on.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct EqBlock {
+pub(crate) struct EqBlock {
     /// The low shelf, the bell, the high shelf; `None`: at 0 dB.
     bands: [Option<Band>; BAND_COUNT],
 }
 
 impl EqBlock {
-    pub(super) fn new(s: &StripSettings, sample_rate: f64) -> Option<Self> {
+    pub(crate) fn new(s: &StripSettings, sample_rate: f64) -> Option<Self> {
         let band = |db: f32, hz: f64, shape: fn(f64, f64) -> Band| {
             let db = f64::from(db);
             // The square root of the band's gain, as the shapes below take it.

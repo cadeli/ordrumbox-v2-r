@@ -117,25 +117,12 @@ impl<'a> Canvas<'a> {
         }
     }
 
-    /// A line from `a` to `b`, `t` thick.
+    /// A line from `from` to `to`, `t` thick.
     pub fn line(&mut self, from: (i32, i32), to: (i32, i32), t: i32, color: Rgb) {
-        self.dashed_line(from, to, t, color, (1, 0));
-    }
-
-    /// A dashed line from `(x0, y0)` to `(x1, y1)`, `t` thick: `on` pixels
-    /// drawn, then `off` left out, along it.
-    pub fn dashed_line(
-        &mut self,
-        (x0, y0): (i32, i32),
-        (x1, y1): (i32, i32),
-        t: i32,
-        color: Rgb,
-        (on, off): (i32, i32),
-    ) {
-        let steps = (x1 - x0).abs().max((y1 - y0).abs()).max(1);
-        let period = (on + off).max(1);
-        for i in (0..=steps).filter(|i| i % period < on) {
-            self.fill_rect(x0 + (x1 - x0) * i / steps - t / 2, y0 + (y1 - y0) * i / steps - t / 2, t, t, color);
+        let steps = (to.0 - from.0).abs().max((to.1 - from.1).abs()).max(1);
+        for i in 0..=steps {
+            let at = |from: i32, to: i32| from + (to - from) * i / steps - t / 2;
+            self.fill_rect(at(from.0, to.0), at(from.1, to.1), t, t, color);
         }
     }
 

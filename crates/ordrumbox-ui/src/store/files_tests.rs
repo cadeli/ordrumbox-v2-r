@@ -84,8 +84,8 @@ fn every_synth_control_survives_saving() {
 /// The master settings with every setting away from its default, inside its range.
 fn full_master() -> MasterSettings {
     let defaults = MasterSettings::default();
-    let mut settings = MasterSettings { bypass: 1.0, ..defaults };
-    for key in master::KEYS {
+    let mut settings = defaults;
+    for key in master::KEYS.into_iter().chain(master::SWITCHES) {
         let default = master::SECTION.get(&defaults, key);
         // `key` set to `value` on the defaults, kept in range.
         let kept = |value: f64| master::SECTION.get(&master::SECTION.set(defaults, key, value).clamped(), key);

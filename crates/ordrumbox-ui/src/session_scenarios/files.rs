@@ -1,8 +1,8 @@
 //! Files out and back in: kits, synth presets and songs.
 
 use super::super::Session;
-use super::super::session_files::SYNTHS_FILE_NAME;
-use super::{RATE, demo_session, draw, run};
+use super::super::session_files::{SYNTHS_FILE_NAME, WavSource};
+use super::{KICKS, RATE, bank, demo_session, draw, run, session};
 use crate::command::Command;
 use crate::file_request::{Export, FileKind};
 use crate::overlay_key::OverlayKey;
@@ -31,6 +31,22 @@ fn write_wav(path: &Path, level: f32, frames: usize) -> Vec<u8> {
 fn heard(s: &mut Session, audio: &mut AudioSide, sample: usize) -> f64 {
     s.kit_click(sample);
     run(s, audio, 1024)
+}
+
+#[test]
+fn a_wav_export_plays_the_master_as_the_mixer_has_it() {
+    let dir = scratch_dir("export-master");
+    let (mut s, _audio) = session(KICKS);
+    s.render = s.render_setup(&bank(RATE as u32), "x".into());
+    let mut peak = |volume: f64| {
+        s.set_master_value("volume", volume);
+        let path = dir.join(format!("{volume}.wav"));
+        s.write_wav(WavSource::Pattern { index: 0, loop_count: 1 }, &path).unwrap();
+        let file = wav::decode(&std::fs::read(&path).unwrap()).unwrap();
+        file.left().iter().fold(0.0_f32, |peak, sample| peak.max(sample.abs()))
+    };
+    assert!(peak(1.0) > 0.1);
+    assert_eq!(peak(0.0), 0.0, "silent from the first hit on");
 }
 
 #[test]

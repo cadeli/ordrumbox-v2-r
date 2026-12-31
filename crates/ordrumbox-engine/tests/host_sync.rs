@@ -167,7 +167,7 @@ fn the_first_rolling_block_plays_the_pass_from_its_first_frame() {
     // no block lost waiting for the UI side.
     playback.host.playing = true;
     let first = playback.block();
-    assert_eq!(onset(&first), 0);
+    assert_eq!(onset(&first), playback.audio.latency_frames());
     playback.block();
     let position = playback.controller.position().expect("playing");
     assert_eq!((position.pass, position.frame), (0, 2 * BLOCK as u64));

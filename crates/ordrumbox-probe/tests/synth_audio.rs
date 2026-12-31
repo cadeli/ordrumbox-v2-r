@@ -871,6 +871,7 @@ fn an_exported_pattern_plays_its_notes_at_their_pitch_and_time() {
         kit: "none".into(),
         sample_rate: 44_100,
         seed: 1,
+        master: Default::default(),
         returns: Default::default(),
         is_binaural: false,
     };

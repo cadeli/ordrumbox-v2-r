@@ -297,6 +297,8 @@ pub const MASTER_CASES: &[MasterCase] = &[
         input: (5, 6, 2.0),
         settings: |m| {
             m.bypass = 1.0;
+            m.lowcut_on = 0.0;
+            (m.saturation_on, m.presence_on) = (0.0, 0.0);
             m.master = 0.7;
         },
     },
@@ -327,15 +329,32 @@ pub const MASTER_CASES: &[MasterCase] = &[
         },
     },
     MasterCase {
-        name: "band",
+        name: "low_cut",
         sample_rate: 48000.0,
         frames: 8192,
         input: (5, 6, 2.0),
         settings: |m| {
             m.lowcut = 200.0;
-            m.hicut = 3000.0;
             m.master = 0.5;
             m.pre_gain = -6.0;
+        },
+    },
+    MasterCase {
+        name: "three_bands",
+        sample_rate: 48000.0,
+        frames: 8192,
+        input: (5, 6, 2.0),
+        settings: |m| m.multiband = 0.7,
+    },
+    MasterCase {
+        name: "colour_alone",
+        sample_rate: 44100.0,
+        frames: 8192,
+        input: (5, 6, 1.0),
+        settings: |m| {
+            m.bypass = 1.0;
+            (m.lowcut_on, m.limiter_on) = (0.0, 0.0);
+            (m.saturation, m.presence) = (1.0, 1.0);
         },
     },
 ];

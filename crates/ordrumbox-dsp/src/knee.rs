@@ -22,22 +22,15 @@ pub(crate) fn reduction(over: f64, slope: f64, knee: f64) -> f64 {
     over * slope
 }
 
-/// The gain reduction in dB (positive) for a level `input_db`: the curve the
-/// master bus applies and the output panel draws.
-#[must_use]
-pub fn gain_reduction(input_db: f64, threshold: f64, ratio: f64, knee: f64) -> f64 {
-    reduction(input_db - threshold, slope(ratio), knee)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn knee_curve() {
-        assert_eq!(gain_reduction(-30.0, -18.0, 8.0, 3.0), 0.0);
-        assert!((gain_reduction(-6.0, -18.0, 8.0, 3.0) - 12.0 * 7.0 / 8.0).abs() < 1e-12);
+        assert_eq!(reduction(-12.0, slope(8.0), 3.0), 0.0);
+        assert!((reduction(12.0, slope(8.0), 3.0) - 12.0 * 7.0 / 8.0).abs() < 1e-12);
         // Middle of the knee: (1 - 1/R) * (W/2)^2 / (2W).
-        assert!((gain_reduction(-18.0, -18.0, 2.0, 4.0) - 0.5 * 4.0 / 8.0).abs() < 1e-12);
+        assert!((reduction(0.0, slope(2.0), 4.0) - 0.5 * 4.0 / 8.0).abs() < 1e-12);
     }
 }

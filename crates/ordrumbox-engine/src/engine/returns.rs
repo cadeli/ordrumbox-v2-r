@@ -114,6 +114,13 @@ impl Returns {
         self.target = settings.clamped();
     }
 
+    /// [`Self::set_settings`], at once: for returns that have played nothing.
+    pub(super) fn settle(&mut self, settings: ReturnSettings) {
+        self.set_settings(settings);
+        self.echo.current = self.target.echo_strip(echo_seconds(&self.target, self.beat_seconds) as f32);
+        self.reverb.current = self.target.reverb_strip();
+    }
+
     /// Take the tempo of a pass of `frames` frames and `ticks` ticks.
     pub(super) fn follow_tempo(&mut self, frames: u64, ticks: u32) {
         if frames > 0 && ticks > 0 {

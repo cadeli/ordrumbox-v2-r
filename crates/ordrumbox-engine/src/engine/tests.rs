@@ -106,10 +106,16 @@ fn second_pass(events: Vec<Event>, strips: Vec<StripSettings>) -> Pass {
     Pass { frames: 48_000, ticks: TICK, events, strips, ..Pass::default() }
 }
 
-/// An engine with the master bus out of the way (bypassed, unity gain).
+/// An engine with the master bus out of the way (its stages off but the limiter, unity gain).
 fn engine() -> Engine {
     let mut engine = Engine::new(RATE, bank());
-    engine.set_master(MasterSettings { bypass: 1.0, ..MasterSettings::default() });
+    engine.set_master(MasterSettings {
+        bypass: 1.0,
+        lowcut_on: 0.0,
+        saturation_on: 0.0,
+        presence_on: 0.0,
+        ..MasterSettings::default()
+    });
     engine.master_current = engine.master_target;
     engine
 }
@@ -118,6 +124,20 @@ fn render(engine: &mut Engine, frames: usize) -> Vec<f32> {
     let (mut l, mut r) = (vec![0.0; frames], vec![0.0; frames]);
     engine.render(&mut l, &mut r);
     l
+}
+
+/// What the strips give, all together, on the frames they play: the mix
+/// comes out of the master bus late.
+fn render_strips(engine: &mut Engine, frames: usize) -> Vec<f32> {
+    let split = std::mem::replace(&mut engine.host.split, EVERY_TRACK);
+    let mut strips = vec![0.0; frames];
+    engine.render_split(&mut vec![0.0; frames], &mut vec![0.0; frames], |_, at, left, _| {
+        for (sum, s) in strips[at..].iter_mut().zip(left) {
+            *sum += s;
+        }
+    });
+    engine.host.split = split;
+    strips
 }
 
 /// Frame before each note's first sound (an attack starts from 0): the
@@ -134,7 +154,7 @@ fn events_start_on_their_frame_across_quanta_and_passes() {
     engine.play(pass(0, &[3, 700], 1000));
     assert_eq!(engine.wants_pass(), Some(1));
     engine.queue(pass(1, &[10], 1000));
-    let signal = render(&mut engine, 1500);
+    let signal = render_strips(&mut engine, 1500);
     assert_eq!(onsets(&signal), [3, 700, 1010]);
     assert_eq!(engine.position(), Some(Position { pass: 1, frame: 500, frames: 1000 }));
 }
@@ -143,7 +163,7 @@ fn events_start_on_their_frame_across_quanta_and_passes() {
 fn late_next_pass_replays_the_current_one() {
     let mut engine = engine();
     engine.play(pass(0, &[0], 200));
-    let signal = render(&mut engine, 450);
+    let signal = render_strips(&mut engine, 450);
     assert_eq!(onsets(&signal), [0, 200, 400]);
     assert_eq!(engine.position().map(|p| p.pass), Some(2));
     engine.queue(pass(1, &[0], 200)); // stale: ignored
@@ -203,15 +223,15 @@ fn panic_cuts_the_tails_of_every_echo_and_reverb_without_a_click() {
 #[test]
 fn a_loud_sound_started_again_right_after_a_panic_stays_under_full_scale() {
     let mut engine = long_sample_engine();
-    // Four notes at once: the master's limit holds them.
+    // Four notes at once: the master's limiter holds them.
     let loud = Arc::new(second_pass(vec![choke_note(0, 0, None); 4], vec![StripSettings::default()]));
     engine.play(loud.clone());
     let before = render(&mut engine, 512);
-    assert!(before[before.len() - 1].abs() > 0.9, "a loud sound is cut: {}", before[before.len() - 1]);
+    assert!(before[before.len() - 1].abs() > 0.85, "a loud sound is cut: {}", before[before.len() - 1]);
     engine.panic();
     engine.play(loud);
     let after = peak(&render(&mut engine, 512));
-    assert!(after > 0.9 && after <= 1.0, "peak {after}");
+    assert!(after > 0.85 && after <= 1.0, "peak {after}");
 }
 
 #[test]
@@ -367,7 +387,7 @@ fn the_host_mix_mutes_scales_and_pans_tracks_and_scales_the_master() {
 
 #[test]
 fn a_split_track_leaves_the_mix_for_an_output_of_its_own() {
-    let frames = 300;
+    let frames = 400;
     let rendered = |split: u64| {
         let mut engine = engine();
         engine.set_host_mix(HostMix { split, ..HostMix::default() });
@@ -378,14 +398,14 @@ fn a_split_track_leaves_the_mix_for_an_output_of_its_own() {
             assert_eq!(track, 0);
             own[at..at + l.len()].copy_from_slice(l);
         });
-        (left, own, engine.peaks()[0])
+        (left, own, engine.peaks()[0], engine.latency_frames())
     };
-    let (mixed, none, peak) = rendered(0b10);
+    let (mixed, none, peak, _) = rendered(0b10);
     assert!(mixed.iter().any(|&s| s != 0.0) && none.iter().all(|&s| s == 0.0), "another track's split");
-    let (main, own, own_peak) = rendered(0b1);
+    let (main, own, own_peak, late) = rendered(0b1);
     assert!(main.iter().all(|&s| s == 0.0), "nothing of it is left in the mix");
-    // The master bus is bypassed at unity gain: the same samples, across quanta.
-    assert_eq!(own, mixed);
+    // The master bus is bypassed at unity gain: the same samples, across quanta, late by its limiter.
+    assert_eq!(own[..frames - late], mixed[late..]);
     assert_eq!(own_peak, peak, "its meter still moves");
 }
 
@@ -410,7 +430,7 @@ fn synth_notes_play_for_their_length() {
     let event = synth_event(64, 0.01);
     let pass = Pass { patches: vec![patch], ..second_pass(vec![event], vec![StripSettings::default()]) };
     engine.play(Arc::new(pass));
-    let signal = render(&mut engine, 24_000);
+    let signal = render_strips(&mut engine, 24_000);
     assert!(signal[..64].iter().all(|&s| s == 0.0) && signal[65] != 0.0, "starts on frame 64");
     // Released after 10 ms, with a 0.1 s release.
     assert!(signal[64 + 480 + 4800 + 200..].iter().all(|s| s.abs() < 1e-6));
@@ -529,11 +549,11 @@ fn sounding(signal: &[f32]) -> usize {
 fn a_live_note_starts_on_its_frame_at_its_velocity() {
     let mut engine = engine();
     engine.trigger(DRUM_CHANNEL, 36, 1.0, 10);
-    assert!(render(&mut engine, 256).iter().all(|&s| s == 0.0), "no keymap: nothing plays");
+    assert!(render_strips(&mut engine, 256).iter().all(|&s| s == 0.0), "no keymap: nothing plays");
     engine.set_keymap(keymap(Target::Drum(36)));
     engine.trigger(DRUM_CHANNEL, 37, 1.0, 0);
     engine.trigger(DRUM_CHANNEL, 36, 1.0, 200);
-    let loud = render(&mut engine, 512);
+    let loud = render_strips(&mut engine, 512);
     assert_eq!(onsets(&loud), [200], "frame 200, across quanta; key 37 plays nothing");
 
     engine.trigger(DRUM_CHANNEL, 36, 1.0, 300);
@@ -544,7 +564,7 @@ fn a_live_note_starts_on_its_frame_at_its_velocity() {
     let mut quiet = self::engine();
     quiet.set_keymap(keymap(Target::Drum(36)));
     quiet.trigger(3, 36, 0.5, 200);
-    let soft = render(&mut quiet, 512);
+    let soft = render_strips(&mut quiet, 512);
     assert!((soft[300] / loud[300] - 0.5).abs() < 1e-4, "half the velocity, half the level, from any channel");
 }
 
@@ -626,39 +646,39 @@ fn follow_seeks_inside_the_pass_and_tells_another_pass() {
     assert_eq!(engine.position().map(|p| p.frame), Some(0));
     assert!(engine.follow(0.5, 64));
     assert_eq!(engine.position().map(|p| p.frame), Some(5000));
-    let signal = render(&mut engine, 2000);
+    let signal = render_strips(&mut engine, 2000);
     assert_eq!(onsets(&signal), [1000], "frame 6000 of the pass, frame 0 skipped");
     assert!(engine.follow(0.7, 64), "where it is");
     assert!(!engine.follow(3.2, 64), "pass 3: the controller posts it");
     assert_eq!(engine.position().map(|p| p.frame), Some(7000));
     // Across the end of a pass, the frames are compared, not the passes.
-    render(&mut engine, 2990);
+    render_strips(&mut engine, 2990);
     assert!(engine.follow(1.001, 64));
     assert_eq!(engine.position().map(|p| (p.pass, p.frame)), Some((0, 9990)));
     // Right on a note: it is played.
     engine.play(pass(0, &[0, 6000], 10_000));
     assert!(engine.follow(0.6, 64));
-    assert_eq!(onsets(&render(&mut engine, 1000)), [0]);
+    assert_eq!(onsets(&render_strips(&mut engine, 1000)), [0]);
 }
 
 #[test]
 fn a_small_drift_is_made_up_and_every_note_is_played_once() {
     let mut engine = engine();
     engine.play(pass(0, &[0, 5000], 10_000));
-    render(&mut engine, 4900);
+    render_strips(&mut engine, 4900);
     // 500 frames ahead, over the note at 5000: a whole tenth of a second makes up all of it.
     assert!(engine.follow(0.54, 4800));
     assert_eq!(engine.position().map(|p| p.frame), Some(5400));
-    assert_eq!(onsets(&render(&mut engine, 100)), [0], "the note passed over");
+    assert_eq!(onsets(&render_strips(&mut engine, 100)), [0], "the note passed over");
     // 500 frames back, before that note: it is not played again.
     assert!(engine.follow(0.5, 4800));
     assert_eq!(engine.position().map(|p| p.frame), Some(5000));
     engine.panic();
-    assert_eq!(onsets(&render(&mut engine, 1000)), []);
+    assert_eq!(onsets(&render_strips(&mut engine, 1000)), []);
     // Part of a drift only in a short block, and never out of the pass.
     assert!(engine.follow(0.65, 480));
     assert_eq!(engine.position().map(|p| p.frame), Some(6050));
-    render(&mut engine, 3900);
+    render_strips(&mut engine, 3900);
     assert!(engine.follow(1.05, 4800));
     assert_eq!(engine.position().map(|p| (p.pass, p.frame)), Some((0, 9999)));
 }
@@ -668,10 +688,10 @@ fn replace_keeps_the_position_and_plays_what_is_ahead() {
     let mut engine = engine();
     engine.play(pass(0, &[0, 600], 1000));
     engine.queue(pass(1, &[0], 1000));
-    render(&mut engine, 300);
+    render_strips(&mut engine, 300);
     engine.replace(pass(0, &[100, 400, 800], 1000));
     assert_eq!(engine.wants_pass(), Some(1), "the old next pass is dropped");
-    let signal = render(&mut engine, 700);
+    let signal = render_strips(&mut engine, 700);
     assert_eq!(onsets(&signal), [100, 500], "frames 400 and 800 of the pass");
     engine.replace(pass(5, &[0], 1000)); // not the playing pass: ignored
     assert_eq!(engine.position().map(|p| p.frame), Some(1000));

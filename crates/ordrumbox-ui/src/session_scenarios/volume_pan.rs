@@ -73,8 +73,8 @@ fn type_in(s: &mut Session, id: Id, typed: &str) {
 #[test]
 fn the_master_s_compressor_and_filters_read_as_a_track_s() {
     let mut s = open(Command::Mixer);
-    let master = [("ratio", "8.0:1"), ("threshold", "-18.0 dB"), ("attack", "2.0 ms"), ("release", "80 ms")];
-    for (key, text) in master.into_iter().chain([("lowcut", "35 Hz"), ("hicut", "18.5 kHz")]) {
+    let master = [("ratio", "3.0:1"), ("threshold", "-24.0 dB"), ("attack", "20 ms"), ("release", "200 ms")];
+    for (key, text) in master.into_iter().chain([("multiband", "0 %"), ("lowcut", "20 Hz"), ("ceiling", "-1.0 dB")]) {
         assert_eq!(shown(&s, Id::Master(key)).0, text, "{key}");
     }
     for (key, text) in [("compRatio", "4.0:1"), ("compThresholdDb", "-18.0 dB"), ("filterCutoff", "20 Hz")] {

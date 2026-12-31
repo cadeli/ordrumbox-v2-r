@@ -7,6 +7,14 @@ use crate::command::Command;
 use crate::panel::TriggerLight;
 use ordrumbox_core::Trigger;
 
+/// [`session`], the master's compressor off: letting go slowly, it would
+/// carry what a loop played into the start of the next.
+fn session_out_of_the_compressor(json: &str) -> (super::Session, ordrumbox_engine::AudioSide) {
+    let (mut s, audio) = session(json);
+    s.set_master_value(crate::master::COMP_BYPASS, 1.0);
+    (s, audio)
+}
+
 /// `loops` loops of the session playing, each command of `presses` run
 /// after its frames; what was heard.
 fn play_pressing(
@@ -43,7 +51,7 @@ fn differs(heard: &[f32], (a, b): (usize, usize), from: usize, to: usize) -> boo
 
 #[test]
 fn a_fill_pressed_early_rolls_the_last_beat_of_its_own_loop_only() {
-    let (mut s, mut audio) = session(KICKS);
+    let (mut s, mut audio) = session_out_of_the_compressor(KICKS);
     s.run(Command::Perform(Trigger::Fill));
     assert!(
         s.message().contains("Space plays") && s.trigger_light(Trigger::Fill) == TriggerLight::Off,
@@ -200,7 +208,7 @@ fn a_pattern_chosen_after_the_next_loop_is_posted_plays_without_the_other_s_move
 
 #[test]
 fn a_pattern_launched_at_once_plays_without_the_other_s_moves() {
-    let (mut s, mut audio) = session(TWO_PATTERNS);
+    let (mut s, mut audio) = session_out_of_the_compressor(TWO_PATTERNS);
     s.toggle_play();
     // In the loop of `a` that fills.
     let launched = (3 * LOOP_FRAMES + BEAT_FRAMES / 2).next_multiple_of(CALLBACK_FRAMES);

@@ -88,11 +88,14 @@ impl Session {
         self.message = message.into();
     }
 
-    /// Use `master` (clamped), as `settings.json` has it.
+    /// Use `master` (clamped), for playback and the renders, as `settings.json` has it.
     pub(super) fn use_master(&mut self, master: MasterSettings) {
         self.output_panel.master = master.clamped();
         if let Some(controller) = self.playback.controller_mut() {
             controller.set_master(self.output_panel.master);
+        }
+        if let Some(render) = &mut self.render {
+            render.master = self.output_panel.master;
         }
     }
 
@@ -133,14 +136,20 @@ impl Session {
     /// Setting `key` of the master bus at `value`.
     pub(super) fn set_master_value(&mut self, key: &str, value: f64) {
         let param = output::find(key);
-        // The one setting that is no knob is the compressor's switch.
-        let name = param.map_or("compressor", |param| param.label);
+        let stage = output::stage(key);
+        // A setting that is no knob is a stage's switch.
+        let name = match (param, stage) {
+            (Some(param), _) => param.label.to_owned(),
+            (None, Some(stage)) => stage.title.to_lowercase(),
+            (None, None) => key.to_owned(),
+        };
         let master = master::SECTION.set(self.output_panel.master, key, value);
         self.set_master(master, format!("Set master {name}"), key);
         let shown = master::SECTION.get(&self.output_panel.master, key);
         let shown = match param {
             Some(param) => param.format.value(shown, param.unit),
-            None => if shown == 0.0 { "on" } else { "off" }.to_owned(),
+            None if stage.is_some_and(|stage| stage.is_on(&self.output_panel.master)) => "on".to_owned(),
+            None => "off".to_owned(),
         };
         self.message = format!("master: {name} {shown}");
     }
@@ -163,8 +172,8 @@ impl Session {
         self.edit_output(description, key, |s| s.use_returns(returns));
     }
 
-    /// The offline renders' setup on `bank` and `kit`, with the returns the
-    /// player has; none without a sample.
+    /// The offline renders' setup on `bank` and `kit`, with the master and the
+    /// returns the player has; none without a sample.
     pub(super) fn render_setup(&self, bank: &Arc<SampleBank>, kit: String) -> Option<RenderSetup> {
         (!bank.samples().is_empty()).then(|| RenderSetup {
             bank: bank.clone(),
@@ -173,6 +182,7 @@ impl Session {
             kit,
             sample_rate: offline::EXPORT_RATE,
             seed: EXPORT_SEED,
+            master: self.output_panel.master,
             returns: self.output_panel.returns,
             is_binaural: self.output_panel.is_binaural,
         })

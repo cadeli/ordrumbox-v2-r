@@ -47,7 +47,7 @@ const WORDS: [(Family, &[&str]); 6] = [
         Family::Tone,
         &[
             "cutoff", "f", "q", "filter", "filterf", "filterq", "tone", "low", "mid", "high", "eq", "damp", "cut",
-            "slope", "env",
+            "slope", "env", "presence",
         ],
     ),
     (
@@ -79,7 +79,21 @@ const WORDS: [(Family, &[&str]); 6] = [
     (Family::Space, &["pan", "width", "spread", "split", "size", "spring"]),
     (
         Family::Character,
-        &["drive", "bias", "crush", "clip", "thresh", "threshold", "ratio", "knee", "feedback", "probability", "cycle"],
+        &[
+            "drive",
+            "bias",
+            "crush",
+            "clip",
+            "thresh",
+            "threshold",
+            "ratio",
+            "knee",
+            "multiband",
+            "ceiling",
+            "feedback",
+            "probability",
+            "cycle",
+        ],
     ),
 ];
 

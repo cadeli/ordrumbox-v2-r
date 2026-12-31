@@ -5,8 +5,8 @@
 //!
 //! The sources are synthetic so that what an effect adds is measurable: a
 //! noise burst of 50 ms (KICK) and a sine held 0.4 s at one level then 0.4 s
-//! at twice that level (SNARE), both below the master bus's threshold, so
-//! the master only adds its make-up gain and its gentle filters, the same to
+//! at twice that level (SNARE), both soft enough for the master bus to
+//! hardly bend them: it adds about the same gain and filters to
 //! every render; and a loud sine (TOM), for the saturation to bend.
 
 #![allow(
@@ -167,7 +167,7 @@ fn the_filters_take_the_highs_or_the_lows_off() {
     let dry = brightness(span(&kick("").left, 0.0, 0.1));
     let low = brightness(span(&kick(r#","filterType":"lowpass","filterCutoff":500"#).left, 0.0, 0.1));
     let high = brightness(span(&kick(r#","filterType":"highpass","filterCutoff":5000"#).left, 0.0, 0.1));
-    assert!(dry > 1.2, "white noise under the master's 18.5 kHz cut: brightness {dry}");
+    assert!(dry > 1.2, "white noise through the master: brightness {dry}");
     assert!(low < dry * 0.05, "lowpass at 500 Hz: brightness {low} from {dry}");
     assert!(high > dry * 1.2, "highpass at 5 kHz: brightness {high} from {dry}");
 }
@@ -303,15 +303,17 @@ fn a_hard_pan_leaves_the_other_side_silent() {
 fn the_effects_of_one_track_stay_on_its_strip() {
     let everything = r#","reverbType":"hall","reverbMix":0.8,"delayType":"tape","delayMix":0.8,
         "filterType":"lowpass","filterCutoff":300,"compMix":1,"compThresholdDb":-60,"pan":1"#;
-    let both = |kick: &str| render(&[("KICK", 0, kick), ("SNARE", 2, "")]);
+    // At half their level, both stay under the knee of the master's compressor.
+    let soft = |settings: &str| format!(r#","volume":0.5{settings}"#);
+    let both = |kick: &str| render(&[("KICK", 0, &soft(kick)), ("SNARE", 2, &soft(""))]);
     // The KICK muted with its effects on: the SNARE as it is alone.
     let muted = format!("{everything}{MUTED}");
     assert!(both(&muted) == both(MUTED));
-    // Both playing: the strips add up through the master, linear at these
-    // levels, so what the effects change in the mix is what they change in
+    // Both playing: the strips add up through the master, nearly linear at
+    // these levels, so what the effects change in the mix is what they change in
     // the KICK alone, to the 16-bit rounding of the four files.
     let (mix_dry, mix_wet) = (both(""), both(everything));
-    let (alone_dry, alone_wet) = (kick(""), kick(everything));
+    let (alone_dry, alone_wet) = (kick(&soft("")), kick(&soft(everything)));
     let difference = |a: &[f32], b: &[f32]| -> Vec<f32> { a.iter().zip(b).map(|(x, y)| x - y).collect() };
     for side in [Side::Left, Side::Right] {
         let in_mix = difference(channel(&mix_wet, side), channel(&mix_dry, side));

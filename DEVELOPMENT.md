@@ -388,8 +388,25 @@ snapshots it rewrote, or "No snapshot changed". A change of the interface alone 
 `CHANGELOG.md`, the code says how it works. An entry says what was true when it was written; when a later change undoes
 part of it, that part is taken out of it, so that no two entries contradict each other.
 
+The master bus ends with a limiter that reads 1.5 ms ahead (`master_bus/limiter.rs`, `ceiling`, −1 dB), where it rounded what was over
+0.9, and has a colour before its volume (`master_bus/color.rs`): `presence` (0.4), a lift of the mids and highs, then `saturation` (0.5),
+a tape saturation over 150 Hz. Its compressor is softer by default (−24 dB, 3:1, 20 ms, 200 ms, knee 12, makeup 12, where it was −18 dB, 8:1,
+2 ms, 80 ms, 3, 8), its low cut lower (20 Hz, where 35 Hz), its high cut (18.5 kHz) gone: a `hicut` in `settings.json` is read past. The demo songs play at −13 LUFS, the median, where
+they were at −16.6. A master saved in `settings.json` keeps the values it has, and takes the defaults of the new ones. The mix comes out of the engine
+late (`Engine::latency_frames`), after the tracks split from it; the offline renders take it off. Each stage has a switch
+(`lowcutOn`, `presenceOn`, `saturationOn`, `limiterOn`, beside `compBypass`), a share that glides over 20 ms: `compBypass` leaves out the
+compressor with its pre-gain and makeup only, where it left out the low cut too. Without the limiter the mix is as late, and clips at
+full scale. `effect_renders.bin` (the master's cases, `colour_alone` added) and `pattern_renders.bin` were rewritten.
+
+The master's compressor can work in three bands (`multiband`, 0 by default; `master_bus/bands.rs`), split at 140 Hz and 2.5 kHz, their
+thresholds under the compressor's by what keeps the balance of the median demo song. At 0 the bands are not run, and nothing changes; `three_bands` was added to `effect_renders.bin`.
+
+A WAV export goes through the master set in the mixer (`RenderSetup::master`), where it had the default one, and starts with the master and
+the returns at their settings (`AudioSide::settle_output`), where the returns glided to them from their defaults over 20 ms. With the
+default settings nothing changes.
+
 The fade of the sound a PANIC cuts (5 ms) takes only the room a sound started meanwhile leaves under full scale: added after the
-master's limit, it could go over it. Alone, it is as it was. No snapshot changed.
+master's limiter, it could go over it. Alone, it is as it was. No snapshot changed.
 
 A track in auto sample whose kit has neither its instrument nor a variant of it, and with no synth preset of its name, plays a
 catalog substitute of the selected kit (`subst`, in its order) before another kit's sample of its instrument, where it was the

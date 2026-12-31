@@ -195,11 +195,11 @@ const TOOLS: &str = r#"[
    "inputSchema": {"type": "object", "properties": {
      "overwrite": {"type": "boolean", "description": "Replace what a former export left there: only when the user agrees (default: false)"},
      "song": {"type": ["string", "integer"], "description": "Song name or index (default: the selected one)"}}}},
-  {"name": "getMaster", "description": "The master bus settings: volume, pre-gain, compressor, low and high cut.",
+  {"name": "getMaster", "description": "The master bus settings: volume, pre-gain and compressor (multiband from 0, one gain for the whole mix, to 1, lows, mids and highs each on their own), low cut, presence (a lift of the mids and highs), tape saturation, the limiter's ceiling, and a switch for each stage (compBypass true leaves the compressor out; the others, lowcutOn to limiterOn, are true when the stage plays).",
    "inputSchema": {"type": "object", "properties": {}}},
   {"name": "setMaster", "description": "Changes master bus settings; what is not given stays. Saved with the settings; one undo step.",
    "inputSchema": {"type": "object", "properties": {
-     "settings": {"type": "object", "properties": {"compBypass": {"type": "boolean", "description": "Skips pre-gain, compressor and filters"}}, "additionalProperties": false}},
+     "settings": {"type": "object", "properties": {}, "additionalProperties": false}},
      "required": ["settings"]}},
   {"name": "getReturns", "description": "The shared returns every track sends to (a track's echoSend and reverbSend, after its volume and pan): the tape echo (time in beats, feedback, tone, wow, share sent on to the reverb, level) and the spring reverb (room, damping, spring, level). A send closed lets the echo play on: a dub throw.",
    "inputSchema": {"type": "object", "properties": {}}},
@@ -372,17 +372,24 @@ fn note_properties() -> Value {
     }))
 }
 
-/// The master bus settings a tool may set (but `compBypass`), with the
-/// ranges of their knobs.
+/// The master bus settings a tool may set, with the ranges of their knobs,
+/// and the switches of its stages.
 fn master_properties() -> Value {
-    object(crate::output::params().map(|param| {
+    let numbers = crate::output::params().map(|param| {
         let schema = object([
             ("type", Value::from("number")),
             ("minimum", Value::from(param.spec.min)),
             ("maximum", Value::from(param.spec.max)),
         ]);
         (param.key, schema)
-    }))
+    });
+    let switches = crate::output::STAGES.iter().map(|stage| {
+        let [name, what] = stage.help;
+        let plays = if stage.switch == crate::master::COMP_BYPASS { "true leaves it out" } else { "true plays it" };
+        let description = format!("{name} ({plays}): {what}");
+        (stage.switch, object([("type", Value::from("boolean")), ("description", Value::from(description))]))
+    });
+    object(numbers.chain(switches))
 }
 
 /// The returns' settings, with their ranges.

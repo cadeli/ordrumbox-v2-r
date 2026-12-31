@@ -356,9 +356,24 @@ impl Engine {
         self.master_target
     }
 
+    /// Frames the mix comes out late by, after the events and the tracks
+    /// split from it: the master's limiter reads ahead by as much.
+    #[must_use]
+    pub fn latency_frames(&self) -> usize {
+        self.master.latency_frames()
+    }
+
     /// The shared returns' settings (reached through a 20 ms ramp).
     pub fn set_returns(&mut self, settings: ReturnSettings) {
         self.returns.set_settings(settings);
+    }
+
+    /// The settings of the master bus and of the shared returns, at once: for an
+    /// engine that has played nothing, whose first frames would glide to them.
+    pub fn settle_output(&mut self, master: MasterSettings, returns: ReturnSettings) {
+        self.master_target = master;
+        self.master_current = master;
+        self.returns.settle(returns);
     }
 
     /// The shared returns' settings.

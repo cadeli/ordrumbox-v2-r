@@ -43,13 +43,19 @@ impl Compressor {
     /// (0 or less) moving toward what that level asks for.
     #[inline]
     pub(crate) fn gain(&self, reduction_db: &mut f64, peak: f64) -> f64 {
+        db_to_gain(self.follow(reduction_db, peak))
+    }
+
+    /// The same gain in dB.
+    #[inline]
+    pub(crate) fn follow(&self, reduction_db: &mut f64, peak: f64) -> f64 {
         let level_db = if peak > 0.0 { gain_to_db(peak).max(FLOOR_DB) } else { FLOOR_DB };
         let target = -knee::reduction(level_db - self.threshold_db, self.slope, self.knee_db);
         // Deeper reduction is the attack, less is the release.
         let speed = if target < *reduction_db { self.attack } else { self.release };
         *reduction_db += speed * (target - *reduction_db);
         flush(reduction_db);
-        db_to_gain(*reduction_db)
+        *reduction_db
     }
 }
 
