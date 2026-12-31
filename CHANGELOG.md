@@ -26,6 +26,8 @@
   variation, the transport, recording, the metronome, the patterns and kits, the tempo, and the filter and echo of the mix.
 - **Rock parts**, in **File > Demos... > Rock & Pop**: 19 grooves, 9 breaks and 17 fills to assemble into a rock song, all
   on the same drums, and three songs made from them (Rock Anthem, Rock Shuffle Road, Punk Sprint).
+- **Laid-back Trap**, a demo song in **Hip-Hop**, with its four patterns: laid-back half-time trap on a big gliding 808, with ninth
+  chords, late snares and a robot voice.
 - **Hyperpop Rush**, a demo song in **Phonk, Future Bass & More**, with its five patterns: big clipped 808s with a clean sub, a
   robot voice, supersaws pumped by the kick, a glitch break, and a last drop that goes up a tone.
 - **`TRAP_BASS_HARD`**, a synth preset: a distorted 808 heard on small speakers, its sub kept clean under the drive. It slides

@@ -391,7 +391,7 @@ part of it, that part is taken out of it, so that no two entries contradict each
 A synth preset, `TRAP_BASS_HARD`: `TRAP_BASS` with its lowpass at 3.5 kHz (600 Hz there) and more drive, a sine sub-oscillator sent past
 both (`sub.direct`, `octave` 0), as the folded wave alone loses its fundamental, and legato for its glide. It gives the energy of `TRAP_BASS`
 (−24.2 dB). The drop and the glitch break of a new demo song, Hyperpop Rush (`demos/14-modern.json`), play it; its verse plays
-`TRAP_BASS`. No snapshot changed.
+`TRAP_BASS`. Another new song, Laid-back Trap (`demos/07-hiphop.json`), plays it throughout. No snapshot changed.
 
 The master bus ends with a limiter that reads 1.5 ms ahead (`master_bus/limiter.rs`, `ceiling`, −1 dB), where it rounded what was over
 0.9, and has a colour before its volume (`master_bus/color.rs`): `presence` (0.4), a lift of the mids and highs, then `saturation` (0.5),
