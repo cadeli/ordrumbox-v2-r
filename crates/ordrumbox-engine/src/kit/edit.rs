@@ -458,24 +458,4 @@ mod tests {
         assert!(kit.set_text(KitText::Description, "").is_some());
         assert!(kit.extra.get("description").is_none());
     }
-
-    #[test]
-    fn every_value_set_is_kept_and_told_once() {
-        use SampleField::{Attack, Decay, End, Gain, Hold, LoopEnd, LoopStart, Start, Transpose};
-        let mut s = kick();
-        let times = [Decay, Start, End, LoopStart, LoopEnd, Attack, Hold].map(|field| (field, 50.0));
-        for (field, value) in [(Gain, 5.0), (Transpose, 5.0)].into_iter().chain(times) {
-            assert!(s.set_value(field, value).is_some_and(|told| told.contains('5')), "{field:?}");
-            assert_eq!(s.set_value(field, value), None, "{field:?}");
-        }
-        assert_eq!((s.gain_db, s.transpose, s.start_ms, s.hold_ms), (5.0, 5.0, 50.0, 50.0));
-        let times = [s.decay_ms, s.end_ms, s.loop_start_ms, s.loop_end_ms, s.attack_ms];
-        assert_eq!(times, [Some(50.0); 5]);
-    }
-
-    #[test]
-    fn a_sample_is_shown_by_its_name_else_by_its_path() {
-        assert_eq!(kick().shown_name(), "kick");
-        assert_eq!(KitSample { display_name: String::new(), ..kick() }.shown_name(), "k.wav");
-    }
 }

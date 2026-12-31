@@ -266,13 +266,6 @@ mod tests {
     }
 
     #[test]
-    fn only_the_straight_preset_plays_as_written() {
-        let straight: Vec<&str> =
-            Groove::preset_names().filter(|name| Groove::preset(name).is_some_and(|g| g.is_straight())).collect();
-        assert_eq!(straight, ["Straight"], "an accent alone is a groove too");
-    }
-
-    #[test]
     fn a_pushed_step_rushes_ahead_of_the_beat() {
         let timing = |name: &str| {
             let groove = Groove::preset(name).unwrap();

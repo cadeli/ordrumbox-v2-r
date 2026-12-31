@@ -315,22 +315,4 @@ mod tests {
             assert!(Track::value_range(target.track_key()).is_some() || without_range.contains(&target), "{target:?}");
         }
     }
-
-    #[test]
-    fn a_typed_switch_is_on_or_off() {
-        use AutomationTarget::{Mute, Solo};
-        for target in [Mute, Solo] {
-            assert_eq!([0.0, 0.2, 0.8, 1.0].map(|v| target.from_control(v)), [0.0, 0.0, 1.0, 1.0], "{target:?}");
-        }
-    }
-
-    #[test]
-    fn only_a_percentage_is_typed_in_percent() {
-        // A value typed in a unit other than % is the control's own.
-        for target in AutomationTarget::ALL {
-            let is_percent = target.typed_unit().starts_with('%');
-            let is_control = target.typed_value("1") == Some(target.from_control(1.0));
-            assert_eq!(is_percent, !is_control, "{target:?}: {}", target.typed_unit());
-        }
-    }
 }

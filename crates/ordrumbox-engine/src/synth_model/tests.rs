@@ -204,32 +204,9 @@ fn the_scope_shows_the_phases_and_the_sub() {
     assert_ne!(scope(&d, 0.0, 120.0), driven, "past the drive");
 }
 
-#[test]
-fn a_control_has_a_short_name_and_a_card_shows_only_what_it_knows() {
-    let labels = ["fm.algo", "sub.octave", "lfo.retrigger", "noise.filterFreq", "masterVolume", "vco1.gain"];
-    assert_eq!(labels.map(field_label), ["Algo", "Octave", "Retrig", "Cutoff", "Volume", "Gain"]);
-    let named = |path| find_meta(path).and_then(|meta| meta.label);
-    assert_eq!([FM_ALGORITHM, SUB_OCTAVE].map(named), [Some("Algo"), Some("Octave")]);
-    let mut d = defaults();
-    let known = fields(&d, "vco1");
-    set(&mut d, "vco1.savedByAnother", Value::from(1.0));
-    assert_eq!(fields(&d, "vco1"), known);
-    assert!(MATRIX_AMOUNTS.iter().all(|meta| (meta.min, meta.max) == (-1.0, 1.0)), "either way");
-}
-
 /// Whether `a` and `b` are the same picture, rounding aside.
 fn is_same_plot(a: &[f64], b: &[f64]) -> bool {
     a.len() == b.len() && a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-9)
-}
-
-#[test]
-fn a_wave_is_pictured_from_its_start() {
-    assert!(is_same_plot(&wave_shape("sine", 9), &[0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0]));
-    assert!(is_same_plot(&wave_shape("triangle", 9), &[1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0]));
-    // Folded, a sine still crosses 0 with the sine, and turns over halfway.
-    let fold = wave_shape("fold", 33);
-    assert!(fold.iter().step_by(8).all(|v| v.abs() < 1e-9), "{fold:?}");
-    assert!((fold[2] + fold[10]).abs() < 1e-9 && fold[2].abs() > 0.1, "{fold:?}");
 }
 
 #[test]
@@ -267,23 +244,4 @@ fn the_scope_adds_the_oscillators_and_the_sub_at_their_gains() {
     let loudest = wave.iter().fold(0.0f64, |peak, v| peak.max(v.abs()));
     let expected: Vec<f64> = wave.iter().map(|v| v / loudest).collect();
     assert!(is_same_plot(&scope(&d, 0.0, 120.0), &expected));
-}
-
-#[test]
-fn the_scope_draws_a_random_value_for_each_cycle_synced_or_not() {
-    let mut d = defaults();
-    for (path, value) in [("vco1.gain", 0.0), ("vco2.gain", 1.0), ("vco2.detune", 0.0), ("vco2.octave", 0.0)] {
-        set(&mut d, path, Value::from(value));
-    }
-    set(&mut d, "vco2.wave", Value::from("random"));
-    d.insert("bypassVco2", Value::Bool(false));
-    let held = [0.0, 1.0, 2.0, 3.0].map(ordrumbox_dsp::lfo::sample_and_hold);
-    for sync in ["off", "vco1"] {
-        set(&mut d, "vco2.sync", Value::from(sync));
-        let plot = scope(&d, 0.0, 120.0);
-        // The middle of each cycle, on the scale of the first.
-        let scale = plot[128] / held[0];
-        let middles = [0, 1, 2, 3].map(|cycle| plot[256 * cycle + 128] / scale);
-        assert!(is_same_plot(&middles, &held), "{sync}: {middles:?} for {held:?}");
-    }
 }

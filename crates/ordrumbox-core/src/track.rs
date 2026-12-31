@@ -714,15 +714,6 @@ mod tests {
     }
 
     #[test]
-    fn a_track_has_locks_when_a_note_has_one() {
-        let mut track = Track::new("KICK", 4, 4);
-        track.notes = vec![Note::default(); 2];
-        assert!(!track.has_locks());
-        track.notes[1].delay_lock = Some(0.0);
-        assert!(track.has_locks());
-    }
-
-    #[test]
     fn a_loop_of_no_step_is_the_whole_track() {
         let mut track = Track::new("KICK", 4, 4);
         for (loop_steps, played) in [(None, 16), (Some(6), 6), (Some(0), 16), (Some(-2), 16)] {

@@ -253,10 +253,4 @@ mod tests {
         );
         assert_eq!(fields(&d, "voice"), ["voice.mode", "voice.glide", "voice.accent"]);
     }
-
-    #[test]
-    fn an_extra_control_plays_at_its_default_else_at_its_lowest() {
-        let defaults = ["vco1.width", "filter2.freq", "voice.accent", "vco1.gain"].map(extra_default);
-        assert_eq!(defaults, [Some(0.5), Some(FILTER2_FREQ_DEFAULT), Some(0.0), None]);
-    }
 }

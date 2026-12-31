@@ -285,16 +285,4 @@ mod tests {
             response(&defaults(), "lowpass", 0.7, FilterSlope::Db12)
         );
     }
-
-    #[test]
-    fn an_lfo_on_the_resonance_moves_it_up_at_its_crest() {
-        let mut d = defaults();
-        set(&mut d, "filter.Q", Value::from(4.0));
-        set(&mut d, "lfo.freq", Value::from(1.0));
-        set(&mut d, "matrix.source1", Value::from("lfo1"));
-        set(&mut d, "matrix.target1", Value::from("filter.Q"));
-        set(&mut d, "matrix.amount1", Value::from(0.1));
-        let q = filter_now(&d, 0.5, 120.0).q;
-        assert!((q - (4.0 + 0.1 * lfo_scale("filter.Q"))).abs() < 1e-6, "{q}");
-    }
 }

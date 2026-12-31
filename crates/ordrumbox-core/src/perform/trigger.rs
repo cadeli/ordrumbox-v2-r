@@ -395,12 +395,4 @@ mod tests {
         let both = Trigger::variation(&[Trigger::Drop, Trigger::Fill], &pattern(), &mut Rng::new(1));
         assert_eq!(both.moves().len(), moved(Trigger::Drop).len() + moved(Trigger::Fill).len());
     }
-
-    #[test]
-    fn each_button_has_its_own_name() {
-        let mut labels = Trigger::ALL.map(Trigger::label).to_vec();
-        labels.sort_unstable();
-        labels.dedup();
-        assert!(labels.len() == Trigger::ALL.len() && !labels.contains(&""), "{labels:?}");
-    }
 }

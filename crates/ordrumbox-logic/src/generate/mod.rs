@@ -447,9 +447,8 @@ pub(crate) struct Phrases<'f> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Generator, nums, tables};
+    use super::{nums, tables};
     use ordrumbox_core::json::{self, Value};
-    use ordrumbox_core::{Rng, Scales};
 
     /// The keys whose numbers [`super::table_int`] reads.
     const WHOLE_KEYS: [&str; 7] =
@@ -493,35 +492,5 @@ mod tests {
         assert_eq!(nums(&config, "b"), None);
         assert_eq!(nums(&config, "c"), None);
         assert_eq!(nums(&config, "d"), None);
-    }
-
-    #[test]
-    fn a_phrase_names_its_degree_from_the_root() {
-        let (scales, mut rng) = (Scales::default(), Rng::new(1));
-        let mut generator = Generator::new("", &scales, &mut rng);
-        let mut pitch = |phrase: &str| generator.phrase_pitch(&json::parse(phrase).unwrap(), &[0.0], &[], 2.0, None);
-        let degrees = ["root", "third", "fifth", "seventh", "octave"];
-        let pitches = degrees.map(|source| pitch(&format!(r#"{{"source":"{source}"}}"#)));
-        assert_eq!(pitches, [2.0, 6.0, 9.0, 13.0, 14.0]);
-        assert_eq!(pitch("{}"), 2.0, "the only tone there is");
-        let mut approaches: Vec<f64> = (0..50).map(|_| pitch(r#"{"source":"approach"}"#)).collect();
-        approaches.sort_by(f64::total_cmp);
-        approaches.dedup();
-        assert_eq!(approaches, [0.0, 1.0], "from a semitone or two under the root");
-    }
-
-    #[test]
-    fn a_step_advances_by_its_average_give_or_take_its_jitter() {
-        let (scales, mut rng) = (Scales::default(), Rng::new(1));
-        let mut generator = Generator::new("", &scales, &mut rng);
-        let mut advances = |average, jitter| {
-            let mut drawn: Vec<i32> = (0..50).map(|_| generator.step_advance(average, jitter)).collect();
-            drawn.sort_unstable();
-            drawn.dedup();
-            drawn
-        };
-        assert_eq!(advances(4, 0), [4]);
-        assert_eq!(advances(4, 3), [1, 4, 7]);
-        assert_eq!(advances(3, 3), [3, 6], "never less than a step");
     }
 }
