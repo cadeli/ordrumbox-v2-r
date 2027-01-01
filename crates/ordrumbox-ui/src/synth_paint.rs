@@ -93,7 +93,7 @@ fn draw_scope(canvas: &mut Canvas, samples: &[f64], r: Rect, s: Scale) {
     canvas.polyline(points, curve_thickness(s), LCD_TEXT);
 }
 
-/// The envelope: attack, decay, sustain, release.
+/// The envelope: attack, hold, decay, sustain, release.
 fn draw_envelope(canvas: &mut Canvas, draft: &Object, r: Rect, s: Scale) {
     canvas.fill_rect(r.x, r.y + r.h / 2, r.w, s.px(), LCD_GRID);
     let plot = model::envelope(draft, "envelope");

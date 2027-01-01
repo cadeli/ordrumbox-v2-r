@@ -276,6 +276,8 @@ fn patch_fields(p: &SynthPatch) -> Vec<(String, String)> {
     add("noiseRate", p.noise_rate);
     add("subWave", f64::from(p.sub_wave.code()));
     add("subOctave", p.sub_octave);
+    add("noiseDirect", f64::from(u8::from(p.is_noise_direct)));
+    add("hold", p.hold_seconds);
     add("subDirect", f64::from(u8::from(p.is_sub_direct)));
     for (i, phase) in p.osc_phase.iter().enumerate() {
         add(&format!("osc{}Phase", i + 1), *phase);

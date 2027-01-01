@@ -24628,5 +24628,205 @@
       "amount2": 0.15
     },
     "bypassFilter": true
+  },
+  "SNAP_BASS": {
+    "instrument": "BASS",
+    "style": "house",
+    "masterVolume": 0.66,
+    "vco1": {
+      "gain": 0.7,
+      "octave": -1,
+      "detune": 0,
+      "wave": "sawtooth",
+      "subWave": "sine"
+    },
+    "vco2": {
+      "gain": 0.5,
+      "octave": -1,
+      "detune": -5,
+      "wave": "sawtooth"
+    },
+    "vco3": {
+      "gain": 0,
+      "octave": -2,
+      "detune": 0,
+      "wave": "sine"
+    },
+    "subGain": 0.5,
+    "sub": {
+      "octave": 0,
+      "direct": true
+    },
+    "phase": {
+      "restart": true
+    },
+    "noise": {
+      "mix": 0,
+      "filterType": "highpass",
+      "filterFreq": 2500,
+      "filterQ": 0.7,
+      "direct": true
+    },
+    "filter": {
+      "type": "lowpass",
+      "freq": 180,
+      "Q": 1.5,
+      "drive": 0.1,
+      "slope": 24
+    },
+    "filterEnv": {
+      "filterEnvelopeAmount": 0.25,
+      "curve": "octaves",
+      "attack": 0.002,
+      "decay": 0.21,
+      "sustain": 0,
+      "release": 0.06
+    },
+    "filter2": {
+      "type": "highpass",
+      "freq": 130,
+      "Q": 0.7,
+      "routing": "serial"
+    },
+    "fm": {
+      "amount": 0,
+      "algo": 0
+    },
+    "envelope": {
+      "attack": 0.003,
+      "decay": 0.18,
+      "sustain": 0.25,
+      "release": 0.06,
+      "hold": 0.02
+    },
+    "modEnvelope": {
+      "attack": 0.001,
+      "decay": 0.02,
+      "sustain": 0,
+      "release": 0.02
+    },
+    "lfo": {
+      "wave": "sine",
+      "freq": 0,
+      "sync": "off"
+    },
+    "lfo2": {
+      "wave": "sine",
+      "freq": 0,
+      "sync": "off"
+    },
+    "matrix": {
+      "source1": "velocity",
+      "target1": "filterEnv.filterEnvelopeAmount",
+      "amount1": 0.45,
+      "source2": "key",
+      "target2": "filter.freq",
+      "amount2": 0.12,
+      "source3": "velocity",
+      "target3": "filter.open",
+      "amount3": 0.08,
+      "source4": "modEnv",
+      "target4": "noise.mix",
+      "amount4": 0.2
+    },
+    "voice": {
+      "mode": "mono",
+      "glide": 0.0,
+      "accent": 0.4
+    },
+    "pitchEnv": {
+      "amount": 12,
+      "decay": 0.012
+    }
+  },
+  "SNAP_KICK": {
+    "instrument": "KICK",
+    "style": "techno",
+    "masterVolume": 0.91,
+    "vco1": {
+      "gain": 1,
+      "octave": -2,
+      "detune": 900,
+      "wave": "fold",
+      "width": 0.0
+    },
+    "vco2": {
+      "gain": 0.15,
+      "octave": -1,
+      "detune": 900,
+      "wave": "triangle"
+    },
+    "vco3": {
+      "gain": 0,
+      "octave": 0,
+      "detune": 0,
+      "wave": "sine"
+    },
+    "subGain": 0,
+    "noise": {
+      "mix": 0,
+      "filterType": "highpass",
+      "filterFreq": 2500,
+      "filterQ": 0.8,
+      "direct": true
+    },
+    "filter": {
+      "type": "lowpass",
+      "freq": 1400,
+      "Q": 0.8,
+      "drive": 0.35,
+      "slope": 12
+    },
+    "filterEnv": {
+      "filterEnvelopeAmount": 0
+    },
+    "pitchEnv": {
+      "amount": 16,
+      "decay": 0.03
+    },
+    "fm": {
+      "amount": 0,
+      "algo": 0
+    },
+    "envelope": {
+      "attack": 0.003,
+      "decay": 0.35,
+      "sustain": 0,
+      "release": 0.15,
+      "hold": 0.02
+    },
+    "modEnvelope": {
+      "attack": 0.001,
+      "decay": 0.02,
+      "sustain": 0,
+      "release": 0.02
+    },
+    "lfo": {
+      "wave": "sine",
+      "freq": 0,
+      "sync": "off"
+    },
+    "lfo2": {
+      "wave": "sine",
+      "freq": 0,
+      "sync": "off"
+    },
+    "matrix": {
+      "source1": "velocity",
+      "target1": "pitchEnv.amount",
+      "amount1": 0.1,
+      "source2": "modEnv",
+      "target2": "vco1.width",
+      "amount2": 0.5,
+      "source3": "velocity",
+      "target3": "filter.open",
+      "amount3": 0.1,
+      "source4": "random",
+      "target4": "pitch",
+      "amount4": 0.003,
+      "source5": "modEnv",
+      "target5": "noise.mix",
+      "amount5": 0.2
+    }
   }
 }

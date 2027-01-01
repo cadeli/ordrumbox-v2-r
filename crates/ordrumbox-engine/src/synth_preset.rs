@@ -71,6 +71,8 @@ pub const PITCH_ENV_DECAY_RANGE: (f64, f64) = (0.005, 1.0);
 pub const ATTACK_MAX_SECONDS: f64 = 2.0;
 /// The longest decay of an envelope.
 pub const DECAY_MAX_SECONDS: f64 = 4.0;
+/// The longest hold of the amplitude envelope at its peak, seconds.
+pub const HOLD_MAX_SECONDS: f64 = 0.1;
 /// The longest release of an envelope.
 pub const RELEASE_MAX_SECONDS: f64 = 4.0;
 /// The fastest LFO.

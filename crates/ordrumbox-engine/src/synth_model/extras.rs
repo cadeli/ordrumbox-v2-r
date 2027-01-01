@@ -10,8 +10,8 @@ use super::implicit::switch_on;
 use super::{Meta, meta, number, set, time};
 use crate::synth_preset::{
     self, ATTACK_MAX_SECONDS, DECAY_MAX_SECONDS, FILTER_ENV_STAGES, FILTER2_BALANCE_DEFAULT, FILTER2_FREQ_DEFAULT,
-    FILTER2_Q_DEFAULT, FILTER2_TYPE_DEFAULT, GLIDE_MAX_SECONDS, LFO_DELAY_MAX_SECONDS, NOISE_RATE_RANGE,
-    RELEASE_MAX_SECONDS,
+    FILTER2_Q_DEFAULT, FILTER2_TYPE_DEFAULT, GLIDE_MAX_SECONDS, HOLD_MAX_SECONDS, LFO_DELAY_MAX_SECONDS,
+    NOISE_RATE_RANGE, RELEASE_MAX_SECONDS,
 };
 use ordrumbox_dsp::synth::patch::{NOISE_RATE_DEFAULT, SUB_OCTAVE_DEFAULT};
 use ordrumbox_dsp::synth::{SUB_OCTAVE_RANGE, WIDTH_MAX, WIDTH_MIN};
@@ -22,7 +22,7 @@ use ordrumbox_dsp::{MAX_FILTER_FREQ, MAX_SYNTH_Q, MIN_FILTER_FREQ, MIN_SYNTH_Q};
 /// [`super::DEFAULTS`] so a hydrated preset keeps the keys it was written
 /// with. The groups of [`EXTRA_GROUPS`] are made of them alone: a preset
 /// holds them only once one of their controls is set.
-pub(super) const EXTRA_FIELDS: [(&str, &str); 36] = [
+pub(super) const EXTRA_FIELDS: [(&str, &str); 38] = [
     ("filter", "slope"),
     ("vco1", "semitone"),
     ("vco2", "semitone"),
@@ -35,6 +35,8 @@ pub(super) const EXTRA_FIELDS: [(&str, &str); 36] = [
     ("vco3", "width"),
     ("noise", "mode"),
     ("noise", "rate"),
+    ("noise", "direct"),
+    ("envelope", "hold"),
     ("filterEnv", "attack"),
     ("filterEnv", "decay"),
     ("filterEnv", "sustain"),
@@ -63,9 +65,9 @@ pub(super) const EXTRA_FIELDS: [(&str, &str); 36] = [
 
 /// The controls of [`EXTRA_FIELDS`] that are knobs: the width of each
 /// oscillator, where its cycle starts, the sub-oscillator's octave, how far oscillator 1 ring-modulates oscillator 2, the clock
-/// of the console noise, the filter envelope's stages, the second filter's
+/// of the console noise, the envelope's hold, the filter envelope's stages, the second filter's
 /// cutoff, resonance and balance, the LFOs' fade-in, the glide and the accent.
-pub const EXTRA_METAS: [Meta; 20] = [
+pub const EXTRA_METAS: [Meta; 21] = [
     Meta { label: Some("Width"), ..meta("vco1.width", WIDTH_MIN, WIDTH_MAX, 0.01, FRACTION_UNIT) },
     Meta { label: Some("Width"), ..meta("vco2.width", WIDTH_MIN, WIDTH_MAX, 0.01, FRACTION_UNIT) },
     Meta { label: Some("Width"), ..meta("vco3.width", WIDTH_MIN, WIDTH_MAX, 0.01, FRACTION_UNIT) },
@@ -75,6 +77,7 @@ pub const EXTRA_METAS: [Meta; 20] = [
     Meta { label: Some("Octave"), ..meta(SUB_OCTAVE, SUB_OCTAVE_RANGE.0, SUB_OCTAVE_RANGE.1, 1.0, "oct") },
     Meta { label: Some("Ring"), ..meta("vco2.ring", 0.0, 1.0, 0.01, FRACTION_UNIT) },
     Meta { log: true, label: Some("Rate"), ..meta("noise.rate", NOISE_RATE_RANGE.0, NOISE_RATE_RANGE.1, 1.0, "Hz") },
+    Meta { label: Some("Hold"), ..meta("envelope.hold", 0.0, HOLD_MAX_SECONDS, 0.001, "s") },
     time("filterEnv.attack", ATTACK_MAX_SECONDS),
     time("filterEnv.decay", DECAY_MAX_SECONDS),
     meta("filterEnv.sustain", 0.0, 1.0, 0.01, FRACTION_UNIT),
@@ -101,7 +104,8 @@ const EXTRA_DEFAULTS: [(&str, f64); 8] = [
 ];
 
 /// The controls of [`EXTRA_FIELDS`] that are switches, off while absent.
-pub const SWITCHES: [&str; 5] = ["filterEnv.invert", "lfo.retrigger", "lfo2.retrigger", SUB_DIRECT, "phase.restart"];
+pub const SWITCHES: [&str; 6] =
+    ["filterEnv.invert", "lfo.retrigger", "lfo2.retrigger", SUB_DIRECT, "phase.restart", "noise.direct"];
 
 /// The sub-oscillator's octave from oscillator 1: a number offered on a spin.
 pub const SUB_OCTAVE: &str = "sub.octave";

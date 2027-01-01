@@ -174,9 +174,12 @@ fn the_scope_and_the_envelopes_plot_what_plays() {
     assert_ne!(scope(&d, 0.0, 120.0), wave);
     let plot = envelope(&d, "envelope");
     assert_eq!(plot.total_seconds, 0.5);
-    assert_eq!(plot.corners[2], (0.12, 1.0), "the envelope's decay to its sustain");
+    assert_eq!(plot.corners[3], (0.12, 1.0), "the envelope's decay to its sustain");
     let mod_env = envelope(&d, "modEnvelope").corners;
-    assert_eq!(mod_env[2], (0.12, 0.0), "the mod envelope's sustain");
+    assert_eq!(mod_env[3], (0.12, 0.0), "the mod envelope's sustain");
+    set(&mut d, "envelope.hold", Value::from(0.05));
+    let held = envelope(&d, "envelope").corners;
+    assert_eq!(held[1..4], [(0.0, 1.0), (0.05, 1.0), (0.05 + 0.12, 1.0)], "the hold, before the decay");
     let filter_env = envelope(&d, "filterEnv").corners;
     let attack = extra_value(&d, "filterEnv.attack").expect("a stage");
     assert_eq!(filter_env[1], (attack, 1.0), "unset, a stage of the filter envelope plays as its default");

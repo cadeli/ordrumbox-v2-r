@@ -1,6 +1,6 @@
 //! The synth editor's controls that are faders standing up, each named by
 //! its letter under it: the attack, decay, sustain and release of the
-//! envelopes (the filter's included), the filters' frequency and resonance,
+//! envelopes (the filter's included), the main one's hold, the filters' frequency and resonance,
 //! the first one's drive. Their values are
 //! said in their tooltip, not on the card.
 
@@ -12,11 +12,12 @@ use crate::synth_cells::value_tip;
 use crate::synth_control::knob_kind;
 
 /// Each fader: its card, its key, its letter, its name.
-const FADERS: [(&str, &str, &str, &str); 18] = [
+const FADERS: [(&str, &str, &str, &str); 19] = [
     ("envelope", "attack", "A", "Attack"),
     ("envelope", "decay", "D", "Decay"),
     ("envelope", "sustain", "S", "Sustain"),
     ("envelope", "release", "R", "Release"),
+    ("envelope", "hold", "H", "Hold"),
     ("modEnvelope", "attack", "A", "Attack"),
     ("modEnvelope", "decay", "D", "Decay"),
     ("modEnvelope", "sustain", "S", "Sustain"),

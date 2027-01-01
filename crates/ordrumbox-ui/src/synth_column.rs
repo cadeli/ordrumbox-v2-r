@@ -1,5 +1,5 @@
 //! The narrow cards of the synth editor, the voice, the unison, FM, the
-//! sub-oscillator, the phases and the noise: their controls in lines of one to three, each centred in its column,
+//! sub-oscillator, the phases and the noise: their controls in lines of one to four, each centred in its column,
 //! so that the cards stand beside the oscillators' or the filter's, in their row.
 
 use crate::panel::{Id, Item};
@@ -10,11 +10,11 @@ use crate::synth_fields::field_cells;
 
 /// The narrow cards and the number of columns their controls take.
 pub(crate) const COLUMN_GROUPS: [(&str, usize); 6] =
-    [("voice", 1), ("unison", 1), ("fm", 1), ("sub", 2), ("phase", 2), ("noise", 3)];
+    [("voice", 1), ("unison", 1), ("fm", 1), ("sub", 2), ("phase", 2), ("noise", 4)];
 
 /// The fields that open their card's first line, in this order; the others
-/// follow in theirs: the noise's level, then its filter's frequency and resonance.
-const FIRST: [&str; 3] = ["noise.mix", "noise.filterFreq", "noise.filterQ"];
+/// follow in theirs: the noise's level, its filter's frequency and resonance, then whether it goes past the filters.
+const FIRST: [&str; 4] = ["noise.mix", "noise.filterFreq", "noise.filterQ", "noise.direct"];
 
 /// Card `group` (index `group_index` of the groups): its head, then its controls in
 /// lines of `columns`, each control over its label, centred in its column.
@@ -133,7 +133,7 @@ mod tests {
     }
 
     #[test]
-    fn the_noise_is_narrow_three_columns_on_two_lines() {
+    fn the_noise_is_narrow_four_columns_on_two_lines() {
         let d = test_draft();
         let built = test_build(&d);
         let fields = all_fields(&d);
@@ -141,6 +141,8 @@ mod tests {
         assert!(card.w < 250, "narrower than the filter's row, {card:?}");
         let rect = |path: &str| field_item(&built.items, &fields, path).rect;
         let (mix, freq, q) = (rect("noise.mix"), rect("noise.filterFreq"), rect("noise.filterQ"));
+        let direct = rect("noise.direct");
+        assert!(q.right() < direct.x && direct.bottom() <= mix.bottom(), "its switch ends the line");
         assert_eq!((freq.y, q.y), (mix.y, mix.y), "one line: the level, the frequency, the resonance");
         assert!(mix.right() < freq.x && freq.right() < q.x, "in this order");
         let (kind, mode, rate) = (rect("noise.filterType"), rect("noise.mode"), rect("noise.rate"));

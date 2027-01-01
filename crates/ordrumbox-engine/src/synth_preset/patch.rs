@@ -296,6 +296,7 @@ pub fn synth_patch(preset: &Value, note: SynthNote) -> SynthPatch {
         // Bypassed, it keeps its amount: the voice skips it (`SynthBypass::pitch_env`).
         pitch_env: pitch_env(at("pitchEnv")),
         envelope,
+        hold_seconds: clamp(number_or(get(env, "hold"), 0.0), 0.0, HOLD_MAX_SECONDS),
         volume: 1.0,
         pan: finite_or(note.pan, 0.0),
         peak,
@@ -367,6 +368,7 @@ fn set_noise(patch: &mut SynthPatch, base: &SynthPatch, noise: Option<&Value>) {
     patch.noise_filter_type = filter_mode(get(noise, "filterType").and_then(Value::as_str));
     patch.noise_filter_freq = number_or(get(noise, "filterFreq"), base.noise_filter_freq);
     patch.noise_filter_q = number_or(get(noise, "filterQ"), base.noise_filter_q);
+    patch.is_noise_direct = get(noise, "direct").is_some_and(Value::is_true);
 }
 
 /// The main filter of `patch` from a preset's `filter` group (the defaults where it has none).

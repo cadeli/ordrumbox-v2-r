@@ -1280,12 +1280,13 @@ A knob an LFO moves is purple and follows it. VCO1 to VCO3 share one card, a str
 
 <table>
 <tr><th>Card</th><th>Control</th><th>Range</th><th>What it does</th></tr>
-<tr><td rowspan="6"><strong>noise</strong></td><td>mix</td><td>0–100 %</td><td>Noise level.</td></tr>
+<tr><td rowspan="7"><strong>noise</strong></td><td>mix</td><td>0–100 %</td><td>Noise level.</td></tr>
 <tr><td>mode</td><td>White, Long, Short</td><td>Under the filter type. White is a new random value every sample. Long and Short are a console's shift register (15 and 7 bits): a grainy rumble, and a short loop that buzzes at a pitch.</td></tr>
 <tr><td>rate</td><td>100 Hz – 32 kHz</td><td>How fast the shift register steps: low is a rumble, high a hiss. Long and Short only.</td></tr>
 <tr><td>filterType</td><td>LP, HP, BP, NT</td><td>The noise's filter (default highpass).</td></tr>
 <tr><td>filterFreq</td><td>20 Hz – 20 kHz</td><td>Its cutoff.</td></tr>
 <tr><td>filterQ</td><td>0.1–24</td><td>Its resonance.</td></tr>
+<tr><td>Direct</td><td>on, off</td><td>On: the noise, past its own filter, goes past Filter, Filter 2 and the drive, straight to the envelope. A click of noise (the mod envelope to noise.mix in the matrix, with a decay of about 20 ms) then stays bright at the start of a bass or a kick whose filter is closed.</td></tr>
 <tr><td rowspan="6"><strong>Filter</strong></td><td>type</td><td>LP, HP, BP, NT</td><td>Filter type; the card draws its response curve.</td></tr>
 <tr><td>freq</td><td>20 Hz – 20 kHz (default 400)</td><td>Cutoff.</td></tr>
 <tr><td>Q</td><td>0.1–24</td><td>Resonance.</td></tr>
@@ -1298,7 +1299,7 @@ A knob an LFO moves is purple and follows it. VCO1 to VCO3 share one card, a str
 <tr><td rowspan="3"><strong>Filter 2</strong> (in Filter's card)</td><td>type</td><td>LP, HP, BP, NT (default HP)</td><td>A second filter after the first, 12 dB per octave, off until turned on: a highpass at 100 Hz to clear a bass's mud, a lowpass to soften a lead, a band-pass with the first for a vowel.</td></tr>
 <tr><td>freq</td><td>20 Hz – 20 kHz (default 100)</td><td>Its cutoff; a matrix target (filter2.freq).</td></tr>
 <tr><td>Q</td><td>0.1–24 (default 0.7)</td><td>Its resonance.</td></tr>
-<tr><td><strong>Env</strong></td><td>attack, decay, sustain, release</td><td>0–2 s, 0–4 s, 0–100 %, 0–4 s</td><td>The amplitude envelope, drawn with its shape. The times are on logarithmic knobs, as fine for a click as for a pad.</td></tr>
+<tr><td><strong>Env</strong></td><td>attack, decay, sustain, release, hold</td><td>0–2 s, 0–4 s, 0–100 %, 0–4 s, 0–100 ms</td><td>The amplitude envelope, drawn with its shape. The times are on logarithmic knobs, as fine for a click as for a pad. Hold (<strong>H</strong>, 0 by default) keeps the note at its peak between the attack and the decay: 10 to 30 ms give a kick, a tom or a plucked bass more punch without a higher peak.</td></tr>
 <tr><td rowspan="3"><strong>Voice</strong></td><td>mode</td><td>Poly, Mono, Leg</td><td>Poly: each note a voice of its own. Mono: one voice per track; each note starts the envelopes again from where they stand and glides from the pitch of the note before. Leg (legato): a note that comes while the one before is held glides to its pitch and the envelopes go on; a note after a release starts again without gliding.</td></tr>
 <tr><td>Glide</td><td>0–2 s</td><td>How long the slide takes (0: none). Mono and legato only.</td></tr>
 <tr><td>Accent</td><td>0–100 %</td><td>How much the velocity opens the filter envelope further and raises the level: at 100 %, a note at full velocity opens the envelope all the way and plays half again louder.</td></tr>

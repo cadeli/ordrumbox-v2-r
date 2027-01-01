@@ -68,7 +68,7 @@ impl SynthVoice {
                 if self.is_released(time) {
                     self.filter_adsr.release(t);
                 }
-                (!self.filter_adsr.is_idle()).then(|| self.filter_adsr.step(t, adsr, 1.0, |norm| norm))
+                (!self.filter_adsr.is_idle()).then(|| self.filter_adsr.step(t, adsr, 0.0, 1.0, |norm| norm))
             }
         }
     }

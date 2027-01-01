@@ -11,6 +11,8 @@ const INSTANT: f64 = 0.0001;
 pub(super) enum Segment {
     Idle,
     Attack,
+    /// At the peak, before the decay.
+    Hold,
     Decay,
     Sustain,
     Release,
@@ -50,17 +52,18 @@ impl Envelope {
     /// level reached; an envelope already released or over is left alone.
     #[inline]
     pub(super) fn release(&mut self, t: f64) {
-        if matches!(self.segment, Segment::Attack | Segment::Decay | Segment::Sustain) {
+        if matches!(self.segment, Segment::Attack | Segment::Hold | Segment::Decay | Segment::Sustain) {
             self.release_start_level = self.level;
             self.segment = Segment::Release;
             self.segment_start = t;
         }
     }
 
-    /// The level at `t`, for an envelope that peaks at `peak`; `attack_level`
-    /// gives the level at a fraction (0–1) of the attack.
+    /// The level at `t`, for an envelope that peaks at `peak` and stays there
+    /// `hold` seconds before its decay; `attack_level` gives the level at a
+    /// fraction (0–1) of the attack.
     #[inline]
-    pub(super) fn step(&mut self, t: f64, adsr: Adsr, peak: f64, attack_level: impl Fn(f64) -> f64) -> f64 {
+    pub(super) fn step(&mut self, t: f64, adsr: Adsr, hold: f64, peak: f64, attack_level: impl Fn(f64) -> f64) -> f64 {
         if t < 0.0 || self.segment == Segment::Idle {
             return 0.0;
         }
@@ -69,7 +72,7 @@ impl Envelope {
             let dt = t - self.segment_start;
             if attack <= INSTANT || dt >= attack {
                 self.level = peak;
-                self.segment = Segment::Decay;
+                self.segment = Segment::Hold;
                 self.segment_start = t;
             } else {
                 let rise = attack_level((dt / attack).max(0.0));
@@ -79,6 +82,13 @@ impl Envelope {
                 } else {
                     rise
                 };
+            }
+        }
+        if self.segment == Segment::Hold {
+            self.level = peak;
+            if t - self.segment_start >= hold {
+                self.segment = Segment::Decay;
+                self.segment_start = t;
             }
         }
         if self.segment == Segment::Decay {
@@ -167,7 +177,7 @@ mod tests {
     #[test]
     fn an_envelope_rises_holds_and_dies_after_its_release() {
         let mut envelope = Envelope::new(Segment::Attack);
-        let at = |envelope: &mut Envelope, t: f64| envelope.step(t, ADSR, 2.0, |norm| 2.0 * norm);
+        let at = |envelope: &mut Envelope, t: f64| envelope.step(t, ADSR, 0.0, 2.0, |norm| 2.0 * norm);
         assert!((at(&mut envelope, 0.05) - 1.0).abs() < 1e-12);
         assert_eq!(at(&mut envelope, 0.1), 2.0);
         assert_eq!(at(&mut envelope, 0.3), 1.0);
@@ -184,7 +194,7 @@ mod tests {
     #[test]
     fn a_restarted_attack_rises_from_where_the_level_stood() {
         let mut envelope = Envelope::new(Segment::Attack);
-        let at = |envelope: &mut Envelope, t: f64| envelope.step(t, ADSR, 1.0, |norm| norm);
+        let at = |envelope: &mut Envelope, t: f64| envelope.step(t, ADSR, 0.0, 1.0, |norm| norm);
         // In its sustain at 0.5, restarted at 0.3: half way up the attack, at 0.75.
         at(&mut envelope, 0.1);
         at(&mut envelope, 0.2);
@@ -216,6 +226,6 @@ mod tests {
     fn a_decay_too_short_to_hear_goes_straight_to_the_sustain() {
         let mut envelope = Envelope::new(Segment::Attack);
         let adsr = Adsr { decay: INSTANT / 2.0, ..ADSR };
-        assert_eq!(envelope.step(0.1, adsr, 1.0, |norm| norm), 0.5, "no peak shown");
+        assert_eq!(envelope.step(0.1, adsr, 0.0, 1.0, |norm| norm), 0.5, "no peak shown");
     }
 }

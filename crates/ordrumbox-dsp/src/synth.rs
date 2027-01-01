@@ -487,7 +487,8 @@ impl SynthVoice {
         let noise_mix = Self::noise_mix(p, mods);
         let noise = self.noise(p, b, mods, noise_mix);
         let oscillator_mix = 1.0 - noise_mix;
-        let mut dry = [oscillators[0] * oscillator_mix + noise, oscillators[1] * oscillator_mix + noise];
+        let (filtered_noise, direct_noise) = if p.is_noise_direct { (0.0, noise) } else { (noise, 0.0) };
+        let mut dry = oscillators.map(|side| side * oscillator_mix + filtered_noise);
 
         let amount = within(modulated(mods, p.drive, Slot::Drive), 0.0, 1.0);
         let is_driven = amount > 0.0;
@@ -512,6 +513,9 @@ impl SynthVoice {
             let sub = self.sub(p, b, mods, frequencies[0]);
             filtered = filtered.map(|side| side + sub);
         }
+        if p.is_noise_direct {
+            filtered = filtered.map(|side| side + direct_noise);
+        }
 
         let gain = self.gain(p, mods, env, time, t);
         let out = [filtered[0] * gain, filtered[1] * gain];
@@ -525,7 +529,7 @@ impl SynthVoice {
             self.env.release(t);
         }
         let peak = p.peak;
-        let level = self.env.step(t, env, peak, |norm| peak * norm * norm);
+        let level = self.env.step(t, env, p.hold_seconds, peak, |norm| peak * norm * norm);
         if peak > 0.0 {
             self.sources.envelope = level / peak;
         }
@@ -544,7 +548,7 @@ impl SynthVoice {
             self.mod_env.release(t);
         }
         let adsr = if b.has_matrix { modulated_adsr(mods, p.mod_envelope, MOD_ENV_SLOTS) } else { b.mod_envelope };
-        let level = self.mod_env.step(t, adsr, 1.0, |norm| norm);
+        let level = self.mod_env.step(t, adsr, 0.0, 1.0, |norm| norm);
         self.sources.mod_envelope = level;
     }
 }
@@ -602,6 +606,46 @@ mod tests {
         // Release 0.1 s from 0.05 s: silent from 0.15 s.
         assert!(out[7300..].iter().all(|&s| s == 0.0));
         assert!(!voice.is_active());
+    }
+
+    #[test]
+    fn a_hold_keeps_the_peak_before_the_decay() {
+        let envelope = Adsr { attack: 0.003, decay: 0.1, sustain: 0.0, release: 0.01 };
+        let bypass = SynthBypass { filter: true, ..SynthBypass::default() };
+        // The peaks of a note over 10 ms from 3 ms, then from 23 ms.
+        let peaks = |hold_seconds: f64| {
+            let patch = SynthPatch { envelope, hold_seconds, bypass, ..SynthPatch::default() };
+            let mut voice = SynthVoice::default();
+            voice.start(&patch, 0, 0.0, 1);
+            let out = render(&mut voice, 7_200);
+            (peak(&out[144..624]), peak(&out[1_104..1_584]), peak(&out[6_200..]))
+        };
+        let (plain, held) = (peaks(0.0), peaks(0.03));
+        assert!(held.1 > 0.99 * held.0, "held at its peak: {held:?}");
+        assert!(plain.1 < 0.6 * held.1, "without one, already falling: {plain:?}");
+        assert!(held.2 < 0.01 * held.0, "then it falls: {held:?}");
+    }
+
+    #[test]
+    fn a_direct_noise_ignores_the_filters_and_the_drive() {
+        let noise = |is_noise_direct: bool, filter_freq: f64, drive: f64| {
+            let patch = SynthPatch {
+                noise_mix: 1.0,
+                noise_filter_type: FilterMode::Highpass,
+                is_noise_direct,
+                filter_freq,
+                drive,
+                ..SynthPatch::default()
+            };
+            let mut voice = SynthVoice::default();
+            voice.start(&patch, 0, 0.0, 1);
+            render(&mut voice, 4_800)
+        };
+        assert_eq!(noise(true, 100.0, 1.0), noise(true, 20_000.0, 0.0));
+        assert!(
+            peak(&noise(false, 100.0, 0.0)) < 0.1 * peak(&noise(true, 100.0, 0.0)),
+            "through the filter, it is cut"
+        );
     }
 
     #[test]

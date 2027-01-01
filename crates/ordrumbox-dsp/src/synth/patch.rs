@@ -384,6 +384,9 @@ pub struct SynthPatch {
     pub noise_filter_type: FilterMode,
     pub noise_filter_freq: f64,
     pub noise_filter_q: f64,
+    /// Whether the noise, past its own filter, goes past the others and the
+    /// drive: an attack of noise stays bright over a closed filter.
+    pub is_noise_direct: bool,
     pub filter_type: FilterMode,
     pub filter_freq: f64,
     pub filter_q: f64,
@@ -398,6 +401,8 @@ pub struct SynthPatch {
     /// Whether the sub-oscillator goes past the filters and the drive.
     pub is_sub_direct: bool,
     pub envelope: Adsr,
+    /// Seconds the amplitude envelope stays at its peak before its decay.
+    pub hold_seconds: f64,
     pub volume: f64,
     pub pan: f64,
     /// The note's peak level: its velocity through the patch's levels and accents.
@@ -453,6 +458,7 @@ impl Default for SynthPatch {
             noise_filter_type: FilterMode::Lowpass,
             noise_filter_freq: 1000.0,
             noise_filter_q: 0.7,
+            is_noise_direct: false,
             filter_type: FilterMode::Lowpass,
             filter_freq: 1000.0,
             filter_q: 0.7,
@@ -464,6 +470,7 @@ impl Default for SynthPatch {
             sub_octave: SUB_OCTAVE_DEFAULT,
             is_sub_direct: false,
             envelope: Adsr { attack: 0.01, decay: 0.1, sustain: 0.7, release: 0.1 },
+            hold_seconds: 0.0,
             volume: 0.8,
             pan: 0.0,
             peak: 0.8,

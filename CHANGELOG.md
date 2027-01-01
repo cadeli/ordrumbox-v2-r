@@ -30,6 +30,9 @@
   chords, late snares and a robot voice.
 - **Hyperpop Rush**, a demo song in **Phonk, Future Bass & More**, with its five patterns: big clipped 808s with a clean sub, a
   robot voice, supersaws pumped by the kick, a glitch break, and a last drop that goes up a tone.
+- **More punch in the synth**: **H** (hold), in its envelope, keeps a note at its peak up to 100 ms before the decay, and
+  **Direct**, in the noise's card, sends the noise past the filters and the drive, for an attack that stays bright over a
+  closed filter. Two presets show them: `SNAP_BASS`, a plucked bass, and `SNAP_KICK`.
 - **`TRAP_BASS_HARD`**, a synth preset: a distorted 808 heard on small speakers, its sub kept clean under the drive. It slides
   only to a note that starts while the one before is held, where `TRAP_BASS` slides to every note.
 - **Altered States Avenue**, a jazz-rock demo song on extended and altered chords, with its six patterns (**Jazz, Blues &

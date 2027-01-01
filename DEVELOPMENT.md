@@ -388,6 +388,11 @@ snapshots it rewrote, or "No snapshot changed". A change of the interface alone 
 `CHANGELOG.md`, the code says how it works. An entry says what was true when it was written; when a later change undoes
 part of it, that part is taken out of it, so that no two entries contradict each other.
 
+The synth's amplitude envelope has a hold (`envelope.hold`, 0–0.1 s, 0 unset) between its attack and its decay, which the filter and
+modulation envelopes do not have, and its noise may go past the filters and the drive (`noise.direct`), keeping its share of the mix.
+A preset without them plays as before: no audio snapshot changed; `mapping_rust.txt` (engine) lists the two fields of each `synth`
+line. Two presets use them, `SNAP_BASS` (from `BASS_PLUCK`) and `SNAP_KICK` (from `TR909_KICK`), each about as loud as the one it comes from.
+
 A synth preset, `TRAP_BASS_HARD`: `TRAP_BASS` with its lowpass at 3.5 kHz (600 Hz there) and more drive, a sine sub-oscillator sent past
 both (`sub.direct`, `octave` 0), as the folded wave alone loses its fundamental, and legato for its glide. It gives the energy of `TRAP_BASS`
 (−24.2 dB). The drop and the glitch break of a new demo song, Hyperpop Rush (`demos/14-modern.json`), play it; its verse plays

@@ -218,10 +218,10 @@ const PLOTTED_SUSTAIN_SECONDS: f64 = 0.3;
 const MIN_PLOTTED_SECONDS: f64 = 0.5;
 
 /// The plot of an envelope: its corners as (time in seconds, level 0–1),
-/// from the start, through the attack, decay, sustain and release, to the end.
+/// from the start, through the attack, hold, decay, sustain and release, to the end.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct EnvelopePlot {
-    pub corners: [(f64, f64); 5],
+    pub corners: [(f64, f64); 6],
     /// The length plotted: the stages, the sustain held for a while, and at least a minimum.
     pub total_seconds: f64,
 }
@@ -235,7 +235,10 @@ pub fn envelope(draft: &Object, group: &str) -> EnvelopePlot {
         let path = format!("{group}.{key}");
         number(draft, &path).or_else(|| default_value(draft, &path)).unwrap_or(0.0)
     };
-    let (a, d, s, r) = (v("attack"), v("decay"), v("sustain"), v("release"));
-    let total = (a + d + PLOTTED_SUSTAIN_SECONDS + r).max(MIN_PLOTTED_SECONDS);
-    EnvelopePlot { corners: [(0.0, 0.0), (a, 1.0), (a + d, s), (total - r, s), (total, 0.0)], total_seconds: total }
+    let (a, h, d, s, r) = (v("attack"), v("hold"), v("decay"), v("sustain"), v("release"));
+    let total = (a + h + d + PLOTTED_SUSTAIN_SECONDS + r).max(MIN_PLOTTED_SECONDS);
+    EnvelopePlot {
+        corners: [(0.0, 0.0), (a, 1.0), (a + h, 1.0), (a + h + d, s), (total - r, s), (total, 0.0)],
+        total_seconds: total,
+    }
 }
