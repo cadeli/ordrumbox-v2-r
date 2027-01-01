@@ -291,9 +291,7 @@ impl Engine {
                 self.serial += 1;
                 let osc_freq = patch.osc_freq.map(|f| f * ratio);
                 let pan = if self.is_binaural { f64::from(event.note_pan) } else { patch.pan };
-                let is_drive_oversampled = patch.is_drive_oversampled && !self.is_low_cpu;
-                let peak = patch.peak * f64::from(velocity);
-                let patch = SynthPatch { peak, osc_freq, pan, is_drive_oversampled, ..patch };
+                let patch = SynthPatch { peak: patch.peak * f64::from(velocity), osc_freq, pan, ..patch };
                 let slot = match mono_voice {
                     Some((slot, how)) => {
                         // One voice plays the track: any other ends.

@@ -392,10 +392,6 @@ pub struct SynthPatch {
     pub filter_q: f64,
     pub filter_slope: FilterSlope,
     pub drive: f64,
-    /// Whether the drive runs at a higher rate than the output's, which takes
-    /// its aliasing off and makes a driven voice cost about twice as much. The one
-    /// setting a preset does not hold: the engine's, for a slow computer.
-    pub is_drive_oversampled: bool,
     pub pitch_env: PitchEnv,
     pub sub_gain: f64,
     /// The sub-oscillator's wave: [`Wave::Sine`], [`Wave::Triangle`] or [`Wave::Square`].
@@ -468,7 +464,6 @@ impl Default for SynthPatch {
             filter_q: 0.7,
             filter_slope: FilterSlope::Db12,
             drive: 0.0,
-            is_drive_oversampled: false,
             pitch_env: PitchEnv { amount: 0.0, decay: PITCH_ENV_DECAY_DEFAULT },
             sub_gain: 0.0,
             sub_wave: Wave::Sine,

@@ -163,7 +163,7 @@ noted in <code>location.json</code> in the default folder. <strong>Help › Abou
 <tr><td><code>library.json</code></td><td>Patterns, songs and the synth presets edited.</td></tr>
 <tr><td><code>kits.json</code></td><td>The kits and their sample settings, as edited in the kit editor.</td></tr>
 <tr><td><code>samples/</code></td><td>Audio of added, replaced, imported or normalized samples.</td></tr>
-<tr><td><code>settings.json</code></td><td>The master bus and the shared returns, the binaural and low CPU switches, the colour scheme, the zoom, the text size, the sound output, the MIDI ports, clock and controls, the update check, and where you left off (<code>resume</code>, below).</td></tr>
+<tr><td><code>settings.json</code></td><td>The master bus and the shared returns, the binaural switch, the colour scheme, the zoom, the text size, the sound output, the MIDI ports, clock and controls, the update check, and where you left off (<code>resume</code>, below).</td></tr>
 <tr><td><code>songs/</code></td><td>Projects saved with <strong>File › Save project</strong> (<code>.odbox</code>). The folder keeps the name it had when they were called songs.</td></tr>
 <tr><td><code>exports/</code></td><td>The first folder offered to exports.</td></tr>
 <tr><td><code>backups/</code></td><td>Files moved aside by a factory reset or a restore.</td></tr>
@@ -440,7 +440,6 @@ commands found are listed with their menu and their shortcut, those that cannot 
 <tr><td>Record off the grid</td><td></td><td>A recorded note keeps how early or late it was played, as its Shift.</td></tr>
 <tr><td>Metronome</td><td><kbd>F9</kbd></td><td>A click on every beat, the first of a measure higher.</td></tr>
 <tr><td>Binaural (headphones)</td><td></td><td>Each track heard from its place on the stage, on headphones (<a href="#binaural">Binaural</a>).</td></tr>
-<tr><td>Low CPU</td><td></td><td>For a slow computer, when the sound crackles: the synth's drive is played more cheaply, a little rougher in the highs, from the next notes on. A driven note then costs about half as much; the others cost the same. Off by default. The exports always have the full quality.</td></tr>
 <tr><td>Tap tempo</td><td><kbd>F8</kbd></td><td>Tap on the beat; a pause of 2 seconds starts the count again.</td></tr>
 <tr><td>Panic</td><td><kbd>F10</kbd></td><td>Cut every sound at once, the echoes and reverbs that ring on included; the pattern or the song plays on. Once stopped, it silences what is left. Also <strong>PANIC</strong> in the PLAY card, beside <strong>CLICK</strong> (metronome), <strong>TAP</strong> and the <strong>MASTER</strong> volume (the mixer's).</td></tr>
 <tr><td>Mute track</td><td><kbd>M</kbd>, <kbd>1</kbd>–<kbd>9</kbd></td><td>Mute the cursor's track, else the one the track editor, the piano roll, the mixer or the stage shows; or track 1–9.</td></tr>
@@ -1291,7 +1290,7 @@ A knob an LFO moves is purple and follows it. VCO1 to VCO3 share one card, a str
 <tr><td rowspan="6"><strong>Filter</strong></td><td>type</td><td>LP, HP, BP, NT</td><td>Filter type; the card draws its response curve.</td></tr>
 <tr><td>freq</td><td>20 Hz – 20 kHz (default 400)</td><td>Cutoff.</td></tr>
 <tr><td>Q</td><td>0.1–24</td><td>Resonance.</td></tr>
-<tr><td>drive</td><td>0–100 %</td><td>Saturation, at the same level: the oscillators pushed into the filter (up to +24 dB), and what comes out of it bent again, lightly, so that a low cutoff still sounds driven. It starts from the clean sound and goes up by equal steps. It runs at up to four times the sample rate, so that its highs stay clean, unless <strong>Play &gt; Low CPU</strong> is on.</td></tr>
+<tr><td>drive</td><td>0–100 %</td><td>Saturation, at the same level: the oscillators pushed into the filter (up to +24 dB), and what comes out of it bent again, lightly, so that a low cutoff still sounds driven. It starts from the clean sound and goes up by equal steps. It runs at up to four times the sample rate, so that its highs stay clean.</td></tr>
 <tr><td>slope</td><td>12 dB, 24 dB</td><td>Per octave.</td></tr>
 <tr><td>Env</td><td>0–100 %</td><td>How far the filter envelope moves the cutoff: towards the top, or towards the bottom when inverted.</td></tr>
 <tr><td rowspan="3"><strong>Filter Env</strong></td><td>A, D, S, R</td><td>0–2 s, 0–4 s, 0–100 %, 0–4 s</td><td>The filter envelope's own ADSR. Until one is set, it rises over the envelope's attack and falls to nothing over its decay, as in the presets before it (the faders show those values); touching one gives it all four, and an amount of 50 % when it had none.</td></tr>

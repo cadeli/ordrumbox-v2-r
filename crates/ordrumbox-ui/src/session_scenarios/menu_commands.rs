@@ -3,7 +3,7 @@
 //! menus change.
 
 use super::super::Session;
-use super::{LIBRARY, demo_session, session};
+use super::{demo_session, session};
 use crate::command::Command;
 use crate::file_request::FileKind;
 use crate::play_mode::PlayMode;
@@ -348,30 +348,4 @@ fn evolve_with_every_track_locked_says_there_is_none_to_write() {
     s.run(Command::LockTrack);
     s.run(Command::AutoAll);
     assert_eq!(s.message(), "evolve: the unlocked tracks get new lines as they play");
-}
-
-#[test]
-fn low_cpu_is_ticked_in_the_menu_and_comes_back_at_the_next_start() {
-    let dir = ordrumbox_test_support::scratch_dir("low-cpu");
-    let path = dir.join("settings.json");
-    let open = |path: &std::path::Path| {
-        let (mut s, _) = session(LIBRARY);
-        s.open_settings(Some(path.to_path_buf()));
-        s.load_master();
-        s
-    };
-    let mut s = open(&path);
-    assert!(!s.menu_state().is_low_cpu, "off until asked for");
-    s.run(Command::LowCpu);
-    assert!(s.menu_state().is_low_cpu && s.message.starts_with("low CPU on"), "{}", s.message);
-    s.saving.expire_all();
-    assert_eq!(s.flush_output(), None, "saved");
-    let mut again = open(&path);
-    assert!(again.menu_state().is_low_cpu);
-    again.run(Command::LowCpu);
-    assert!(!again.menu_state().is_low_cpu && again.message == "low CPU off");
-    std::fs::write(&path, r#"{"lowCpu":3}"#).unwrap();
-    let wrong = open(&path);
-    assert!(!wrong.menu_state().is_low_cpu);
-    assert_eq!(wrong.status, ["settings.json: lowCpu: not true or false, off"]);
 }

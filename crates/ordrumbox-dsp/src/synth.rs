@@ -228,8 +228,7 @@ impl<'a> Block<'a> {
             is_stereo: layer_count > 1 && p.unison_spread > SILENT,
             drive: Drive::new(p.drive),
             dc_pole: dc_pole(sample_rate),
-            is_oversampled: p.is_drive_oversampled
-                && oversampling::is_useful(sample_rate)
+            is_oversampled: oversampling::is_useful(sample_rate)
                 && (p.drive > 0.0 || is_targeted(p, MatrixTarget::Drive)),
             sub_cycles,
             sub_share: 1.0 / sub_cycles,

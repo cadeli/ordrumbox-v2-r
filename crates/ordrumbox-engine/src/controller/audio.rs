@@ -160,8 +160,7 @@ impl Inbox {
 /// What the controller posted, given to `engine`; every pass and bank in it
 /// is moved or dropped with the controller keeping its own reference.
 fn apply(engine: &mut Engine, posted: Inbox) {
-    let Inbox { command, next, bank, master, returns, is_binaural, is_low_cpu, mix, preview, keymap, cue, panic } =
-        posted;
+    let Inbox { command, next, bank, master, returns, is_binaural, mix, preview, keymap, cue, panic } = posted;
     // Before the commands: a Play posted after the PANIC starts again.
     if panic {
         engine.panic();
@@ -177,9 +176,6 @@ fn apply(engine: &mut Engine, posted: Inbox) {
     }
     if let Some(is_binaural) = is_binaural {
         engine.set_binaural(is_binaural);
-    }
-    if let Some(is_low_cpu) = is_low_cpu {
-        engine.set_low_cpu(is_low_cpu);
     }
     if let Some(mix) = mix {
         engine.set_host_mix(mix);

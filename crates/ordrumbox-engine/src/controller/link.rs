@@ -30,7 +30,6 @@ pub(super) struct Inbox {
     pub(super) master: Option<MasterSettings>,
     pub(super) returns: Option<ReturnSettings>,
     pub(super) is_binaural: Option<bool>,
-    pub(super) is_low_cpu: Option<bool>,
     /// A live mix on top of the tracks' (a MIDI controller's knobs).
     pub(super) mix: Option<HostMix>,
     pub(super) preview: Option<Arc<Pass>>,

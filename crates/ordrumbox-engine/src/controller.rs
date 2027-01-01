@@ -314,11 +314,6 @@ impl Controller {
         lock(&self.link.inbox).is_binaural = Some(is_on);
     }
 
-    /// Spare the processor, or play the notes to come at full quality ([`Engine::set_low_cpu`]).
-    pub fn set_low_cpu(&mut self, is_on: bool) {
-        lock(&self.link.inbox).is_low_cpu = Some(is_on);
-    }
-
     /// A live mix on top of the tracks' settings (a MIDI controller's
     /// knobs): the engine takes it with the next block.
     pub fn set_live_mix(&mut self, mix: HostMix) {

@@ -206,8 +206,6 @@ pub struct Engine {
     returns: Returns,
     /// The tracks are placed round a listener on headphones, not panned.
     is_binaural: bool,
-    /// The synth's drive is played at the output's rate ([`Self::set_low_cpu`]).
-    is_low_cpu: bool,
     master: MasterBus,
     /// The way to silence of what a PANIC cut.
     landing: Landing,
@@ -273,7 +271,6 @@ impl Engine {
             input_right: vec![0.0; MAX_TRACKS * QUANTUM],
             returns: Returns::new(sample_rate),
             is_binaural: false,
-            is_low_cpu: false,
             master: MasterBus::new(sample_rate),
             landing: Landing::new(sample_rate),
             master_current: MasterSettings::default(),
@@ -389,12 +386,6 @@ impl Engine {
     /// their volume ([`Binaural`]), or pan them (reached through a short fade).
     pub fn set_binaural(&mut self, is_on: bool) {
         self.is_binaural = is_on;
-    }
-
-    /// Spare the processor, or not: the synth's drive at the output's rate,
-    /// with its aliasing. The notes to come take it, those playing go on as they are.
-    pub fn set_low_cpu(&mut self, is_on: bool) {
-        self.is_low_cpu = is_on;
     }
 
     /// The live mix, for the blocks to come.

@@ -34,8 +34,7 @@
   **Direct**, in the noise's card, sends the noise past the filters and the drive, for an attack that stays bright over a
   closed filter. Two presets show them: `SNAP_BASS`, a plucked bass, and `SNAP_KICK`.
 - **A cleaner drive in the synth**: it runs at up to four times the sample rate, so that high notes pushed hard no longer
-  bring tones foreign to them. **Play > Low CPU**, off by default, plays it as before, for a slow computer; the exports
-  always have the full quality.
+  bring tones foreign to them.
 - **`TRAP_BASS_HARD`**, a synth preset: a distorted 808 heard on small speakers, its sub kept clean under the drive. It slides
   only to a note that starts while the one before is held, where `TRAP_BASS` slides to every note.
 - **Altered States Avenue**, a jazz-rock demo song on extended and altered chords, with its six patterns (**Jazz, Blues &
