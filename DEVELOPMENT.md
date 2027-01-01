@@ -388,6 +388,12 @@ snapshots it rewrote, or "No snapshot changed". A change of the interface alone 
 `CHANGELOG.md`, the code says how it works. An entry says what was true when it was written; when a later change undoes
 part of it, that part is taken out of it, so that no two entries contradict each other.
 
+The synth's drive is oversampled (`synth/oversampling.rs`): its first stage at four times the output's rate, its second at twice, unless that rate is
+80 kHz or more. What it makes past half the rate no longer folds back: 25 dB less at least for a 2 kHz sine at a drive of 90 %, at the same level.
+A driven voice comes out a few samples later and costs about 2.4 times as much (39 to 96 ns a frame, mono); one without drive is as it was.
+`Engine::set_low_cpu` (Play > Low CPU, `lowCpu` in `settings.json`) plays the drive as before, sample for sample; the offline renders never use it.
+`SynthPatch::default` leaves it out, so `synth_renders.bin` holds the plain drive and is unchanged; `pattern_renders.bin` (`synth_and_effects`) was rewritten.
+
 The synth's amplitude envelope has a hold (`envelope.hold`, 0–0.1 s, 0 unset) between its attack and its decay, which the filter and
 modulation envelopes do not have, and its noise may go past the filters and the drive (`noise.direct`), keeping its share of the mix.
 A preset without them plays as before: no audio snapshot changed; `mapping_rust.txt` (engine) lists the two fields of each `synth`

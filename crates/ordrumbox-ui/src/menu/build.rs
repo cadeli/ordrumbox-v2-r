@@ -269,6 +269,7 @@ fn play_menu(s: &MenuState) -> Menu {
             check("Record off the grid", C::RecordTiming, p, s.keeps_record_timing),
             check("Metronome", C::Metronome, true, s.is_metronome_on),
             check("Binaural (headphones)", C::Binaural, true, s.is_binaural),
+            check("Low CPU", C::LowCpu, true, s.is_low_cpu),
             command("Tap tempo", C::TapTempo, true),
             command("Panic", C::Panic, true),
             Item::Separator,

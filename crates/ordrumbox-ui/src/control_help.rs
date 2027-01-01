@@ -288,6 +288,10 @@ const fn command_help(command: Command) -> Option<Help> {
             "Binaural",
             "for headphones: each track is heard from its place on the stage, round you and near or far; exports too",
         ],
+        Command::LowCpu => [
+            "Low CPU",
+            "for a slow computer: the synth's drive is played more cheaply, a little rougher in the highs; exports are not",
+        ],
         Command::Metronome => ["Click", "the metronome: a click on every beat while playing"],
         Command::TapTempo => ["Tap tempo", "a click on each beat sets the tempo"],
         Command::NewPattern => ["New pattern", "an empty pattern after the last one"],

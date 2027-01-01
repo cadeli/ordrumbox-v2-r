@@ -30,6 +30,7 @@ mod filter2;
 mod filter_path;
 mod modulation;
 mod oscillator;
+mod oversampling;
 pub mod patch;
 mod phase;
 mod pitch_env;
@@ -59,6 +60,7 @@ use oscillator::{
     LFSR_SEED, NOISE_SEED, WaveTables, lfsr_sample, lfsr_step, noise_sample, noise_seed, oscillator, phase_step,
     xorshift32,
 };
+use oversampling::Oversampler;
 use patch::{Adsr, Filter2Routing, FilterEnvCurve, MatrixSource, MatrixTarget, NoiseMode, SynthLfo, SynthPatch};
 use phase::{DECLICK_SECONDS, Declick};
 pub use pitch_env::MAX_PITCH_ENV_SEMITONES;
@@ -151,6 +153,9 @@ struct Block<'a> {
     /// The drive while nothing modulates it, and the DC blocker's pole after it.
     drive: Drive,
     dc_pole: f64,
+    /// Whether the drive runs at a higher rate: for the whole block, driven or
+    /// not at each sample, as it comes a few samples late.
+    is_oversampled: bool,
     /// The cycles of oscillator 1 one of the sub-oscillator lasts.
     sub_cycles: f64,
     /// The share of a cycle of the sub-oscillator one of oscillator 1 is.
@@ -223,6 +228,9 @@ impl<'a> Block<'a> {
             is_stereo: layer_count > 1 && p.unison_spread > SILENT,
             drive: Drive::new(p.drive),
             dc_pole: dc_pole(sample_rate),
+            is_oversampled: p.is_drive_oversampled
+                && oversampling::is_useful(sample_rate)
+                && (p.drive > 0.0 || is_targeted(p, MatrixTarget::Drive)),
             sub_cycles,
             sub_share: 1.0 / sub_cycles,
             declick_fall: fall_per_sample(DECLICK_SECONDS, sample_rate),
@@ -283,6 +291,8 @@ pub struct SynthVoice {
     mod_env: Envelope,
     /// After the drive's second stage, left and right.
     dc_blockers: [DcBlocker; 2],
+    /// The drive's higher rates, left and right.
+    oversamplers: [Oversampler; 2],
     /// What a restart of the oscillators' cycles leaves to fade out.
     declick: Declick,
 }
@@ -325,6 +335,7 @@ impl Default for SynthVoice {
             filter2_right: Svf::default(),
             mod_env: Envelope::new(Segment::Idle),
             dc_blockers: [DcBlocker::default(); 2],
+            oversamplers: [Oversampler::default(); 2],
             declick: Declick::default(),
         }
     }
@@ -407,6 +418,9 @@ impl SynthVoice {
             let y = self.sample(&patch, &block, &mods, time, t);
             *out_left += (y[0] * block.pan_left) as f32;
             *out_right += (y[1] * block.pan_right) as f32;
+        }
+        if block.is_oversampled {
+            self.oversamplers.iter_mut().for_each(Oversampler::flush);
         }
         if self.env.is_idle() {
             self.is_active = false;
@@ -491,12 +505,11 @@ impl SynthVoice {
         let mut dry = oscillators.map(|side| side * oscillator_mix + filtered_noise);
 
         let amount = within(modulated(mods, p.drive, Slot::Drive), 0.0, 1.0);
-        let is_driven = amount > 0.0;
+        let is_driven = amount > 0.0 || b.is_oversampled;
         // Worked out again only while something moves the drive.
         let drive = if is_moved(mods, Slot::Drive) { Drive::new(amount) } else { b.drive };
         if is_driven {
-            dry[0] = drive.pre(dry[0]);
-            dry[1] = if b.is_stereo { drive.pre(dry[1]) } else { dry[0] };
+            dry = self.drive_pre(b, &drive, dry);
         }
 
         let is_env_swept = !p.bypass.filter_env && filter_env_amount > SILENT && self.is_filter_env_running(p);

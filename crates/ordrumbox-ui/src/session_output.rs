@@ -1,5 +1,6 @@
 //! The master bus and the shared returns' settings (the mixer shows them),
-//! and whether the tracks are placed for headphones (the stage's button):
+//! whether the tracks are placed for headphones (the stage's button), and
+//! whether playback spares the processor (Play > Low CPU):
 //! sent to the player and to the offline renders as they change, and saved
 //! to `settings.json` half a second after the last change. A change of the
 //! master or of the returns is an undo step, in the library's history.
@@ -20,6 +21,8 @@ use crate::{master, output, returns};
 pub(super) const EXPORT_SEED: u64 = 1;
 /// The key of `settings.json` that says whether the tracks are placed for headphones.
 const BINAURAL_KEY: &str = "binaural";
+/// The key of `settings.json` that says whether playback spares the processor.
+const LOW_CPU_KEY: &str = "lowCpu";
 
 /// The master bus and the returns' settings in use.
 #[derive(Debug, Default)]
@@ -28,6 +31,8 @@ pub(super) struct OutputPanel {
     returns: ReturnSettings,
     /// The tracks are placed round a listener on headphones, not panned.
     is_binaural: bool,
+    /// Playback spares the processor; the exports never do.
+    is_low_cpu: bool,
 }
 
 impl OutputPanel {
@@ -45,6 +50,11 @@ impl OutputPanel {
     pub(super) const fn is_binaural(&self) -> bool {
         self.is_binaural
     }
+
+    /// Whether playback spares the processor.
+    pub(super) const fn is_low_cpu(&self) -> bool {
+        self.is_low_cpu
+    }
 }
 
 impl Session {
@@ -60,11 +70,41 @@ impl Session {
             self.status.extend(issues.into_iter().map(|issue| format!("settings.json: {issue}")));
             self.use_returns(returns);
         }
-        match self.saving.setting(BINAURAL_KEY) {
-            Some(Value::Bool(is_on)) => self.use_binaural(is_on),
-            Some(_) => self.status.push(format!("settings.json: {BINAURAL_KEY}: not true or false, off")),
-            None => {}
+        if let Some(is_on) = self.load_switch(BINAURAL_KEY) {
+            self.use_binaural(is_on);
         }
+        if let Some(is_on) = self.load_switch(LOW_CPU_KEY) {
+            self.use_low_cpu(is_on);
+        }
+    }
+
+    /// The switch `key` of `settings.json`, if it has it; one that is neither true nor false is told.
+    fn load_switch(&mut self, key: &str) -> Option<bool> {
+        match self.saving.setting(key)? {
+            Value::Bool(is_on) => Some(is_on),
+            _ => {
+                self.status.push(format!("settings.json: {key}: not true or false, off"));
+                None
+            }
+        }
+    }
+
+    /// Spare the processor in playback, or not; the renders are not played live, and keep their quality.
+    fn use_low_cpu(&mut self, is_on: bool) {
+        self.output_panel.is_low_cpu = is_on;
+        if let Some(controller) = self.playback.controller_mut() {
+            controller.set_low_cpu(is_on);
+        }
+    }
+
+    /// Play > Low CPU: written to `settings.json` soon.
+    pub(super) fn toggle_low_cpu(&mut self) {
+        let is_on = !self.output_panel.is_low_cpu;
+        self.use_low_cpu(is_on);
+        self.saving.output.touch();
+        let message =
+            if is_on { "low CPU on: the synth's drive is a little rougher, not in the exports" } else { "low CPU off" };
+        self.message = message.into();
     }
 
     /// Place the tracks round a listener on headphones, or pan them, for
@@ -211,6 +251,7 @@ impl Session {
             (master::SECTION.name(), master::SECTION.to_json(&panel.master)),
             (returns::SECTION.name(), returns::SECTION.to_json(&panel.returns)),
             (BINAURAL_KEY, Value::Bool(panel.is_binaural)),
+            (LOW_CPU_KEY, Value::Bool(panel.is_low_cpu)),
         ];
         if let Err(e) = store::save_settings(&path, settings) {
             self.saving.output.retry_later();

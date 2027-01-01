@@ -379,6 +379,7 @@ fn set_filter(patch: &mut SynthPatch, base: &SynthPatch, filter: Option<&Value>)
     patch.filter_slope =
         get(filter, "slope").and_then(Value::to_number).map_or(base.filter_slope, FilterSlope::from_db_per_octave);
     patch.drive = number_or(get(filter, "drive"), 0.0);
+    patch.is_drive_oversampled = true;
 }
 
 /// The layers of a unison from a preset's `count`: a whole number from 1 to [`MAX_UNISON`].

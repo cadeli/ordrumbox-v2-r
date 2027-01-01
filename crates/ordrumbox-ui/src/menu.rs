@@ -101,6 +101,7 @@ pub struct MenuState {
     pub is_perform_auto: bool,
     pub is_metronome_on: bool,
     pub is_binaural: bool,
+    pub is_low_cpu: bool,
     /// The song's loop plays.
     pub is_loop_on: bool,
     /// The mixer writes the song's automation while it plays.

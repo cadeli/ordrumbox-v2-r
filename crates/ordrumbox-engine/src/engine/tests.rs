@@ -800,3 +800,19 @@ fn a_muted_track_sends_nothing() {
     engine.play(echo_pass(1.0));
     assert!(peak(&render(&mut engine, 4_700)) < 1e-4);
 }
+
+#[test]
+fn low_cpu_plays_the_drive_of_the_notes_to_come_at_the_output_rate() {
+    let play = |is_drive_oversampled: bool, is_low_cpu: bool| {
+        let mut engine = engine();
+        engine.set_low_cpu(is_low_cpu);
+        let patch = SynthPatch { drive: 0.8, is_drive_oversampled, ..SynthPatch::default() };
+        let pass = second_pass(vec![synth_event(64, 0.1)], vec![StripSettings::default()]);
+        engine.play(Arc::new(Pass { patches: vec![patch], ..pass }));
+        render(&mut engine, 9_600)
+    };
+    let full = play(true, false);
+    assert!(peak(&full) > 0.05);
+    assert_eq!(play(true, true), play(false, false), "the plain drive");
+    assert_ne!(play(true, true), full);
+}

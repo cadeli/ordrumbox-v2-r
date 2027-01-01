@@ -95,6 +95,8 @@ pub enum Command {
     /// F9: a click on every beat.
     Metronome,
     Binaural,
+    /// The synth's drive at the output's rate, for a slow computer.
+    LowCpu,
     /// F10: every sound cut now, without stopping the transport.
     Panic,
     /// Shift+F5–F9: a Perform trigger, from the next beat or on the next loop.

@@ -17,7 +17,7 @@ use ordrumbox_core::json::{self, Object, Value};
 use ordrumbox_core::num::power_to_db;
 use ordrumbox_core::{Library, Scales};
 use ordrumbox_dsp::synth::Retrigger;
-use ordrumbox_dsp::{SampleBuffer, SynthVoice};
+use ordrumbox_dsp::{SampleBuffer, SynthPatch, SynthVoice};
 use ordrumbox_engine::analysis::analyze;
 use ordrumbox_engine::offline::{RenderSetup, render_pattern};
 use ordrumbox_engine::synth_model::set_preset_octave;
@@ -333,6 +333,26 @@ fn a_saw_aliases_far_less_than_a_naive_one() {
             "ratio {ratio}: {voice_db:.1} dB off the harmonics, a naive saw {naive_db:.1}"
         );
     }
+}
+
+#[test]
+fn the_drive_aliases_less_at_a_higher_rate_at_the_same_level() {
+    // A high sine, pushed hard: nearly all that is off its harmonics is the clipper's aliasing.
+    let preset = setting(tone("sine", &filter("lowpass", 20_000.0, 0.7, 12), FLAT), "filter.drive", Value::from(0.9));
+    let ratio = 16.0;
+    let note = SynthNote { ratio, velocity: 0.8, pan: 0.0, bpm: 120.0 };
+    let play = |is_drive_oversampled: bool| {
+        let patch = SynthPatch { is_drive_oversampled, ..synth_patch(&preset, note) };
+        let mut voice = SynthVoice::default();
+        voice.start(&patch, 0, 0.0, 1);
+        let (mut left, mut right) = (vec![0.0; STEADY_FROM + WINDOW], vec![0.0; STEADY_FROM + WINDOW]);
+        voice.render(RATE as f32, 0, &[], &mut left, &mut right);
+        let sound = to_f64(&left);
+        (off_harmonic_db(&sound, C3 * ratio), harmonic(&spectrum(&sound), ratio, 1))
+    };
+    let (plain, higher) = (play(false), play(true));
+    assert!(higher.0 < plain.0 - 25.0, "off the harmonics: {:.1} dB, {:.1} without", higher.0, plain.0);
+    assert!((higher.1 - plain.1).abs() < 0.3, "the note: {:.2} dB, {:.2} without", higher.1, plain.1);
 }
 
 // ─── Widths, wavetables and the sub-oscillator ──────────────────────────────

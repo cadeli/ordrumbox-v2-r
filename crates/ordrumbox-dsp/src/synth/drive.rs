@@ -6,9 +6,10 @@
 //! [`REFERENCE`] where it is: more drive changes the timbre, not the volume.
 //! Under [`FULL_WET`] each stage is mixed with the dry signal, so the knob
 //! starts from the clean sound. A DC blocker after the second stage takes off
-//! what its lopsidedness adds.
+//! what its lopsidedness adds. Both stages may run at a higher rate, against
+//! their aliasing (`oversampling.rs`).
 
-use super::{Block, SynthVoice};
+use super::{Block, Oversampler, SynthVoice};
 
 /// The most the first stage raises the signal before clipping it (about +24 dB).
 const PRE_GAIN_MAX: f64 = 16.0;
@@ -100,13 +101,28 @@ impl Drive {
 }
 
 impl SynthVoice {
+    /// The oscillators and the noise, left and right, through the drive's first stage.
+    #[inline]
+    pub(super) fn drive_pre(&mut self, b: &Block, drive: &Drive, x: [f64; 2]) -> [f64; 2] {
+        let [left, right] = &mut self.oversamplers;
+        let stage = |oversampler: &mut Oversampler, x: f64| {
+            if b.is_oversampled { oversampler.pre(x, |x| drive.pre(x)) } else { drive.pre(x) }
+        };
+        let first = stage(left, x[0]);
+        [first, if b.is_stereo { stage(right, x[1]) } else { first }]
+    }
+
     /// The filter's output, left and right, through the drive's second stage and the DC blocker.
     #[inline]
     pub(super) fn drive_post(&mut self, b: &Block, drive: &Drive, x: [f64; 2]) -> [f64; 2] {
         let [left_blocker, right_blocker] = &mut self.dc_blockers;
-        let left = left_blocker.apply(drive.post(x[0]), b.dc_pole);
-        let right = if b.is_stereo { right_blocker.apply(drive.post(x[1]), b.dc_pole) } else { left };
-        [left, right]
+        let [left, right] = &mut self.oversamplers;
+        let stage = |oversampler: &mut Oversampler, x: f64| {
+            if b.is_oversampled { oversampler.post(x, |x| drive.post(x)) } else { drive.post(x) }
+        };
+        let first = left_blocker.apply(stage(left, x[0]), b.dc_pole);
+        let second = if b.is_stereo { right_blocker.apply(stage(right, x[1]), b.dc_pole) } else { first };
+        [first, second]
     }
 }
 
