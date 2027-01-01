@@ -33,6 +33,11 @@
 - **More punch in the synth**: **H** (hold), in its envelope, keeps a note at its peak up to 100 ms before the decay, and
   **Direct**, in the noise's card, sends the noise past the filters and the drive, for an attack that stays bright over a
   closed filter. Two presets show them: `SNAP_BASS`, a plucked bass, and `SNAP_KICK`.
+- **A warm filter in the synth**: **Warm**, in the head of the filter's card, saturates its resonance as an analog filter does. It
+  sings on soft sounds, is held on loud ones, and sounds by itself at the top of Q. 18 presets have it on, the resonant basses, leads
+  and brass (`BASS_ACID`, `ELEC_LEAD`, `SYNTHPAD_SWEEP`...), and the songs that play them sound a little different.
+- **32 kit samples rendered again** with the warm filter and the cleaner drive: the acid bass and synth of electro, the leads, the brass
+  stabs, the clavinet, the wobble and plucked basses, and the driven drums of industrial, among others.
 - **A cleaner drive in the synth**: it runs at up to four times the sample rate, so that high notes pushed hard no longer
   bring tones foreign to them.
 - **`TRAP_BASS_HARD`**, a synth preset: a distorted 808 heard on small speakers, its sub kept clean under the drive. It slides

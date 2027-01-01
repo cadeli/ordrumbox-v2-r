@@ -139,7 +139,8 @@
       "freq": 150,
       "Q": 2,
       "drive": 0.05,
-      "slope": 24
+      "slope": 24,
+      "warm": true
     },
     "filterEnv": {
       "filterEnvelopeAmount": 0.2,
@@ -329,7 +330,8 @@
       "freq": 180,
       "Q": 1.5,
       "drive": 0.1,
-      "slope": 24
+      "slope": 24,
+      "warm": true
     },
     "filterEnv": {
       "filterEnvelopeAmount": 0.25,
@@ -425,7 +427,8 @@
       "freq": 320,
       "Q": 6,
       "drive": 0.3,
-      "slope": 12
+      "slope": 12,
+      "warm": true
     },
     "filterEnv": {
       "filterEnvelopeAmount": 0.514,
@@ -596,7 +599,8 @@
       "freq": 3500,
       "Q": 1.5,
       "drive": 0.1,
-      "slope": 24
+      "slope": 24,
+      "warm": true
     },
     "filterEnv": {
       "filterEnvelopeAmount": 0.536,
@@ -687,7 +691,8 @@
       "freq": 900,
       "Q": 1.4,
       "drive": 0,
-      "slope": 12
+      "slope": 12,
+      "warm": true
     },
     "filterEnv": {
       "filterEnvelopeAmount": 0.451,
@@ -949,7 +954,8 @@
       "freq": 1200,
       "Q": 3,
       "drive": 0.05,
-      "slope": 24
+      "slope": 24,
+      "warm": true
     },
     "filterEnv": {
       "filterEnvelopeAmount": 0.301,
@@ -1121,7 +1127,8 @@
       "freq": 1800,
       "Q": 4,
       "drive": 0.1,
-      "slope": 24
+      "slope": 24,
+      "warm": true
     },
     "filterEnv": {
       "filterEnvelopeAmount": 0.47,
@@ -1358,7 +1365,8 @@
       "freq": 900,
       "Q": 1.5,
       "drive": 0.15,
-      "slope": 24
+      "slope": 24,
+      "warm": true
     },
     "filterEnv": {
       "filterEnvelopeAmount": 0.824,
@@ -1439,7 +1447,8 @@
       "freq": 1000,
       "Q": 2,
       "drive": 0.2,
-      "slope": 24
+      "slope": 24,
+      "warm": true
     },
     "filterEnv": {
       "filterEnvelopeAmount": 0.84,
@@ -2682,7 +2691,8 @@
       "freq": 200,
       "Q": 2.2,
       "drive": 0.15,
-      "slope": 24
+      "slope": 24,
+      "warm": true
     },
     "filterEnv": {
       "filterEnvelopeAmount": 0.33,
@@ -15679,7 +15689,8 @@
       "freq": 320,
       "Q": 6,
       "drive": 0.3,
-      "slope": 12
+      "slope": 12,
+      "warm": true
     },
     "filterEnv": {
       "filterEnvelopeAmount": 0.514,
@@ -15760,7 +15771,8 @@
       "freq": 320,
       "Q": 6,
       "drive": 0.3,
-      "slope": 12
+      "slope": 12,
+      "warm": true
     },
     "filterEnv": {
       "filterEnvelopeAmount": 0.514,
@@ -15924,7 +15936,8 @@
       "freq": 1800,
       "Q": 1.2,
       "drive": 0.15,
-      "slope": 24
+      "slope": 24,
+      "warm": true
     },
     "filterEnv": {
       "filterEnvelopeAmount": 0.44,
@@ -16206,7 +16219,8 @@
       "freq": 220,
       "Q": 1.2,
       "drive": 0.15,
-      "slope": 24
+      "slope": 24,
+      "warm": true
     },
     "filterEnv": {
       "filterEnvelopeAmount": 0.28,
@@ -18794,7 +18808,8 @@
       "freq": 3000,
       "Q": 3,
       "drive": 0.5,
-      "slope": 12
+      "slope": 12,
+      "warm": true
     },
     "filterEnv": {
       "filterEnvelopeAmount": 0.4,
@@ -22181,7 +22196,8 @@
       "freq": 6000,
       "Q": 4,
       "drive": 0,
-      "slope": 12
+      "slope": 12,
+      "warm": true
     },
     "filterEnv": {
       "filterEnvelopeAmount": 0,
@@ -24179,7 +24195,8 @@
       "freq": 1400,
       "Q": 1.5,
       "drive": 0,
-      "slope": 12
+      "slope": 12,
+      "warm": true
     },
     "filterEnv": {
       "filterEnvelopeAmount": 0,
@@ -24672,7 +24689,8 @@
       "freq": 180,
       "Q": 1.5,
       "drive": 0.1,
-      "slope": 24
+      "slope": 24,
+      "warm": true
     },
     "filterEnv": {
       "filterEnvelopeAmount": 0.25,

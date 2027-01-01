@@ -16,6 +16,12 @@ const GENTLE: [f64; 3] = [0.111491078953, 0.390847887339, 0.765204506413];
 /// The output rate from which the drive runs at it: its aliasing falls out of hearing by itself.
 const ENOUGH_HZ: f64 = 80_000.0;
 
+/// The samples between two flushes of the filters: counted, not left to the
+/// end of a block, or the size of the blocks would change the last bits of
+/// the sound. A state falls far less than from [`crate::denormal::FLUSH`] to
+/// a denormal in as many.
+pub(super) const FLUSH_EVERY: u8 = 64;
+
 /// Whether the drive gains from a higher rate than `sample_rate`.
 pub(super) fn is_useful(sample_rate: f64) -> bool {
     sample_rate < ENOUGH_HZ
@@ -70,7 +76,7 @@ impl<const N: usize> HalfBand<N> {
 
 /// A curve run at twice the sample rate.
 #[derive(Debug, Clone, Copy, Default)]
-struct Twice {
+pub(super) struct Twice {
     up: HalfBand<6>,
     down: HalfBand<6>,
 }
@@ -78,13 +84,13 @@ struct Twice {
 impl Twice {
     /// `x` through `curve`, which takes the two samples of the higher rate in order.
     #[inline]
-    fn apply(&mut self, x: f64, mut curve: impl FnMut(f64) -> f64) -> f64 {
+    pub(super) fn apply(&mut self, x: f64, mut curve: impl FnMut(f64) -> f64) -> f64 {
         let [first, second] = self.up.up(&STEEP, x);
         let shaped = [curve(first), curve(second)];
         self.down.down(&STEEP, shaped)
     }
 
-    fn flush(&mut self) {
+    pub(super) fn flush(&mut self) {
         self.up.flush();
         self.down.flush();
     }
@@ -99,12 +105,18 @@ pub(super) struct Oversampler {
     pre_up: HalfBand<3>,
     pre_down: HalfBand<3>,
     post: Twice,
+    /// Samples since the last flush.
+    since_flush: u8,
 }
 
 impl Oversampler {
     /// `x` through `curve` at four times the sample rate.
     #[inline]
     pub(super) fn pre(&mut self, x: f64, curve: impl Fn(f64) -> f64) -> f64 {
+        self.since_flush += 1;
+        if self.since_flush == FLUSH_EVERY {
+            self.flush();
+        }
         let Self { pre, pre_up, pre_down, .. } = self;
         pre.apply(x, |x| pre_down.down(&GENTLE, pre_up.up(&GENTLE, x).map(&curve)))
     }
@@ -115,9 +127,9 @@ impl Oversampler {
         self.post.apply(x, curve)
     }
 
-    /// Zero what has faded to nothing. Once a block: a state falls far less
-    /// than from [`crate::denormal::FLUSH`] to a denormal in one.
-    pub(super) fn flush(&mut self) {
+    /// Zero what has faded to nothing.
+    fn flush(&mut self) {
+        self.since_flush = 0;
         self.pre.flush();
         self.pre_up.flush();
         self.pre_down.flush();

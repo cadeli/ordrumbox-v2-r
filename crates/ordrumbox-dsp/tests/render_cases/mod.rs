@@ -1468,5 +1468,12 @@ pub fn synth_cases() -> Vec<SynthCase> {
                 ..base()
             },
         ),
+        case("warm_filter", 8704, 0.08125, SynthPatch { is_filter_warm: true, filter_q: 14.0, drive: 0.0, ..base() }),
+        case(
+            "warm_filter_steep",
+            8704,
+            0.08125,
+            SynthPatch { is_filter_warm: true, filter_slope: FilterSlope::Db24, filter_q: 24.0, ..base() },
+        ),
     ]
 }

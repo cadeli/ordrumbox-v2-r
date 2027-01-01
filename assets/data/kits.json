@@ -884,7 +884,7 @@
         "peakDb": -3,
         "rootMidi": 36,
         "decay": 5000,
-        "gainDb": -2.6,
+        "gainDb": -2.8,
         "transpose": -12
       }
     ]
@@ -1266,7 +1266,7 @@
         "peakDb": -3,
         "rootMidi": 48,
         "decay": 5000,
-        "gainDb": -6.8,
+        "gainDb": -7.2,
         "transpose": -12
       }
     ]
@@ -1567,7 +1567,7 @@
         "peakDb": -3,
         "rootMidi": 48,
         "decay": 5000,
-        "gainDb": -7.7,
+        "gainDb": -8.8,
         "transpose": -12
       },
       {
@@ -1708,7 +1708,7 @@
         "peakDb": -3,
         "rootMidi": 48,
         "decay": 5000,
-        "gainDb": -7.7,
+        "gainDb": -8.8,
         "transpose": -12
       }
     ]
@@ -2402,7 +2402,7 @@
         "peakDb": -3,
         "rootMidi": 36,
         "decay": 5000,
-        "gainDb": -2.6,
+        "gainDb": -2.8,
         "transpose": -12
       },
       {
@@ -2729,7 +2729,7 @@
         "peakDb": -3,
         "rootMidi": 36,
         "decay": 5000,
-        "gainDb": -2.6,
+        "gainDb": -2.8,
         "transpose": -12
       }
     ]

@@ -378,6 +378,7 @@ fn set_filter(patch: &mut SynthPatch, base: &SynthPatch, filter: Option<&Value>)
     patch.filter_q = number_or(get(filter, "Q"), base.filter_q);
     patch.filter_slope =
         get(filter, "slope").and_then(Value::to_number).map_or(base.filter_slope, FilterSlope::from_db_per_octave);
+    patch.is_filter_warm = get(filter, "warm").is_some_and(Value::is_true);
     patch.drive = number_or(get(filter, "drive"), 0.0);
 }
 

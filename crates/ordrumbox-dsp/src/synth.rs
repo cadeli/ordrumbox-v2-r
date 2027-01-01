@@ -38,6 +38,7 @@ mod retrigger;
 mod sources;
 mod sub;
 mod unison;
+mod warm_filter;
 mod wavetable;
 
 pub use cross_mod::ring;
@@ -70,6 +71,7 @@ pub use sub::SUB_OCTAVE_RANGE;
 use sub::sub_cycles;
 pub use unison::MAX_UNISON;
 use unison::{Layer, layers, unison_oscillator};
+use warm_filter::{WarmFilter, WarmStages};
 use wavetable::wavetables;
 pub use wavetable::{SAMPLED_LEVEL_STEP_DB, SampledFrames, SampledLevels, table_value};
 
@@ -119,6 +121,8 @@ struct Block<'a> {
     /// The filter's Q, and its stages' coefficients, while nothing modulates it.
     q: f64,
     filter_stages: FilterStages,
+    /// The same for the warm filter; `None` when the filter is clean.
+    warm_stages: Option<WarmStages>,
     /// Width of each oscillator ([`patch::SynthPatch::osc_width`]), within what the band-limiting allows.
     widths: [f64; 3],
     /// Whether the pitch envelope runs: it has an offset, or something may give it one.
@@ -205,6 +209,10 @@ impl<'a> Block<'a> {
                 p.filter_type,
                 p.filter_slope.is_steep(),
             ),
+            warm_stages: p.is_filter_warm.then(|| {
+                let weights = tap_weights(p.filter_type);
+                WarmStages::new(p.filter_freq, q, p.filter_type, weights, p.filter_slope.is_steep(), sample_rate)
+            }),
             widths: p.osc_width.map(|width| within(width, WIDTH_MIN, WIDTH_MAX)),
             has_pitch_env: !p.bypass.pitch_env
                 && (p.pitch_env.amount != 0.0 || is_targeted(p, MatrixTarget::PitchEnvAmount)),
@@ -279,6 +287,8 @@ pub struct SynthVoice {
     /// The same two stages for the right channel, when the layers are spread.
     filter_right: Svf,
     filter_steep_right: Svf,
+    /// The warm filter, left and right: it plays instead of the four stages above.
+    warm_filters: [WarmFilter; 2],
     noise_filter: Svf,
     env: Envelope,
     filter_env: FilterEnvelope,
@@ -326,6 +336,7 @@ impl Default for SynthVoice {
             filter_steep: Svf::default(),
             filter_right: Svf::default(),
             filter_steep_right: Svf::default(),
+            warm_filters: [WarmFilter::default(); 2],
             noise_filter: Svf::default(),
             env: Envelope::new(Segment::Idle),
             filter_env: FilterEnvelope::new(Segment::Idle),
@@ -417,9 +428,6 @@ impl SynthVoice {
             let y = self.sample(&patch, &block, &mods, time, t);
             *out_left += (y[0] * block.pan_left) as f32;
             *out_right += (y[1] * block.pan_right) as f32;
-        }
-        if block.is_oversampled {
-            self.oversamplers.iter_mut().for_each(Oversampler::flush);
         }
         if self.env.is_idle() {
             self.is_active = false;

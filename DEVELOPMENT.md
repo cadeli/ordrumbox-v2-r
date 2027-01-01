@@ -237,7 +237,7 @@ track's default pan is `drum_taxonomy.rs`'s). It is edited by hand; `ordrumbox-c
   add `--highpass 30` to `fix`. `ordrumbox-probe/tests/synth_audio.rs` checks every factory preset.
 
   Every kit of the table is rendered from the presets, and by the synth, as they are now: a change to either that changes
-  the sound of a preset means rendering its samples again. `glitch/hit.wav` and `zap/perc.wav` alone may differ, their
+  the timbre of a preset means rendering its samples again (a change of phase alone, as in a noise, does not: compare the spectra). `glitch/hit.wav` and `zap/perc.wav` alone may differ, their
   presets drawing a part of each note at random. Two files take another gate: the Rhodes of
   `electro` (`rhodes-c4.wav`) `--gate 1.5`, the brass of `8bits` (`brass-c4.wav`) `--gate 0.8`. `8bits` adds
   `--highpass 30` to the pulse waves (snare, cowbell, bass and the melodic sounds).
@@ -387,6 +387,22 @@ What changed a sound, how a file is read or written, a shipped kit, preset or de
 snapshots it rewrote, or "No snapshot changed". A change of the interface alone is not noted here: the user reads it in
 `CHANGELOG.md`, the code says how it works. An entry says what was true when it was written; when a later change undoes
 part of it, that part is taken out of it, so that no two entries contradict each other.
+
+32 samples of 14 kits are rendered again from the presets whose timbre the warm filter or the oversampled drive (both below) changes, by the
+recipe of "Kits", each at its former length: those whose third-octave bands move by 0.25 dB or more on average, once at one level.
+`electro/acid-synth-c4` and `acid-bass-c2` change the most. The other samples with a drive, hats and cymbals above all, have the same spectrum,
+their waveform alone differing, and stay as they were. Six take 0.2 to 1.1 dB less `gainDb`, to stay under the −24 dB ceiling: the brass
+of `808_like`, `modal` and `ghost`, the leads of `606_like`, `trap_808` and `minimal`. A `gainDb` saved by the user stays as saved. No snapshot changed.
+
+The synth's main filter may be warm (`filter.warm`, off unset; `synth/warm_filter.rs`): a soft clipper in its resonance adds damping as the
+signal grows, and under a damping of 0.1 (a Q of 10) the resonance is raised, so that it sounds by itself from a Q of 20. It runs at twice the
+output's rate, under 80 kHz, and comes out a few samples later; a second filter in parallel is given its input as late. It adds 66 to 99 ns a
+frame to a voice that takes 55 to 157 (mono). A preset without it plays as before. It is on in 18 presets: the basses, leads, pad,
+clavinet and brass with a lowpass of Q 1.2 or more where it is heard (a difference over −27 dB from the clean filter, at one octave at least of
+three), and three resonant hits (`ZAP_PERC`, `IND_PERC`, `DRN_HIT`). It is left off where it is not heard (`BASS_ANALOG`, `BASS_TOUCH`), on the drums
+and on the bandpass percussion, whose sound is its resonance: held, it loses up to 11 dB. At C3 `SYNTHPAD_SWEEP` is 1.1 dB lower, `DRN_HIT` 0.9,
+the others within 0.3. `mapping_rust.txt` (engine) lists the field in each `synth` line; `warm_filter` and `warm_filter_steep` were added to `synth_renders.bin`.
+The drive's higher rates are flushed every 64 samples, where it was each block: the size of the blocks no longer moves the last bits.
 
 The synth's drive is oversampled (`synth/oversampling.rs`): its first stage at four times the output's rate, its second at twice, unless that rate is
 80 kHz or more. What it makes past half the rate no longer folds back: 25 dB less at least for a 2 kHz sine at a drive of 90 %, at the same level.

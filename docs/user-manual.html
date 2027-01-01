@@ -1287,11 +1287,12 @@ A knob an LFO moves is purple and follows it. VCO1 to VCO3 share one card, a str
 <tr><td>filterFreq</td><td>20 Hz – 20 kHz</td><td>Its cutoff.</td></tr>
 <tr><td>filterQ</td><td>0.1–24</td><td>Its resonance.</td></tr>
 <tr><td>Direct</td><td>on, off</td><td>On: the noise, past its own filter, goes past Filter, Filter 2 and the drive, straight to the envelope. A click of noise (the mod envelope to noise.mix in the matrix, with a decay of about 20 ms) then stays bright at the start of a bass or a kick whose filter is closed.</td></tr>
-<tr><td rowspan="6"><strong>Filter</strong></td><td>type</td><td>LP, HP, BP, NT</td><td>Filter type; the card draws its response curve.</td></tr>
+<tr><td rowspan="7"><strong>Filter</strong></td><td>type</td><td>LP, HP, BP, NT</td><td>Filter type; the card draws its response curve.</td></tr>
 <tr><td>freq</td><td>20 Hz – 20 kHz (default 400)</td><td>Cutoff.</td></tr>
 <tr><td>Q</td><td>0.1–24</td><td>Resonance.</td></tr>
 <tr><td>drive</td><td>0–100 %</td><td>Saturation, at the same level: the oscillators pushed into the filter (up to +24 dB), and what comes out of it bent again, lightly, so that a low cutoff still sounds driven. It starts from the clean sound and goes up by equal steps. It runs at up to four times the sample rate, so that its highs stay clean.</td></tr>
 <tr><td>slope</td><td>12 dB, 24 dB</td><td>Per octave.</td></tr>
+<tr><td>Warm</td><td>on, off (default off)</td><td>In the card's head. On: the resonance saturates, as in an analog filter. It rings on a soft sound and is held on a loud one, so that a high Q sings without piercing, and the low end stays. From a Q of about 20 the filter sounds by itself, at its cutoff. It is heard most with a high Q and little drive, and takes about twice the processor time. On in 18 presets, the resonant basses, leads and brass among them (<code>BASS_ACID</code>, <code>ELEC_LEAD</code>, <code>SYNTHPAD_SWEEP</code>).</td></tr>
 <tr><td>Env</td><td>0–100 %</td><td>How far the filter envelope moves the cutoff: towards the top, or towards the bottom when inverted.</td></tr>
 <tr><td rowspan="3"><strong>Filter Env</strong></td><td>A, D, S, R</td><td>0–2 s, 0–4 s, 0–100 %, 0–4 s</td><td>The filter envelope's own ADSR. Until one is set, it rises over the envelope's attack and falls to nothing over its decay, as in the presets before it (the faders show those values); touching one gives it all four, and an amount of 50 % when it had none.</td></tr>
 <tr><td>invert</td><td>on, off</td><td>On: the envelope closes the filter (towards 20 Hz) instead of opening it.</td></tr>

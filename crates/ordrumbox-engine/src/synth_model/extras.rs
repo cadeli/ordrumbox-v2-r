@@ -22,8 +22,9 @@ use ordrumbox_dsp::{MAX_FILTER_FREQ, MAX_SYNTH_Q, MIN_FILTER_FREQ, MIN_SYNTH_Q};
 /// [`super::DEFAULTS`] so a hydrated preset keeps the keys it was written
 /// with. The groups of [`EXTRA_GROUPS`] are made of them alone: a preset
 /// holds them only once one of their controls is set.
-pub(super) const EXTRA_FIELDS: [(&str, &str); 38] = [
+pub(super) const EXTRA_FIELDS: [(&str, &str); 39] = [
     ("filter", "slope"),
+    ("filter", "warm"),
     ("vco1", "semitone"),
     ("vco2", "semitone"),
     ("vco3", "semitone"),
@@ -104,8 +105,8 @@ const EXTRA_DEFAULTS: [(&str, f64); 8] = [
 ];
 
 /// The controls of [`EXTRA_FIELDS`] that are switches, off while absent.
-pub const SWITCHES: [&str; 6] =
-    ["filterEnv.invert", "lfo.retrigger", "lfo2.retrigger", SUB_DIRECT, "phase.restart", "noise.direct"];
+pub const SWITCHES: [&str; 7] =
+    ["filterEnv.invert", "lfo.retrigger", "lfo2.retrigger", SUB_DIRECT, "phase.restart", "noise.direct", "filter.warm"];
 
 /// The sub-oscillator's octave from oscillator 1: a number offered on a spin.
 pub const SUB_OCTAVE: &str = "sub.octave";

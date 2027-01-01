@@ -100,7 +100,7 @@ impl SynthVoice {
         };
         let x = match stage.routing {
             Filter2Routing::Serial => first,
-            Filter2Routing::Parallel => dry,
+            Filter2Routing::Parallel => self.dry_beside(b, dry),
         };
         let left = tap(self.filter2.step(x[0], &coefficients), stage.weights);
         let right = if b.is_stereo { tap(self.filter2_right.step(x[1], &coefficients), stage.weights) } else { left };
@@ -115,6 +115,17 @@ impl SynthVoice {
         [first[0] * first_gain + left * second_gain, first[1] * first_gain + right * second_gain]
     }
 
+    /// The input of a second filter in parallel, as late as the warm filter it is mixed with.
+    #[inline]
+    fn dry_beside(&mut self, b: &Block, dry: [f64; 2]) -> [f64; 2] {
+        let Some(stages) = b.warm_stages.filter(|_| !self.patch.bypass.filter) else {
+            return dry;
+        };
+        let [left, right] = &mut self.warm_filters;
+        let first = left.beside(dry[0], &stages);
+        [first, if b.is_stereo { right.beside(dry[1], &stages) } else { first }]
+    }
+
     /// `x` (left, right) through the main filter at `cutoff` Hz. The
     /// coefficients are the block's unless an LFO or an envelope moves them
     /// (`is_swept`) for this sample: a cutoff held for a block would step, as
@@ -124,8 +135,22 @@ impl SynthVoice {
     #[inline]
     pub(super) fn filter(&mut self, b: &Block, mods: &Mods, x: [f64; 2], cutoff: f64, is_swept: bool) -> [f64; 2] {
         let is_modulated = is_swept || is_moved(mods, Slot::Filter) || is_moved(mods, Slot::FilterQ);
+        let q = if is_modulated {
+            within(modulated(mods, b.q, Slot::FilterQ), crate::MIN_SYNTH_Q, crate::MAX_SYNTH_Q)
+        } else {
+            b.q
+        };
+        if let Some(at_rest) = b.warm_stages {
+            let stages = if is_modulated {
+                WarmStages::new(cutoff, q, b.filter_mode, b.filter_weights, b.is_steep, b.sample_rate)
+            } else {
+                at_rest
+            };
+            let [left, right] = &mut self.warm_filters;
+            let first = left.step(x[0], &stages);
+            return [first, if b.is_stereo { right.step(x[1], &stages) } else { first }];
+        }
         let stages = if is_modulated {
-            let q = within(modulated(mods, b.q, Slot::FilterQ), crate::MIN_SYNTH_Q, crate::MAX_SYNTH_Q);
             FilterStages::new(cutoff_coefficient(cutoff, b.sample_rate), 1.0 / q, b.filter_mode, b.is_steep)
         } else {
             b.filter_stages

@@ -1,12 +1,13 @@
 //! The synth editor's filter card: Filter and Filter 2 side by side, each
 //! with its head over its controls, Filter 1's response curve under its head
 //! and left of its faders. Filter 2 has no card of its own; its routing (in
-//! series or in parallel) is a spin in its head. The faders and the curve
+//! series or in parallel) is a spin in its head, as the switch of Filter's
+//! warm resonance is in its own. The faders and the curve
 //! take the height of the card's row.
 
 use crate::rect::Rect;
 use crate::synth_card::{Block, Card, HEAD_H, PAD_X, PAD_Y, PLOT_GAP, PLOT_W, Plot, Source, is_bypassed};
-use crate::synth_cells::{GAP, KNOB_H, push_head, push_head_spin, push_row};
+use crate::synth_cells::{GAP, KNOB_H, push_head, push_head_labelled, push_head_spin, push_row};
 use crate::synth_control::field_id;
 use crate::synth_family::BESIDE_GAP;
 use crate::synth_fields::field_cells;
@@ -17,6 +18,8 @@ use ordrumbox_engine::synth_model as model;
 pub(crate) const MERGED_GROUP: &str = model::FILTER2_GROUP;
 /// The field of Filter 2 whose spin stands in its head, not in its row.
 const HEAD_FIELD: &str = "filter2.routing";
+/// The switch of Filter that stands in its head, after its label.
+const HEAD_SWITCH: &str = "filter.warm";
 
 /// The card of Filter (`fi` in the groups) with Filter 2 (`f2i`) beside it.
 pub(crate) fn filter_block(source: &Source<'_, impl Fn(&str) -> Option<f64>>, (fi, f2i): (usize, usize)) -> Block {
@@ -24,16 +27,18 @@ pub(crate) fn filter_block(source: &Source<'_, impl Fn(&str) -> Option<f64>>, (f
     let mut items = Vec::new();
     let (x, y) = (PAD_X * s, PAD_Y * s);
     let top = y + HEAD_H * s;
-    let head_right = push_head(&mut items, source.draft, (model::FILTER_GROUP, fi), (x, y), s);
+    let mut head_right = push_head(&mut items, source.draft, (model::FILTER_GROUP, fi), (x, y), s);
+    let switch_id = field_id(source.fields, HEAD_SWITCH);
+    let (in_first_head, first_row): (Vec<_>, Vec<_>) =
+        field_cells(source.draft, model::FILTER_GROUP, source.fields, source.lfo)
+            .into_iter()
+            .partition(|c| Some(c.id) == switch_id);
+    for cell in in_first_head {
+        head_right = push_head_labelled(&mut items, cell, (head_right + BESIDE_GAP * s, y), s);
+    }
     let plot = Rect::new(x, top, PLOT_W * s, KNOB_H * s);
     let left = plot.right() + PLOT_GAP * s;
-    let first_right = push_row(
-        &mut items,
-        field_cells(source.draft, model::FILTER_GROUP, source.fields, source.lfo),
-        (left, top),
-        KNOB_H,
-        s,
-    );
+    let first_right = push_row(&mut items, first_row, (left, top), KNOB_H, s);
     let beside = first_right.max(head_right) + BESIDE_GAP * s;
     let mut second_head = push_head(&mut items, source.draft, (MERGED_GROUP, f2i), (beside, y), s);
     let head_id = field_id(source.fields, HEAD_FIELD);
@@ -96,6 +101,9 @@ mod tests {
         let routing = rect(HEAD_FIELD);
         assert!(routing.bottom() <= rect("filter2.type").y, "in the head: {routing:?}");
         assert!(routing.x > merged.x && routing.right() <= merged.right(), "{routing:?} {merged:?}");
+        // The warm switch in Filter's head, over its curve and its controls.
+        let warm = rect(HEAD_SWITCH);
+        assert!(warm.bottom() <= curve.y && warm.x > frame.x && warm.right() < merged.x, "{warm:?}");
         // The row is as tall as the noise card: the faders and the curve take its height.
         let foot = frame.bottom() - PAD_Y;
         assert!(curve.h > KNOB_H, "{curve:?}");

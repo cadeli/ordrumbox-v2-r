@@ -391,6 +391,8 @@ pub struct SynthPatch {
     pub filter_freq: f64,
     pub filter_q: f64,
     pub filter_slope: FilterSlope,
+    /// Whether the main filter's resonance saturates (`warm_filter.rs`).
+    pub is_filter_warm: bool,
     pub drive: f64,
     pub pitch_env: PitchEnv,
     pub sub_gain: f64,
@@ -463,6 +465,7 @@ impl Default for SynthPatch {
             filter_freq: 1000.0,
             filter_q: 0.7,
             filter_slope: FilterSlope::Db12,
+            is_filter_warm: false,
             drive: 0.0,
             pitch_env: PitchEnv { amount: 0.0, decay: PITCH_ENV_DECAY_DEFAULT },
             sub_gain: 0.0,

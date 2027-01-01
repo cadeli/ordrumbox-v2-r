@@ -115,6 +115,14 @@ pub(crate) fn push_head_spin(items: &mut Vec<Item>, Cell { id, kind, .. }: Cell,
     x + w
 }
 
+/// Push the switch of `cell` into a card's head at `x`, as [`push_head_spin`] does, its label on its left.
+pub(crate) fn push_head_labelled(items: &mut Vec<Item>, cell: Cell, (x, y): (i32, i32), s: Scale) -> i32 {
+    let label = cell.label.clone();
+    let switch_x = x + text_width(&label, s) + STACK_GAP * s;
+    items.push(Item::text(x, y + TITLE_Y * s, label, theme::muted(), s));
+    push_head_spin(items, cell, (switch_x, y), s)
+}
+
 /// The width of the head of card `group`: its power LED and its title.
 #[must_use]
 pub(crate) fn head_width(group: &str, s: Scale) -> i32 {
