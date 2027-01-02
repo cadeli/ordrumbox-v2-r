@@ -4,7 +4,6 @@
 
 use super::CopyScope;
 use super::Session;
-use super::session_chrome::EditorPane;
 use super::session_confirm::Pending;
 use super::session_loop_export::LoopExport;
 use super::session_note_tool::Tool;
@@ -77,7 +76,8 @@ impl Session {
             is_kit_editor_open: self.kit_editor.is_open(),
             is_track_editor_shown: self.is_track_editor_shown(),
             edits_notes: self.edits_notes(),
-            is_note_editor_shown: self.chrome.panes.is_shown(EditorPane::Note),
+            is_note_editor_shown: self.note_editor_shown(),
+            is_simple_view: self.chrome.panes.is_simple(),
             is_grid_shown: self.is_grid_shown(),
             shows_toasts: !self.flash.is_hidden,
             is_song_view_open: self.is_song_view_open(),

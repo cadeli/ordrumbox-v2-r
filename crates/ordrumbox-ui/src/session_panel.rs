@@ -11,14 +11,14 @@
 use ordrumbox_core::{Note, Pattern};
 
 use super::Session;
-use super::session_chrome::EditorPane;
 use super::session_types::{MainEditor, Workspace};
 use crate::control::Spec;
 use crate::editors::{
     self, FX_DEFS, FX_KNOBS, GENERATION_COMPOSE, GENERATION_DENSITY, GENERATION_ENGINE, GENERATION_GROOVY,
     GENERATION_MANUAL, GenerationRow, KIT_KNOBS, KNOB_BAR, LOOP_PROPS, NOTE_GROUPS, NOTE_KNOBS, NoteRow,
 };
-use crate::panel::{EditorTab, Id, Item, Kind, Skin};
+use crate::panel::{EditorTab, Id, Item, Kind, Skin, ViewButton};
+use crate::panes::EditorPane;
 use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::{frame, view};
@@ -98,7 +98,9 @@ impl Session {
     /// The track the track commands act on (M, S, copy, delete, lock...): the
     /// focused one, else the one the view shows as edited; `None` when nothing on screen says which.
     pub(super) fn edited_track(&self) -> Option<usize> {
-        let is_named = (self.is_track_editor_shown() && self.missing_instrument().is_none())
+        // The synth editor names the track beside its USE ON button.
+        let names_edited = self.is_track_editor_shown() || self.synth_open();
+        let is_named = (names_edited && self.missing_instrument().is_none())
             || self.is_pedals_open()
             || matches!(self.workspace, Workspace::PianoRoll | Workspace::Mixer | Workspace::Stage);
         self.focus_track().or_else(|| self.editor_track().filter(|_| is_named))
@@ -248,21 +250,44 @@ impl Session {
     }
 
     /// Width the track editor takes on the right of a `width`-wide window (0:
-    /// none). It is shown for every main editor (grid, piano roll, song, synth,
-    /// the kit editor) whenever it is toggled on and the window is wide enough.
+    /// none): each view shows or folds its own, and the window must be wide enough.
     pub fn track_editor_width(&self, width: i32, scale: Scale) -> i32 {
         if self.is_track_editor_shown() { track_editor_room(width, scale) } else { 0 }
     }
 
-    /// The track editor is not folded in the view shown (the song panel folds
-    /// its own, closed at first; JAM and the pedals have none).
+    /// The track editor is not folded in the view shown (JAM and the pedals have none).
     pub(super) fn is_track_editor_shown(&self) -> bool {
-        !self.is_jam_open() && !self.is_pedals_open() && self.chrome.panes.is_shown(self.track_editor_pane())
+        self.is_pane_shown(EditorPane::Track)
     }
 
-    /// The track editor of the view shown: the song panel's, or the grid's.
-    pub(super) fn track_editor_pane(&self) -> EditorPane {
-        if self.is_song_view_open() { EditorPane::SongTrack } else { EditorPane::Track }
+    /// The view shown has `pane` beside it, not folded.
+    pub(super) fn is_pane_shown(&self, pane: EditorPane) -> bool {
+        self.view_with_panes().is_some_and(|view| self.chrome.panes.is_shown(pane, view))
+    }
+
+    /// `pane` shown beside the view shown, if it has a place there.
+    pub(super) fn show_pane(&mut self, pane: EditorPane) {
+        if let Some(view) = self.view_with_panes() {
+            self.chrome.panes.set_shown(pane, view, true);
+        }
+    }
+
+    /// `pane` shown or folded beside the view shown.
+    pub(super) fn toggle_pane(&mut self, pane: EditorPane) {
+        if let Some(view) = self.view_with_panes() {
+            self.chrome.panes.toggle(pane, view);
+        }
+        self.chrome.widgets.focus = None;
+        self.chrome.widgets.close_dropdown();
+    }
+
+    /// The view whose editors are beside the main editor; none for the pedals.
+    pub(super) fn view_with_panes(&self) -> Option<ViewButton> {
+        match self.main_editor() {
+            MainEditor::Kit => Some(ViewButton::Kit),
+            MainEditor::Pedals => None,
+            _ => Some(self.workspace.view_button()),
+        }
     }
 
     /// The main editor shows the grid: its workspace, the kit editor closed.
@@ -289,7 +314,7 @@ impl Session {
 
     /// The track editor on its Generate tab.
     pub fn show_generation_tab(&mut self) {
-        self.chrome.panes.show(self.track_editor_pane());
+        self.show_pane(EditorPane::Track);
         self.editors.tab = EditorTab::Generate;
     }
 }

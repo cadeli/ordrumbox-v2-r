@@ -99,4 +99,25 @@ impl ViewButton {
             Self::Kit => "KIT",
         }
     }
+
+    /// The name of the view in `settings.json`.
+    #[must_use]
+    pub const fn setting(self) -> &'static str {
+        match self {
+            Self::Grid => "grid",
+            Self::Orbit => "orbit",
+            Self::PianoRoll => "pianoRoll",
+            Self::Synth => "synth",
+            Self::Mixer => "mixer",
+            Self::Stage => "stage",
+            Self::Kit => "kit",
+            Self::Song => "song",
+        }
+    }
+
+    /// The view named `name` in `settings.json`.
+    #[must_use]
+    pub fn from_setting(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|view| view.setting() == name)
+    }
 }

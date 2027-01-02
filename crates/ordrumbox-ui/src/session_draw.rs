@@ -1,7 +1,6 @@
 //! The session drawn: the window split and what it shows, and the frame.
 
 use super::Session;
-use super::session_chrome::EditorPane;
 use super::session_drag_preview::DragPreview;
 use super::session_overlay::Overlay;
 use super::session_types::{MainEditor, Workspace};
@@ -11,6 +10,7 @@ use crate::demo_browser::{self, DemoLayout};
 use crate::image::ScaledCache;
 use crate::menu::search::SearchLayout;
 use crate::panel::Item;
+use crate::panes::EditorPane;
 use crate::picker::PickerLayout;
 use crate::render_caches::RenderCaches;
 use crate::scale::Scale;
@@ -47,12 +47,12 @@ impl Session {
 
     /// The view shown edits notes: the grid, Orbit or the piano roll.
     pub(super) fn edits_notes(&self) -> bool {
-        matches!(self.main_editor(), MainEditor::Grid | MainEditor::Orbit | MainEditor::PianoRoll)
+        self.view_with_panes().is_some_and(|view| EditorPane::Note.has_place(view))
     }
 
     /// The note editor is shown, under a view that edits notes.
     pub(crate) fn note_editor_shown(&self) -> bool {
-        self.chrome.panes.is_shown(EditorPane::Note) && self.edits_notes()
+        self.is_pane_shown(EditorPane::Note)
     }
 
     /// What the window shows that sets the room the layout needs.
@@ -61,7 +61,7 @@ impl Session {
             track_editor: self.is_track_editor_shown(),
             // JAM is laid out for the smallest window of the grid alone.
             grid: self.is_grid_shown() || self.is_jam_open(),
-            note_editor: self.chrome.panes.is_shown(EditorPane::Note) && !self.is_jam_open(),
+            note_editor: self.note_editor_shown(),
         }
     }
 

@@ -7,9 +7,9 @@ use super::{run, session};
 use crate::command::Command;
 use crate::frame;
 use crate::panel::{EditorTab, Id, Kind, find};
+use crate::panes::EditorPane;
 use crate::play_mode::PlayMode;
 use crate::scale::Scale;
-use crate::session::session_chrome::EditorPane;
 use crate::test_support::SIZE;
 use crate::ui_input::Button;
 use ordrumbox_engine::AudioSide;
@@ -124,7 +124,7 @@ fn track_editor_ids(s: &Session) -> Vec<Id> {
 #[test]
 fn the_track_editor_is_greyed_out_in_a_pattern_without_the_instrument() {
     let mut s = without_bass(Workspace::Grid);
-    assert_eq!(s.track_editor_pane(), EditorPane::Track);
+    assert!(s.is_track_editor_shown());
     for tab in EditorTab::ALL {
         s.editors.tab = tab;
         assert_eq!(track_editor_ids(&s), [Id::TrackList], "{tab:?}: only the list of tracks is left");
@@ -149,7 +149,7 @@ fn the_track_editor_is_greyed_out_in_a_pattern_without_the_instrument() {
 fn the_note_editor_is_greyed_out_with_it() {
     for view in [Workspace::Grid, Workspace::Orbit, Workspace::PianoRoll] {
         let mut s = without_bass(view);
-        s.chrome.panes.show(EditorPane::Note);
+        s.show_pane(EditorPane::Note);
         let strip = s.body(WIDE).note;
         assert!(strip.h > 0, "{view:?}: the note editor is shown");
         let inside = |s: &Session| {

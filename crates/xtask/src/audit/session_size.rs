@@ -16,7 +16,7 @@ const MAX_IMPL_COUNT: usize = 122;
 const MAX_MODULE_COUNT: usize = 128;
 /// The times one of those modules names another that reaches it back. The
 /// methods of `Session` they call on each other are not seen.
-const MAX_KNOTTED_USE_COUNT: usize = 76;
+const MAX_KNOTTED_USE_COUNT: usize = 59;
 
 /// What to do instead of a new module or a new block.
 const NEW_SUBJECT: &str = "put the new subject in a module of the crate, given what it needs";

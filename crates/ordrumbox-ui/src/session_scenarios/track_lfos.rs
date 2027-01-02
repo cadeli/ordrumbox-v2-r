@@ -155,6 +155,7 @@ fn a_knob_shows_the_range_and_the_value_its_lfo_plays() {
         r#"{"patterns":[{"name":"p","tracks":[{"name":"KICK","pan":0.5,"panLfo":{"sync":"1/1","min":-1,"max":1}}]}]}"#,
     );
     s.run(Command::Mixer);
+    s.run(Command::TrackEditor);
     s.set_size(SIZE);
     let items = |s: &Session| s.panel_layout(SIZE.0, SIZE.1, SIZE.2).items;
     // Added to R 50: from L 50 to the right end, on both knobs of the pan.

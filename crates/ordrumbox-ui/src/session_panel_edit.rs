@@ -11,7 +11,6 @@ use ordrumbox_core::json::Value;
 use ordrumbox_engine::kit::edit::SampleField;
 use ordrumbox_logic::UndoStep;
 
-use super::session_chrome::EditorPane;
 use super::session_panel::{NoteTarget, history_label};
 use super::session_selection::DetachedNote;
 use super::{Session, session_instrument_menu};
@@ -19,6 +18,7 @@ use crate::editors::{self, ArpChange};
 use crate::file_request::FileTarget;
 use crate::menu_action::InstrumentAction;
 use crate::panel::{Dropdown, Id};
+use crate::panes::EditorPane;
 
 impl Session {
     /// View > Track editor.
@@ -29,9 +29,7 @@ impl Session {
         if self.is_pedals_open() {
             return self.say("the pedals take the track editor's place: their knobs are its FX tab");
         }
-        self.chrome.panes.toggle(self.track_editor_pane());
-        self.chrome.widgets.focus = None;
-        self.chrome.widgets.close_dropdown();
+        self.toggle_pane(EditorPane::Track);
     }
 
     /// View > Note editor.
@@ -39,9 +37,7 @@ impl Session {
         if !self.edits_notes() {
             return self.say("the note editor goes under the grid, Orbit and the piano roll");
         }
-        self.chrome.panes.toggle(EditorPane::Note);
-        self.chrome.widgets.focus = None;
-        self.chrome.widgets.close_dropdown();
+        self.toggle_pane(EditorPane::Note);
     }
 
     // ─── What the widgets do ─────────────────────────────────────────────────

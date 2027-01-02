@@ -46,6 +46,7 @@ mod orbit_view;
 mod output;
 mod overlay_key;
 mod panel;
+mod panes;
 mod pattern_ruler;
 mod pedal_view;
 mod piano_roll;

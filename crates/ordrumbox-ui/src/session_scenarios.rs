@@ -520,6 +520,8 @@ mod mcp_files;
 mod menu_commands;
 #[path = "session_scenarios/midi_in.rs"]
 mod midi_in;
+#[path = "session_scenarios/panes.rs"]
+mod panes;
 #[path = "session_scenarios/pedals.rs"]
 mod pedals;
 #[path = "session_scenarios/perform.rs"]

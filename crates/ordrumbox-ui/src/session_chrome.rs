@@ -16,6 +16,7 @@ use super::{
 use crate::lfo_popup::LfoPopup;
 use crate::meter;
 use crate::panel::{Dropdown, Entry, Id};
+use crate::panes::Panes;
 use crate::scale::Scale;
 use crate::theme;
 
@@ -214,80 +215,6 @@ pub(super) enum GridHold {
     Surface(super::session_jam::SurfaceHold),
 }
 
-/// A panel the window shows or folds around the main view.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum EditorPane {
-    /// The track editor, on the right.
-    Track,
-    /// The same beside the song panel, folded until asked for: it does not
-    /// act on the arrangement.
-    SongTrack,
-    /// The note editor, under the grid and the piano roll.
-    Note,
-}
-
-/// Which panels the window shows around the main view.
-#[derive(Debug, Clone, Copy)]
-pub(super) struct Panes {
-    is_track_editor_shown: bool,
-    is_song_track_editor_shown: bool,
-    is_note_editor_shown: bool,
-}
-
-impl Default for Panes {
-    fn default() -> Self {
-        Self { is_track_editor_shown: true, is_song_track_editor_shown: false, is_note_editor_shown: true }
-    }
-}
-
-impl Panes {
-    const fn shown_mut(&mut self, pane: EditorPane) -> &mut bool {
-        match pane {
-            EditorPane::Track => &mut self.is_track_editor_shown,
-            EditorPane::SongTrack => &mut self.is_song_track_editor_shown,
-            EditorPane::Note => &mut self.is_note_editor_shown,
-        }
-    }
-
-    /// Whether `pane` is shown.
-    pub(super) const fn is_shown(self, pane: EditorPane) -> bool {
-        match pane {
-            EditorPane::Track => self.is_track_editor_shown,
-            EditorPane::SongTrack => self.is_song_track_editor_shown,
-            EditorPane::Note => self.is_note_editor_shown,
-        }
-    }
-
-    /// `pane` folded if shown, else shown.
-    pub(super) const fn toggle(&mut self, pane: EditorPane) {
-        let shown = self.shown_mut(pane);
-        *shown = !*shown;
-    }
-
-    /// `pane` shown.
-    pub(super) const fn show(&mut self, pane: EditorPane) {
-        *self.shown_mut(pane) = true;
-    }
-
-    /// The compact view: the grid alone, the track editor and the note
-    /// editor folded away.
-    pub(super) const fn fold_editors(&mut self) {
-        self.is_track_editor_shown = false;
-        self.is_song_track_editor_shown = false;
-        self.is_note_editor_shown = false;
-    }
-
-    /// The simple view, folded; again, both editors shown.
-    const fn toggle_simple_view(&mut self) {
-        if self.is_track_editor_shown || self.is_note_editor_shown {
-            self.fold_editors();
-        } else {
-            self.is_track_editor_shown = true;
-            self.is_note_editor_shown = true;
-        }
-    }
-}
-
 /// A VU level below this is silence.
 const LEVEL_FLOOR: f32 = 0.001;
 
@@ -334,7 +261,7 @@ pub(super) struct Chrome {
     pub(super) row_window: crate::view::RowWindow,
     /// The note of the grid last clicked, and when: a second click soon after deletes it.
     pub(super) last_note_click: LastClick<(usize, usize)>,
-    /// The panels shown around the main view.
+    /// The editors shown beside each view.
     pub(super) panes: Panes,
     /// The zoom of the UI (`session_zoom.rs`).
     pub(super) zoom: session_zoom::Zoom,
@@ -379,10 +306,10 @@ impl Default for Chrome {
 }
 
 impl Chrome {
-    /// View > Simple view: the grid alone, the track editor and the note
-    /// editor folded; again, both shown.
+    /// View > Simple view: the track editor and the note editor folded in
+    /// every view; again, each view with those it has at first.
     pub(super) fn toggle_simple_view(&mut self) {
-        self.panes.toggle_simple_view();
+        self.panes.toggle_simple();
         self.widgets.focus = None;
         self.widgets.close_dropdown();
     }

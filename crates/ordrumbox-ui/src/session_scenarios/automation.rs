@@ -107,6 +107,7 @@ fn a_lane_taken_back_is_shown_and_re_enabled_on_its_own() {
         items.iter().filter(|item| item.kind == Kind::Mark { color: TAKEN_BACK }).count()
     };
     s.run(Command::Mixer);
+    s.run(Command::TrackEditor);
     assert_eq!((marks(&s), s.taken_back_lanes()), (0, vec![false]), "nothing taken back");
 
     s.set_value(Id::TrackVolume(0), 0.8);

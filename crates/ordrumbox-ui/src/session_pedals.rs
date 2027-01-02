@@ -13,6 +13,7 @@ use crate::frame;
 use crate::mixer::TrackKnob;
 use crate::output;
 use crate::panel::{EditorTab, Id, Item, JamControl, Kind, Skin};
+use crate::panes::EditorPane;
 use crate::pedal_view::{self, PedalLayout, PedalView, Player};
 use crate::rect::Rect;
 use crate::scale::Scale;
@@ -56,7 +57,7 @@ impl Session {
         self.editors.tab = tab;
         if self.is_pedals_open() {
             self.close_pedals();
-            self.chrome.panes.show(self.track_editor_pane());
+            self.show_pane(EditorPane::Track);
         }
     }
 

@@ -1,6 +1,6 @@
 //! Where the user left off: the pattern shown, the song selected, the
-//! view under the header, the play mode, the panels shown or folded and
-//! the synth editor's cards folded. They are kept in `settings.json`
+//! view under the header, the play mode, the editors each view shows or folds
+//! and the synth editor's cards folded. They are kept in `settings.json`
 //! (`resume`) at quit, and before the session is loaded again, and are read
 //! back at start. The pattern and
 //! the song are kept by id, so they are found again after a reorder.
@@ -8,8 +8,9 @@
 use std::path::Path;
 
 use super::Session;
-use super::session_chrome::EditorPane;
 use super::session_types::Workspace;
+use crate::panel::ViewButton;
+use crate::panes::{EditorPane, Panes};
 use crate::play_mode::PlayMode;
 use ordrumbox_core::json::{Object, Value};
 use ordrumbox_system::store;
@@ -19,23 +20,16 @@ const KEY: &str = "resume";
 /// The key, in `resume`, of the synth editor's cards folded.
 const SYNTH_FOLDED_KEY: &str = "synthFolded";
 
-impl Workspace {
-    /// The name of the view in `settings.json`.
-    const fn setting(self) -> &'static str {
-        match self {
-            Self::Grid => "grid",
-            Self::PianoRoll => "pianoRoll",
-            Self::Song => "song",
-            Self::Synth => "synth",
-            Self::Mixer => "mixer",
-            Self::Orbit => "orbit",
-            Self::Stage => "stage",
-        }
-    }
+/// The keys, in `resume`, of the views that show the track editor and of those that show the note editor.
+const TRACK_EDITOR_KEY: &str = "trackEditor";
+const NOTE_EDITOR_KEY: &str = "noteEditor";
+/// The song view's track editor, kept apart by an earlier release: read, never written.
+const SONG_TRACK_EDITOR_KEY: &str = "songTrackEditor";
 
+impl Workspace {
     /// The view named `name` in `settings.json`.
     fn from_setting(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|w| w.setting() == name)
+        Self::ALL.into_iter().find(|w| w.view_button().setting() == name)
     }
 }
 
@@ -48,26 +42,20 @@ const SONG_MODE: &str = "song";
 const SIMPLE_START: &str =
     "SPACE plays this pattern; a click on an empty step adds a note; File > Demos has more songs";
 
-/// An editor panel that is shown or folded.
+/// An editor that goes over the view shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum EditorPanel {
-    Track,
-    SongTrack,
-    Note,
-    /// The pedals over the view; before the kit editor, which goes over them.
+enum OverEditor {
+    /// The pedals; before the kit editor, which goes over them.
     Pedals,
     Kit,
 }
 
-impl EditorPanel {
-    const ALL: [Self; 5] = [Self::Track, Self::SongTrack, Self::Note, Self::Pedals, Self::Kit];
+impl OverEditor {
+    const ALL: [Self; 2] = [Self::Pedals, Self::Kit];
 
     /// Its key in `resume`.
     const fn key(self) -> &'static str {
         match self {
-            Self::Track => "trackEditor",
-            Self::SongTrack => "songTrackEditor",
-            Self::Note => "noteEditor",
             Self::Kit => "kitEditor",
             Self::Pedals => "pedals",
         }
@@ -101,7 +89,8 @@ impl Session {
         self.resume_song(place, &mut wrong);
         // The view first: a change of view closes the kit editor.
         self.resume_view(place, &mut wrong);
-        self.resume_panels(place, &mut wrong);
+        self.resume_panes(place, &mut wrong);
+        self.resume_over(place, &mut wrong);
         self.resume_synth_folded(place, &mut wrong);
         self.resume_mode(place, &mut wrong);
         self.message = message;
@@ -130,21 +119,32 @@ impl Session {
         }
     }
 
-    fn resume_panels(&mut self, place: &Object, wrong: &mut Vec<String>) {
-        for panel in EditorPanel::ALL {
-            let key = panel.key();
+    /// The editors beside each view.
+    fn resume_panes(&mut self, place: &Object, wrong: &mut Vec<String>) {
+        let panes = &mut self.chrome.panes;
+        for (key, pane) in [(TRACK_EDITOR_KEY, EditorPane::Track), (NOTE_EDITOR_KEY, EditorPane::Note)] {
+            if let Some(value) = place.get(key) {
+                panes.read_setting(pane, (key, value), wrong);
+            }
+        }
+        if let Some(is_shown) = place.get(SONG_TRACK_EDITOR_KEY).and_then(Value::as_bool) {
+            panes.set_shown(EditorPane::Track, ViewButton::Song, is_shown);
+        }
+    }
+
+    /// The pedals and the kit editor, over the view.
+    fn resume_over(&mut self, place: &Object, wrong: &mut Vec<String>) {
+        for editor in OverEditor::ALL {
+            let key = editor.key();
             let Some(value) = place.get(key) else { continue };
-            let Some(shown) = value.as_bool() else {
+            let Some(is_open) = value.as_bool() else {
                 wrong.push(format!("{key}: {} is not true or false, left as it was", value.to_json()));
                 continue;
             };
-            if shown != self.panel_shown(panel) {
-                match panel {
-                    EditorPanel::Track => self.chrome.panes.toggle(EditorPane::Track),
-                    EditorPanel::SongTrack => self.chrome.panes.toggle(EditorPane::SongTrack),
-                    EditorPanel::Note => self.chrome.panes.toggle(EditorPane::Note),
-                    EditorPanel::Kit => self.toggle_kit_editor(),
-                    EditorPanel::Pedals => self.toggle_pedals(),
+            if is_open != self.is_over(editor) {
+                match editor {
+                    OverEditor::Kit => self.toggle_kit_editor(),
+                    OverEditor::Pedals => self.toggle_pedals(),
                 }
             }
         }
@@ -187,18 +187,15 @@ impl Session {
 
     /// The first start: the simple view, the grid alone and nothing over it, one key away from a sound.
     fn start_simple(&mut self) {
-        self.chrome.panes.fold_editors();
+        self.chrome.panes = Panes::folded();
         self.message = SIMPLE_START.to_owned();
     }
 
-    /// Whether `panel` is shown.
-    fn panel_shown(&self, panel: EditorPanel) -> bool {
-        match panel {
-            EditorPanel::Track => self.chrome.panes.is_shown(EditorPane::Track),
-            EditorPanel::SongTrack => self.chrome.panes.is_shown(EditorPane::SongTrack),
-            EditorPanel::Note => self.chrome.panes.is_shown(EditorPane::Note),
-            EditorPanel::Kit => self.kit_editor.is_open(),
-            EditorPanel::Pedals => self.chrome.has_pedals,
+    /// Whether `editor` is over the view.
+    fn is_over(&self, editor: OverEditor) -> bool {
+        match editor {
+            OverEditor::Kit => self.kit_editor.is_open(),
+            OverEditor::Pedals => self.chrome.has_pedals,
         }
     }
 
@@ -211,10 +208,13 @@ impl Session {
         if let Some(song) = self.song() {
             place.insert("song", Value::from(song.id.as_str()));
         }
-        place.insert("view", Value::from(self.workspace.setting()));
+        place.insert("view", Value::from(self.workspace.view_button().setting()));
         place.insert("mode", Value::from(if self.is_song_mode() { SONG_MODE } else { PATTERN_MODE }));
-        for panel in EditorPanel::ALL {
-            place.insert(panel.key(), Value::from(self.panel_shown(panel)));
+        for (key, pane) in [(TRACK_EDITOR_KEY, EditorPane::Track), (NOTE_EDITOR_KEY, EditorPane::Note)] {
+            place.insert(key, self.chrome.panes.setting(pane));
+        }
+        for editor in OverEditor::ALL {
+            place.insert(editor.key(), Value::from(self.is_over(editor)));
         }
         let folded = self.synth_editor.folded().iter().map(|key| Value::from(key.as_str())).collect();
         place.insert(SYNTH_FOLDED_KEY, Value::Array(folded));
@@ -270,8 +270,8 @@ mod tests {
         assert_eq!(again.status, Vec::<String>::new());
         assert_eq!((again.pattern_index, again.editor.selected_song()), (2, 1));
         assert_eq!((again.workspace, again.mode), (Workspace::Grid, PlayMode::Song));
-        let panels = EditorPanel::ALL.map(|panel| again.panel_shown(panel));
-        assert_eq!(panels, [true, false, false, false, false]);
+        assert!(again.is_track_editor_shown() && !again.note_editor_shown());
+        assert_eq!(OverEditor::ALL.map(|editor| again.is_over(editor)), [false, false]);
     }
 
     #[test]
@@ -306,11 +306,11 @@ mod tests {
         assert_eq!(
             s.status,
             [
-                r#"settings.json: resume: no pattern "gone", the first one shown; no song 3, the first one selected; view: "tape" is not a view, the grid shown; noteEditor: "no" is not true or false, left as it was; mode: "tape" is not a mode, the pattern mode used"#
+                r#"settings.json: resume: no pattern "gone", the first one shown; no song 3, the first one selected; view: "tape" is not a view, the grid shown; noteEditor: "no" is not the views that show it, left as it was; mode: "tape" is not a mode, the pattern mode used"#
             ]
         );
         assert_eq!((s.pattern_index, s.editor.selected_song(), s.workspace), (0, 0, Workspace::Grid));
-        assert!(!s.chrome.panes.is_shown(EditorPane::Track), "what is right is used");
+        assert!(!s.is_track_editor_shown(), "what is right is used");
         std::fs::write(&path, r#"{"resume":1}"#).unwrap();
         let mut s = session(&path);
         s.load_resume();

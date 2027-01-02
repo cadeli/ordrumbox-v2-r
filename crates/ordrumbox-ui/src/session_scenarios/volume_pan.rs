@@ -3,6 +3,7 @@
 use super::session;
 use crate::command::Command;
 use crate::panel::{self, EditorTab, Id, Kind, LfoParam};
+use crate::panes::EditorPane;
 use crate::rect::Rect;
 use crate::scale::Scale;
 use crate::session::Session;
@@ -11,10 +12,11 @@ use crate::view::{Shown, min_window_size};
 const LIBRARY: &str =
     r#"{"patterns":[{"name":"p","tracks":[{"name":"KICK","volume":0.8,"pan":-0.2,"echoSend":0.25,"loopLength":6}]}]}"#;
 
-/// The session on `view`, in a window that shows everything.
+/// The session on `view`, the track editor beside it, in a window that shows everything.
 fn open(view: Command) -> Session {
     let (mut s, _) = session(LIBRARY);
     s.run(view);
+    s.show_pane(EditorPane::Track);
     let (width, height) = min_window_size(Scale::ONE, Shown::all());
     s.set_size((width, height, Scale::ONE));
     s

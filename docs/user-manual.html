@@ -126,7 +126,7 @@ cannot be chosen.</p>
 <ol>
   <li>Start <code>ordrumbox.exe</code>. Your library starts as the starter
       library, a funk song and a few beats, in the <strong>simple view</strong> the first time: the grid alone. <kbd>F2</kbd> shows the track editor,
-      <kbd>F7</kbd> the note editor, <strong>View › Simple view</strong> both at once; the next start opens as you left it.</li>
+      <kbd>F7</kbd> the note editor, <strong>View › Simple view</strong> both, in every view; the next start opens as you left it.</li>
   <li>Press <kbd>Space</kbd> (or click <strong>PLAY</strong>) to start and stop playback.</li>
   <li><strong>File › Demos...</strong> shows more songs by style: choose a tile, then a song or a pattern, and
       <kbd>Enter</kbd> copies it into your library and plays it (<kbd>Esc</kbd> closes).</li>
@@ -175,8 +175,8 @@ noted in <code>location.json</code> in the default folder. <strong>Help › Abou
 presets of its own and takes those. To start again from the starter library, use <strong>Help › Factory reset...</strong>
 (<a href="#updates">section 21</a>), or <strong>File › Load the starter library...</strong> for the library alone.</p>
 <p><strong>Where you left off.</strong> The app starts on the pattern and the song you had chosen, in the mode
-(pattern or song) and the view you had open (grid, Orbit, piano roll, song view, synth, mixer, stage), with the track editor, the note
-editor and the kit editor shown or hidden as you left them, and the pedals over the view if they were. It is written to <code>settings.json</code>
+(pattern or song) and the view you had open (grid, Orbit, piano roll, song view, synth, mixer, stage), with the track editor and the note
+editor shown or hidden in each view as you left them, the kit editor too, and the pedals over the view if they were. It is written to <code>settings.json</code>
 (<code>resume</code>) when you quit.</p>
 
 <!-- ───────────────────────────────────────────────────────────── -->
@@ -211,10 +211,12 @@ editor and the kit editor shown or hidden as you left them, and the pedals over 
 <tr><td><a href="#stage">Stage</a> (the mix seen from the listener's place)</td><td><kbd>Ctrl</kbd>+<kbd>6</kbd>, <strong>View › Stage</strong>, header <strong>STAGE</strong></td></tr>
 <tr><td><a href="#pedals">Pedals</a> (the effects of a track, over the main editor)</td><td><strong>PEDALS</strong> at the top right of the track editor, <strong>View › Pedals</strong></td></tr>
 <tr><td>Kit editor (over the main editor)</td><td><kbd>Ctrl</kbd>+<kbd>K</kbd>, <strong>View › Kit editor</strong>, <strong>Kit › Kit editor</strong>, header <strong>KIT</strong></td></tr>
-<tr><td>Track editor (right edge)</td><td><kbd>F2</kbd>, <strong>View › Track editor</strong> or header <strong>TRACK</strong> shows or folds it</td></tr>
-<tr><td>Note editor (under the grid, Orbit and the piano roll)</td><td><kbd>F7</kbd>, <strong>View › Note editor</strong> or header <strong>NOTE</strong> shows or folds it; the other views have no place for it, and say so</td></tr>
-<tr><td>Simple view: the grid alone</td><td><strong>View › Simple view</strong> folds the track editor and the note editor, or shows them both. The program starts so the first time.</td></tr>
+<tr><td>Track editor (right edge)</td><td><kbd>F2</kbd>, <strong>View › Track editor</strong> or header <strong>TRACK</strong> shows or folds it in the view shown; each view keeps its own</td></tr>
+<tr><td>Note editor (under the grid, Orbit and the piano roll)</td><td><kbd>F7</kbd>, <strong>View › Note editor</strong> or header <strong>NOTE</strong> shows or folds it in the view shown; the other views have no place for it, and say so</td></tr>
+<tr><td>Simple view: the grid alone</td><td><strong>View › Simple view</strong> folds the track editor and the note editor in every view, or puts each view back as it is at first. The program starts so the first time.</td></tr>
 </table>
+<p>At first, the grid, Orbit, the piano roll and the kit editor show the track editor; the mixer, the synth editor and the song view
+fold it, and have the whole width. Show or fold it in a view and that view stays so, at the next start too.</p>
 <p><kbd>Ctrl</kbd>+<kbd>1</kbd> to <kbd>Ctrl</kbd>+<kbd>8</kbd> show the views in the order of the header's buttons, for keyboards whose F keys want Fn too; <kbd>Ctrl</kbd>+<kbd>9</kbd> is the track editor.
 A view's key, or its header button, pressed again goes back to the grid.
 In Orbit, the song view, piano roll, synth editor, mixer and stage, <kbd>Esc</kbd> also goes back to the grid; from the pedals, it goes back to the view under them.
@@ -364,9 +366,9 @@ commands found are listed with their menu and their shortcut, those that cannot 
 <h3>View</h3>
 <table>
 <tr><th>Command</th><th>Shortcut</th><th>What it does</th></tr>
-<tr><td>Track editor</td><td><kbd>F2</kbd>, <kbd>Ctrl</kbd>+<kbd>9</kbd></td><td>Show / fold the track editor on the right.</td></tr>
+<tr><td>Track editor</td><td><kbd>F2</kbd>, <kbd>Ctrl</kbd>+<kbd>9</kbd></td><td>Show / fold the track editor on the right of the view shown.</td></tr>
 <tr><td>Note editor</td><td><kbd>F7</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd></td><td>Show / fold the note editor under the grid, Orbit and the piano roll.</td></tr>
-<tr><td>Simple view</td><td></td><td>The grid alone (both editors folded), or both editors shown again.</td></tr>
+<tr><td>Simple view</td><td></td><td>Both editors folded in every view, or each view with those it has at first.</td></tr>
 <tr><td>Grid</td><td><kbd>F5</kbd>, <kbd>Ctrl</kbd>+<kbd>1</kbd></td><td>The pattern grid as main editor.</td></tr>
 <tr><td>Orbit</td><td><kbd>Ctrl</kbd>+<kbd>2</kbd></td><td>The pattern on a record as main editor (<a href="#orbit">Orbit</a>).</td></tr>
 <tr><td>Piano roll</td><td><kbd>F4</kbd>, <kbd>Ctrl</kbd>+<kbd>3</kbd></td><td>The piano roll as main editor.</td></tr>
@@ -442,7 +444,7 @@ commands found are listed with their menu and their shortcut, those that cannot 
 <tr><td>Binaural (headphones)</td><td></td><td>Each track heard from its place on the stage, on headphones (<a href="#binaural">Binaural</a>).</td></tr>
 <tr><td>Tap tempo</td><td><kbd>F8</kbd></td><td>Tap on the beat; a pause of 2 seconds starts the count again.</td></tr>
 <tr><td>Panic</td><td><kbd>F10</kbd></td><td>Cut every sound at once, the echoes and reverbs that ring on included; the pattern or the song plays on. Once stopped, it silences what is left. Also <strong>PANIC</strong> in the PLAY card, beside <strong>CLICK</strong> (metronome), <strong>TAP</strong> and the <strong>MASTER</strong> volume (the mixer's).</td></tr>
-<tr><td>Mute track</td><td><kbd>M</kbd>, <kbd>1</kbd>–<kbd>9</kbd></td><td>Mute the cursor's track, else the one the track editor, the piano roll, the mixer or the stage shows; or track 1–9.</td></tr>
+<tr><td>Mute track</td><td><kbd>M</kbd>, <kbd>1</kbd>–<kbd>9</kbd></td><td>Mute the cursor's track, else the one the track editor, the piano roll, the synth editor, the mixer or the stage shows; or track 1–9.</td></tr>
 <tr><td>Solo track</td><td><kbd>S</kbd>, <kbd>Shift</kbd>+<kbd>1</kbd>–<kbd>9</kbd></td><td>Solo the focused track, or track 1–9.</td></tr>
 <tr><td>Hear track</td><td><kbd>Q</kbd>–<kbd>P</kbd></td><td>Play the sound of track 1–10 once.</td></tr>
 </table>
@@ -1203,7 +1205,7 @@ and M S boxes, and the track editor's knobs that have a lane (Volume, Pan, Cutof
 
 <!-- ───────────────────────────────────────────────────────────── -->
 <h2 id="synth">12. Synth editor</h2>
-<p><kbd>F6</kbd>. Edits the synth preset of the track editor's track (else the first preset). Every change plays
+<p><kbd>F6</kbd>. Edits the synth preset of the track editor's track (else the first preset). The track editor is folded in this view until <kbd>F2</kbd> shows it. Every change plays
 at once. The presets you add, change or delete are part of the library: saved with it, exported with File › Export library, and each change is an undo step (a knob turned is one).
 A built-in preset you have not changed plays as the assets hold it.</p>
 <p><strong>Keyboard as a piano.</strong> In the synth editor and the kit editor the computer keyboard plays the
@@ -1428,7 +1430,7 @@ change the kit: select it yourself.</p>
 <h2 id="output">14. Mixer</h2>
 <p>A main view as the grid is (<kbd>F12</kbd>, <strong>View › Mixer</strong>, the header's <strong>MIX</strong>):
 a strip for each track of the pattern, then the shared <strong>Echo</strong> and <strong>Reverb</strong> returns,
-then the <strong>Master</strong> bus. The track editor stays on the right.</p>
+then the <strong>Master</strong> bus. The track editor is folded in this view until <kbd>F2</kbd> shows it.</p>
 <figure>
   <img src="images/screenshots/mixer.png" alt="The mixer: a strip per track with its three EQ gains, echo and reverb sends, pan, mute, solo and fader, the Echo and Reverb returns, the Master bus with its compressor, and the output spectrum">
   <figcaption>The mixer: the tracks' strips, the Echo and Reverb returns, the Master bus and its volume, and under them the output spectrum.</figcaption>

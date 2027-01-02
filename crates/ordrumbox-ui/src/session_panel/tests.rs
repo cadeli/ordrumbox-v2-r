@@ -544,7 +544,7 @@ fn the_pattern_menu_renames_and_describes() {
 }
 
 #[test]
-fn the_track_editor_stays_with_every_main_editor() {
+fn the_track_editor_goes_beside_every_main_editor() {
     let mut s = session();
     // The grid: its volume sliders and the track editor together; the
     // master now sits in the header, in every view.
@@ -562,6 +562,8 @@ fn the_track_editor_stays_with_every_main_editor() {
     // The mixer too.
     s.toggle_song_view();
     s.toggle_mixer();
+    assert_eq!(s.panel_layout(SIZE.0, SIZE.1, SIZE.2).right, 0);
+    s.toggle_track_editor();
     let layout = s.panel_layout(SIZE.0, SIZE.1, SIZE.2);
     assert!(layout.items.iter().any(|i| matches!(i.id, Some(Id::Master(_)))));
     assert!(layout.right > 0);
