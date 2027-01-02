@@ -352,7 +352,8 @@ saying why (`// audit: allow(<rule>): <why>` for the audit).
 - **Do not** add a `session_*.rs` or an `impl Session` block: each reaches every
   field of `Session`. A new subject is a module of the crate that knows nothing
   of it, private fields and all, given what it needs or saying what to do
-  (`roll_state.rs`); the session only applies it. The audit holds the count.
+  (`roll_state.rs`); the session only applies it. The audit holds the count, and
+  that of the uses in the cycles between the modules of `session.rs`.
 - **Do not** let a view mutate the model directly. A view reads state and
   returns a command; `Session` applies it as one undo step.
 - **Do not** use a global, a `static mut`, a `thread_local` or a singleton to

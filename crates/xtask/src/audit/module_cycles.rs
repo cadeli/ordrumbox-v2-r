@@ -20,7 +20,17 @@ pub(super) fn check(files: &[Source]) -> Vec<Finding> {
     for file in files {
         crates.entry(&file.crate_name).or_default().push(file);
     }
-    crates.into_values().flat_map(|files| crate_findings(&uses(&files))).collect()
+    crates.into_values().flat_map(|files| crate_findings(&uses(&files, None))).collect()
+}
+
+/// How many times a module that `parent` (a module of the root of a crate made
+/// of `files`) declares uses another one that reaches it back.
+pub(super) fn knotted_use_count(files: &[&Source], parent: &str) -> usize {
+    let uses = uses(files, Some(parent));
+    let knotted = |cycle: &BTreeSet<&str>| -> usize {
+        cycle.iter().map(|module| used_by(&uses, module).filter(|used| cycle.contains(used)).count()).sum()
+    };
+    cycles(&uses).iter().map(knotted).sum()
 }
 
 /// The findings of a crate whose modules use each other as `uses` says: a
@@ -93,14 +103,15 @@ fn shortest_cycle<'a>(uses: &'a Uses, module: &'a str) -> Option<Vec<&'a str>> {
     None
 }
 
-/// What the modules of the crate made of `files` use of each other.
-fn uses(files: &[&Source]) -> Uses {
-    let root = Root::new(files);
+/// What the modules of the crate made of `files` use of each other: those of
+/// its root, or those that `parent`, a module of the root, declares by a `#[path]`.
+fn uses(files: &[&Source], parent: Option<&str>) -> Uses {
+    let root = Root::new(files, parent);
     let mut uses = Uses::new();
     for file in files {
         let Some(module) = root.module_of(file) else { continue };
         for (line, path) in paths(&strip_lines(file.code())) {
-            let Some(name) = name_at_root(&path, depth(file)) else { continue };
+            let Some(name) = name_at_root(&path, depth(file), parent) else { continue };
             if let Some(used) = root.home(name).filter(|used| *used != module) {
                 let place = || format!("{}:{line}", file.path);
                 uses.entry(module.to_owned()).or_default().entry(used.to_owned()).or_insert_with(place);
@@ -110,7 +121,7 @@ fn uses(files: &[&Source]) -> Uses {
     uses
 }
 
-/// What the root of a crate (`lib.rs`, `main.rs`) says of its modules.
+/// What the root of a crate (`lib.rs`, `main.rs`), or a module taken as one, says of its modules.
 #[derive(Debug, Default)]
 struct Root {
     modules: BTreeSet<String>,
@@ -121,7 +132,7 @@ struct Root {
 }
 
 impl Root {
-    fn new(files: &[&Source]) -> Self {
+    fn new(files: &[&Source], parent: Option<&str>) -> Self {
         let mut root = Self::default();
         for file in files {
             let from_src = from_src(file);
@@ -130,7 +141,8 @@ impl Root {
                 let folder = from_src.rsplit_once('/').map_or(String::new(), |(folder, _)| format!("{folder}/"));
                 root.declared_by.insert(format!("{folder}{named}"), from_src.to_owned());
             }
-            if !is_root(file) {
+            let is_taken = parent.map_or_else(|| is_root(file), |parent| from_src == parent);
+            if !is_taken {
                 continue;
             }
             let code = strip_lines(file.code());
@@ -188,11 +200,18 @@ fn depth(file: &Source) -> usize {
 }
 
 /// The name that `path`, in a file `depth` modules under the root, takes at
-/// the root: after `crate`, or after as many `super` as it is deep.
-fn name_at_root(path: &[String], depth: usize) -> Option<&str> {
+/// the root: after `crate` (and `parent`, when it is the root), or after as
+/// many `super` as it is deep.
+fn name_at_root<'a>(path: &'a [String], depth: usize, parent: Option<&str>) -> Option<&'a str> {
+    if path.first().is_some_and(|name| name == "crate") {
+        let inside = match parent {
+            Some(parent) => path[1..].strip_prefix(&[parent.to_owned()])?,
+            None => &path[1..],
+        };
+        return inside.first().map(String::as_str);
+    }
     let climbed = path.iter().take_while(|name| *name == "super").count();
-    let start = if path.first().is_some_and(|name| name == "crate") { 1 } else { climbed };
-    (start == 1 && climbed == 0 || climbed == depth).then(|| path.get(start).map(String::as_str))?
+    (climbed == depth).then(|| path.get(climbed).map(String::as_str))?
 }
 
 /// The paths of the stripped `code` with their line (from 1): those of a
@@ -262,7 +281,7 @@ mod tests {
     fn found(files: &[(&str, &str)]) -> Vec<String> {
         let files: Vec<Source> =
             files.iter().map(|(path, text)| Source::new(format!("crates/demo/src/{path}"), "demo", text)).collect();
-        let findings = crate_findings(&uses(&files.iter().collect::<Vec<_>>()));
+        let findings = crate_findings(&uses(&files.iter().collect::<Vec<_>>(), None));
         findings.into_iter().map(|finding| finding.message).collect()
     }
 
@@ -325,5 +344,28 @@ mod tests {
             ("b.rs", "use crate::a;"),
         ];
         assert_eq!(found(&files).len(), 1);
+    }
+
+    #[test]
+    fn the_modules_a_module_declares_are_counted_where_they_use_each_other() {
+        let parent = "#[path = \"s_a.rs\"]\nmod s_a;\n#[path = \"s_b.rs\"]\nmod s_b;\n#[path = \"s_c.rs\"]\nmod s_c;\nuse s_a::Kept;";
+        let count = |a: &str, b: &str, b_part: &str| {
+            let files = [
+                ("lib.rs", "mod s;\nmod b;"),
+                ("s.rs", parent),
+                ("s_a.rs", a),
+                ("s_b.rs", b),
+                ("s_b/part.rs", b_part),
+                ("s_c.rs", "use super::{s_a, s_b};"),
+            ];
+            let files = files.map(|(path, text)| Source::new(format!("crates/demo/src/{path}"), "demo", text));
+            knotted_use_count(&files.iter().collect::<Vec<_>>(), "s")
+        };
+        assert_eq!(count("use super::s_b;", "", ""), 0, "one way only");
+        assert_eq!(count("use super::s_b;", "use super::Kept;", ""), 2, "by a name the parent holds");
+        assert_eq!(count("use super::s_b;", "use crate::s::s_a;", ""), 2);
+        assert_eq!(count("use super::s_b;", "", "use super::super::s_a;"), 2);
+        assert_eq!(count("use super::{s_b, s_c};", "use super::s_a;", ""), 5, "a third joins: each use counts");
+        assert_eq!(count("use super::s_b;", "use crate::s_a;", ""), 0, "the root's, not the parent's");
     }
 }
