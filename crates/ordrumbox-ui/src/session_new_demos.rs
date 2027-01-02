@@ -8,7 +8,7 @@ use ordrumbox_logic::new_demos::{self, KnownDemos};
 
 use super::Session;
 use super::session_user_data::read_library;
-use crate::store;
+use ordrumbox_system::store;
 
 /// The setting holding the ids of the demos offered.
 const DEMOS_KEY: &str = "demos";

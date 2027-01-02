@@ -11,8 +11,8 @@ use super::Session;
 use super::session_chrome::EditorPane;
 use super::session_types::Workspace;
 use crate::play_mode::PlayMode;
-use crate::store;
 use ordrumbox_core::json::{Object, Value};
+use ordrumbox_system::store;
 
 /// The key of the place in `settings.json`.
 const KEY: &str = "resume";

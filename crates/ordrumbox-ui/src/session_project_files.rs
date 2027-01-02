@@ -15,10 +15,10 @@ use crate::frame;
 use crate::menu_action::MenuAction;
 use crate::panel::{Dropdown, Id};
 use crate::rect::Rect;
-use crate::store;
 use crate::view::NoticeButton;
 use ordrumbox_core::{Library, ProjectRecord};
 use ordrumbox_logic::OPEN_PROJECT;
+use ordrumbox_system::store;
 use std::path::Path;
 
 /// The undo step of File > Import library.

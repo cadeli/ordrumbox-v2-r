@@ -41,7 +41,7 @@ pub const DEVICE_KEY: &str = "audioDevice";
 /// starts the sound.
 pub fn chosen_device(settings_file: Option<&Path>) -> Result<Option<String>, String> {
     let Some(path) = settings_file else { return Ok(None) };
-    let value = crate::store::load_setting(path, DEVICE_KEY)?;
+    let value = ordrumbox_system::store::load_setting(path, DEVICE_KEY)?;
     Ok(value.and_then(|v| v.as_str().map(str::to_owned)).filter(|name| !name.is_empty()))
 }
 

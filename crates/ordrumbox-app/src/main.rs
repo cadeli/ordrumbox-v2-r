@@ -56,7 +56,7 @@ struct App {
     midi_chosen: Option<ordrumbox_ui::MidiSettings>,
     /// What the MIDI ports share with the sound output.
     midi_links: audio::MidiLinks,
-    waker: ordrumbox_ui::Waker,
+    waker: ordrumbox_system::Waker,
     /// The file dialog open, if any.
     dialog: Option<dialog::Open>,
     /// The cursor the window shows, as the UI last asked for it.
@@ -89,7 +89,7 @@ impl App {
     /// opened with the same settings; what failed to open is tried again.
     fn open_midi(&mut self) -> Vec<String> {
         let mut said = Vec::new();
-        let chosen = match ordrumbox_ui::MidiSettings::load(ordrumbox_ui::settings_path().as_deref()) {
+        let chosen = match ordrumbox_ui::MidiSettings::load(ordrumbox_system::store::settings_path().as_deref()) {
             Ok((chosen, issues)) => {
                 said.extend(issues);
                 chosen
@@ -385,7 +385,7 @@ impl ApplicationHandler for App {
         }
         self.is_saved = true;
         if let Err(unsaved) = self.ui.session.save_at_exit() {
-            eprintln!("{}", ordrumbox_ui::report_startup_error(&unsaved));
+            eprintln!("{}", ordrumbox_system::startup_error::report(ordrumbox_ui::BUILD, &unsaved));
         }
     }
 }
@@ -497,7 +497,7 @@ const fn pixel_count(side: NonZeroU32) -> usize {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // `ordrumbox --mcp`, started by an MCP client: the bridge to the window.
     if std::env::args_os().nth(1).is_some_and(|arg| arg == "--mcp") {
-        return Ok(ordrumbox_ui::run_mcp_bridge()?);
+        return Ok(ordrumbox_system::mcp_link::run_bridge(&ordrumbox_ui::MCP_OFFER)?);
     }
     // `ordrumbox --version`: which build this is.
     if std::env::args_os().nth(1).is_some_and(|arg| arg == "--version") {
@@ -505,10 +505,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     }
     // A panic from here on, of any thread, leaves a report.
-    let crash_log = ordrumbox_ui::install_crash_log();
+    let crash_log = ordrumbox_system::crash_log::install(ordrumbox_ui::BUILD);
     // A failure from here on keeps the window from opening: told where the
     // user sees it, not on stderr only.
-    open_window(crash_log).map_err(|e| ordrumbox_ui::report_startup_error(&e.to_string()).into())
+    open_window(crash_log)
+        .map_err(|e| ordrumbox_system::startup_error::report(ordrumbox_ui::BUILD, &e.to_string()).into())
 }
 
 /// The files given on the command line ("open with").
@@ -519,16 +520,16 @@ fn open_arguments(session: &mut Session) {
 }
 
 /// The window, until the user quits it.
-fn open_window(crash_log: ordrumbox_ui::CrashLog) -> Result<(), Box<dyn std::error::Error>> {
+fn open_window(crash_log: ordrumbox_system::crash_log::CrashLog) -> Result<(), Box<dyn std::error::Error>> {
     // No text without it: stop with where it was looked for.
     ordrumbox_ui::load_font()?;
     // One window per data folder: asked before anything is read or written.
-    let Some(instance) = ordrumbox_ui::enter_single_instance(dialog::ask_yes_no) else {
+    let Some(instance) = ordrumbox_system::single_instance::enter(dialog::ask_yes_no) else {
         return Ok(());
     };
     let event_loop = EventLoop::new()?;
     let proxy = event_loop.create_proxy();
-    let waker = ordrumbox_ui::Waker::new(move || match proxy.send_event(()) {
+    let waker = ordrumbox_system::Waker::new(move || match proxy.send_event(()) {
         // Closed: the app is quitting, there is nothing to wake.
         Ok(()) | Err(EventLoopClosed(())) => {}
     });

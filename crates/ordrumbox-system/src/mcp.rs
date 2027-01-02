@@ -1,8 +1,8 @@
 //! The Model Context Protocol server: JSON-RPC 2.0 messages, one per line,
 //! and the tools an AI client may call. The tools act on the running app:
 //! `ordrumbox --mcp` (`mcp_link.rs`) answers the protocol and passes each
-//! tool call to the window, where the session runs it (`session_mcp.rs`) as
-//! one undo step.
+//! tool call to the window, where the session runs it as one undo step.
+//! What the server offers, the program says ([`Offer`]).
 //!
 //! Tool and parameter names stay as clients know them; the track and note
 //! settings are named by their keys in the files this app writes (their
@@ -11,10 +11,9 @@
 use ordrumbox_core::json::{self, Object, Value};
 use ordrumbox_logic::tools::object;
 
-pub use catalog::{GENERATION_RULE, tools};
+pub use renamed::RENAMED_TOOLS;
 use renamed::{tool_arguments, tool_name};
 
-mod catalog;
 mod renamed;
 
 /// Protocol versions this server speaks, newest first.
@@ -41,18 +40,14 @@ impl ErrorCode {
     }
 }
 
-/// What the client is told about the server at `initialize`.
-const INSTRUCTIONS: &str = "Controls the orDrumbox window running on this computer: every edit is \
-shown at once and saved. An edit of the library (patterns, songs, synth presets) is one step of \
-Edit > Undo; so is a change of the master or the returns; the kit tools are not undone, and normalizeKit and \
-replaceKitSample write audio files: ask the user first. Patterns are named by \
-their name (any case) and hold tracks named by their instrument (KICK, SNARE, CHH...: \
-listAllInstrumentsNames); a note's place is an absolute step, beat * stepsPerBeat + step. \
-Write patterns yourself, note by note (addNotesToPattern, updateTrack). orDrumbox's automatic \
-generation (generatePattern, regeneratePattern, regenerateTrack, randomizeTrack, toggleGeneration, \
-togglePatternAuto, togglePatternPerform, setPatternMacro, and a track's autoMode) is only for when the user explicitly \
-asks for it, in words such as \"generate\", \"auto mode\" or \"random\": a request for a style, a \
-groove or a song is not such a request.";
+/// What a server offers its clients.
+#[derive(Debug, Clone, Copy)]
+pub struct Offer {
+    /// What the client is told about the server at `initialize`.
+    pub instructions: &'static str,
+    /// The tools, as `tools/list` gives them.
+    pub tools: fn() -> Value,
+}
 
 /// A JSON-RPC answer to request `id`.
 fn reply(id: &Value, outcome: Result<Value, (ErrorCode, String)>) -> Value {
@@ -79,21 +74,25 @@ fn tool_result(outcome: Result<Value, String>) -> Value {
 
 /// The answer to `initialize`: the client's protocol version when this
 /// server speaks it, else the newest.
-fn initialize(params: Option<&Value>) -> Value {
+fn initialize(params: Option<&Value>, instructions: &str) -> Value {
     let asked = params.and_then(|p| p.get("protocolVersion")).and_then(Value::as_str);
     let version = asked.filter(|v| PROTOCOL_VERSIONS.contains(v)).unwrap_or(PROTOCOL_VERSIONS[0]);
     object([
         ("protocolVersion", Value::from(version)),
         ("capabilities", object([("tools", Value::Object(Object::new()))])),
         ("serverInfo", object([("name", Value::from("ordrumbox")), ("version", Value::from(crate::version::CURRENT))])),
-        ("instructions", Value::from(INSTRUCTIONS)),
+        ("instructions", Value::from(instructions)),
     ])
 }
 
 /// The answer to one line (`None` for a notification, which gets none):
 /// to one message, or to a batch of them (JSON-RPC 2.0), one answer for each
-/// request of it; `call` runs a tool, by name, on its arguments.
-pub fn answer(line: &str, call: &mut impl FnMut(&str, &Value) -> Result<Value, String>) -> Option<String> {
+/// request of it, by a server that offers `offer`; `call` runs a tool, by name, on its arguments.
+pub fn answer(
+    line: &str,
+    offer: &Offer,
+    call: &mut impl FnMut(&str, &Value) -> Result<Value, String>,
+) -> Option<String> {
     let message = match json::parse(line) {
         Ok(message) => message,
         Err(e) => return Some(reply(&Value::Null, Err((ErrorCode::ParseError, format!("not JSON: {e}")))).to_json()),
@@ -103,16 +102,20 @@ pub fn answer(line: &str, call: &mut impl FnMut(&str, &Value) -> Result<Value, S
             Some(reply(&Value::Null, Err((ErrorCode::InvalidRequest, "an empty batch".into()))))
         }
         Value::Array(batch) => {
-            let answers: Vec<Value> = batch.iter().filter_map(|message| answer_message(message, call)).collect();
+            let answers: Vec<Value> = batch.iter().filter_map(|message| answer_message(message, offer, call)).collect();
             (!answers.is_empty()).then_some(Value::Array(answers))
         }
-        message => answer_message(message, call),
+        message => answer_message(message, offer, call),
     };
     answer.map(|answer| answer.to_json())
 }
 
 /// The answer to one message, as [`answer`].
-fn answer_message(message: &Value, call: &mut impl FnMut(&str, &Value) -> Result<Value, String>) -> Option<Value> {
+fn answer_message(
+    message: &Value,
+    offer: &Offer,
+    call: &mut impl FnMut(&str, &Value) -> Result<Value, String>,
+) -> Option<Value> {
     if message.as_object().is_none() {
         return Some(reply(&Value::Null, Err((ErrorCode::InvalidRequest, "not an object".into()))));
     }
@@ -127,9 +130,9 @@ fn answer_message(message: &Value, call: &mut impl FnMut(&str, &Value) -> Result
     };
     let params = message.get("params");
     let outcome = match method {
-        "initialize" => Ok(initialize(params)),
+        "initialize" => Ok(initialize(params, offer.instructions)),
         "ping" => Ok(Value::Object(Object::new())),
-        "tools/list" => Ok(object([("tools", tools())])),
+        "tools/list" => Ok(object([("tools", (offer.tools)())])),
         "tools/call" => match params.and_then(|p| p.get("name")).and_then(Value::as_str) {
             Some(name) => {
                 let empty = Value::Object(Object::new());
@@ -149,27 +152,16 @@ fn answer_message(message: &Value, call: &mut impl FnMut(&str, &Value) -> Result
 
 #[cfg(test)]
 mod tests {
-    use super::renamed::RENAMED_TOOLS;
     use super::*;
+
+    const OFFER: Offer = Offer { instructions: "", tools: || Value::Array(Vec::new()) };
 
     fn run(line: &str) -> Value {
         let mut call = |name: &str, args: &Value| match name {
             "echo" => Ok(args.clone()),
             _ => Err(format!("Unknown tool: {name}")),
         };
-        json::parse(&answer(line, &mut call).unwrap()).unwrap()
-    }
-
-    #[test]
-    fn a_renamed_tool_answers_to_its_old_name() {
-        let tools = tools();
-        let tools = tools.as_array().unwrap();
-        let named = |name: &str| tools.iter().any(|t| t.get("name").and_then(Value::as_str) == Some(name));
-        for (old, new) in RENAMED_TOOLS {
-            assert_eq!(tool_name(old), new);
-            assert!(named(new) && !named(old), "{old} listed as {new} only");
-        }
-        assert_eq!(tool_name("play"), "play");
+        json::parse(&answer(line, &OFFER, &mut call).unwrap()).unwrap()
     }
 
     #[test]
@@ -209,7 +201,7 @@ mod tests {
         assert_eq!(code(&run(bad)), Some(f64::from(ErrorCode::InvalidParams.code())));
         assert_eq!(run(r#"{"jsonrpc":"2.0","id":6,"method":"ping"}"#).get("result").unwrap().to_json(), "{}");
         assert_eq!(
-            answer(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#, &mut |_, _| Ok(Value::Null)),
+            answer(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#, &OFFER, &mut |_, _| Ok(Value::Null)),
             None
         );
     }
@@ -229,6 +221,6 @@ mod tests {
         assert_eq!(code(&run("[1]").as_array().unwrap()[0]), invalid);
         assert_eq!(code(&run("42")), invalid);
         let notifications = r#"[{"jsonrpc":"2.0","method":"notifications/initialized"}]"#;
-        assert_eq!(answer(notifications, &mut |_, _| Ok(Value::Null)), None, "nothing to answer");
+        assert_eq!(answer(notifications, &OFFER, &mut |_, _| Ok(Value::Null)), None, "nothing to answer");
     }
 }

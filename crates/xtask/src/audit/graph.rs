@@ -16,7 +16,7 @@ struct Allowed {
     external: &'static [&'static str],
 }
 
-const ALLOWED: [Allowed; 9] = [
+const ALLOWED: [Allowed; 10] = [
     Allowed { name: "ordrumbox-core", internal: &[], external: &[] },
     Allowed { name: "ordrumbox-dsp", internal: &[], external: &[] },
     Allowed { name: "ordrumbox-logic", internal: &["ordrumbox-core"], external: &[] },
@@ -27,13 +27,18 @@ const ALLOWED: [Allowed; 9] = [
         external: &[],
     },
     Allowed {
-        name: "ordrumbox-ui",
+        name: "ordrumbox-system",
         internal: &["ordrumbox-core", "ordrumbox-dsp", "ordrumbox-logic", "ordrumbox-engine"],
+        external: &[],
+    },
+    Allowed {
+        name: "ordrumbox-ui",
+        internal: &["ordrumbox-core", "ordrumbox-dsp", "ordrumbox-logic", "ordrumbox-engine", "ordrumbox-system"],
         external: &["fontdue"],
     },
     Allowed {
         name: "ordrumbox-app",
-        internal: &["ordrumbox-core", "ordrumbox-engine", "ordrumbox-ui"],
+        internal: &["ordrumbox-core", "ordrumbox-engine", "ordrumbox-system", "ordrumbox-ui"],
         external: &["winit", "softbuffer", "cpal", "midir", "rfd"],
     },
     Allowed { name: "ordrumbox-test-support", internal: &[], external: &[] },

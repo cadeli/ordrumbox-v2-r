@@ -21,11 +21,11 @@ use super::Session;
 use super::session_playback::Playback;
 use super::session_types::Workspace;
 use crate::canvas::Canvas;
-use crate::kits::KitSet;
 use crate::panel::ViewButton;
 use crate::play_mode::PlayMode;
-use crate::store;
 use crate::view::Spot;
+use ordrumbox_system::kits::KitSet;
+use ordrumbox_system::store;
 
 /// The frames of a second.
 const RATE: f32 = 8000.0;

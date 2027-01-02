@@ -6,10 +6,10 @@ use ordrumbox_engine::kit::{BankSample, Kit, KitSample};
 use ordrumbox_engine::{Controller, SampleBank, SynthPresets};
 
 use super::*;
-use crate::kits::KitSet;
 use crate::session::session_playback::Playback;
 use crate::test_support::{SIZE, click};
 use crate::view;
+use ordrumbox_system::kits::KitSet;
 
 /// A KICK, a SNARE and a BASS on the synth, with `kit_count` kits of a kick
 /// and a snare each, the map open.

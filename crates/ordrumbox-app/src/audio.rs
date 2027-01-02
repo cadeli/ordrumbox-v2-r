@@ -11,7 +11,8 @@ use cpal::{ErrorKind, FromSample, SampleFormat, SizedSample, StreamConfig};
 use ordrumbox_core::Scales;
 use ordrumbox_core::song::DEFAULT_BPM;
 use ordrumbox_engine::{AudioSide, Controller, HostTransport, SampleBank, SynthPresets};
-use ordrumbox_ui::{AudioOutput, StartedOutput, Waker};
+use ordrumbox_system::Waker;
+use ordrumbox_ui::{AudioOutput, StartedOutput};
 
 use crate::midi::Notes;
 use crate::midi_out::Queue;
@@ -142,7 +143,7 @@ pub fn start(
     synths: SynthPresets,
 ) -> StartedOutput {
     let host = cpal::default_host();
-    let wanted = ordrumbox_ui::chosen_device(ordrumbox_ui::settings_path().as_deref())?;
+    let wanted = ordrumbox_ui::chosen_device(ordrumbox_system::store::settings_path().as_deref())?;
     let chosen = match wanted.as_deref() {
         Some(wanted) => host
             .output_devices()

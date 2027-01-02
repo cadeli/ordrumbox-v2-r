@@ -222,7 +222,7 @@ pub fn load() -> Result<(), String> {
     if FONT.get().is_some() {
         return Ok(());
     }
-    let font = match crate::store::path_variable(ENV_VAR) {
+    let font = match ordrumbox_system::store::path_variable(ENV_VAR) {
         Some(path) => std::fs::read(&path)
             .map_err(|e| e.to_string())
             .and_then(|bytes| Loaded::from_bytes(&bytes))

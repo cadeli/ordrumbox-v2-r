@@ -26,8 +26,9 @@ use std::time::{Duration, Instant};
 use ordrumbox_core::json::{self, Value};
 use ordrumbox_core::steps::TICK;
 use ordrumbox_core::{Library, Pattern};
+use ordrumbox_system::Waker;
 use ordrumbox_test_support::scratch_dir;
-use ordrumbox_ui::{GENERATION_RULE, LibrarySource, Session, Waker, handed_output};
+use ordrumbox_ui::{GENERATION_RULE, LibrarySource, Session, handed_output};
 
 use common::{DEADLINE, LIBRARY, start_bridge, tool_text};
 

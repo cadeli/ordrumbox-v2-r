@@ -11,7 +11,7 @@ rust-version = "1.100"
 license = "MIT"
 repository = "https://github.com/cadeli/ordrumbox-v2-r"
 
-# The four domain crates have no third-party dependency. Only the platform
+# The four domain crates and ordrumbox-system have no third-party dependency. Only the platform
 # bridges live here: window, pixel buffer, audio output, MIDI ports and file
 # dialogs (ordrumbox-app), font rasteriser (ordrumbox-ui; the fonts themselves
 # are built into the program) and, at build time only, the decoder of the
@@ -21,6 +21,7 @@ ordrumbox-core = { path = "crates/ordrumbox-core" }
 ordrumbox-logic = { path = "crates/ordrumbox-logic" }
 ordrumbox-dsp = { path = "crates/ordrumbox-dsp" }
 ordrumbox-engine = { path = "crates/ordrumbox-engine" }
+ordrumbox-system = { path = "crates/ordrumbox-system" }
 ordrumbox-ui = { path = "crates/ordrumbox-ui" }
 ordrumbox-test-support = { path = "crates/ordrumbox-test-support" }
 rfd = "0.18"

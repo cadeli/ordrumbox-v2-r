@@ -1,8 +1,6 @@
-//! This program's version and build, as the update check, the MCP link and
-//! the About box give them.
+//! This program's build, as the title, the About box and the reports of a
+//! failure give it.
 
-/// This program's version.
-pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
 /// This build, as the user is shown it: the version alone for a release, else
 /// followed by `dev`, the commit (`+dirty` with local changes) and its date
 /// (`build.rs`).

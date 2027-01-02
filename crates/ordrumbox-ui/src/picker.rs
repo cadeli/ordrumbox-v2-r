@@ -6,8 +6,8 @@
 use crate::edge::Edge;
 use crate::file_request::{FileTarget, Purpose};
 use crate::scale::Scale;
-use crate::store;
 use ordrumbox_core::wording::count_label;
+use ordrumbox_system::store;
 use std::fs;
 use std::path::{Path, PathBuf};
 

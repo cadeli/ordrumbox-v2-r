@@ -1,4 +1,4 @@
-//! The MCP tools (`mcp.rs`) run on the session, on the library the window
+//! The MCP tools (`mcp_catalog.rs`) run on the session, on the library the window
 //! shows. The tools that only
 //! edit the library are `ordrumbox_logic::tools`; the ones here play, read
 //! and write files, change the kits, the synth presets or the master, or
@@ -20,11 +20,11 @@ use ordrumbox_logic::tools::{
 
 use super::Session;
 use crate::file_request::Export;
-use crate::kits::KitSet;
 use crate::play_mode::PlayMode;
 use crate::{master, output};
-use crate::{mcp_link, store};
 use ordrumbox_engine::{Mode, analysis};
+use ordrumbox_system::kits::KitSet;
+use ordrumbox_system::{mcp_link, store};
 use std::path::{Path, PathBuf};
 
 /// A group of tools: its answer to tool `name`, or `None` when it has no such tool.
@@ -33,7 +33,7 @@ type ToolGroup = fn(&mut Session, &str, &Value) -> Result<Option<Value>, String>
 impl Session {
     /// Start the MCP link: its port goes to `mcp.json`. A failure is a
     /// status line; the app works without it.
-    pub fn start_mcp(&mut self, waker: crate::Waker) {
+    pub fn start_mcp(&mut self, waker: ordrumbox_system::Waker) {
         let Some(endpoint) = store::mcp_endpoint_path() else {
             self.status.push("MCP not available: no user data folder".into());
             return;
@@ -43,7 +43,7 @@ impl Session {
 
     /// Start the MCP link, its port written to `endpoint` (the file
     /// `ordrumbox --mcp` reads). A failure is a status line.
-    pub fn start_mcp_at(&mut self, endpoint: &Path, waker: crate::Waker) {
+    pub fn start_mcp_at(&mut self, endpoint: &Path, waker: ordrumbox_system::Waker) {
         match mcp_link::Server::start(endpoint, waker) {
             Ok(server) => self.mcp = Some(server),
             Err(e) => self.status.push(format!("MCP not available: {e}")),

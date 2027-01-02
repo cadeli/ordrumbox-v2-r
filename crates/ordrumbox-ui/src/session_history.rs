@@ -1,7 +1,8 @@
 //! The edits' undo steps and the library's saving.
 
 use super::Session;
-use crate::{done_message, menu, store};
+use crate::{done_message, menu};
+use ordrumbox_system::store;
 use std::time::Instant;
 
 impl Session {

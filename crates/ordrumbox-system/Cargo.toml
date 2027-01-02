@@ -1,0 +1,20 @@
+[package]
+name = "ordrumbox-system"
+description = "orDrumbox and the computer: the user's files, assets and kits, the other programs, the update check and the MCP link, without a UI"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+ordrumbox-core.workspace = true
+ordrumbox-dsp.workspace = true
+ordrumbox-engine.workspace = true
+ordrumbox-logic.workspace = true
+
+[dev-dependencies]
+ordrumbox-test-support.workspace = true
+
+[lints]
+workspace = true

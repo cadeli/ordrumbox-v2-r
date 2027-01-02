@@ -5,7 +5,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
-use ordrumbox_ui::{FileKind, FileRequest, Waker};
+use ordrumbox_system::Waker;
+use ordrumbox_ui::{FileKind, FileRequest};
 
 /// A dialog open, on a thread of its own: the window keeps drawing and the
 /// sound keeps being fed while it is up.

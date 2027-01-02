@@ -11,7 +11,7 @@ const PIXELS_PER_METRE: u32 = 2835;
 
 /// Save the `0x00RRGGBB` pixels of a `width` × `height` frame to `path`.
 pub fn save(path: impl AsRef<Path>, pixels: &[u32], width: usize, height: usize) -> io::Result<()> {
-    crate::store::write_atomic(path.as_ref(), to_bmp(pixels, width, height)?)
+    ordrumbox_system::store::write_atomic(path.as_ref(), to_bmp(pixels, width, height)?)
 }
 
 /// The frame as a BMP file: rows from the bottom up, each padded to four bytes.

@@ -18,9 +18,9 @@ use ordrumbox_dsp::SampleBuffer;
 use ordrumbox_engine::analysis::{self, Analysis, SoundTraits, sound_traits};
 use ordrumbox_engine::kit::{Kit, folder};
 
-use crate::kits::KitSet;
 use crate::view::KitLayout;
 pub(crate) use open_map::OpenMap;
+use ordrumbox_system::kits::KitSet;
 pub(crate) use sample_list::SampleList;
 pub(crate) use wave_drag::{Wave, WaveDrag};
 

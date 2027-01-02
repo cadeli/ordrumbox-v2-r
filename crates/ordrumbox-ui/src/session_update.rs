@@ -3,8 +3,8 @@
 
 use super::Session;
 use crate::version::BUILD;
-use crate::waker::Waker;
-use crate::{store, update};
+use ordrumbox_system::Waker;
+use ordrumbox_system::{store, update};
 
 /// The update check: its settings, the one under way, a newer release
 /// found, and how a finished check wakes the window.

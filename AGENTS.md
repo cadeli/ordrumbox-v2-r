@@ -36,8 +36,9 @@ ordrumbox-dsp     sample voice, synth voice, channel strip, master  no deps
 ordrumbox-logic   editor with undo/redo, generators, MIDI format    → core
 ordrumbox-engine  kits, WAV format, passes, engine, UI ↔ audio link → core, dsp
 ordrumbox-probe   sound measurements (command line, not shipped)    → core, dsp, engine
-ordrumbox-ui      session, views, input, MCP link, update check     → core, dsp, logic, engine, fontdue
-ordrumbox-app     window, input translation, audio output, MIDI     → core, engine, ui, winit, softbuffer, cpal, midir, rfd
+ordrumbox-system  user files, assets, kits on disk, MCP link, update check, other programs  → core, dsp, logic, engine
+ordrumbox-ui      session, views, input, MCP tool catalog           → core, dsp, logic, engine, system, fontdue
+ordrumbox-app     window, input translation, audio output, MIDI     → core, engine, system, ui, winit, softbuffer, cpal, midir, rfd
 ordrumbox-test-support  what the tests share (dev-dependency only)  no deps
 xtask             `cargo xtask audit`, `cargo xtask release`        no deps
 fuzz/             the file readers fuzzed (nightly, own workspace)  → core, logic, engine, libfuzzer-sys
@@ -51,14 +52,18 @@ vendor/           dependencies patched for orDrumbox (DEVELOPMENT.md, "Patched d
   read comes in as bytes, text or a `read` function. In the program, only
   `ordrumbox-app` opens a window, a sound device, a MIDI port or a file dialog,
   through `winit`, `softbuffer`, `cpal`, `midir` and `rfd` (`dialog.rs`; the
-  window's own picker stays for the tests). `ordrumbox-ui` reaches the OS for
-  the rest: files, the MCP socket (`mcp_link.rs`) and other programs
+  window's own picker stays for the tests). `ordrumbox-system` reaches the OS
+  for the rest: files, the MCP socket (`mcp_link.rs`) and other programs
   (`process.rs`: `curl`, the browser, the file manager). `store.rs` says where
   the user's files are and writes them ("Files"); the module of a subject may
-  read files itself (`assets.rs`, `kits/import_export.rs`, `user_data.rs`,
-  `picker.rs`, `font.rs` for `$ORDRUMBOX_FONT`) and keep a file of its own
-  (`single_instance.rs`, its lock; `crash_log.rs`, which sets `crash.txt`
-  aside once told), never a view.
+  read files itself (`assets.rs`, `kits/import_export.rs`, `user_data.rs`; in
+  `ordrumbox-ui`, `picker.rs`, and `font.rs` for `$ORDRUMBOX_FONT`) and keep a
+  file of its own (`single_instance.rs`, its lock; `crash_log.rs`, which sets
+  `crash.txt` aside once told), never a view.
+- `ordrumbox-system` takes no third-party dependency and knows nothing of the
+  UI: what it needs of it is handed over (the `Waker`, the build's name, the
+  MCP `Offer`). New code that reads or writes a file, opens a socket or runs a
+  program goes there; the session calls it.
 - `ordrumbox-ui` is the whole UI without a window or a sound device:
   `Session`, the views drawn into a pixel buffer, and `Ui`, which takes the
   neutral input of `ui_input.rs` (keys, modifiers, pointer, wheel). Its only
@@ -68,11 +73,11 @@ vendor/           dependencies patched for orDrumbox (DEVELOPMENT.md, "Patched d
   (`AudioOutput`, started by a `StartOutput`), its MIDI ports (`midi.rs`,
   `midi_out.rs`, `midi_sync.rs`) and its file dialogs (`dialog.rs`), and
   translates its window events; it holds no logic of its own.
-- The update check (`ordrumbox-ui/src/update.rs`) runs the system's `curl`
+- The update check (`ordrumbox-system/src/update.rs`) runs the system's `curl`
   on a thread of its own, never on the UI or audio thread; it only tells,
   never downloads. A release is a `v<version>` tag matching `Cargo.toml`
   (`DEVELOPMENT.md`, "Commands").
-- The MCP link (`ordrumbox-ui/src/mcp_link.rs`) listens on `127.0.0.1`
+- The MCP link (`ordrumbox-system/src/mcp_link.rs`) listens on `127.0.0.1`
   only, on threads of its own; the tool calls run on the UI thread between
   frames (`session_mcp.rs`), each one undo step. The tools that only edit
   the library are `ordrumbox-logic/src/tools.rs`, tested without the app;
@@ -81,8 +86,8 @@ vendor/           dependencies patched for orDrumbox (DEVELOPMENT.md, "Patched d
   stdio bridge an MCP client starts (`docs/mcp-guide.html`).
 - An MCP client writes notes itself; it uses the automatic generation only
   when the user asks for it explicitly. The server says so in `INSTRUCTIONS`
-  (`mcp.rs`), and starts the description of every tool of `GENERATION_TOOLS`
-  with `GENERATION_RULE` (`mcp/catalog.rs`): a new tool that generates, regenerates or
+  and starts the description of every tool of `GENERATION_TOOLS` with
+  `GENERATION_RULE` (`ordrumbox-ui/src/mcp_catalog.rs`): a new tool that generates, regenerates or
   randomizes notes joins that list.
 - Dependencies only point down the table. Nothing depends on `ordrumbox-app`.
 - Workspace lints (`Cargo.toml`): `unsafe_code = "forbid"`,

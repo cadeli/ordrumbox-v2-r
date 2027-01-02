@@ -4,9 +4,9 @@
 
 use super::Session;
 use super::session_overlay::Overlay;
-use crate::kits::KitSet;
 use crate::view::NoticeButton;
 use ordrumbox_core::wording::capitalized;
+use ordrumbox_system::kits::KitSet;
 use std::path::PathBuf;
 
 /// What the message of a change outside the library's history ends with.

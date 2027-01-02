@@ -10,8 +10,25 @@ use ordrumbox_dsp::ReturnSettings;
 use ordrumbox_engine::synth_model;
 use ordrumbox_engine::synth_preset::tags::Facet;
 use ordrumbox_logic::tools::object;
+use ordrumbox_system::mcp::Offer;
 
 use crate::editors::track_select_options;
+
+/// What the MCP server offers its clients.
+pub const OFFER: Offer = Offer { instructions: INSTRUCTIONS, tools };
+
+/// What the client is told about the server at `initialize`.
+const INSTRUCTIONS: &str = "Controls the orDrumbox window running on this computer: every edit is \
+shown at once and saved. An edit of the library (patterns, songs, synth presets) is one step of \
+Edit > Undo; so is a change of the master or the returns; the kit tools are not undone, and normalizeKit and \
+replaceKitSample write audio files: ask the user first. Patterns are named by \
+their name (any case) and hold tracks named by their instrument (KICK, SNARE, CHH...: \
+listAllInstrumentsNames); a note's place is an absolute step, beat * stepsPerBeat + step. \
+Write patterns yourself, note by note (addNotesToPattern, updateTrack). orDrumbox's automatic \
+generation (generatePattern, regeneratePattern, regenerateTrack, randomizeTrack, toggleGeneration, \
+togglePatternAuto, togglePatternPerform, setPatternMacro, and a track's autoMode) is only for when the user explicitly \
+asks for it, in words such as \"generate\", \"auto mode\" or \"random\": a request for a style, a \
+groove or a song is not such a request.";
 
 /// The tools of orDrumbox's automatic generation, which a client calls
 /// only when the user asks for generation ([`GENERATION_RULE`]).
@@ -483,8 +500,18 @@ pub fn tools() -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::mcp::INSTRUCTIONS;
     use ordrumbox_core::lfo::SYNC_RATES;
+    use ordrumbox_system::mcp::RENAMED_TOOLS;
+
+    #[test]
+    fn a_renamed_tool_answers_to_its_old_name() {
+        let tools = tools();
+        let tools = tools.as_array().unwrap();
+        let named = |name: &str| tools.iter().any(|t| t.get("name").and_then(Value::as_str) == Some(name));
+        for (old, new) in RENAMED_TOOLS {
+            assert!(named(new) && !named(old), "{old} listed as {new} only");
+        }
+    }
 
     #[test]
     fn the_tool_list_parses_with_the_settings() {

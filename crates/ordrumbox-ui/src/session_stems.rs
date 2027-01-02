@@ -10,7 +10,7 @@ use ordrumbox_engine::{Mode, wav};
 
 use super::Session;
 use super::session_files::{NO_SONG, NOTHING_TO_EXPORT, NOTHING_TO_RENDER, check_render_size, on_pattern};
-use crate::store;
+use ordrumbox_system::store;
 
 /// The name of the stem of track `index` (from 0): its position, then its name.
 fn stem_file_name(index: usize, track_name: &str) -> String {

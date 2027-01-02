@@ -35,7 +35,7 @@ use answers::{instruments, track_json};
 use arguments::{track_fields, track_index};
 use edits::{beat_and_step, grow_pattern};
 
-/// Track settings a tool does not set (`mcp.rs` does not offer them).
+/// Track settings a tool does not set (`mcp_catalog.rs` does not offer them).
 const NOT_EDITED: [&str; 1] = ["name"];
 
 /// What the library tools work on: the editor, and what the generators read.

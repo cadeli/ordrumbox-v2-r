@@ -14,6 +14,7 @@ path = "src/main.rs"
 [dependencies]
 ordrumbox-core.workspace = true
 ordrumbox-engine.workspace = true
+ordrumbox-system.workspace = true
 ordrumbox-ui.workspace = true
 rfd.workspace = true
 winit.workspace = true

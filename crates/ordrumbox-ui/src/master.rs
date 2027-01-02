@@ -86,3 +86,6 @@ mod tests {
         assert_eq!(SECTION.to_json(&MasterSettings::default()).get("compBypass"), Some(&Value::Bool(false)));
     }
 }
+
+#[cfg(test)]
+mod files_tests;

@@ -2,7 +2,7 @@
 //! the synth presets saved with it) a moment after each edit, kit knobs and
 //! the output panel (master, returns) once the edits have settled.
 
-use crate::store;
+use ordrumbox_system::store;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 

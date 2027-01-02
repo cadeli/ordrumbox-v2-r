@@ -13,13 +13,14 @@ use super::session_selection::Clipboard;
 use super::session_zoom::ZoomStep;
 use crate::command::Command;
 use crate::file_request::{Export, Purpose};
+use crate::menu;
 use crate::menu::{Copied, EditedTrack, MenuState};
 use crate::panel::Id;
 use crate::song_button::SongButton;
 use crate::view::NoticeButton;
-use crate::{menu, store};
 use ordrumbox_core::Switch;
 use ordrumbox_logic::generate::MelodicKind;
+use ordrumbox_system::store;
 
 impl Session {
     /// Run `action` on the track M and S act on, or say that none is selected.
@@ -309,7 +310,7 @@ impl Session {
             C::ChangeUserFolder => self.open_user_folder_picker(),
             C::DefaultUserFolder => self.use_default_user_folder(),
             C::OpenUserFolder => self.open_user_folder(),
-            C::CheckUpdates => self.check_updates(crate::update::CheckOrigin::Help),
+            C::CheckUpdates => self.check_updates(ordrumbox_system::update::CheckOrigin::Help),
             C::DownloadPage => self.open_download_page(),
         }
     }

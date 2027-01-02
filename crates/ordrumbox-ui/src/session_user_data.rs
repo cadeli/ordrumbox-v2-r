@@ -10,10 +10,10 @@ use super::session_confirm::Pending;
 use super::session_project_files::{IMPORT_LIBRARY, LOAD_STARTER};
 use super::{LibrarySource, Session, no_output};
 use crate::file_request::{FileTarget, Purpose};
-use crate::{assets, single_instance, store, user_data};
 use ordrumbox_core::json::Object;
 use ordrumbox_core::wording::count_label;
 use ordrumbox_core::{Library, LoadReport};
+use ordrumbox_system::{assets, single_instance, store, user_data};
 use std::path::{Path, PathBuf};
 
 /// The file File > Export library writes: never named as the library the

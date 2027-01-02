@@ -5,7 +5,7 @@
 use std::ffi::OsString;
 
 use super::Session;
-use crate::process::Opening;
+use ordrumbox_system::process::Opening;
 
 impl Session {
     /// Have the system open `target`, and say so.

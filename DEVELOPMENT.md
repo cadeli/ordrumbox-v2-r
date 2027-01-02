@@ -13,12 +13,13 @@ Building, testing and changing orDrumbox. The user documentation is
 | `ordrumbox-dsp` | sample voice, synth voice, channel strip, shared returns, master bus | none |
 | `ordrumbox-engine` | WAV, kits, sample analysis, synth presets, passes, engine, UI link, offline renders | core, dsp |
 | `ordrumbox-probe` | sound measurements, command-line only | core, dsp, engine |
-| `ordrumbox-ui` | session, views, input, MCP link, update check | core, dsp, logic, engine, fontdue |
-| `ordrumbox-app` | window, input translation, audio output, MIDI ports, file dialogs (`ordrumbox(.exe)`) | core, engine, ui, winit, softbuffer, cpal, midir, rfd |
+| `ordrumbox-system` | the user's files, assets and kits on disk, MCP protocol and link, update check, other programs, failure reports | core, dsp, logic, engine |
+| `ordrumbox-ui` | session, views, input, MCP tool catalog | core, dsp, logic, engine, system, fontdue |
+| `ordrumbox-app` | window, input translation, audio output, MIDI ports, file dialogs (`ordrumbox(.exe)`) | core, engine, system, ui, winit, softbuffer, cpal, midir, rfd |
 | `ordrumbox-test-support` | what the tests share (dev-dependency only) | none |
 | `xtask` | `audit`, the checks of `AGENTS.md`; `release`, a new version | none |
 
-The domain crates take no third-party dependency. `ordrumbox-app` has one for its tests only,
+The domain crates and `ordrumbox-system` take no third-party dependency. `ordrumbox-app` has one for its tests only,
 `assert_no_alloc`: `tests/audio_allocations.rs` plays every library shipped and fails when a block
 of the audio callback allocates or frees.
 

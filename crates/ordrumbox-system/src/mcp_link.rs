@@ -22,8 +22,9 @@ use ordrumbox_core::num;
 use ordrumbox_logic::tools::object;
 
 use crate::background::run_in_background;
+use crate::mcp::{self, Offer};
+use crate::store;
 use crate::waker::Waker;
-use crate::{mcp, store};
 
 /// Longest line read, bytes: a call is a few kilobytes.
 const MAX_LINE_BYTES: u64 = 16 << 20;
@@ -346,8 +347,8 @@ fn may_have_run(error: &io::Error) -> bool {
 }
 
 /// `ordrumbox --mcp`: answer the client on the standard input and output
-/// until it closes them.
-pub fn run_bridge() -> Result<(), String> {
+/// until it closes them, as a server that offers `offer`.
+pub fn run_bridge(offer: &Offer) -> Result<(), String> {
     let endpoint = store::mcp_endpoint_path().ok_or("no user data folder: the app cannot be found")?;
     let mut link = Link { endpoint, connection: None };
     let mut stdout = io::stdout().lock();
@@ -356,7 +357,7 @@ pub fn run_bridge() -> Result<(), String> {
         if line.trim().is_empty() {
             continue;
         }
-        if let Some(answer) = mcp::answer(&line, &mut |name, arguments| link.call(name, arguments)) {
+        if let Some(answer) = mcp::answer(&line, offer, &mut |name, arguments| link.call(name, arguments)) {
             writeln!(stdout, "{answer}").and_then(|()| stdout.flush()).map_err(|e| format!("standard output: {e}"))?;
         }
     }

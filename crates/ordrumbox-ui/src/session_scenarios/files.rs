@@ -9,12 +9,12 @@ use crate::overlay_key::OverlayKey;
 use crate::panel::{Step, SynthButton};
 use crate::picker::Outcome;
 use crate::session::WavDrop;
-use crate::store;
 use crate::synths::{merged_synths, read_user_synths};
 use crate::view::NoticeButton;
 use ordrumbox_core::{Library, json};
 use ordrumbox_dsp::SampleBuffer;
 use ordrumbox_engine::{AudioSide, SynthPresets, wav};
+use ordrumbox_system::store;
 use ordrumbox_test_support::scratch_dir;
 use std::path::Path;
 

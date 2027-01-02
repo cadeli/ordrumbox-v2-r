@@ -19,8 +19,9 @@ use super::session_user_data::NO_USER_FOLDER;
 use crate::audio_output::{DEVICE_KEY, NameList, device_issue};
 use crate::midi_settings::{CLOCK_IN_KEY, CLOCK_OUT_KEY, MIDI_KEY, MIDI_OUT_KEY, MidiPort, MidiSettings};
 use crate::text_size::TextSize;
+use crate::theme;
 use crate::view::Modal;
-use crate::{store, theme};
+use ordrumbox_system::store;
 
 /// The modal's title.
 const TITLE: &str = "Preferences";

@@ -72,7 +72,6 @@ impl Session {
 mod tests {
     use super::*;
     use crate::canvas::Canvas;
-    use crate::kits::KitSet;
     use crate::test_support::SIZE;
     use crate::ui_input::{Button, PointerShape};
     use crate::{theme, view};
@@ -80,6 +79,7 @@ mod tests {
     use ordrumbox_dsp::SampleBuffer;
     use ordrumbox_engine::kit::edit::SampleField;
     use ordrumbox_engine::kit::{BankSample, Kit, KitSample, SampleBank};
+    use ordrumbox_system::kits::KitSet;
     use std::sync::Arc;
 
     /// A kit of one 1 s sample, a square wave at 50 Hz (a zero crossing every 10 ms),

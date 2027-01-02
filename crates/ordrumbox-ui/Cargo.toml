@@ -12,6 +12,7 @@ ordrumbox-core.workspace = true
 ordrumbox-dsp.workspace = true
 ordrumbox-engine.workspace = true
 ordrumbox-logic.workspace = true
+ordrumbox-system.workspace = true
 fontdue.workspace = true
 
 [dev-dependencies]

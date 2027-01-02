@@ -11,8 +11,8 @@ use ordrumbox_engine::synth_model as model;
 
 use super::Session;
 use super::session_files::NO_SYNTHS;
-use crate::store;
 use crate::synths::place_synths;
+use ordrumbox_system::store;
 
 impl Session {
     /// The presets played and shown follow the library's own, when the

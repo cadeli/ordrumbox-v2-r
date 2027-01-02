@@ -6,8 +6,8 @@
 use ordrumbox_core::json::Value;
 
 use super::Session;
-use crate::store;
-use crate::version::CURRENT;
+use ordrumbox_system::store;
+use ordrumbox_system::version::CURRENT;
 
 /// The setting holding the version that ran last.
 const VERSION_KEY: &str = "version";

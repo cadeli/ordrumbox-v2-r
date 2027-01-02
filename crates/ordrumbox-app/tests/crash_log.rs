@@ -35,7 +35,7 @@ fn run_part(part: &str, dir: &Path) -> (bool, String) {
 fn a_part_of_the_test() {
     match env::var(PART).as_deref() {
         Ok("crash") => {
-            ordrumbox_ui::install_crash_log();
+            ordrumbox_system::crash_log::install(ordrumbox_ui::BUILD);
             let background = thread::Builder::new().name("background".into()).spawn(|| panic!("the first one"));
             assert!(background.unwrap().join().is_err());
             panic!("the {} one", "second");

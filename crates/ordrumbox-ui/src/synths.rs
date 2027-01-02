@@ -7,7 +7,7 @@ use ordrumbox_core::json::{Object, Value};
 use ordrumbox_engine::SynthPresets;
 use ordrumbox_engine::synth_preset::tags::inherit_tags;
 
-use crate::store;
+use ordrumbox_system::store;
 
 /// The synth presets of a session.
 #[derive(Debug, Default)]

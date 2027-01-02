@@ -1,7 +1,7 @@
 //! What a panic leaves behind it: `crash.txt`, in the user data folder,
 //! written as the program goes down, since the Windows release build has no
 //! console to tell it on. The next start tells of it, once
-//! (`session_crash.rs`). It stays on this computer: nothing sends it.
+//! ([`take`]). It stays on this computer: nothing sends it.
 
 use std::backtrace::Backtrace;
 use std::panic::PanicHookInfo;
@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::{fs, io, thread};
 
-use crate::{store, user_data, version};
+use crate::{store, user_data};
 
 /// The reports of the run that panicked, not told yet.
 const FILE_NAME: &str = "crash.txt";
@@ -45,7 +45,7 @@ pub struct CrashLog(Arc<Mutex<Option<PathBuf>>>);
 
 impl CrashLog {
     /// Write to the user data folder as it is now: the next start looks there.
-    pub(crate) fn follow_user_folder(&self) {
+    pub fn follow_user_folder(&self) {
         let path = file();
         *self.0.lock().unwrap_or_else(PoisonError::into_inner) = path;
     }
@@ -58,8 +58,9 @@ impl CrashLog {
 /// From now on, write each panic of any thread to `crash.txt`, after what
 /// the standard library says of it on stderr. The hook allocates and writes
 /// a file even on the audio thread, whose sound is lost by then. The session
-/// keeps what this returns, to follow a change of folder.
-pub fn install() -> CrashLog {
+/// keeps what this returns, to follow a change of folder. `build` names the
+/// program in the reports.
+pub fn install(build: &'static str) -> CrashLog {
     let crash_log = CrashLog(Arc::new(Mutex::new(file())));
     let hook_log = crash_log.clone();
     let reports = Mutex::new(Reports::default());
@@ -67,7 +68,7 @@ pub fn install() -> CrashLog {
     std::panic::set_hook(Box::new(move |panic| {
         on_stderr(panic);
         let mut reports = reports.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(text) = reports.add(&report(panic)) {
+        if let Some(text) = reports.add(&report(build, panic)) {
             tell_unwritten(write(hook_log.path().as_deref(), text));
         }
     }));
@@ -93,11 +94,10 @@ fn tell_unwritten(written: Result<(), String>) {
 }
 
 /// What a report says of `panic`: the build, the system, when, where and why.
-fn report(panic: &PanicHookInfo<'_>) -> String {
+fn report(build: &str, panic: &PanicHookInfo<'_>) -> String {
     let place = panic.location().map_or_else(|| "an unknown place".to_owned(), ToString::to_string);
     format!(
-        "orDrumbox {} on {} {}, {} UTC\nthread '{}' panicked at {place}:\n{}\n\n{}\n\n",
-        version::BUILD,
+        "orDrumbox {build} on {} {}, {} UTC\nthread '{}' panicked at {place}:\n{}\n\n{}\n\n",
         std::env::consts::OS,
         std::env::consts::ARCH,
         user_data::now_stamp(),

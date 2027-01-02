@@ -1325,6 +1325,7 @@ dependencies = [
  "midir",
  "ordrumbox-core",
  "ordrumbox-engine",
+ "ordrumbox-system",
  "ordrumbox-test-support",
  "ordrumbox-ui",
  "png",
@@ -1376,6 +1377,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ordrumbox-system"
+version = "0.1.7"
+dependencies = [
+ "ordrumbox-core",
+ "ordrumbox-dsp",
+ "ordrumbox-engine",
+ "ordrumbox-logic",
+ "ordrumbox-test-support",
+]
+
+[[package]]
 name = "ordrumbox-test-support"
 version = "0.1.7"
 
@@ -1388,6 +1400,7 @@ dependencies = [
  "ordrumbox-dsp",
  "ordrumbox-engine",
  "ordrumbox-logic",
+ "ordrumbox-system",
  "ordrumbox-test-support",
  "png",
 ]

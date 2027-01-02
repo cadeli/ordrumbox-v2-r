@@ -423,11 +423,11 @@ mod tests {
     use super::*;
     use ordrumbox_engine::kit::edit::SampleField;
 
-    use crate::kits::KitSet;
     use ordrumbox_core::Library;
     use ordrumbox_dsp::SampleBuffer;
     use ordrumbox_engine::SampleBank;
     use ordrumbox_engine::kit::{BankSample, Kit};
+    use ordrumbox_system::kits::KitSet;
 
     use crate::test_support::{SIZE, click};
 

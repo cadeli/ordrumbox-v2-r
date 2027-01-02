@@ -2,8 +2,8 @@
 //! input and the output port, the clock sent and the clock followed. The
 //! program reads them, together, each time it opens its ports.
 
-use crate::store;
 use ordrumbox_core::json;
+use ordrumbox_system::store;
 use std::path::Path;
 
 /// The `settings.json` key of the MIDI input chosen: absent or empty, the

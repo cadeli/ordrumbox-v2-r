@@ -182,8 +182,8 @@ impl Session {
 mod tests {
     use super::*;
     use crate::command::Command;
-    use crate::store;
     use ordrumbox_core::Library;
+    use ordrumbox_system::store;
 
     fn session(display: Scale) -> Session {
         let mut s = Session::for_tests(Library::default());

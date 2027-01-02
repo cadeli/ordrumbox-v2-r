@@ -4,10 +4,10 @@
 use ordrumbox_core::num::MS_PER_SECOND;
 use ordrumbox_engine::kit::edit::SampleField;
 
-use crate::kits::KitSet;
 use crate::rect::Rect;
 use crate::sample_overlay::{Handle, Overlay, Shape};
 use crate::scale::Scale;
+use ordrumbox_system::kits::KitSet;
 
 /// How far from a handle a press still takes it, px at scale 1.
 const HANDLE_REACH: i32 = 5;

@@ -10,8 +10,9 @@ use crate::panel::Step;
 use crate::picker::Picker;
 use crate::picker::{Outcome, PickerLayout};
 use crate::scale::Scale;
+use crate::view;
 use crate::view::{Modal, ModalHit, NoticeButton};
-use crate::{store, user_data, view};
+use ordrumbox_system::{store, user_data};
 use std::path::PathBuf;
 
 /// What is shown over the window.

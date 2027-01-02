@@ -11,10 +11,10 @@ const FILE_NAME: &str = "startup-error.txt";
 
 /// Tell `message`: written to `startup-error.txt` in the user data folder
 /// and, on Windows, shown in a message box. Returns `message` with what of
-/// this failed, for stderr.
-pub fn report(message: &str) -> String {
+/// this failed, for stderr. `build` names the program in the file.
+pub fn report(build: &str, message: &str) -> String {
     let mut told = message.to_owned();
-    match write(message) {
+    match write(build, message) {
         Ok(path) => told.push_str(&format!("\n(written to {})", path.display())),
         Err(e) => told.push_str(&format!("\n(not written to a file: {e})")),
     }
@@ -25,10 +25,9 @@ pub fn report(message: &str) -> String {
     told
 }
 
-fn write(message: &str) -> Result<PathBuf, String> {
+fn write(build: &str, message: &str) -> Result<PathBuf, String> {
     let path = store::user_dir().ok_or("no user data folder")?.join(FILE_NAME);
-    store::write_atomic(&path, format!("orDrumbox {}\n{message}\n", crate::version::BUILD))
-        .map_err(|e| store::failed_at(&path, e))?;
+    store::write_atomic(&path, format!("orDrumbox {build}\n{message}\n")).map_err(|e| store::failed_at(&path, e))?;
     Ok(path)
 }
 

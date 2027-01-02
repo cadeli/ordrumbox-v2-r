@@ -14,9 +14,9 @@ use ordrumbox_engine::{SampleBank, SynthPresets, kits_from_folders, kits_from_js
 
 use ordrumbox_test_support::{asset_text, scratch_dir};
 
-use crate::assets::kit_folders;
-use crate::kits::KitSet;
 use crate::test_support::factory_synths;
+use ordrumbox_system::assets::kit_folders;
+use ordrumbox_system::kits::KitSet;
 
 mod data;
 use data::{EXPECTED, PACKS, SHIPPED, TRACKS};

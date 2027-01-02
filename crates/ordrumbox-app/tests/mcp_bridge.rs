@@ -17,8 +17,9 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use ordrumbox_core::json::{self, Value};
+use ordrumbox_system::Waker;
 use ordrumbox_test_support::scratch_dir;
-use ordrumbox_ui::{LibrarySource, Session, Waker, handed_output};
+use ordrumbox_ui::{LibrarySource, Session, handed_output};
 
 use common::{DEADLINE, LIBRARY, start_bridge, tool_text};
 

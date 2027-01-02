@@ -1,7 +1,7 @@
 //! The start after a crash: where its report is (`crash_log.rs`).
 
 use super::Session;
-use crate::crash_log;
+use ordrumbox_system::crash_log;
 
 impl Session {
     /// At start of the program: tell, once, of the crash report an earlier run left.

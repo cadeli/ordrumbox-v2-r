@@ -8,7 +8,7 @@ use ordrumbox_core::json::Value;
 /// Tools renamed: the old name, still called by clients written before, and
 /// the tool it stands for. A song file became a project file, then an
 /// arrangement became a song.
-pub(super) const RENAMED_TOOLS: [(&str, &str); 14] = [
+pub const RENAMED_TOOLS: [(&str, &str); 14] = [
     ("setSongInfo", "setProjectInfo"),
     ("saveSong", "saveProject"),
     ("listSavedSongs", "listSavedProjects"),
@@ -56,6 +56,14 @@ pub(super) fn tool_arguments(arguments: &Value) -> Cow<'_, Value> {
 mod tests {
     use super::*;
     use ordrumbox_core::json;
+
+    #[test]
+    fn an_old_tool_name_stands_for_the_new_one() {
+        for (old, new) in RENAMED_TOOLS {
+            assert_eq!(tool_name(old), new);
+        }
+        assert_eq!(tool_name("play"), "play");
+    }
 
     #[test]
     fn an_old_argument_takes_its_new_name() {

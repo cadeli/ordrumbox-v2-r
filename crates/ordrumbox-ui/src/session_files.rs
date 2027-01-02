@@ -9,12 +9,12 @@ use super::session_user_data;
 use super::{NO_PATTERN, Session};
 use crate::file_request::{Export, FileRequest, FileTarget, Purpose};
 use crate::picker::{Outcome, Picker};
-use crate::store;
 use crate::view::NoticeButton;
 use ordrumbox_core::{Library, LoopVariation, Pattern, Rng};
 use ordrumbox_engine::{Mode, offline, wav};
 use ordrumbox_logic::generate::{self, AutoGenerator};
 use ordrumbox_logic::{compose, midi};
+use ordrumbox_system::store;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -468,7 +468,7 @@ impl Session {
             Export::KitMapping => self.kits.mapping_file_name(index)?,
             Export::KitFolder => self.kits.folder_name(index)?,
             Export::Library => session_user_data::LIBRARY_FILE_NAME.to_owned(),
-            Export::UserData => crate::user_data::backup_name(&crate::user_data::now_stamp()),
+            Export::UserData => ordrumbox_system::user_data::backup_name(&ordrumbox_system::user_data::now_stamp()),
         })
     }
 }

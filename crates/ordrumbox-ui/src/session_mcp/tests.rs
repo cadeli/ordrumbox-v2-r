@@ -2,7 +2,6 @@
 
 use super::*;
 use crate::file_request::FileTarget;
-use crate::kits::KitSet;
 use crate::session::session_confirm::Pending;
 use crate::session::session_files::NOTHING_TO_RENDER;
 use crate::session::session_overlay::Overlay;
@@ -14,6 +13,7 @@ use ordrumbox_dsp::SampleBuffer;
 use ordrumbox_engine::kit::{BankSample, Kit, KitSample};
 use ordrumbox_engine::{Controller, SampleBank};
 use ordrumbox_engine::{SynthPresets, wav};
+use ordrumbox_system::kits::KitSet;
 use ordrumbox_test_support::scratch_dir;
 use std::sync::Arc;
 
@@ -194,7 +194,7 @@ fn a_synth_preset_is_tagged_and_listed_with_its_tags() {
 #[test]
 fn every_setting_a_synth_preset_takes_is_in_the_schema_of_its_tools() {
     use ordrumbox_engine::synth_preset::{BYPASS_FLAGS, tags::Facet};
-    let tools = crate::mcp::tools();
+    let tools = crate::mcp_catalog::tools();
     for name in ["createSynthPreset", "updateSynthPreset"] {
         let tool = tools.as_array().unwrap().iter().find(|t| get(t, &["name"]).as_str() == Some(name)).unwrap();
         let properties = get(tool, &["inputSchema", "properties", "settings", "properties"]);
@@ -319,7 +319,7 @@ fn a_song_file_is_loaded_by_path() {
 
 #[test]
 fn every_tool_of_the_catalog_is_known() {
-    let tools = crate::mcp::tools();
+    let tools = crate::mcp_catalog::tools();
     let names: Vec<&str> = tools.as_array().unwrap().iter().filter_map(|tool| tool.get("name")?.as_str()).collect();
     assert!(!names.is_empty());
     for name in names {

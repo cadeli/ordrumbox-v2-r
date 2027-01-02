@@ -16,9 +16,9 @@ use crate::command::Command;
 use crate::overlay_key::OverlayKey;
 use crate::panel::Step;
 use crate::picker::Outcome;
-use crate::waker::Waker;
-use crate::{single_instance, store, user_data};
 use ordrumbox_engine::{Controller, SampleBank};
+use ordrumbox_system::Waker;
+use ordrumbox_system::{single_instance, store, user_data};
 use ordrumbox_test_support::scratch_dir;
 
 /// Set in the process of a test's own: the folder it lives in.
@@ -409,7 +409,7 @@ fn a_crash_after_a_change_of_folder_is_reported_in_the_new_one() {
         let other = home.join("other");
         fs::create_dir_all(&other).unwrap();
         let mut s = start_with_pattern("mine");
-        s.keep_crash_log(crate::crash_log::install());
+        s.keep_crash_log(ordrumbox_system::crash_log::install(crate::BUILD));
         run_picking(&mut s, Command::ChangeUserFolder, &other);
         say_yes(&mut s);
         assert!(std::thread::spawn(|| panic!("the test's crash")).join().is_err());

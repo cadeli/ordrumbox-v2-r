@@ -25,37 +25,37 @@ pub const ENV_VAR: &str = "ORDRUMBOX_ASSETS";
 /// what went wrong reading them.
 #[derive(Debug)]
 pub struct Assets {
-    pub(crate) library: Library,
-    pub(crate) report: LoadReport,
+    pub library: Library,
+    pub report: LoadReport,
     /// The demos, a style per file of `data/demos/`, in file name order.
-    pub(crate) demos: Vec<DemoStyle>,
-    pub(crate) kits: Vec<Kit>,
-    pub(crate) scales: Scales,
+    pub demos: Vec<DemoStyle>,
+    pub kits: Vec<Kit>,
+    pub scales: Scales,
     /// Scales of `scales.json` that could not be read (not used).
-    pub(crate) scale_issues: Vec<Issue>,
+    pub scale_issues: Vec<Issue>,
     /// Synth presets (`synth_presets.json`).
-    pub(crate) synths: SynthPresets,
+    pub synths: SynthPresets,
     /// Values of `synth_presets.json` a patch cannot read (their defaults played).
-    pub(crate) synth_issues: Vec<Issue>,
+    pub synth_issues: Vec<Issue>,
     /// The styles the drum generation follows (`styles.json`).
-    pub(crate) styles: Styles,
+    pub styles: Styles,
     /// Values of `styles.json` that could not be read (their defaults used).
-    pub(crate) style_issues: Vec<Issue>,
-    pub(crate) bank: SampleBank,
+    pub style_issues: Vec<Issue>,
+    pub bank: SampleBank,
     /// Samples that could not be read or decoded.
-    pub(crate) sample_errors: Vec<String>,
+    pub sample_errors: Vec<String>,
     /// Where samples are read from.
-    pub(crate) sources: SampleSources,
+    pub sources: SampleSources,
     /// The user's `kits.json` could not be read: the assets' kits are used
     /// and kit edits are not saved (so as not to overwrite it).
-    pub(crate) kits_error: Option<String>,
+    pub kits_error: Option<String>,
     /// Kits and samples left out, by source: the user's `kits.json` and the
     /// assets' (malformed), `kits/` (no such file, no folder).
-    pub(crate) kit_issues: Vec<(String, Vec<Issue>)>,
+    pub kit_issues: Vec<(String, Vec<Issue>)>,
     /// Asset files that could not be read (`kits.json`, `scales.json`,
     /// `synth_presets.json`, `styles.json`, `demos/`): what they hold is
     /// missing; a demo file with values repaired.
-    pub(crate) errors: Vec<String>,
+    pub errors: Vec<String>,
 }
 
 /// Where a sample url is read: the user's samples folder first, then the
@@ -114,7 +114,7 @@ pub fn candidates() -> (Vec<PathBuf>, Vec<String>) {
 
 /// The `assets/` of the checkout this crate was built from.
 fn checkout_assets() -> PathBuf {
-    // This crate is `crates/ordrumbox-ui`: two folders under the checkout.
+    // This crate is `crates/ordrumbox-system`: two folders under the checkout.
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     manifest.ancestors().nth(2).unwrap_or(manifest).join("assets")
 }

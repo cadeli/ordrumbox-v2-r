@@ -6,10 +6,10 @@
 use std::fs::File;
 
 use super::Session;
-use crate::crash_log::CrashLog;
 use crate::file_request::FileRequest;
-use crate::process::Opening;
-use crate::single_instance::Entry;
+use ordrumbox_system::crash_log::CrashLog;
+use ordrumbox_system::process::Opening;
+use ordrumbox_system::single_instance::Entry;
 
 /// What the session asks of the program that runs it, which has the window
 /// and the MIDI input.

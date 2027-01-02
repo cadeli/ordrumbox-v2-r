@@ -10,7 +10,7 @@ use crate::background::run_in_background;
 
 /// `program` with `args`, without a console window flashing up on Windows
 /// (the release build has none of its own).
-pub(crate) fn command(program: &str, args: &[impl AsRef<OsStr>]) -> Command {
+pub fn command(program: &str, args: &[impl AsRef<OsStr>]) -> Command {
     let mut command = Command::new(program);
     command.args(args);
     #[cfg(windows)]
@@ -25,12 +25,12 @@ pub(crate) fn command(program: &str, args: &[impl AsRef<OsStr>]) -> Command {
 /// Something being opened by another program, on a thread of its own: some
 /// systems' opener returns only when the program it started is left.
 #[derive(Debug)]
-pub(crate) struct Opening(Receiver<Result<(), String>>);
+pub struct Opening(Receiver<Result<(), String>>);
 
 impl Opening {
     /// Open `target` ([`open_with_system`]); `waker` is called once it is known how that went.
     /// Why it cannot, when there is no thread for it.
-    pub(crate) fn start(target: OsString, waker: Option<Waker>) -> Result<Self, String> {
+    pub fn start(target: OsString, waker: Option<Waker>) -> Result<Self, String> {
         let (sender, receiver) = mpsc::channel();
         run_in_background("opener", move || {
             // Unsent means the session is gone: no one left to tell.
@@ -44,7 +44,7 @@ impl Opening {
     }
 
     /// How it went, once known.
-    pub(crate) fn poll(&self) -> Option<Result<(), String>> {
+    pub fn poll(&self) -> Option<Result<(), String>> {
         match self.0.try_recv() {
             Ok(outcome) => Some(outcome),
             Err(TryRecvError::Empty) => None,

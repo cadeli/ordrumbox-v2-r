@@ -15,10 +15,10 @@ use ordrumbox_engine::SampleBank;
 use ordrumbox_test_support::{ScratchDir, scratch_dir};
 
 use super::Session;
-use crate::kits::KitSet;
 use crate::menu::LibraryState;
-use crate::store;
 use crate::view::Spot;
+use ordrumbox_system::kits::KitSet;
+use ordrumbox_system::store;
 
 const DEMO: &str = r#"{"patterns":[{"name":"demo","tracks":[{"name":"KICK","notes":[{}]}]}]}"#;
 

@@ -60,8 +60,8 @@ impl Session {
 mod tests {
     use super::*;
     use crate::command::Command;
-    use crate::store;
     use ordrumbox_core::Library;
+    use ordrumbox_system::store;
     use ordrumbox_test_support::scratch_dir;
 
     #[test]

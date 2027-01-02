@@ -13,7 +13,8 @@ use std::sync::mpsc::Sender;
 
 use midir::{MidiIO, MidiInput, MidiInputConnection};
 use ordrumbox_engine::{ClockMessage, MidiNote, NOTE_WORDS, NoteSet};
-use ordrumbox_ui::{MidiPort, Waker};
+use ordrumbox_system::Waker;
+use ordrumbox_ui::MidiPort;
 
 use crate::midi_sync::{Clock, ClockRun};
 use crate::ring::Ring;
