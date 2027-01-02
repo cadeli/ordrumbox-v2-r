@@ -57,10 +57,9 @@ impl Ui {
 
     /// A key pressed or released.
     pub fn key(&mut self, event: &KeyEvent) -> bool {
-        let view = |ui: &Self| (ui.session.main_editor(), ui.session.is_jam_open(), ui.session.is_pedals_open());
-        let before = view(self);
+        let before = self.session.main_editor();
         let redraw = self.input(|ui| ui.key_event(event));
-        if view(self) != before {
+        if self.session.main_editor() != before {
             self.session.forget_hover();
         }
         redraw
@@ -380,7 +379,7 @@ fn view_key(s: &mut Session, size: (i32, i32, Scale), key: Key, shift: bool, alt
         MainEditor::Kit => kit_editor_key(s, key, shift),
         MainEditor::Synth => synth_key(s, key),
         MainEditor::Mixer => mixer_key(s, size, key),
-        MainEditor::Stage => stage_key(s, key, alt),
+        MainEditor::Stage | MainEditor::Pedals => stage_key(s, key, alt),
         MainEditor::PianoRoll => piano_roll_key(s, key, shift, alt),
         MainEditor::Song => song_view_key(s, key, alt),
         MainEditor::Orbit if key == Key::Escape => {
@@ -444,7 +443,7 @@ fn mixer_key(s: &mut Session, size: (i32, i32, Scale), key: Key) -> bool {
     true
 }
 
-/// The arrows go from track to track; with Alt, they move the track.
+/// On the stage and the pedals, the arrows go from track to track; with Alt, they move the track.
 fn stage_key(s: &mut Session, key: Key, alt: bool) -> bool {
     match (arrow_move(key), alt) {
         (Some(Move::Left), true) => s.stage_nudge((-1.0, 0.0)),
@@ -457,7 +456,7 @@ fn stage_key(s: &mut Session, key: Key, alt: bool) -> bool {
         (Some(Move::Right | Move::Down), false) => {
             s.select_neighbour(1);
         }
-        (None, _) if key == Key::Escape && s.is_pedals_open() => s.toggle_pedals(),
+        (None, _) if key == Key::Escape && s.is_pedals_open() => s.close_pedals(),
         (None, _) if key == Key::Escape => s.toggle_stage(),
         (None, _) => return false,
     }

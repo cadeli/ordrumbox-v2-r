@@ -8,7 +8,7 @@ use crate::editors;
 use crate::menu;
 use crate::panel::{
     BreedControl, ChordControl, EditorTab, GenerationTab, Id, JamControl, LfoControl, LfoParam, MapControl,
-    OrbitControl, StageFace, Step, SynthButton, ViewButton,
+    OrbitControl, Step, SynthButton, ViewButton,
 };
 use crate::play_mode::PlayMode;
 use crate::song_button::SongButton;
@@ -241,10 +241,6 @@ const fn song_button_help(button: SongButton) -> Help {
 
 const fn jam_help(control: JamControl) -> Help {
     match control {
-        JamControl::Face(StageFace::Tracks) => ["Stage", "the tracks where they are heard, over the pads to play live"],
-        JamControl::Face(StageFace::Pedals) => {
-            ["Pedals", "the effects of the track as pedals, in the place of the stage"]
-        }
         JamControl::Track(_) => ["The track", "click: mute it (it sleeps), or wake it up"],
         JamControl::Learn => ["MIDI learn", "lit: click a control, then hit a pad or turn a knob of your controller"],
         JamControl::Filter => ["Filter", "the filter of the whole mix: drag across the surface"],
@@ -284,6 +280,7 @@ const fn command_help(command: Command) -> Option<Help> {
         }
         Command::NextPattern => ["Next pattern", "the pattern after it shown, played once the loop playing ends"],
         Command::Record => ["Record", "the notes played, written into the pattern as it plays"],
+        Command::Pedals => ["Pedals", "the effects of the track as pedals, in the place of the view; FX or Esc: back"],
         Command::Binaural => [
             "Binaural",
             "for headphones: each track is heard from its place on the stage, round you and near or far; exports too",
@@ -554,6 +551,7 @@ mod tests {
             Command::RandomSamples,
             Command::TrackEditor,
             Command::NoteEditor,
+            Command::Pedals,
         ] {
             assert!(help(Id::Command(command)).is_some(), "{command:?}");
         }

@@ -69,8 +69,8 @@ fn short(source: ControlSource) -> String {
 impl Session {
     /// The LEARN button: lit, or no more.
     pub(super) fn toggle_learn(&mut self) {
-        let is_on = self.chrome.stage.learn.is_some();
-        self.chrome.stage.learn = (!is_on).then_some(Learn::Control);
+        let is_on = self.chrome.learn.is_some();
+        self.chrome.learn = (!is_on).then_some(Learn::Control);
         self.say(if is_on {
             "LEARN: the controls play again"
         } else {
@@ -82,7 +82,7 @@ impl Session {
     /// did not play (the LEARN button itself, the lists and the header's other
     /// buttons stay what they are).
     pub(super) fn learn_press(&mut self, id: Id) -> bool {
-        if self.chrome.stage.learn.is_none() || !self.is_stage_open() {
+        if self.chrome.learn.is_none() || !self.is_stage_open() {
             return false;
         }
         let Some(control) = control_of(id) else {
@@ -92,7 +92,7 @@ impl Session {
             }
             return false;
         };
-        self.chrome.stage.learn = Some(Learn::Source(control));
+        self.chrome.learn = Some(Learn::Source(control));
         let wanted = match control {
             Control::Action(action) if action.has_value() => "turn a knob",
             Control::MixFilter | Control::MixEcho | Control::Master => "turn a knob, or hit a pad",
@@ -105,7 +105,7 @@ impl Session {
 
     /// Over the stage and JAM, while the LEARN button is lit: what the controls are bound to, and the one chosen.
     pub(super) fn draw_learn(&self, canvas: &mut Canvas, layout: &PanelLayout, s: Scale) {
-        let Some(learn) = self.chrome.stage.learn.filter(|_| self.is_stage_open()) else { return };
+        let Some(learn) = self.chrome.learn.filter(|_| self.is_stage_open()) else { return };
         let controls = layout.items.iter().filter_map(|item| Some((control_of(item.id?)?, item.rect)));
         let players = self.players();
         let stage = self.stage_layout((canvas.width(), canvas.height(), s));

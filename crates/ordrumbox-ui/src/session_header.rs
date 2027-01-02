@@ -195,11 +195,10 @@ impl Session {
     /// The view buttons (the main editor, then the kit editor): the one shown
     /// lit; then the panels beside the view, TRACK and NOTE, lit while shown.
     fn view_buttons(&self, layout: &mut PanelLayout, c: &HeaderControls) {
-        let kit_open = self.kit_editor.is_open();
         for (button, rect) in ViewButton::ALL.into_iter().zip(c.views) {
             let on = match button {
-                ViewButton::Kit => kit_open,
-                _ => !kit_open && self.workspace.view_button() == button,
+                ViewButton::Kit => self.kit_editor.is_open(),
+                _ => self.shown_view_button() == Some(button),
             };
             layout.items.push(Item::new(
                 Some(Id::View(button)),

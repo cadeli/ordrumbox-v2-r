@@ -1,5 +1,5 @@
-//! The pedals, the stage's other face: the effects of the track edited as
-//! pedals on a board, in the order its sound goes through them, asleep while
+//! The pedals, the track editor's FX tab in large: the effects of the track
+//! edited as pedals on a board, in the order its sound goes through them, asleep while
 //! they are off; over them the two tanks of the echo and the reverb every
 //! track shares, and at the end of the cable the speaker of its volume and
 //! its pan. [`PedalLayout`] places them; `pedal_view/draw.rs` paints what is
@@ -10,14 +10,13 @@ use crate::output;
 use crate::panel::KNOB_SIZE;
 use crate::rect::Rect;
 use crate::scale::Scale;
-use crate::stage_face;
 
 mod draw;
 pub use draw::{PedalView, Player, draw};
 
 // Sizes, at scale 1.
 /// The row of the tracks, over the floor.
-const HEAD_H: i32 = stage_face::SWITCH_H;
+const HEAD_H: i32 = 20;
 const HEAD_GAP: i32 = 6;
 /// A track's place in the row at most, and the gap between two.
 const TRACK_W: i32 = 92;
@@ -124,8 +123,8 @@ impl Tank {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PedalLayout {
     pub(crate) scale: Scale,
-    /// The switch between the stage and the pedals.
-    pub faces: [Rect; 2],
+    /// The button back to the FX tab.
+    pub back: Rect,
     /// A place per track of the pattern.
     pub tracks: Vec<Rect>,
     pub(crate) floor: Rect,
@@ -144,11 +143,12 @@ pub struct PedalLayout {
 }
 
 impl PedalLayout {
-    /// The pedals in `area`, over a row of `track_count` tracks.
+    /// The pedals in `area`, over a row of `track_count` tracks and the
+    /// button back, from `back_x` to the row's end.
     #[must_use]
-    pub fn new(area: Rect, track_count: usize, s: Scale) -> Self {
-        let tracks_x = area.x + (stage_face::SWITCH_W + 8) * s;
-        let tracks = Rect::new(tracks_x, area.y, area.right() - tracks_x, HEAD_H * s);
+    pub fn new(area: Rect, back_x: i32, track_count: usize, s: Scale) -> Self {
+        let back = Rect::new(back_x, area.y, area.right() - back_x, HEAD_H * s);
+        let tracks = Rect::new(area.x, area.y, back.x - 8 * s - area.x, HEAD_H * s);
         let floor_top = tracks.bottom() + HEAD_GAP * s;
         let floor = Rect::new(area.x, floor_top, area.w, (area.bottom() - floor_top).max(1));
         let tank_w = (f64::from(floor.w) * TANK_SHARE) as i32;
@@ -174,7 +174,7 @@ impl PedalLayout {
         let knob_w = (speaker.w - 8 * s) / 2;
         Self {
             scale: s,
-            faces: stage_face::tabs(area, s),
+            back,
             tracks: track_places(tracks, track_count, s),
             floor,
             tanks,

@@ -69,6 +69,15 @@ fn panel_width(width: i32, scale: Scale) -> i32 {
     (view::TRACK_EDITOR_WIDTH * scale).min(width / 2)
 }
 
+/// Where the controls of the track editor start across a `width`-wide
+/// window, and their width, the editor shown or not.
+pub(super) fn track_editor_column(width: i32, scale: Scale) -> (i32, i32) {
+    /// The metal at each side of them (at scale 1).
+    const SIDE: i32 = 10;
+    let right = panel_width(width, scale);
+    (width - right + SIDE * scale, right - 2 * SIDE * scale)
+}
+
 /// Width the track editor takes on the right of a `width`-wide window when
 /// it is shown (0: the window is too narrow for it).
 #[must_use]
@@ -90,6 +99,7 @@ impl Session {
     /// focused one, else the one the view shows as edited; `None` when nothing on screen says which.
     pub(super) fn edited_track(&self) -> Option<usize> {
         let is_named = (self.is_track_editor_shown() && self.missing_instrument().is_none())
+            || self.is_pedals_open()
             || matches!(self.workspace, Workspace::PianoRoll | Workspace::Mixer | Workspace::Stage);
         self.focus_track().or_else(|| self.editor_track().filter(|_| is_named))
     }
@@ -129,7 +139,7 @@ impl Session {
             MainEditor::Synth => self.synth_items(&mut layout, (width, height, scale)),
             MainEditor::Mixer => self.mixer_items(&mut layout, (width, height, scale)),
             MainEditor::Orbit => self.orbit_items(&mut layout, (width, height, scale)),
-            MainEditor::Stage if self.is_pedals_open() => self.pedal_items(&mut layout, (width, height, scale)),
+            MainEditor::Pedals => self.pedal_items(&mut layout, (width, height, scale)),
             MainEditor::Stage => self.stage_items(&mut layout, (width, height, scale)),
             MainEditor::Grid => {
                 if let Some(pattern) = self.pattern() {
@@ -157,7 +167,8 @@ impl Session {
         let top = frame::body_top(scale);
         let back = Rect::new(width - right, top - 4 * s, right, metal_bottom - top + 4 * s);
         layout.items.push(Item::new(None, back, Kind::Panel).skinned(Skin::Metal));
-        let area = Rect::new(back.x + 10 * s, top, back.w - 20 * s, bottom - top);
+        let (x, w) = track_editor_column(width, scale);
+        let area = Rect::new(x, top, w, bottom - top);
         let items = match self.editor_track().and_then(|t| self.track_view(t)) {
             Some(view) => editors::track_editor(&view, &self.editors, area, scale),
             None => editors::empty_track_editor(area, scale),
@@ -256,7 +267,7 @@ impl Session {
 
     /// The main editor shows the grid: its workspace, the kit editor closed.
     pub(super) fn is_grid_shown(&self) -> bool {
-        self.workspace == Workspace::Grid && !self.kit_editor.is_open()
+        self.main_editor() == MainEditor::Grid
     }
 
     /// A drop-down list or a number entry is open (it takes every key and click).

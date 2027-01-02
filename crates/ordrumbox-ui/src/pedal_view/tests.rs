@@ -1,4 +1,5 @@
 use super::*;
+use crate::editors::pedals_button;
 use crate::frame::MIN_STATUS_LINES;
 use crate::view::{Body, Shown, min_window_size};
 
@@ -8,7 +9,8 @@ fn smallest(scale: Scale, track_count: usize) -> (PedalLayout, Rect) {
     let body = Body::new(w, h, scale, 0, MIN_STATUS_LINES, false);
     let (left, top) = (crate::frame::margin(scale), crate::frame::body_top(scale));
     let area = Rect::new(left, top, w - 2 * left, body.main_bottom - top);
-    (PedalLayout::new(area, track_count, scale), area)
+    let (back_x, _) = pedals_button((w - 300 * scale, 290 * scale), scale);
+    (PedalLayout::new(area, back_x, track_count, scale), area)
 }
 
 fn is_in(inner: Rect, outer: Rect) -> bool {
@@ -21,6 +23,7 @@ fn everything_has_its_room_in_the_smallest_window() {
         for track_count in [0, 1, 10, 40] {
             let (layout, area) = smallest(scale, track_count);
             assert!(layout.tracks.iter().all(|&r| is_in(r, area) && r.w > 0), "{track_count} tracks");
+            assert!(layout.tracks.iter().all(|r| r.right() < layout.back.x) && is_in(layout.back, area));
             assert!(is_in(layout.board, layout.floor) && is_in(layout.speaker, layout.floor));
             assert!(layout.tanks.iter().all(|tank| tank.plate.bottom() < layout.board.y));
             for pedal in &layout.pedals {

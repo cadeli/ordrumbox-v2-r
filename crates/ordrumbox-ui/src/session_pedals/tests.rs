@@ -1,3 +1,4 @@
+use super::super::session_types::Workspace;
 use super::*;
 use crate::command::Command;
 use crate::panel::{self, item_at};
@@ -103,25 +104,70 @@ fn solo_leaves_the_track_of_the_pedals_alone_and_moves_nothing() {
     assert!(!is_lit(&s));
 }
 
+/// The ways back from the pedals: their FX button, Escape, and the command.
+fn ways_back() -> [fn(&mut Ui); 3] {
+    [
+        |ui| press(&mut ui.session, Id::Tab(EditorTab::Fx)),
+        |ui| {
+            let escape = KeyEvent { key: Key::Escape, pressed: true, repeat: false, text: None, unmodified: None };
+            ui.key(&escape);
+        },
+        |ui| ui.session.run(Command::Pedals),
+    ]
+}
+
 #[test]
-fn the_switch_stays_put_from_the_stage_to_the_pedals_and_back() {
-    let mut s = session();
-    let tabs = StageFace::ALL.map(|face| Id::Jam(JamControl::Face(face)));
-    let places = |s: &Session| tabs.map(|tab| rect(s, tab));
-    let before = places(&s);
-    assert!(s.is_pedals_open() && s.stage_layout(window()).is_none() && !s.is_track_editor_shown());
-    // A tab shows its face, and the one shown stays.
-    for (tab, is_pedals) in [(tabs[1], true), (tabs[0], false), (tabs[0], false), (tabs[1], true)] {
-        press(&mut s, tab);
-        assert_eq!((s.is_pedals_open(), s.is_jam_open()), (is_pedals, !is_pedals));
-        assert_eq!(places(&s), before);
+fn the_pedals_open_over_any_view_and_give_it_back() {
+    for workspace in Workspace::ALL {
+        for (way, back) in ways_back().into_iter().enumerate() {
+            let mut s = session();
+            s.set_workspace(workspace);
+            let editor = s.main_editor();
+            s.run(Command::Pedals);
+            assert!(s.is_pedals_open() && !s.is_track_editor_shown() && s.stage_layout(window()).is_none());
+            let mut ui = Ui::new(s);
+            let (w, h, scale) = window();
+            ui.set_size(w, h, scale);
+            back(&mut ui);
+            assert_eq!((ui.session.main_editor(), ui.session.workspace), (editor, workspace), "way {way}");
+        }
     }
-    let mut ui = Ui::new(s);
-    let (w, h, scale) = window();
-    ui.set_size(w, h, scale);
-    let escape = KeyEvent { key: Key::Escape, pressed: true, repeat: false, text: None, unmodified: None };
-    ui.key(&escape);
-    assert!(ui.session.is_stage_open() && !ui.session.is_pedals_open());
-    ui.key(&escape);
-    assert!(ui.session.is_grid_shown());
+}
+
+#[test]
+fn the_button_of_the_track_editor_and_the_way_back_are_at_one_place() {
+    let mut s = session();
+    s.run(Command::Pedals);
+    for tab in EditorTab::ALL {
+        press(&mut s, Id::Tab(tab));
+        let there = rect(&s, Id::Command(Command::Pedals));
+        press(&mut s, Id::Command(Command::Pedals));
+        let back = rect(&s, Id::Tab(EditorTab::Fx));
+        // The mouse still, a click goes there and the next one back.
+        let (x, y) = there.center();
+        assert!(back.contains(x, y), "{there:?} {back:?}");
+        press(&mut s, Id::Tab(EditorTab::Fx));
+        assert!(s.is_grid_shown() && s.is_track_editor_shown() && s.editors.tab == EditorTab::Fx, "{tab:?}");
+    }
+}
+
+#[test]
+fn a_view_asked_for_from_the_pedals_is_shown_the_one_under_them_too() {
+    for command in [Command::Stage, Command::Mixer, Command::PianoRoll, Command::SongView, Command::SynthEditor] {
+        let mut s = session();
+        s.run(command);
+        let editor = s.main_editor();
+        s.run(Command::Pedals);
+        s.run(command);
+        assert_eq!(s.main_editor(), editor, "{command:?}");
+        s.run(Command::Pedals);
+        s.press_view_button(s.workspace.view_button());
+        assert_eq!(s.main_editor(), editor, "the header's button of {command:?}");
+    }
+    // The kit editor goes over them.
+    let mut s = session();
+    s.run(Command::KitEditor);
+    assert_eq!(s.main_editor(), MainEditor::Kit);
+    s.run(Command::KitEditor);
+    assert!(s.is_pedals_open());
 }

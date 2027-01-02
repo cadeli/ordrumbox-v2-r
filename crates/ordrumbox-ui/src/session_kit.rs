@@ -67,7 +67,13 @@ impl Session {
 
     /// The editor in the main place, chosen here only.
     pub fn main_editor(&self) -> MainEditor {
-        MainEditor::of(self.workspace, self.kit_editor.is_open())
+        if self.kit_editor.is_open() {
+            MainEditor::Kit
+        } else if self.chrome.has_pedals {
+            MainEditor::Pedals
+        } else {
+            self.workspace.into()
+        }
     }
 
     /// The kit editor's selected sample and the kit's sample count, when open.

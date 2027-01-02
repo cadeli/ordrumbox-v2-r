@@ -1,7 +1,7 @@
 //! The small types the session's modules share: what the window shows, and the keys it reads.
 
 /// What the main editor (top-left) shows under the header. The kit editor
-/// opens over any of them; the track editor (right) stays beside them.
+/// and the pedals open over any of them; the track editor (right) stays beside them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Workspace {
     Grid,
@@ -17,12 +17,12 @@ pub enum Workspace {
     /// Orbit (Ctrl+2): the pattern on a record, a ring a track.
     Orbit,
     /// The stage (Ctrl+6): the tracks placed by their pan and volume, over
-    /// the pads of JAM; the pedals are its other face.
+    /// the pads of JAM.
     Stage,
 }
 
-/// The editor in the main place (top-left): the kit editor when open, over
-/// the workspace, else the workspace's.
+/// The editor in the main place (top-left): the kit editor or the pedals when
+/// open, over the workspace, else the workspace's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MainEditor {
     Kit,
@@ -33,15 +33,13 @@ pub enum MainEditor {
     Mixer,
     Orbit,
     Stage,
+    /// The effects of the track edited: the FX tab of the track editor, in large.
+    Pedals,
 }
 
-impl MainEditor {
-    /// The editor shown in `workspace`, the kit editor open or not.
-    #[must_use]
-    pub const fn of(workspace: Workspace, is_kit_editor_open: bool) -> Self {
-        if is_kit_editor_open {
-            return Self::Kit;
-        }
+impl From<Workspace> for MainEditor {
+    /// The editor of `workspace`, with nothing over it.
+    fn from(workspace: Workspace) -> Self {
         match workspace {
             Workspace::Grid => Self::Grid,
             Workspace::PianoRoll => Self::PianoRoll,

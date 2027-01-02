@@ -49,14 +49,13 @@ impl Session {
     /// F4, View > Piano roll: the piano roll in the place of the grid, or
     /// back; it opens centered on the track's pitch, with nothing selected.
     pub fn toggle_piano_roll(&mut self) {
-        let open = self.workspace == Workspace::PianoRoll;
-        self.set_workspace(if open { Workspace::Grid } else { Workspace::PianoRoll });
+        self.toggle_workspace(Workspace::PianoRoll);
         self.roll.top = None;
         self.clear_roll_marks();
     }
 
     /// No zone, no selected note, no cursor and no gauge in the roll.
-    fn clear_roll_marks(&mut self) {
+    pub(super) fn clear_roll_marks(&mut self) {
         self.selection.roll_zone = None;
         self.selection.selected = None;
         self.roll.cursor = None;
@@ -372,7 +371,7 @@ impl Session {
     /// around the pointer, Shift scrolls them; whether it was its.
     pub fn roll_wheel(&mut self, size: (i32, i32, Scale), (x, y): (i32, i32), lines: isize, mode: WheelMode) -> bool {
         let layout = self.roll_layout(size);
-        if self.workspace != Workspace::PianoRoll
+        if !self.piano_roll_open()
             || lines == 0
             || !(layout.grid.contains(x, y) || layout.keys.contains(x, y) || layout.bar.contains(x, y))
         {
@@ -395,14 +394,13 @@ impl Session {
 
     /// The note under the mouse, for its tooltip; whether it changed.
     pub fn roll_hover(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
-        let hover = (self.workspace == Workspace::PianoRoll
-            && !matches!(self.roll.gesture(), Some(RollGesture::Note(_))))
-        .then(|| {
-            let layout = self.roll_layout(size);
-            let view = self.roll_view(&layout)?;
-            (0..view.track.notes.len()).find(|&n| layout.note_rect(&view, n).is_some_and(|r| r.contains(x, y)))
-        })
-        .flatten();
+        let hover = (self.piano_roll_open() && !matches!(self.roll.gesture(), Some(RollGesture::Note(_))))
+            .then(|| {
+                let layout = self.roll_layout(size);
+                let view = self.roll_view(&layout)?;
+                (0..view.track.notes.len()).find(|&n| layout.note_rect(&view, n).is_some_and(|r| r.contains(x, y)))
+            })
+            .flatten();
         let changed = hover != self.roll.hover;
         self.roll.hover = hover;
         changed

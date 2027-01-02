@@ -14,9 +14,8 @@ use crate::font;
 use crate::image::ScaledCache;
 use crate::mixer::TrackKnob;
 use crate::note_look::note_gradient;
-use crate::panel::{StageFace, fill_rounded, hardware};
+use crate::panel::{fill_rounded, hardware};
 use crate::rect::Rect;
-use crate::stage_face;
 use crate::theme::{self, Look, Rgb, TrackColor, WHITE, cartoon};
 use crate::track_list::{LineState, TrackList, mood};
 use crate::track_switches::MuteSolo;
@@ -88,7 +87,6 @@ pub fn draw(canvas: &mut Canvas, view: &StageView, layout: &StageLayout) {
     painter.draw_texts(canvas);
     strip::draw(canvas, layout, view.live);
     painter.draw_list(canvas, layout.list());
-    stage_face::draw(canvas, layout.faces, StageFace::Tracks, layout.scale);
 }
 
 /// The colour of the floor, `share` of the way from the back to the front.

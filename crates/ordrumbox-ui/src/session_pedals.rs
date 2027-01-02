@@ -1,18 +1,18 @@
-//! The session's side of the pedals (`pedal_view.rs`), the stage's other
-//! face: the effects of the track edited, what each track sends to the shared
+//! The session's side of the pedals (`pedal_view.rs`), which open over any
+//! view, in the place of its track editor: the effects of the track edited, what each track sends to the shared
 //! echo and reverb, and the settings of those. Every control is one of the
 //! track editor's or of the mixer's, in another place.
 
 use super::Session;
-use super::session_panel::PanelLayout;
-use super::session_types::Workspace;
+use super::session_panel::{PanelLayout, track_editor_column};
+use super::session_types::MainEditor;
 use crate::canvas::Canvas;
 use crate::control::{Format, Style};
 use crate::editors::{self, FX_DEFS, FxDef};
 use crate::frame;
 use crate::mixer::TrackKnob;
 use crate::output;
-use crate::panel::{Id, Item, JamControl, Kind, Skin, StageFace};
+use crate::panel::{EditorTab, Id, Item, JamControl, Kind, Skin};
 use crate::pedal_view::{self, PedalLayout, PedalView, Player};
 use crate::rect::Rect;
 use crate::scale::Scale;
@@ -24,22 +24,47 @@ use ordrumbox_core::Switch;
 const DUCKER_KEY: &str = "sidechainSource";
 
 impl Session {
-    /// The pedals are shown: the stage is, on its other face.
+    /// The pedals are shown (the kit editor opens over them).
     pub(crate) fn is_pedals_open(&self) -> bool {
-        self.is_stage_open() && self.chrome.stage.face == StageFace::Pedals
+        self.main_editor() == MainEditor::Pedals
     }
 
-    /// View > Pedals: the pedals in the place of the stage, or the stage again.
+    /// PEDALS, View > Pedals: the pedals over the view, or the view again.
     pub fn toggle_pedals(&mut self) {
-        let face = if self.is_pedals_open() { StageFace::Tracks } else { StageFace::Pedals };
-        self.set_workspace(Workspace::Stage);
-        self.show_stage_face(face);
+        if self.is_pedals_open() {
+            return self.close_pedals();
+        }
+        // What the view under them holds is let go, as for another view.
+        self.set_workspace(self.workspace);
+        self.chrome.has_pedals = true;
+    }
+
+    /// The view under the pedals again, if they are over it.
+    pub(crate) fn close_pedals(&mut self) {
+        if std::mem::take(&mut self.chrome.has_pedals) {
+            self.chrome.widgets.focus = None;
+            self.chrome.widgets.close_dropdown();
+            // The track may be another: nothing of the one before stays marked.
+            self.roll.top = None;
+            self.clear_roll_marks();
+        }
+    }
+
+    /// A tab of the track editor; from the pedals, FX is the way back: the
+    /// view under them, with its track editor.
+    pub(super) fn show_editor_tab(&mut self, tab: EditorTab) {
+        self.editors.tab = tab;
+        if self.is_pedals_open() {
+            self.close_pedals();
+            self.chrome.panes.show(self.track_editor_pane());
+        }
     }
 
     /// Where the pedals are in a window of `size`, when they are shown.
     pub(super) fn pedal_layout(&self, size: (i32, i32, Scale)) -> Option<PedalLayout> {
         let pattern = self.pattern().filter(|_| self.is_pedals_open())?;
-        Some(PedalLayout::new(self.stage_area(size), pattern.tracks.len(), size.2))
+        let (back_x, _) = editors::pedals_button(track_editor_column(size.0, size.2), size.2);
+        Some(PedalLayout::new(self.stage_area(size), back_x, pattern.tracks.len(), size.2))
     }
 
     /// The main editor's region of a window of `size`, inside its margins.
@@ -53,7 +78,8 @@ impl Session {
     /// pedals' and the speaker's.
     pub(super) fn pedal_items(&self, layout: &mut PanelLayout, size: (i32, i32, Scale)) {
         let Some(places) = self.pedal_layout(size) else { return };
-        layout.items.extend(Self::face_items(places.faces));
+        let back = Kind::Button { label: EditorTab::Fx.label().into(), on: false };
+        layout.items.push(Item::new(Some(Id::Tab(EditorTab::Fx)), places.back, back).skinned(Skin::Card));
         let tracks = places.tracks.iter().enumerate();
         layout.items.extend(tracks.map(|(t, &rect)| Item::new(Some(Id::MixerName(t)), rect, Kind::Drawn)));
         for (tank, params) in places.tanks.iter().zip(output::return_controls()) {

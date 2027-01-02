@@ -3,7 +3,6 @@
 //! (the measure under the pointer stays), and what the scroll bars hold.
 
 use super::Session;
-use super::session_types::Workspace;
 use crate::edge::Edge;
 use crate::panel::scroll_thumb::Axis;
 use crate::scale::Scale;
@@ -78,7 +77,7 @@ impl Session {
     /// it was the song's.
     pub fn song_zoom_wheel(&mut self, size: (i32, i32, Scale), x: i32, y: i32, lines: isize) -> bool {
         let layout = self.song_layout(size);
-        if self.song().is_none() || self.workspace != Workspace::Song || lines == 0 || !layout.grid.contains(x, y) {
+        if self.song().is_none() || !self.is_song_view_open() || lines == 0 || !layout.grid.contains(x, y) {
             return false;
         }
         let first = self.first_song_measure(&layout);

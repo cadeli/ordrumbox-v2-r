@@ -11,7 +11,6 @@ use crate::mixer::TrackKnob;
 use crate::panel::{Id, Item, Kind, Skin};
 use crate::rect::Rect;
 use crate::scale::Scale;
-use crate::stage_face;
 use crate::track_list::TrackList;
 use crate::track_switches::MuteSolo;
 
@@ -103,8 +102,6 @@ pub struct Place {
 pub struct StageLayout {
     scale: Scale,
     list: TrackList,
-    /// The switch between the stage and the pedals, over the list.
-    pub faces: [Rect; 2],
     stage: Rect,
     pub strip: Strip,
     /// The middle, and how far from it a pan goes.
@@ -133,7 +130,6 @@ impl StageLayout {
         Self {
             scale,
             list: TrackList::new(list, (track_count, first_track), track_count, scale),
-            faces: stage_face::tabs(area, scale),
             stage,
             strip: Strip::new(stage, musician_place(stage, radius, scale), scale),
             middle,

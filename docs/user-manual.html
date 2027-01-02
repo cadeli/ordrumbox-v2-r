@@ -176,7 +176,7 @@ presets of its own and takes those. To start again from the starter library, use
 (<a href="#updates">section 21</a>), or <strong>File › Load the starter library...</strong> for the library alone.</p>
 <p><strong>Where you left off.</strong> The app starts on the pattern and the song you had chosen, in the mode
 (pattern or song) and the view you had open (grid, Orbit, piano roll, song view, synth, mixer, stage), with the track editor, the note
-editor and the kit editor shown or hidden as you left them, and the stage or its pedals. It is written to <code>settings.json</code>
+editor and the kit editor shown or hidden as you left them, and the pedals over the view if they were. It is written to <code>settings.json</code>
 (<code>resume</code>) when you quit.</p>
 
 <!-- ───────────────────────────────────────────────────────────── -->
@@ -209,7 +209,7 @@ editor and the kit editor shown or hidden as you left them, and the stage or its
 <tr><td>Synth editor</td><td><kbd>F6</kbd>, <strong>View › Synth</strong>, header <strong>SYNTH</strong></td></tr>
 <tr><td>Mixer</td><td><kbd>F12</kbd>, <strong>View › Mixer</strong>, header <strong>MIX</strong></td></tr>
 <tr><td><a href="#stage">Stage</a> (the mix seen from the listener's place)</td><td><kbd>Ctrl</kbd>+<kbd>6</kbd>, <strong>View › Stage</strong>, header <strong>STAGE</strong></td></tr>
-<tr><td><a href="#pedals">Pedals</a> (the effects of a track)</td><td><strong>View › Pedals</strong>, the <strong>PEDALS</strong> tab of the stage</td></tr>
+<tr><td><a href="#pedals">Pedals</a> (the effects of a track, over the main editor)</td><td><strong>PEDALS</strong> at the top right of the track editor, <strong>View › Pedals</strong></td></tr>
 <tr><td>Kit editor (over the main editor)</td><td><kbd>Ctrl</kbd>+<kbd>K</kbd>, <strong>View › Kit editor</strong>, <strong>Kit › Kit editor</strong>, header <strong>KIT</strong></td></tr>
 <tr><td>Track editor (right edge)</td><td><kbd>F2</kbd>, <strong>View › Track editor</strong> or header <strong>TRACK</strong> shows or folds it</td></tr>
 <tr><td>Note editor (under the grid, Orbit and the piano roll)</td><td><kbd>F7</kbd>, <strong>View › Note editor</strong> or header <strong>NOTE</strong> shows or folds it; the other views have no place for it, and say so</td></tr>
@@ -217,7 +217,7 @@ editor and the kit editor shown or hidden as you left them, and the stage or its
 </table>
 <p><kbd>Ctrl</kbd>+<kbd>1</kbd> to <kbd>Ctrl</kbd>+<kbd>8</kbd> show the views in the order of the header's buttons, for keyboards whose F keys want Fn too; <kbd>Ctrl</kbd>+<kbd>9</kbd> is the track editor.
 A view's key, or its header button, pressed again goes back to the grid.
-In Orbit, the song view, piano roll, synth editor, mixer and stage, <kbd>Esc</kbd> also goes back to the grid; from the pedals, it goes to the stage first.
+In Orbit, the song view, piano roll, synth editor, mixer and stage, <kbd>Esc</kbd> also goes back to the grid; from the pedals, it goes back to the view under them.
 Nothing moves when a state changes (a sample replaced by a synth, a value that appears, playback that starts):
 an empty part keeps its place.</p>
 
@@ -374,7 +374,7 @@ commands found are listed with their menu and their shortcut, those that cannot 
 <tr><td>Synth</td><td><kbd>F6</kbd>, <kbd>Ctrl</kbd>+<kbd>4</kbd></td><td>The synth editor as main editor.</td></tr>
 <tr><td>Mixer</td><td><kbd>F12</kbd>, <kbd>Ctrl</kbd>+<kbd>5</kbd></td><td>The mixer as main editor.</td></tr>
 <tr><td>Stage</td><td><kbd>Ctrl</kbd>+<kbd>6</kbd></td><td>The tracks placed on a stage, over the pads to play live, as main editor (<a href="#stage">the stage</a>).</td></tr>
-<tr><td>Pedals</td><td></td><td>The effects of the selected track as <a href="#pedals">pedals</a>, in the place of the stage.</td></tr>
+<tr><td>Pedals</td><td></td><td>The effects of the selected track as <a href="#pedals">pedals</a>, over the view shown, or that view again.</td></tr>
 <tr><td>Kit editor</td><td><kbd>Ctrl</kbd>+<kbd>K</kbd>, <kbd>Ctrl</kbd>+<kbd>7</kbd></td><td>Open / close the kit editor.</td></tr>
 <tr><td>Toasts</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd></td><td>Show / hide the messages that pop up over the bottom of the view, above the note editor. Hidden, a message goes on the status line for a few seconds instead. The choice is kept for the next start.</td></tr>
 <tr><td>Next colour scheme</td><td><kbd>Shift</kbd>+<kbd>C</kbd></td><td>Cartoon (default) → Indigo → Graphite → High contrast.</td></tr>
@@ -784,6 +784,22 @@ control of an effect that is off switches it on, and so does choosing its type, 
 <tr><td>Key</td><td>none, or a track of the pattern</td><td>The track whose sound keys the sidechain (a KICK pumping a BASS, for instance).</td></tr>
 </table>
 
+<h3 id="pedals">Pedals: the FX tab in large</h3>
+<p><strong>PEDALS</strong>, at the top right of the track editor, or <strong>View › Pedals</strong>, opens them over the view shown. The effects of the selected track stand on a board, in the order its
+sound goes through them: filter, EQ, compressor, saturation, room, delay, sidechain (the room and the delay side by side: neither
+hears the other). They are the settings of the FX tab; the pedals take the place of the track editor while they are shown.
+<strong>FX</strong>, where PEDALS was, goes back to the view you came from, with its track editor on the FX tab; <kbd>Esc</kbd> goes back too.</p>
+<table>
+<tr><th>Action</th><th>Result</th></tr>
+<tr><td>Click a track of the row at the top, or the arrows</td><td>Its pedals.</td></tr>
+<tr><td>Click a footswitch</td><td>The effect on or off; the face of a pedal that is off sleeps in the Cartoon scheme. An EQ whose bands are all at 0 dB stays off: turn one first.</td></tr>
+<tr><td>A pedal's knobs, lists and screen</td><td>The settings of the effect and its type, as in the FX tab, with their LFOs on a right-click.</td></tr>
+<tr><td>The <strong>ECHO</strong> and <strong>REVERB</strong> tanks</td><td>The echo and the reverb every track shares: their knobs are the mixer's. The other tracks that send to them are in them, the bigger the more they send; the slider under each is what the selected track sends.</td></tr>
+<tr><td>The track over the sidechain pedal</td><td>The one that ducks this one, while the pedal is on. Choose it in the pedal's <strong>Key</strong> list.</td></tr>
+<tr><td>The speaker</td><td>The track's volume and pan.</td></tr>
+<tr><td>Click the track's name, left of the board</td><td>Mute it, or wake it up.</td></tr>
+<tr><td><strong>SOLO</strong>, under its name</td><td>Hear only this track, with its effects; again to hear them all.</td></tr>
+</table>
 <h3>Sound tab</h3>
 <table>
 <tr><th>Control</th><th>What it does</th></tr>
@@ -1489,8 +1505,6 @@ when it is quiet, at the front and bigger when it is loud. Its halo is as large 
 echo. It sets the same settings as the mixer, a song's automation lanes included. Tracks are discs, or the instruments'
 characters in the Cartoon scheme; the line at the top gives the settings of the selected one. The list of the tracks is at the
 left, and the <a href="#jam">pads</a> to play live are under it, in the place of the live bar and of the track editor.</p>
-<p>The switch at the top left, <strong>STAGE | PEDALS</strong>, changes the view: the tracks on the stage, or the effects of the selected
-one as <a href="#pedals">pedals</a>. It is at the same place on both.</p>
 <figure>
   <img src="images/screenshots/stage.png" alt="The stage: the list of tracks with mute, solo and the two sends, and the tracks as characters on a stage, left to right by their pan, the DJ at the back">
   <figcaption>The stage on <em>Funk Song Intro</em>, the KICK track selected at the front, with its ring and its two grips; the line at the top gives its volume, pan, reverb and echo.</figcaption>
@@ -1508,22 +1522,6 @@ one as <a href="#pedals">pedals</a>. It is at the same place on both.</p>
 <tr><td>Click the musician at the back</td><td>Play, or stop. The DJ, the drummer and the guitarist take turns, sixteen beats each.</td></tr>
 <tr><td><strong>LEARN</strong></td><td>Bind a controller to a control on screen (<a href="#jam">JAM</a>).</td></tr>
 <tr><td><strong>BINAURAL</strong></td><td>Hear the tracks from where they stand, on headphones (below).</td></tr>
-</table>
-<h4 id="pedals">Pedals: the effects of a track</h4>
-<p>The <strong>PEDALS</strong> tab at the top left of the stage, or <strong>View › Pedals</strong>. The effects of the selected track stand on a board, in the order its
-sound goes through them: filter, EQ, compressor, saturation, room, delay, sidechain (the room and the delay side by side: neither
-hears the other). They are the settings of the track editor's FX tab, which the pedals replace while they are shown.
-<kbd>Esc</kbd> or the <strong>STAGE</strong> tab goes back to the stage.</p>
-<table>
-<tr><th>Action</th><th>Result</th></tr>
-<tr><td>Click a track of the row at the top, or the arrows</td><td>Its pedals.</td></tr>
-<tr><td>Click a footswitch</td><td>The effect on or off; the face of a pedal that is off sleeps in the Cartoon scheme. An EQ whose bands are all at 0 dB stays off: turn one first.</td></tr>
-<tr><td>A pedal's knobs, lists and screen</td><td>The settings of the effect and its type, as in the FX tab, with their LFOs on a right-click.</td></tr>
-<tr><td>The <strong>ECHO</strong> and <strong>REVERB</strong> tanks</td><td>The echo and the reverb every track shares: their knobs are the mixer's. The other tracks that send to them are in them, the bigger the more they send; the slider under each is what the selected track sends.</td></tr>
-<tr><td>The track over the sidechain pedal</td><td>The one that ducks this one, while the pedal is on. Choose it in the pedal's <strong>Key</strong> list.</td></tr>
-<tr><td>The speaker</td><td>The track's volume and pan.</td></tr>
-<tr><td>Click the track's name, left of the board</td><td>Mute it, or wake it up.</td></tr>
-<tr><td><strong>SOLO</strong>, under its name</td><td>Hear only this track, with its effects; again to hear them all.</td></tr>
 </table>
 <h4 id="binaural">Binaural, for headphones</h4>
 <p>A pan only makes one side louder. With <strong>BINAURAL</strong> on (or Play &gt; Binaural), each track reaches your two ears

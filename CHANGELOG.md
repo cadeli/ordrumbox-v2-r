@@ -16,9 +16,10 @@
   and a chip bell in 8bits, each with its synth preset (LAT_MARIMBA, MOD_VIBES, MTL_BELL, FM_BELL, CHIP_BELL).
 - **JAM**, the pads under the stage (Ctrl+6), to play live, in the place of the track editor. Thirteen large pads and four
   stutters, and a surface for the filter and the echo of the whole mix, with the tracks placed, mixed and muted above them.
-- **Pedals** (the switch **STAGE | PEDALS** at the top left of the stage, or **View > Pedals**): the effects of a track as
-  seven pedals, in the order its sound goes through them, asleep while they are off. Over them, the shared echo and reverb with the tracks that send to them; the track
-  that ducks this one holds it on a leash.
+- **Pedals** (**PEDALS** at the top right of the track editor, or **View > Pedals**): the FX tab in large, over any view; **FX**,
+  at the same place, or Esc goes back. The effects of a track are seven pedals, in the order its sound goes through them, asleep
+  while they are off. Over them, the shared echo and reverb with the tracks that send to them; the track that ducks this one
+  holds it on a leash.
 - **The stage**: click a track's name to mute it; pulled forward or back, a track keeps its pan. The list of the
   tracks is always beside it, and the DJ, the drummer and the guitarist take turns at the back.
 - **Everything in JAM from a MIDI controller**: light **LEARN**, click a control, hit a pad or turn a knob. **Edit > MIDI

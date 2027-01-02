@@ -7,7 +7,6 @@
 use super::session_automation_live::MixerMove;
 use super::session_chrome::GridHold;
 use super::session_draw::pose_at;
-use super::session_jam_learn::Learn;
 use super::session_panel::PanelLayout;
 use super::session_types::{MainEditor, Workspace};
 use super::{Session, session_types::WheelMode};
@@ -16,8 +15,7 @@ use crate::command::Command;
 use crate::editors;
 use crate::gesture::is_drag_start;
 use crate::mixer::TrackKnob;
-use crate::panel::{Id, Item, JamControl, Kind, StageFace, TriggerLight};
-use crate::rect::Rect;
+use crate::panel::{Id, Item, JamControl, Kind, TriggerLight};
 use crate::scale::Scale;
 use crate::stage_view::{self, Grip, Performer, Player, SENDS, StageLayout, StageSpot, StageView};
 use crate::track_switches::MuteSolo;
@@ -51,14 +49,6 @@ pub(super) struct StageDrag {
     held_pan: Option<f64>,
 }
 
-/// Which face the stage shows, and its MIDI button.
-#[derive(Debug, Clone, Copy, Default)]
-pub(super) struct StagePanels {
-    /// The MIDI button is lit: a control clicked is bound, not played.
-    pub(super) learn: Option<Learn>,
-    pub(super) face: StageFace,
-}
-
 /// The settings of `player` that `grip` moves.
 fn settings_of(player: Player, grip: Grip) -> Vec<(&'static str, f64)> {
     let [echo, reverb] = SENDS;
@@ -77,21 +67,7 @@ impl Session {
 
     /// View > Stage: the stage in the place of the grid, or back.
     pub fn toggle_stage(&mut self) {
-        let open = self.workspace == Workspace::Stage;
-        self.set_workspace(if open { Workspace::Grid } else { Workspace::Stage });
-    }
-
-    /// A tab of the switch: the tracks on the stage, or the pedals in their place.
-    pub(super) fn show_stage_face(&mut self, face: StageFace) {
-        // LEARN is a button of the tracks' face.
-        self.chrome.stage = StagePanels { learn: self.chrome.stage.learn.filter(|_| face == StageFace::Tracks), face };
-        self.chrome.widgets.focus = None;
-    }
-
-    /// The tabs of the switch between the faces, the one shown lit.
-    pub(super) fn face_items(tabs: [Rect; 2]) -> impl Iterator<Item = Item> {
-        let id = |face| Id::Jam(JamControl::Face(face));
-        StageFace::ALL.into_iter().zip(tabs).map(move |(face, tab)| Item::new(Some(id(face)), tab, Kind::Drawn))
+        self.toggle_workspace(Workspace::Stage);
     }
 
     /// The stage over its pads in a window of `size`, when it is shown.
@@ -136,7 +112,6 @@ impl Session {
         });
         layout.items.extend(plates);
         layout.items.extend(self.stage_strip_items(&stage));
-        layout.items.extend(Self::face_items(stage.faces));
         self.jam_items(layout, size, stage.strip.live);
     }
 
@@ -145,7 +120,7 @@ impl Session {
         let button = |id: Id, rect, label: &str, on: bool| {
             Item::new(Some(id), rect, Kind::Button { label: label.into(), on }).on_card()
         };
-        let (strip, is_learning) = (&stage.strip, self.chrome.stage.learn.is_some());
+        let (strip, is_learning) = (&stage.strip, self.chrome.learn.is_some());
         [
             button(Id::Command(Command::Binaural), strip.binaural, "BINAURAL", self.output_panel.is_binaural()),
             button(Id::Jam(JamControl::Learn), strip.learn, "LEARN", is_learning),

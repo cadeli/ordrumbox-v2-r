@@ -315,8 +315,10 @@ pub(super) struct Chrome {
     pub(super) grid_hold: Option<GridHold>,
     /// The last press on a track's name and when: a second one soon after opens the piano roll.
     pub(super) last_name_press: LastClick<usize>,
-    /// What the stage shows round its players (`session_stage.rs`).
-    pub(super) stage: super::session_stage::StagePanels,
+    /// The stage's MIDI button is lit: a control clicked is bound, not played.
+    pub(super) learn: Option<super::session_jam_learn::Learn>,
+    /// The pedals are over the view (`session_pedals.rs`).
+    pub(super) has_pedals: bool,
     /// The last press on the stage and when: a second one mutes the track, or closes its send.
     pub(super) last_stage_press: LastClick<(usize, crate::stage_view::Grip)>,
     /// The lane's height set by dragging its top edge, in scale units;
@@ -359,7 +361,8 @@ impl Default for Chrome {
             grid_hold: None,
             last_name_press: LastClick::default(),
             last_stage_press: LastClick::default(),
-            stage: super::session_stage::StagePanels::default(),
+            learn: None,
+            has_pedals: false,
             lane_height: None,
             panel_size: (0, 0, Scale::ONE),
             window: None,

@@ -24,8 +24,7 @@ impl Session {
 
     /// View > Orbit: the record in the place of the grid, or back.
     pub fn toggle_orbit(&mut self) {
-        let open = self.workspace == Workspace::Orbit;
-        self.set_workspace(if open { Workspace::Grid } else { Workspace::Orbit });
+        self.toggle_workspace(Workspace::Orbit);
     }
 
     /// Orbit in the main editor's region of a window of `size`, when it is shown.

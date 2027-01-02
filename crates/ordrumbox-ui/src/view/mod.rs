@@ -82,7 +82,7 @@ const STAGE_HELP: &str = concat!(
 /// The same on the pedals.
 const PEDALS_HELP: &str = concat!(
     "PEDALS   click a switch: on, off   drag, wheel: a knob   click a track: its pedals   ",
-    "Arrows: track   its name: mute   Esc: stage",
+    "Arrows: track   its name: mute   Esc: back",
 );
 /// The same in the mixer.
 const MIXER_HELP: &str = "MIXER   drag, wheel: knobs and faders   wheel on a strip: scroll   a name: click: edit, right-click: menu   F12 or Esc: grid";

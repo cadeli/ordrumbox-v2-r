@@ -8,6 +8,7 @@ use super::tables::{DECAY_KEY, KNOB_BAR, Prop};
 use super::tabs::{fx_tab, loop_tab, sound_tab};
 use super::values::{EditorState, has_lfo, moved_value, number};
 use crate::canvas::{fit, text_width};
+use crate::command::Command;
 use crate::control::{Format, Spec, Style};
 use crate::font;
 use crate::panel::hardware::{CARD_HEAD_GAP, CARD_PAD, card_content_top, card_title_y};
@@ -48,6 +49,8 @@ const TAB_BAR_GAP: i32 = 6;
 const CARD_TOP_PAD: i32 = 3;
 /// Height of the list in the sound card's title band (at scale 1).
 const TRACK_LIST_H: i32 = 12;
+/// Width of the button of the pedals beside that list (at scale 1).
+const PEDALS_W: i32 = 52;
 /// The gap under a group's card, before the next (at scale 1).
 const GROUP_GAP: i32 = 6;
 /// Width of a cartridge's LED, and of a screen's arrow (at scale 1).
@@ -321,10 +324,19 @@ fn card_frame(area: Rect, (top, bottom): (i32, i32), s: Scale) -> Item {
 }
 
 /// The list of tracks in the title band of the sound card, whose top is
-/// `top`: the track edited, with its sound.
+/// `top`: the track edited, with its sound; the button of the pedals has the
+/// band's end.
 fn track_list(view: &TrackView, area: Rect, top: i32, s: Scale) -> Item {
-    let rect = Rect::new(area.x, top + s.px(), area.w, TRACK_LIST_H * s);
+    let (pedals_x, _) = pedals_button((area.x, area.w), s);
+    let rect = Rect::new(area.x, top + s.px(), pedals_x - 4 * s - area.x, TRACK_LIST_H * s);
     Item::new(Some(Id::TrackList), rect, view.tracks.kind())
+}
+
+/// Where the button of the pedals is across the track editor's `column`, and
+/// its width: the button that goes back from them is at the same place.
+pub fn pedals_button((x, w): (i32, i32), s: Scale) -> (i32, i32) {
+    let button_w = PEDALS_W * s;
+    (x + w - button_w, button_w)
 }
 
 /// A knob of the knob bar, a setting and its unit: while playing, one with
@@ -386,7 +398,12 @@ pub(super) fn track_editor_head(view: &TrackView, state: &EditorState, area: Rec
 
     sound_card(&mut rows, view, area);
     cards.push(card_frame(area, (sound_top, rows.y + 2 * s), s));
-    cards.push(track_list(view, area, sound_top, s));
+    let list = track_list(view, area, sound_top, s);
+    let (pedals_x, pedals_w) = pedals_button((area.x, area.w), s);
+    let pedals = Rect::new(pedals_x, list.rect.y, pedals_w, list.rect.h);
+    cards.push(list);
+    let kind = Kind::Button { label: "PEDALS".into(), on: false };
+    cards.push(Item::new(Some(Id::Command(Command::Pedals)), pedals, kind));
 
     // The main tabs on the metal, as wide as the cards.
     rows.y += TAB_BAR_GAP * s;

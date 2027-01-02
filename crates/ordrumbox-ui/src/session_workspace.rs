@@ -25,10 +25,22 @@ impl Workspace {
 }
 
 impl Session {
+    /// The view button of the workspace shown, if nothing is over it.
+    pub(super) fn shown_view_button(&self) -> Option<ViewButton> {
+        (self.main_editor() == self.workspace.into()).then(|| self.workspace.view_button())
+    }
+
+    /// The command of `workspace`: show it, or the grid when it is up
+    /// already; under the pedals, it is not.
+    pub(super) fn toggle_workspace(&mut self, workspace: Workspace) {
+        let is_up = self.workspace == workspace && !self.chrome.has_pedals;
+        self.set_workspace(if is_up { Workspace::Grid } else { workspace });
+    }
+
     /// A view button pressed: show that view, or the grid when it is shown, as
     /// its key does.
     pub(super) fn press_view_button(&mut self, button: ViewButton) {
-        if !self.kit_editor.is_open() && self.workspace.view_button() == button {
+        if self.shown_view_button() == Some(button) {
             self.show_grid();
         } else {
             self.show_view(button);
@@ -44,7 +56,8 @@ impl Session {
             return;
         };
         if self.workspace == target {
-            // The button of the view under the kit editor closes it.
+            // The button of the view under the kit editor or the pedals closes them.
+            self.close_pedals();
             return self.kit_editor.close();
         }
         // Another view is shown: its toggle shows this one.
@@ -132,7 +145,8 @@ impl Session {
     /// Show `workspace`. What plays goes on: the view does not change the mode.
     pub(super) fn set_workspace(&mut self, workspace: Workspace) {
         self.workspace = workspace;
-        self.chrome.stage.learn = None;
+        self.chrome.learn = None;
+        self.chrome.has_pedals = false;
         if workspace == Workspace::Song {
             self.song_panel.unpin_pattern();
         }

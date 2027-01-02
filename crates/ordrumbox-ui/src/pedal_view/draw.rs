@@ -8,9 +8,8 @@ use crate::editors::{FX_COUNT, FX_DEFS};
 use crate::font;
 use crate::note_look::note_gradient;
 use crate::panel::hardware::{self, LCD_TEXT};
-use crate::panel::{StageFace, fill_framed, fill_rounded};
+use crate::panel::{fill_framed, fill_rounded};
 use crate::rect::Rect;
-use crate::stage_face;
 use crate::theme::{self, Look, Rgb, TrackColor, WHITE, cartoon};
 use crate::track_list::mood;
 use crate::view::silent_color;
@@ -69,7 +68,6 @@ const CABLE_PIECES: i32 = 18;
 pub fn draw(canvas: &mut Canvas, view: &PedalView, layout: &PedalLayout) {
     let painter = Painter { view, layout, unit: f64::from(layout.scale.px()) };
     painter.draw_tracks(canvas);
-    stage_face::draw(canvas, layout.faces, StageFace::Pedals, layout.scale);
     hardware::draw_screen(canvas, layout.floor, layout.scale);
     painter.draw_ground(canvas);
     painter.draw_words(canvas);

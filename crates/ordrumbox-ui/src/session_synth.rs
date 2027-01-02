@@ -132,10 +132,10 @@ impl Session {
     /// F6, View > Synth: the synth editor in the place of the grid (on the
     /// track's preset, else the first), or back.
     pub fn toggle_synth(&mut self) {
-        if self.workspace == Workspace::Synth {
-            return self.set_workspace(Workspace::Grid);
+        self.toggle_workspace(Workspace::Synth);
+        if self.workspace != Workspace::Synth {
+            return;
         }
-        self.set_workspace(Workspace::Synth);
         let track_key = self.editor_track().and_then(|t| self.track(t)).and_then(|t| t.synth_preset.clone());
         let key =
             track_key.filter(|k| self.synths.presets.get(k).is_some()).or_else(|| self.synth_keys().into_iter().next());

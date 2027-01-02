@@ -175,7 +175,7 @@ impl Session {
     /// A button, LED, tab or row clicked.
     pub(super) fn activate(&mut self, id: Id) {
         match id {
-            Id::Tab(i) => self.editors.tab = i,
+            Id::Tab(tab) => self.show_editor_tab(tab),
             Id::GenerationTab(i) => self.editors.generation_tab = i,
             Id::LfoPopup(control) => self.lfo_popup_activate(control),
             Id::GenerationAdvanced => self.editors.generation_advanced = !self.editors.generation_advanced,

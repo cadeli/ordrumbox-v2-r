@@ -9,7 +9,6 @@ use super::session_pattern_tags::PatternPick;
 use super::session_song_menu::clip_label;
 use super::session_song_panel::DragSource;
 use super::session_song_zoom::BarDrag;
-use super::session_types::Workspace;
 use crate::canvas::Canvas;
 use crate::menu_action::{LoopTarget, SongAction};
 use crate::panel::scroll_thumb::Axis;
@@ -234,7 +233,7 @@ impl Session {
         // Content moves right and down for positive notches: both show what is before.
         let lines = wheel.0 + wheel.1;
         let layout = self.song_layout(size);
-        if self.song().is_none() || self.workspace != Workspace::Song || lines == 0 || !layout.grid.contains(x, y) {
+        if self.song().is_none() || !self.is_song_view_open() || lines == 0 || !layout.grid.contains(x, y) {
             return false;
         }
         let rows = self.song_grid_rows();
@@ -273,7 +272,7 @@ impl Session {
     /// The mouse over the song: the clip or the lane's step it is
     /// on, for its tooltip; whether it changed.
     pub fn song_hover(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
-        let hover = if self.workspace == Workspace::Song
+        let hover = if self.is_song_view_open()
             && self.chrome.widgets.drag.is_none()
             && self.song_panel.clip_drag().is_none()
         {
@@ -303,6 +302,7 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
+    use super::super::session_types::Workspace;
     use super::*;
     use crate::session::session_song::tests::session;
     use crate::session::session_song_drag::TAIL_MEASURES;

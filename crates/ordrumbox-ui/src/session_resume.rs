@@ -10,7 +10,6 @@ use std::path::Path;
 use super::Session;
 use super::session_chrome::EditorPane;
 use super::session_types::Workspace;
-use crate::panel::StageFace;
 use crate::play_mode::PlayMode;
 use crate::store;
 use ordrumbox_core::json::{Object, Value};
@@ -55,13 +54,13 @@ enum EditorPanel {
     Track,
     SongTrack,
     Note,
+    /// The pedals over the view; before the kit editor, which goes over them.
+    Pedals,
     Kit,
-    /// The pedals in the stage's place.
-    StagePedals,
 }
 
 impl EditorPanel {
-    const ALL: [Self; 5] = [Self::Track, Self::SongTrack, Self::Note, Self::Kit, Self::StagePedals];
+    const ALL: [Self; 5] = [Self::Track, Self::SongTrack, Self::Note, Self::Pedals, Self::Kit];
 
     /// Its key in `resume`.
     const fn key(self) -> &'static str {
@@ -70,7 +69,7 @@ impl EditorPanel {
             Self::SongTrack => "songTrackEditor",
             Self::Note => "noteEditor",
             Self::Kit => "kitEditor",
-            Self::StagePedals => "stagePedals",
+            Self::Pedals => "pedals",
         }
     }
 }
@@ -145,7 +144,7 @@ impl Session {
                     EditorPanel::SongTrack => self.chrome.panes.toggle(EditorPane::SongTrack),
                     EditorPanel::Note => self.chrome.panes.toggle(EditorPane::Note),
                     EditorPanel::Kit => self.toggle_kit_editor(),
-                    EditorPanel::StagePedals => self.chrome.stage.face = StageFace::ALL[usize::from(shown)],
+                    EditorPanel::Pedals => self.toggle_pedals(),
                 }
             }
         }
@@ -199,7 +198,7 @@ impl Session {
             EditorPanel::SongTrack => self.chrome.panes.is_shown(EditorPane::SongTrack),
             EditorPanel::Note => self.chrome.panes.is_shown(EditorPane::Note),
             EditorPanel::Kit => self.kit_editor.is_open(),
-            EditorPanel::StagePedals => self.chrome.stage.face == StageFace::Pedals,
+            EditorPanel::Pedals => self.chrome.has_pedals,
         }
     }
 
@@ -276,17 +275,20 @@ mod tests {
     }
 
     #[test]
-    fn every_view_and_the_kit_editor_over_it_come_back() {
+    fn every_view_the_pedals_and_the_kit_editor_over_it_come_back() {
         let dir = scratch_dir("resume-views");
         let path = dir.join("settings.json");
         for workspace in Workspace::ALL {
             let mut s = session(&path);
             s.set_workspace(workspace);
+            s.toggle_pedals();
             s.toggle_kit_editor();
             s.save_resume();
             let mut again = session(&path);
             again.load_resume();
             assert_eq!((again.workspace, again.kit_editor.is_open()), (workspace, true));
+            again.toggle_kit_editor();
+            assert!(again.is_pedals_open(), "under the kit editor");
         }
     }
 

@@ -41,11 +41,11 @@ impl Session {
     /// The view only: the mode switch alone chooses what Space, BPM and REC
     /// act on, so a pattern playing is not interrupted.
     pub fn toggle_song_view(&mut self) {
-        if self.workspace == Workspace::Song {
-            return self.set_workspace(Workspace::Grid);
+        self.toggle_workspace(Workspace::Song);
+        if self.workspace != Workspace::Song {
+            return;
         }
         let is_pattern_playing = self.play_mode_heard() == Some(PlayMode::Pattern);
-        self.set_workspace(Workspace::Song);
         if is_pattern_playing {
             self.message = "the pattern plays on: the SONG switch (top left) plays the song".into();
         }

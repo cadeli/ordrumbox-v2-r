@@ -141,7 +141,7 @@ impl Session {
 
     /// The control that waits for a knob or a pad: the one of the modal, or the one clicked on the stage.
     fn control_learning(&self) -> Option<Control> {
-        match (&self.chrome.overlay, self.chrome.stage.learn) {
+        match (&self.chrome.overlay, self.chrome.learn) {
             (Some(Overlay::Controls(draft)), _) => draft.is_learning.then(|| draft.selected()),
             (_, Some(Learn::Source(control))) => Some(control),
             _ => None,
@@ -180,7 +180,7 @@ impl Session {
             }
             Some(Turn::Mix) => {
                 self.post_controls();
-                is_line_found || self.followed.muted != muted || self.is_stage_open()
+                is_line_found || self.followed.muted != muted || self.is_stage_open() || self.is_pedals_open()
             }
         }
     }
@@ -191,7 +191,7 @@ impl Session {
         if let Some(Overlay::Controls(draft)) = &mut self.chrome.overlay {
             draft.is_learning = false;
         } else {
-            self.chrome.stage.learn = Some(Learn::Control);
+            self.chrome.learn = Some(Learn::Control);
         }
         let control = if is_modal { control } else { control_for(source, control) };
         // A pad held may be the one bound to something else: what it held is let go.

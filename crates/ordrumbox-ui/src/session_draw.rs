@@ -216,7 +216,7 @@ impl Session {
             MainEditor::Synth => MainView::Synth,
             MainEditor::Mixer => MainView::Mixer,
             MainEditor::Orbit => MainView::Orbit,
-            MainEditor::Stage if self.is_pedals_open() => MainView::Pedals,
+            MainEditor::Pedals => MainView::Pedals,
             MainEditor::Stage => MainView::Stage,
             MainEditor::Grid | MainEditor::PianoRoll | MainEditor::Kit | MainEditor::Song => MainView::Grid,
         }
@@ -477,7 +477,7 @@ const fn ground_of(editor: MainEditor) -> Ground {
         MainEditor::Mixer => Ground::Mixer,
         MainEditor::Song => Ground::Song,
         MainEditor::Orbit => Ground::Orbit,
-        MainEditor::Stage => Ground::Stage,
+        MainEditor::Stage | MainEditor::Pedals => Ground::Stage,
     }
 }
 

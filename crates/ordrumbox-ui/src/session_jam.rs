@@ -16,7 +16,7 @@ use crate::canvas::Canvas;
 use crate::command::Command;
 use crate::control::{Spec, Style};
 use crate::jam_view::{self, JamLayout, JamView, PADS, PadState};
-use crate::panel::{Id, Item, JamControl, Kind, StageFace};
+use crate::panel::{Id, Item, JamControl, Kind};
 use crate::scale::Scale;
 use crate::stage_view::{LiveState, LiveStrip};
 
@@ -27,9 +27,9 @@ pub(super) struct SurfaceHold {
 }
 
 impl Session {
-    /// JAM is shown: the stage is, over its pads, not the pedals.
+    /// JAM is shown: the stage is, over its pads.
     pub(crate) fn is_jam_open(&self) -> bool {
-        self.is_stage_open() && self.chrome.stage.face == StageFace::Tracks
+        self.is_stage_open()
     }
 
     /// Where JAM's parts are in a window of `size`, when it is shown.
@@ -104,7 +104,7 @@ impl Session {
         let Some(layout) = self.jam_layout(size).filter(|layout| layout.surface.area.contains(x, y)) else {
             return false;
         };
-        if self.chrome.stage.learn.is_some() {
+        if self.chrome.learn.is_some() {
             self.say("LEARN: click FILTER or ECHO, over the surface");
             return true;
         }
@@ -139,7 +139,6 @@ impl Session {
             JamControl::Track(t) => self.switch_track(t, Switch::Mute),
             JamControl::Learn => self.toggle_learn(),
             JamControl::Filter | JamControl::Echo => self.say("drag on the surface: the filter across, the echo up"),
-            JamControl::Face(face) => self.show_stage_face(face),
         }
     }
 

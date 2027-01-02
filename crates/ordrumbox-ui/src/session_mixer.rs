@@ -55,8 +55,7 @@ impl Session {
 
     /// F12, View > Mixer: the mixer in the place of the grid, or back.
     pub fn toggle_mixer(&mut self) {
-        let open = self.workspace == Workspace::Mixer;
-        self.set_workspace(if open { Workspace::Grid } else { Workspace::Mixer });
+        self.toggle_workspace(Workspace::Mixer);
     }
 
     /// The mixer in the main editor's region of a window of `size`.

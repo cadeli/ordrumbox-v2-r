@@ -103,8 +103,6 @@ fn the_strip_overlaps_nothing_in_the_smallest_window() {
         let (strip, live) = (layout.strip, layout.strip.live);
         let on_strip = [live.places, live.evolve, live.variation_plate];
         assert!(on_strip.iter().all(|b| b.right() <= live.bubble.x || live.bubble.right() <= b.x));
-        let [_, last_tab] = layout.faces;
-        assert!(last_tab.right() < layout.list().controls(layout.list().head()).x, "clear of the sends' names");
         let rects = [&[strip.binaural, strip.learn, layout.musician()], &on_strip[..]].concat();
         for (i, a) in rects.iter().enumerate() {
             assert!(layout.stage.contains_rect(*a), "{i} {a:?} in {:?}", layout.stage);

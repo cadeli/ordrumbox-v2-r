@@ -10,7 +10,7 @@ pub enum Command {
     Grid,
     Orbit,
     Stage,
-    /// The effects of the track edited as pedals, in the stage's place, or back.
+    /// The effects of the track edited as pedals, in the place of the view, or back.
     Pedals,
     SongView,
     PianoRoll,
