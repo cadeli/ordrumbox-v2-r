@@ -31,6 +31,7 @@ mod frame;
 mod gesture;
 mod image;
 mod jam_view;
+mod kit_editor;
 mod kits;
 mod lfo_popup;
 mod lfo_wave;

@@ -383,14 +383,12 @@ impl Session {
     }
 
     pub(super) fn kit_controls(&self) -> Option<KitControls> {
-        let sample = self.kit_editor.sample?;
+        let sample = self.kit_editor.sample()?;
         let kit_sample = self.kits.sample(self.kit_index, sample)?;
         let names: Vec<String> = self.kits.kits().iter().map(|k| k.name.clone()).collect();
         let kits =
             Choice { selected: self.kit_index.min(names.len().saturating_sub(1)), values: names, labels: Vec::new() };
-        let duration_ms = (self.kit_editor.analysis.as_ref())
-            .filter(|(path, _)| *path == kit_sample.path)
-            .map_or(0.0, |(_, a)| a.duration_seconds * 1000.0);
+        let duration_ms = self.kit_editor.analysis_of(&kit_sample.path).map_or(0.0, |a| a.duration_seconds * 1000.0);
         Some(KitControls {
             kits,
             gain: kit_sample.gain_db,

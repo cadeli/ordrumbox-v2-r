@@ -115,7 +115,7 @@ impl Session {
             Id::LaneList => self.set_lane(value),
             Id::KitKit => {
                 let target = self.kits.kits().iter().position(|k| k.name == value);
-                if let (Some(sample), Some(target)) = (self.kit_editor.sample, target)
+                if let (Some(sample), Some(target)) = (self.kit_editor.sample(), target)
                     && let Some(message) = move_sample(self.kits.kits_mut(), self.kit_index, sample, target)
                 {
                     self.kits_changed(message);
@@ -208,7 +208,7 @@ impl Session {
             Id::KitText(key) => self.kit_text_entry(key),
             Id::KitAutoInstrument(sample) => self.kit_auto_instrument(sample),
             Id::KitToggle(field) => {
-                if let Some(sample) = self.kit_editor.sample {
+                if let Some(sample) = self.kit_editor.sample() {
                     self.toggle_sample_switch(self.kit_index, sample, field);
                 }
             }

@@ -139,7 +139,7 @@ impl Session {
     }
 
     pub(super) fn set_kit_value(&mut self, field: SampleField, value: f64) {
-        let Some(sample) = self.kit_editor.sample else { return };
+        let Some(sample) = self.kit_editor.sample() else { return };
         self.set_kit_sample_value(self.kit_index, sample, field, value);
     }
 

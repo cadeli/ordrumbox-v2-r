@@ -18,13 +18,13 @@
 //! `Chrome`, `Selection`, `Saving`, `Playback`, `Transport`
 //! (`session_transport.rs`), `Generators` (`session_generators.rs`),
 //! `Followed` (`session_clock.rs`), `Program`
-//! (`session_program.rs`), `KitEditor` (`session_kit.rs`) and `Flash`
-//! (`session_toast.rs`).
+//! (`session_program.rs`) and `Flash` (`session_toast.rs`).
 //!
 //! The song panel (F3) and the piano roll (F4) take the grid's place:
 //! `session_song*.rs`, `session_roll*.rs`. The roll's state and its gestures
-//! (`roll_state.rs`), the synth editor's state (`synth_editor.rs`) and the synth
-//! presets (`synths.rs`) are no part of the session, which applies what they say.
+//! (`roll_state.rs`), the synth editor's state (`synth_editor.rs`), the synth
+//! presets (`synths.rs`) and the kit editor's state (`kit_editor.rs`) are no part
+//! of the session, which applies what they say.
 //!
 //! A click on the grid is `session_grid_cell.rs`.
 
@@ -45,6 +45,7 @@ use ordrumbox_logic::demo_catalog::DemoStyle;
 use crate::action_log::ActionLog;
 use crate::editors::EditorState;
 use crate::image::{FaceCache, ScaledCache};
+use crate::kit_editor::KitEditor;
 use crate::kits::KitSet;
 use crate::play_mode::PlayMode;
 use crate::roll_state::RollState;
@@ -57,7 +58,6 @@ use session_automation_live::LiveAutomation;
 use session_chrome::Chrome;
 use session_clock::Followed;
 use session_generators::Generators;
-use session_kit::KitEditor;
 use session_mixer::Mixer;
 use session_output::OutputPanel;
 use session_playback::Playback;
@@ -367,7 +367,7 @@ pub struct Session {
     kit_index: usize,
     /// The library revision the kit used last followed (`Session::follow_kit`).
     kit_revision: Option<u64>,
-    /// The kit editor (`session_kit.rs`).
+    /// The kit editor's state (`kit_editor.rs`).
     kit_editor: KitEditor,
     /// The octave the keyboard plays in the kit and synth editors (`session_piano.rs`).
     piano_octave: i8,

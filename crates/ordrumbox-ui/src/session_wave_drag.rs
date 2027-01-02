@@ -2,71 +2,21 @@
 //! editor's sample bar: a press near the start, the end, a loop point or the
 //! end of the decay, dragged sideways, moves it. The start, the end and the
 //! loop's points land on the nearest zero crossing, so that they do not
-//! click. Kit edits, as the knobs: not undo steps.
+//! click (`kit_editor/wave_drag.rs`). Kit edits, as the knobs: not undo steps.
 
 use super::Session;
-use ordrumbox_core::num::MS_PER_SECOND;
-use ordrumbox_engine::kit::edit::SampleField;
-
-use crate::kits::KitSet;
+use crate::kit_editor::{Wave, WaveDrag};
 use crate::panel::Kind;
 use crate::panel::hardware::screen_inside;
-use crate::rect::Rect;
-use crate::sample_overlay::{Handle, Overlay, Shape};
 use crate::scale::Scale;
-
-/// How far from a handle a press still takes it, px at scale 1.
-const HANDLE_REACH: i32 = 5;
-/// How far a point looks for a zero crossing, seconds either side.
-const SNAP_SECONDS: f64 = 0.003;
-
-/// A handle of a waveform held by the mouse.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct WaveDrag {
-    wave: Wave,
-    handle: Handle,
-}
-
-/// A sample's waveform on screen: which sample, and where it is drawn, inside its screen.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Wave {
-    kit: usize,
-    sample: usize,
-    rect: Rect,
-}
-
-impl Wave {
-    /// The pixels from its first column to its last, at least one.
-    fn span(&self) -> f64 {
-        f64::from((self.rect.w - 1).max(1))
-    }
-
-    /// Where `x` is along it, a fraction of the sample.
-    fn fraction(&self, x: i32) -> f64 {
-        f64::from(x - self.rect.x) / self.span()
-    }
-}
-
-impl Handle {
-    /// The setting it moves.
-    const fn field(self) -> SampleField {
-        match self {
-            Self::Start => SampleField::Start,
-            Self::End => SampleField::End,
-            Self::LoopStart => SampleField::LoopStart,
-            Self::LoopEnd => SampleField::LoopEnd,
-            Self::DecayEnd => SampleField::Decay,
-        }
-    }
-}
 
 impl Session {
     /// The waveform at `(x, y)`: the kit editor's, else the track editor's.
     fn wave_at(&self, size: (i32, i32, Scale), x: i32, y: i32) -> Option<Wave> {
-        if let Some(sample) = self.kit_editor.sample.filter(|_| self.is_kit_table_shown()) {
+        if let Some(sample) = self.kit_editor.sample().filter(|_| self.is_kit_table_shown()) {
             let screen = self.kit_layout(size).envelope_rect();
             if screen.contains(x, y) {
-                return Some(Wave { kit: self.kit_index, sample, rect: screen_inside(screen, size.2) });
+                return Some(Wave::new(self.kit_index, sample, screen_inside(screen, size.2)));
             }
         }
         if self.missing_instrument().is_some() {
@@ -77,16 +27,12 @@ impl Session {
         let layout = self.panel_layout(width, height, scale);
         let item = layout.items.iter().find(|i| matches!(i.kind, Kind::Envelope { .. }) && i.rect.contains(x, y))?;
         let (kit, sample) = self.editor_track().and_then(|t| self.track_kit_sample(t))?;
-        Some(Wave { kit, sample, rect: item.wave_rect(scale) })
+        Some(Wave::new(kit, sample, item.wave_rect(scale)))
     }
 
-    /// The handle at `(x, y)`, and the waveform it is on.
-    fn wave_handle_at(&self, size: (i32, i32, Scale), x: i32, y: i32) -> Option<(Wave, Handle)> {
-        let wave = self.wave_at(size, x, y)?;
-        let overlay = Overlay::new(&wave_shape(&self.kits, wave.kit, wave.sample)?)?;
-        let reach = f64::from(HANDLE_REACH * size.2) / wave.span();
-        let handle = overlay.handle_at(wave.fraction(x), reach)?;
-        Some((wave, handle))
+    /// The handle at `(x, y)`, as a press there holds it.
+    fn wave_handle_at(&self, size: (i32, i32, Scale), x: i32, y: i32) -> Option<WaveDrag> {
+        self.wave_at(size, x, y)?.handle_at(&self.kits, x, size.2)
     }
 
     /// A handle is under the pointer: the pointer shows a sideways drag.
@@ -96,46 +42,30 @@ impl Session {
 
     /// A press at `(x, y)`: on a handle, the drag of it starts. Whether it was one.
     pub(super) fn press_wave_handle(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
-        let Some((wave, handle)) = self.wave_handle_at(size, x, y) else { return false };
-        self.kit_editor.wave_drag = Some(WaveDrag { wave, handle });
+        let Some(drag) = self.wave_handle_at(size, x, y) else { return false };
+        self.kit_editor.hold_wave(drag);
         true
     }
 
     /// The mouse at `x` with a handle held: the handle there, its point on
     /// the nearest zero crossing; whether to redraw.
     pub(super) fn wave_drag_move(&mut self, x: i32) -> bool {
-        let Some(WaveDrag { wave, handle }) = self.kit_editor.wave_drag else { return false };
-        let Wave { kit, sample, .. } = wave;
-        let Some(shape) = wave_shape(&self.kits, kit, sample) else { return false };
-        let mut value = shape.dragged(handle, wave.fraction(x));
-        // The decay is a time in whole ms, not a point of the sound: no zero crossing.
-        let is_decay = handle == Handle::DecayEnd;
-        if !is_decay && let Some(buffer) = self.kits.sample(kit, sample).and_then(|s| self.kits.buffer(&s.path)) {
-            let snapped = buffer.nearest_zero_crossing(value / MS_PER_SECOND, SNAP_SECONDS) * MS_PER_SECOND;
-            // Snapped, then kept within its bounds again.
-            value = shape.dragged(handle, snapped / shape.duration_ms);
-        }
-        let value = if is_decay { value.round() } else { value };
-        self.set_kit_sample_value(kit, sample, handle.field(), value);
+        let Some(drag) = self.kit_editor.wave_drag() else { return false };
+        let Some((field, value)) = drag.value_at(&self.kits, x) else { return false };
+        let (kit, sample) = drag.sample();
+        self.set_kit_sample_value(kit, sample, field, value);
         true
     }
 
     /// A handle is held.
     pub(super) fn is_wave_dragging(&self) -> bool {
-        self.kit_editor.wave_drag.is_some()
+        self.kit_editor.wave_drag().is_some()
     }
 
     /// Let go of the handle held.
     pub(super) fn release_wave_handle(&mut self) {
-        self.kit_editor.wave_drag = None;
+        self.kit_editor.release_wave();
     }
-}
-
-/// The playback settings of sample `sample` of kit `kit`, its length known.
-fn wave_shape(kits: &KitSet, kit: usize, sample: usize) -> Option<Shape> {
-    let instrument = kits.sample(kit, sample)?;
-    let duration_ms = kits.buffer(&instrument.path)?.seconds() * MS_PER_SECOND;
-    Some(Shape::of(instrument, duration_ms)).filter(|shape| shape.duration_ms > 0.0)
 }
 
 #[cfg(test)]
@@ -148,6 +78,7 @@ mod tests {
     use crate::{theme, view};
     use ordrumbox_core::Library;
     use ordrumbox_dsp::SampleBuffer;
+    use ordrumbox_engine::kit::edit::SampleField;
     use ordrumbox_engine::kit::{BankSample, Kit, KitSample, SampleBank};
     use std::sync::Arc;
 
@@ -185,7 +116,7 @@ mod tests {
         s.mouse_move(SIZE, x, y, false);
         s.mouse_up();
         assert_eq!(s.kits.sample(0, 0).unwrap().end_ms, Some(620.0), "on the crossing at 620 ms");
-        assert!(s.kit_editor.wave_drag.is_none());
+        assert!(s.kit_editor.wave_drag().is_none());
     }
 
     #[test]

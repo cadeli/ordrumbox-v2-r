@@ -42,7 +42,7 @@ impl Session {
     pub(super) fn held(&self) -> Option<Held> {
         let drags = [(self.is_wave_dragging(), Held::Wave), (self.song_panel.is_dragging(), Held::Song)];
         let bars = [
-            (self.kit_editor.list.is_bar_held(), Held::KitBar),
+            (self.kit_editor.list().is_bar_held(), Held::KitBar),
             (self.is_mixer_bar_held(), Held::MixerBar),
             (self.is_synth_matrix_bar_held(), Held::SynthMatrixBar),
         ];

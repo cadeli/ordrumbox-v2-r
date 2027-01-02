@@ -4,7 +4,6 @@ use super::session_chords::WheelState;
 use super::session_chrome::Chrome;
 use super::session_clock::Followed;
 use super::session_generators::Generators;
-use super::session_kit::KitEditor;
 use super::session_playback::Playback;
 use super::session_program::Program;
 use super::session_resume::is_first_start;
@@ -17,6 +16,7 @@ use super::{Session, session_mixer, session_output, session_song_panel, session_
 use crate::action_log::ActionLog;
 use crate::audio_output::{DEVICE_KEY, StartOutput, device_issue};
 use crate::editors::EditorState;
+use crate::kit_editor::KitEditor;
 use crate::kits::KitSet;
 use crate::play_mode::PlayMode;
 use crate::roll_state::RollState;

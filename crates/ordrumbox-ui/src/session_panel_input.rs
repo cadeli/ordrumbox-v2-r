@@ -324,7 +324,7 @@ impl Session {
             dropdown.hold_bar(false);
         }
         self.song_panel.release_bar();
-        self.kit_editor.list.release_bar();
+        self.kit_editor.list_mut().release_bar();
         self.release_mixer_bar();
         self.release_synth_matrix_bar();
         match self.chrome.grid_hold.take() {

@@ -1,15 +1,14 @@
-//! The kit editor (Ctrl+K): the kit's samples, the one selected and its
-//! analysis, and what its keys do (hear, remove, normalize, export).
+//! The session's side of the kit editor (Ctrl+K, `kit_editor.rs`): what it
+//! shows of the kit, and what its keys do (hear, remove, normalize, export).
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 use ordrumbox_core::instruments::catalog;
-use ordrumbox_core::num::step_index;
 use ordrumbox_core::wording::count_label;
-use ordrumbox_engine::analysis::{self, Analysis};
+use ordrumbox_engine::analysis;
 use ordrumbox_engine::kit::edit::{KitText, detected_instruments, no_instrument_message};
-use ordrumbox_engine::kit::{Kit, KitSample, file_name, folder};
+use ordrumbox_engine::kit::{KitSample, file_name};
 
 use super::session_confirm::Pending;
 use super::session_types::MainEditor;
@@ -17,7 +16,6 @@ use super::{Session, session_instrument_menu};
 use crate::canvas::{chars_in, text_width, wrap_lines};
 use crate::editors::Choice;
 use crate::font;
-use crate::kits::KitSet;
 use crate::menu_action::InstrumentAction;
 use crate::panel::{Dropdown, Id, Item, Kind, MapControl};
 use crate::rect::Rect;
@@ -25,38 +23,6 @@ use crate::sample_overlay::{Overlay, Shape};
 use crate::scale::Scale;
 use crate::view::{KitLayout, KitView};
 use crate::{theme, view};
-
-/// The kit editor: what it shows of the current kit.
-#[derive(Debug, Default)]
-pub(super) struct KitEditor {
-    /// The sample selected in the current kit, when the editor is open.
-    pub(super) sample: Option<usize>,
-    /// Analysis of the sample shown, by url.
-    pub(super) analysis: Option<(String, Analysis)>,
-    /// Where the kit and the sample shown are read from (folder, file),
-    /// found with the analysis: looking costs a file system call a sample.
-    pub(super) files: (String, Option<PathBuf>),
-    /// How the table of samples is scrolled.
-    pub(super) list: super::session_kit_list::KitList,
-    /// The map of the sounds a track could play, when it takes the table's place.
-    pub(super) map: Option<super::session_sound_map::OpenMap>,
-    /// What the map measured of the samples.
-    pub(super) traits: super::session_sound_map::TraitsCache,
-    /// A handle of a sample's waveform held by the mouse (`session_wave_drag.rs`).
-    pub(super) wave_drag: Option<super::session_wave_drag::WaveDrag>,
-}
-
-impl KitEditor {
-    pub(super) const fn is_open(&self) -> bool {
-        self.sample.is_some()
-    }
-
-    /// The editor closed, its sample unselected; it opens on the table again.
-    pub(super) fn close(&mut self) {
-        self.sample = None;
-        self.map = None;
-    }
-}
 
 impl Session {
     // ─── Kit editor ──────────────────────────────────────────────────────────
@@ -78,7 +44,7 @@ impl Session {
 
     /// The kit editor's selected sample and the kit's sample count, when open.
     pub fn kit_list(&self) -> Option<(usize, usize)> {
-        Some((self.kit_editor.sample?, self.kit_sample_count()))
+        Some((self.kit_editor.sample()?, self.kit_sample_count()))
     }
 
     /// Samples in the kit of the pattern (0 without a kit).
@@ -91,16 +57,15 @@ impl Session {
     /// has one; no sample in that kit (synth, another kit) leaves the first
     /// selected.
     pub fn toggle_kit_editor(&mut self) {
-        self.kit_editor.map = None;
-        self.kit_editor.sample = match self.kit_editor.sample {
-            Some(_) => None,
-            None => Some(
-                self.editor_track()
-                    .and_then(|t| self.track_sample_path(t))
-                    .and_then(|path| self.kit()?.samples.iter().position(|s| s.path == path))
-                    .unwrap_or(0),
-            ),
-        };
+        if self.kit_editor.is_open() {
+            self.kit_editor.close();
+        } else {
+            let played = self
+                .editor_track()
+                .and_then(|t| self.track_sample_path(t))
+                .and_then(|path| self.kit()?.samples.iter().position(|s| s.path == path));
+            self.kit_editor.select(played.unwrap_or(0));
+        }
         self.chrome.widgets.focus = None;
         self.chrome.widgets.close_dropdown();
         self.update_analysis();
@@ -108,20 +73,7 @@ impl Session {
 
     /// The analysis of the sample shown, computed when it changes.
     pub(super) fn update_analysis(&mut self) {
-        let path = self.kit_editor.sample.and_then(|s| self.kits.sample(self.kit_index, s)).map(|s| s.path.clone());
-        match path {
-            Some(path) if self.kit_editor.analysis.as_ref().is_some_and(|(p, _)| *p == path) => {}
-            Some(path) => {
-                self.kit_editor.analysis = self.kits.buffer(&path).map(|b| (path.clone(), analysis::analyze(b)));
-            }
-            None => self.kit_editor.analysis = None,
-        }
-        self.kit_editor.files = match (self.kit_editor.sample, self.kit()) {
-            (Some(sample), Some(kit)) => {
-                (kit_folder(&self.kits, kit), kit.samples.get(sample).and_then(|s| self.kits.file(&s.path)))
-            }
-            _ => (String::new(), None),
-        };
+        self.kit_editor.measure(&self.kits, self.kit_index);
     }
 
     /// The kits changed: a new bank for playback and exports, the root
@@ -141,7 +93,7 @@ impl Session {
     pub(super) fn kits_changed_told(&mut self, message: String) -> Result<String, String> {
         self.saving.kits.clear();
         self.track_analysis.borrow_mut().clear();
-        self.kit_editor.traits.borrow_mut().clear();
+        self.kit_editor.forget_measures();
         let (bank, errors) = self.kits.bank();
         self.roots = super::session_open::root_notes(&bank);
         let bank = Arc::new(bank);
@@ -158,7 +110,6 @@ impl Session {
             (Ok(()), None) => Ok(message),
         };
         self.kit_index = self.kit_index.min(self.kits.kits().len().saturating_sub(1));
-        self.kit_editor.analysis = None;
         self.select_kit(self.kit_index);
         self.message = match &told {
             Ok(text) | Err(text) => text.clone(),
@@ -168,10 +119,7 @@ impl Session {
 
     /// ↑↓: the previous / next sample of the kit.
     pub fn kit_select(&mut self, delta: isize) {
-        let Some(sample) = self.kit_editor.sample else { return };
-        let count = self.kit_sample_count();
-        if count > 0 {
-            self.kit_editor.sample = Some(step_index(sample, delta, count));
+        if self.kit_editor.step(delta, self.kit_sample_count()) {
             self.update_analysis();
         }
     }
@@ -187,14 +135,14 @@ impl Session {
 
     /// Sample `sample` of the list is the one shown and edited.
     pub(super) fn choose_kit_sample(&mut self, sample: usize) {
-        self.kit_editor.sample = Some(sample);
+        self.kit_editor.select(sample);
         self.update_analysis();
     }
 
     /// Enter: the selected sample, as it is; a key of the keyboard plays it
     /// `semitones` above its own pitch. On the map, its sound.
     pub fn kit_audition(&mut self, semitones: f64) {
-        let Some(sample) = self.kit_editor.sample else { return };
+        let Some(sample) = self.kit_editor.sample() else { return };
         let path = if self.is_sound_map_open() {
             self.sound_map_path()
         } else {
@@ -210,7 +158,7 @@ impl Session {
 
     /// Delete: the selected sample out of the kit.
     pub fn kit_remove(&mut self) {
-        let Some(sample) = self.kit_editor.sample else { return };
+        let Some(sample) = self.kit_editor.sample() else { return };
         let kit = self.kit_index;
         if self.kits.kits().get(kit).is_some_and(|k| sample < k.samples.len()) {
             self.ask(Pending::RemoveSample { kit, sample });
@@ -365,19 +313,14 @@ impl Session {
     /// What the kit editor shows, from sample `first` in the table, each
     /// sample metered at the loudest of `levels` (one per track) that play it.
     pub(super) fn kit_view(&self, first: usize, levels: &[f32]) -> Option<KitView<'_>> {
-        let sample = self.kit_editor.sample?;
+        let sample = self.kit_editor.sample()?;
         let kit = self.kit()?;
         let samples = kit.samples.iter().map(|s| file_name(&s.path)).collect();
         let instruments = kit.samples.iter().map(|s| s.key.as_deref().unwrap_or(file_name(&s.path))).collect();
         let selected = kit.samples.get(sample);
         let detected = detected_instruments(&kit.samples).into_iter().nth(sample).flatten();
-        let analysis = self
-            .kit_editor
-            .analysis
-            .as_ref()
-            .filter(|(path, _)| selected.is_some_and(|s| s.path == *path))
-            .map(|(_, a)| a);
-        let facts = kit_facts((selected, detected.as_deref()), self.kit_editor.files.1.as_deref(), analysis);
+        let analysis = selected.and_then(|s| self.kit_editor.analysis_of(&s.path));
+        let facts = kit_facts((selected, detected.as_deref()), self.kit_editor.file(), analysis);
         let overlay = match (selected, analysis) {
             (Some(i), Some(a)) => Overlay::new(&Shape::of(i, a.duration_seconds * 1000.0)),
             _ => None,
@@ -400,7 +343,7 @@ impl Session {
             .unzip();
         Some(KitView {
             kit: &kit.name,
-            folder: self.kit_editor.files.0.clone(),
+            folder: self.kit_editor.folder().to_owned(),
             samples,
             instruments,
             users,
@@ -417,11 +360,9 @@ impl Session {
     /// The full path under the sample's File field, for its tooltip: where it
     /// is read from, else its path in the kits.
     pub(super) fn kit_file_tip(&self) -> Option<String> {
-        let sample = self.kit_editor.sample?;
+        let sample = self.kit_editor.sample()?;
         self.kit_editor
-            .files
-            .1
-            .as_ref()
+            .file()
             .map(|file| file.display().to_string())
             .or_else(|| self.kit()?.samples.get(sample).map(|s| s.path.clone()))
     }
@@ -475,30 +416,6 @@ fn instrument_choice(key: Option<&str>) -> Choice {
         0
     });
     Choice { values, labels: Vec::new(), selected }
-}
-
-/// The folder kit `kit`'s samples are read from: the one most of them
-/// are in, with how many other folders hold the rest; `-` without
-/// samples. Without sample folders (tests), the folder of their paths.
-fn kit_folder(kits: &KitSet, kit: &Kit) -> String {
-    let mut folders: Vec<(String, usize)> = Vec::new();
-    for sample in &kit.samples {
-        let folder = match kits.file(&sample.path) {
-            Some(file) => file.parent().map_or_else(String::new, |p| p.display().to_string()),
-            None => folder(&sample.path).to_owned(),
-        };
-        match folders.iter_mut().find(|(f, _)| *f == folder) {
-            Some((_, count)) => *count += 1,
-            None => folders.push((folder, 1)),
-        }
-    }
-    // The first of the most used, in the kit's order.
-    let Some(most) = folders.iter().map(|(_, count)| *count).max() else { return "-".to_owned() };
-    let Some((main, _)) = folders.iter().find(|(_, count)| *count == most) else { return "-".to_owned() };
-    match folders.len() - 1 {
-        0 => main.clone(),
-        others => format!("{main} (and {})", count_label(others, "other folder")),
-    }
 }
 
 #[cfg(test)]

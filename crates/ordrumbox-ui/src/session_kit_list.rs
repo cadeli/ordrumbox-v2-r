@@ -1,5 +1,6 @@
-//! The kit editor's table of samples: which rows it shows, its scroll bar
-//! (held by the mouse), the wheel over it and the menu of a sample.
+//! The session's side of the kit editor's table of samples: a press on its
+//! scroll bar, the wheel over it (`kit_editor/sample_list.rs`) and the menu of
+//! a sample.
 
 use super::Session;
 use crate::command::Command;
@@ -9,39 +10,6 @@ use crate::panel::{Dropdown, Id};
 use crate::scale::Scale;
 use crate::view::KitLayout;
 use ordrumbox_engine::kit::file_name;
-
-/// Where the wheel or the bar left the kit table: the sample selected then,
-/// and the first row shown then.
-#[derive(Debug, Clone, Copy, Default)]
-struct KitScroll {
-    selected: usize,
-    first: usize,
-}
-
-/// Where the kit table is scrolled to, and whether its bar is held.
-#[derive(Debug, Default)]
-pub(super) struct KitList {
-    scroll: KitScroll,
-    /// The scroll bar is held by the mouse.
-    bar_held: bool,
-}
-
-impl KitList {
-    /// Whether the scroll bar is held by the mouse.
-    pub(super) const fn is_bar_held(&self) -> bool {
-        self.bar_held
-    }
-
-    /// The mouse took the scroll bar.
-    const fn hold_bar(&mut self) {
-        self.bar_held = true;
-    }
-
-    /// The mouse let go of the scroll bar.
-    pub(super) const fn release_bar(&mut self) {
-        self.bar_held = false;
-    }
-}
 
 impl Session {
     /// Where the kit editor places its table and details in a window of `size`.
@@ -53,12 +21,7 @@ impl Session {
     /// The table's first row shown: where the wheel or the bar left it, moved
     /// just enough to show a sample selected since.
     pub fn kit_first(&self, layout: &KitLayout) -> usize {
-        let KitScroll { selected: at, mut first } = self.kit_editor.list.scroll;
-        let selected = self.kit_editor.sample.unwrap_or(0);
-        if at != selected {
-            first = first.clamp(selected.saturating_sub(layout.shown().saturating_sub(1)), selected);
-        }
-        first.min(layout.last_first(self.kit_sample_count()))
+        self.kit_editor.first_row(layout, self.kit_sample_count())
     }
 
     /// Whether the table, the sample and its waveform are shown: not under the map of sounds.
@@ -76,7 +39,7 @@ impl Session {
         {
             return false;
         }
-        self.kit_editor.list.hold_bar();
+        self.kit_editor.list_mut().hold_bar();
         self.kit_bar_to(size, y);
         true
     }
@@ -115,7 +78,7 @@ impl Session {
             KitAction::Hear => self.kit_audition(0.0),
             KitAction::Replace => self.run(Command::ReplaceSample),
             KitAction::InstrumentFromName => {
-                if let Some(sample) = self.kit_editor.sample {
+                if let Some(sample) = self.kit_editor.sample() {
                     self.kit_auto_instrument(sample);
                 }
             }
@@ -126,11 +89,7 @@ impl Session {
     /// The held bar moved to `y`; whether to redraw.
     pub(super) fn kit_bar_to(&mut self, size: (i32, i32, Scale), y: i32) -> bool {
         let layout = self.kit_layout(size);
-        let count = self.kit_sample_count();
-        let first = layout.first_at(y, count);
-        let changed = first != self.kit_first(&layout);
-        self.kit_editor.list.scroll = KitScroll { selected: self.kit_editor.sample.unwrap_or(0), first };
-        changed
+        self.kit_editor.move_bar(&layout, self.kit_sample_count(), y)
     }
 
     /// The wheel over the table, `lines` notches (positive show what is
@@ -145,8 +104,7 @@ impl Session {
         if !layout.table_contains(x, y) || count <= layout.shown() {
             return false;
         }
-        let first = self.kit_first(&layout).saturating_add_signed(lines.saturating_neg()).min(layout.last_first(count));
-        self.kit_editor.list.scroll = KitScroll { selected: self.kit_editor.sample.unwrap_or(0), first };
+        self.kit_editor.wheel(&layout, count, lines);
         true
     }
 }

@@ -261,7 +261,7 @@ impl Session {
                     Err(e) => Err(e),
                 },
                 "wav" => {
-                    let replaced = self.kit_editor.sample.filter(|_| wav == WavDrop::Replace);
+                    let replaced = self.kit_editor.sample().filter(|_| wav == WavDrop::Replace);
                     self.wav_into_kit(self.kit_index, replaced, path)
                 }
                 _ => Err(format!("{}: not a MIDI, WAV, project or kit file", path.display())),
@@ -298,7 +298,7 @@ impl Session {
         match result {
             Ok((kit, sample, message)) => {
                 self.kit_index = kit;
-                self.kit_editor.sample = Some(sample);
+                self.kit_editor.select(sample);
                 self.kits_changed(message);
                 self.choose_kit(kit);
             }

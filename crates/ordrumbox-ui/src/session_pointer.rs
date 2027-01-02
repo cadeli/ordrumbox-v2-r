@@ -109,7 +109,7 @@ impl Session {
         if let Some(GridHold::Stage(_) | GridHold::Chord(_) | GridHold::Surface(_)) = self.chrome.grid_hold {
             return Some(PointerShape::Move);
         }
-        if self.kit_editor.list.is_bar_held() || self.is_mixer_bar_held() || self.is_synth_matrix_bar_held() {
+        if self.kit_editor.list().is_bar_held() || self.is_mixer_bar_held() || self.is_synth_matrix_bar_held() {
             return Some(HELD_SHAPE);
         }
         None

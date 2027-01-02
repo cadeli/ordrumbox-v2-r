@@ -383,9 +383,7 @@ impl Session {
         if let Some(render) = &mut self.render {
             render.kit.clone_from(&kit.name);
         }
-        if let Some(sample) = self.kit_editor.sample {
-            self.kit_editor.sample = Some(sample.min(kit.samples.len().saturating_sub(1)));
-        }
+        self.kit_editor.keep_within(kit.samples.len());
         self.update_analysis();
     }
 

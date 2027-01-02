@@ -24,7 +24,7 @@ impl Session {
     /// of its samples, or nothing in particular.
     pub(super) fn import_target(&self, purpose: Purpose) -> FileTarget {
         let sample = match purpose {
-            Purpose::ReplaceSample => self.kit_editor.sample.map(|sample| (self.kit_index, sample)),
+            Purpose::ReplaceSample => self.kit_editor.sample().map(|sample| (self.kit_index, sample)),
             Purpose::ReplaceTrackSample => self.editor_track().and_then(|t| self.track_kit_sample(t)),
             _ => None,
         };
