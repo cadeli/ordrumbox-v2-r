@@ -18,24 +18,13 @@ impl Session {
     /// The indices of the clips selected in the song shown that are still
     /// there, in the song's order.
     pub(super) fn selected_clips(&self) -> Vec<usize> {
-        let Some(song) = self.song() else { return Vec::new() };
-        let mut wanted: Vec<&(String, u32)> = self.song_panel.selected_clips().iter().collect();
-        song.clips
-            .iter()
-            .enumerate()
-            .filter(|(_, clip)| {
-                // Each key takes one clip: twins are selected one by one.
-                let at = wanted.iter().position(|(id, start)| *id == clip.pattern_id && *start == clip.start_measure);
-                at.map(|at| wanted.swap_remove(at)).is_some()
-            })
-            .map(|(i, _)| i)
-            .collect()
+        self.song().map(|song| self.song_panel.clips().indices(song)).unwrap_or_default()
     }
 
     /// The clips at `indices` of the song shown selected, and no other.
     pub(super) fn select_clips(&mut self, indices: &[usize]) {
-        let keys = indices.iter().filter_map(|&c| self.song()?.clips.get(c)).map(clip_key).collect();
-        self.song_panel.select_clips(keys);
+        let clips = self.clips_at(indices);
+        self.song_panel.clips_mut().select(&clips);
     }
 
     /// Clip `clip` selected alone.
@@ -64,7 +53,7 @@ impl Session {
     /// Nothing selected; whether something was.
     pub fn clear_clip_selection(&mut self) -> bool {
         let had_one = !self.selected_clips().is_empty();
-        self.song_panel.clear_selected_clips();
+        self.song_panel.clips_mut().clear();
         had_one
     }
 
@@ -120,7 +109,7 @@ impl Session {
                 });
             }
         }
-        self.song_panel.clear_selected_clips();
+        self.song_panel.clips_mut().clear();
         true
     }
 
@@ -150,7 +139,7 @@ impl Session {
         let label = self.pattern_label(&pattern_id);
         let repeated = self.editor.repeat_song_clip(clip, None);
         if let Ok(copy) = &repeated {
-            self.song_panel.select_clips(vec![clip_key(copy)]);
+            self.song_panel.clips_mut().select(std::slice::from_ref(copy));
         }
         let result =
             repeated.map(|copy| format!("\"{label}\" repeated at measure {}", shown_measure(copy.start_measure)));
@@ -160,16 +149,13 @@ impl Session {
     /// The clips selected kept, their starts counted from the first one's;
     /// whether there was one.
     fn copy_selected_clips(&mut self) -> bool {
-        let mut block = self.clips_at(&self.selected_clips());
-        let Some(first) = block.iter().map(|clip| clip.start_measure).min() else {
+        let block = self.clips_at(&self.selected_clips());
+        let count = block.len();
+        if !self.song_panel.clips_mut().copy(block) {
             self.message = "no clip selected".into();
             return false;
-        };
-        for clip in &mut block {
-            clip.start_measure -= first;
         }
-        self.message = format!("{} copied", count_label(block.len(), "clip"));
-        self.song_panel.copy_clips(block);
+        self.message = format!("{} copied", count_label(count, "clip"));
         true
     }
 
@@ -181,7 +167,7 @@ impl Session {
 
     /// The clips copied, put from measure `at` on.
     pub(super) fn paste_clips_at(&mut self, at: u32) {
-        let block = self.song_panel.clipboard().to_vec();
+        let block = self.song_panel.clips().copied().to_vec();
         if block.is_empty() {
             self.message = "no clip copied".into();
             return;
@@ -220,7 +206,7 @@ impl Session {
                 return;
             }
         }
-        self.song_panel.select_clips(copies.iter().map(clip_key).collect());
+        self.song_panel.clips_mut().select(&copies);
         self.song_edit_result(Ok(format!("{} {verb}", count_label(copies.len(), "clip"))));
     }
 
@@ -228,11 +214,6 @@ impl Session {
     fn clips_at(&self, indices: &[usize]) -> Vec<SongClip> {
         indices.iter().filter_map(|&c| self.song()?.clips.get(c)).cloned().collect()
     }
-}
-
-/// What a clip is known by: its pattern and its first measure.
-fn clip_key(clip: &SongClip) -> (String, u32) {
-    (clip.pattern_id.clone(), clip.start_measure)
 }
 
 #[cfg(test)]

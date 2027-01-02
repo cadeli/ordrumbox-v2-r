@@ -7,27 +7,15 @@
 //! or repeat measures.
 
 use super::Session;
-use super::session_song_panel::Gesture;
 use super::session_transport::NO_LOOP;
 use crate::edge::Edge;
-use crate::gesture::is_drag_start_along;
 use crate::menu;
 use crate::menu_action::{LoopAction, LoopTarget};
 use crate::panel::{Dropdown, Id};
 use crate::scale::Scale;
-use ordrumbox_core::Song;
+use crate::song_panel::{Gesture, LoopDrag, LoopEdit};
 use ordrumbox_core::automation::STEPS_PER_MEASURE;
 use ordrumbox_core::song::shown_measure;
-
-/// A press on the ruler, held.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum LoopDrag {
-    /// A new loop from step `anchor`, pressed at `press_x` on measure
-    /// `measure`; `started` once the pointer has really moved.
-    New { anchor: u32, press_x: i32, measure: u32, is_started: bool },
-    /// An end of the loop, moved.
-    End(Edge),
-}
 
 impl Session {
     /// A press on the ruler at `x`, on measure `measure`: a new loop or, a click, none.
@@ -35,7 +23,7 @@ impl Session {
         let layout = self.song_layout(size);
         let first = self.first_song_measure(&layout);
         let anchor = layout.step_at(x, first);
-        self.song_panel.hold(Gesture::Loop(LoopDrag::New { anchor, press_x: x, measure, is_started: false }));
+        self.song_panel.hold(Gesture::Loop(LoopDrag::new(anchor, x, measure)));
     }
 
     /// A press on an end of the loop: a drag moves it.
@@ -46,42 +34,16 @@ impl Session {
     /// The pointer at `x` while the ruler is pressed: the loop selected, or
     /// its end moved, on the zoom's lines; whether it changed.
     pub(super) fn loop_drag_move(&mut self, size: (i32, i32, Scale), x: i32) -> bool {
-        let Some(&Gesture::Loop(drag)) = self.song_panel.gesture() else { return false };
         let layout = self.song_layout(size);
-        let first = self.first_song_measure(&layout);
-        let snap = layout.snap_steps();
-        let total = self.song().map_or(STEPS_PER_MEASURE, Song::step_count);
-        let before = self.song_loop_marks();
-        let region = match drag {
-            LoopDrag::New { anchor, press_x, measure, is_started } => {
-                let is_started = is_started || is_drag_start_along(press_x, x);
-                self.song_panel.hold(Gesture::Loop(LoopDrag::New { anchor, press_x, measure, is_started }));
-                if !is_started {
-                    return false;
-                }
-                let step = layout.step_at(x, first).min(total - 1);
-                let (low, high) = (anchor.min(step), anchor.max(step));
-                Some((low / snap * snap, ((high / snap + 1) * snap).min(total)))
-            }
-            LoopDrag::End(edge) => before.and_then(|(start, end)| {
-                let line = layout.loop_line_at(x, first, snap, total);
-                let (start, end, edge) = edge.moved_to((start, end), line);
-                self.song_panel.hold(Gesture::Loop(LoopDrag::End(edge)));
-                (start < end).then_some((start, end))
-            }),
-        };
-        match (region, drag) {
-            (Some(_), _) if region == before => false,
-            (Some((start, end)), LoopDrag::New { .. }) => {
-                self.set_song_loop(start, end);
-                true
-            }
-            (Some((start, end)), LoopDrag::End(_)) => {
-                self.move_song_loop(start, end);
-                true
-            }
-            (None, _) => false,
+        let shown = (&layout, self.first_song_measure(&layout), self.song_step_count());
+        let marks = self.song_loop_marks();
+        let Some(Gesture::Loop(drag)) = self.song_panel.gesture_mut() else { return false };
+        match drag.follow(x, shown, marks) {
+            Some(LoopEdit::Set(start, end)) => self.set_song_loop(start, end),
+            Some(LoopEdit::Move(start, end)) => self.move_song_loop(start, end),
+            None => return false,
         }
+        true
     }
 
     /// A right-click on the ruler at `(x, y)`, on measure `measure` (`None`:
@@ -142,7 +104,7 @@ impl Session {
     pub(super) fn loop_drag_release(&mut self) -> bool {
         let Some(&Gesture::Loop(drag)) = self.song_panel.gesture() else { return false };
         self.song_panel.let_go();
-        if let LoopDrag::New { measure, is_started: false, .. } = drag {
+        if let Some(measure) = drag.clicked_measure() {
             self.set_song_cursor(measure);
         }
         true

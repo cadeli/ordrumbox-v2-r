@@ -63,7 +63,7 @@ impl Session {
     /// The measures `factor` times as wide, the first one shown kept.
     fn zoom_song(&mut self, factor: f64) {
         if self.workspace == Workspace::Song {
-            self.song_panel.set_zoom(self.song_panel.zoom().times(factor));
+            self.song_panel.zoom_by(factor);
         }
     }
 

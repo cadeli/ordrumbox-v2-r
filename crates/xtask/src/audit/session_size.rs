@@ -10,7 +10,7 @@ const SESSION_FILE: &str = "crates/ordrumbox-ui/src/session.rs";
 /// The `impl Session` blocks there are, tests apart.
 const MAX_IMPL_COUNT: usize = 122;
 /// The modules `session.rs` declares, tests apart.
-const MAX_MODULE_COUNT: usize = 129;
+const MAX_MODULE_COUNT: usize = 128;
 
 /// The two counts over `files`, against their limits.
 pub(super) fn check(files: &[Source]) -> Vec<Finding> {

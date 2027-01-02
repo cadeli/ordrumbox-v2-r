@@ -9,13 +9,12 @@
 
 use super::Session;
 use super::session_chrome::GridHold;
-use super::session_song_panel::{DragSource, Gesture};
-use super::session_song_zoom::BarDrag;
 use crate::panel::scroll_thumb::Axis;
 use crate::panel::scroll_thumb::{self, BarSpot, HELD_SHAPE};
 use crate::piano_roll::{NoteGrip, RollSpot};
 use crate::roll_state::RollGesture;
 use crate::scale::Scale;
+use crate::song_panel::{BarDrag, DragSource, Gesture};
 use crate::song_view::SongSpot;
 use crate::ui_input::PointerShape;
 use crate::view::BarHold;
@@ -68,7 +67,7 @@ impl Session {
     /// a drag), wherever it is.
     fn held_pointer_shape(&self) -> Option<PointerShape> {
         match self.song_panel.held_bar() {
-            Some(BarDrag::Zoom { .. }) => return Some(PointerShape::ResizeHorizontal),
+            Some(BarDrag::Zoom(_)) => return Some(PointerShape::ResizeHorizontal),
             Some(BarDrag::Scroll(_)) => return Some(HELD_SHAPE),
             None => {}
         }
@@ -90,8 +89,8 @@ impl Session {
         if matches!(roll_gesture, Some(RollGesture::Length(_))) || self.is_wave_dragging() {
             return Some(PointerShape::ResizeHorizontal);
         }
-        if let Some(drag) = self.song_panel.clip_drag().filter(|drag| drag.is_started) {
-            return Some(match drag.source {
+        if let Some(drag) = self.song_panel.clip_drag().filter(|drag| drag.is_started()) {
+            return Some(match drag.source() {
                 DragSource::ClipEnd(_) => PointerShape::ResizeHorizontal,
                 DragSource::Clip { .. } | DragSource::Row(_) => PointerShape::Move,
                 DragSource::Hill(_) => PointerShape::ResizeVertical,

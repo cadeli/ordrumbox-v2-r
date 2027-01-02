@@ -1,7 +1,7 @@
 //! The session's side of the song panel: opening it (which chooses the
 //! song mode), the song select, its buttons and the cursor; Space plays the
 //! song while the song mode is chosen. Its state and the gesture held in it
-//! are in `session_song_panel.rs`, its widgets in `session_song_cards.rs`.
+//! are in `song_panel.rs`, its widgets in `session_song_cards.rs`.
 //!
 //! The mouse is in `session_song_mouse.rs`, the menus and the edits they
 //! lead to in `session_song_menu.rs`, project files in

@@ -18,72 +18,16 @@
 //! whole drag included, is one undo step.
 
 use ordrumbox_core::Song;
-use ordrumbox_core::automation::{
-    AutomationKind, AutomationLane, AutomationStroke, AutomationTarget, STEPS_PER_MEASURE, step_label, switch_value,
-};
+use ordrumbox_core::automation::{AutomationKind, AutomationTarget, STEPS_PER_MEASURE, step_label};
 use ordrumbox_logic::Editor;
 
 use super::Session;
-use super::session_song_panel::Gesture;
 use crate::menu_action::AutomationAction;
 use crate::panel::{Dropdown, Id};
 use crate::scale::Scale;
-use crate::song_view::{SongSpot, level_at_y};
+use crate::song_panel::{Gesture, LaneGround, LanePaint, LaneResize};
+use crate::song_view::SongSpot;
 use crate::ui_input::Button;
-
-/// An automation lane's bottom edge held: the lane, and the undo key of the
-/// whole drag.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct LaneResize {
-    lane: usize,
-    undo_key: String,
-}
-
-/// A press on a lane's step, which a drag turns into a painted zone.
-#[derive(Debug, Clone, PartialEq)]
-pub(super) struct LanePaint {
-    lane: usize,
-    /// The step pressed and the one the pointer is on.
-    from: u32,
-    to: u32,
-    /// The steps the zone is made of at the zoom pressed (a measure's, a
-    /// beat's or one), and whether Shift makes them one.
-    snap: u32,
-    is_fine: bool,
-    /// What the zone is painted with.
-    brush: Brush,
-    /// The lane as pressed: each move paints it anew.
-    base: AutomationLane,
-    /// The undo key of this press's edits.
-    key: String,
-}
-
-/// What a press on a lane paints.
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum Brush {
-    /// One value: a switch's (off when the pressed step was on, else on), or
-    /// `None` (erased) with the right button.
-    Fill(Option<f64>),
-    /// A level's lane: a line from the level pressed to the pointer's, over
-    /// the lane's band `(top, height)`.
-    Line { band: (i32, i32), from: f64, to: f64 },
-    /// A level's segment grabbed on its line: steps `zone`, at `level` when
-    /// pressed at `grab_y`, moved up or down as one with the pointer at `y`.
-    Segment { band: (i32, i32), zone: (u32, u32), level: f64, grab_y: i32, y: i32 },
-}
-
-impl LanePaint {
-    /// The stroke it paints now.
-    fn stroke(&self) -> AutomationStroke {
-        match self.brush {
-            Brush::Fill(value) => AutomationStroke::Fill(value),
-            Brush::Line { from, to, .. } => AutomationStroke::Line((self.from, from), (self.to, to)),
-            Brush::Segment { band: (_, height), level, grab_y, y, .. } => {
-                AutomationStroke::Fill(Some(level + f64::from(grab_y - y) / f64::from(height.max(1))))
-            }
-        }
-    }
-}
 
 impl Session {
     /// The rows the automation lanes of the song shown take.
@@ -130,29 +74,9 @@ impl Session {
         let Some(base) = self.song_lane(lane).cloned() else { return };
         let layout = self.song_layout(size);
         let Some(band) = self.with_song_view(size, |layout, view| layout.lane_band(view, lane)) else { return };
-        let brush = match (button, base.target().kind()) {
-            (Button::Right, _) => Brush::Fill(None),
-            (_, AutomationKind::Switch) => Brush::Fill(Some(switch_value(base.is_on_at(step) != Some(true)))),
-            (_, AutomationKind::Level) => match base.value_at(step) {
-                Some(level) if layout.is_on_level_line(band, level, y) => {
-                    Brush::Segment { band, zone: base.segment_at(step, self.song_step_count()), level, grab_y: y, y }
-                }
-                _ => {
-                    let level = level_at_y(band, y);
-                    Brush::Line { band, from: level, to: level }
-                }
-            },
-        };
-        let paint = LanePaint {
-            lane,
-            from: step,
-            to: step,
-            snap: layout.snap_steps(),
-            is_fine,
-            brush,
-            base,
-            key: format!("lane-paint:{lane}:{}", self.editor.revision()),
-        };
+        let ground = LaneGround { layout: &layout, band, step_count: self.song_step_count() };
+        let undo_key = format!("lane-paint:{lane}:{}", self.editor.revision());
+        let paint = LanePaint::new((lane, base), (step, y), (button, is_fine), ground, undo_key);
         self.editor.start_gesture();
         self.paint_lane(&paint);
         self.song_panel.hold(Gesture::Paint(paint));
@@ -166,15 +90,9 @@ impl Session {
         let first = self.first_song_measure(&layout);
         let step = layout.step_at(x, first).min(self.song_step_count() - 1);
         let Some(Gesture::Paint(paint)) = self.song_panel.gesture_mut() else { return false };
-        let brush = match paint.brush {
-            Brush::Line { band, from, .. } => Brush::Line { band, from, to: level_at_y(band, y) },
-            Brush::Segment { band, zone, level, grab_y, .. } => Brush::Segment { band, zone, level, grab_y, y },
-            fill @ Brush::Fill(_) => fill,
-        };
-        if (step, is_fine, brush) == (paint.to, paint.is_fine, paint.brush) {
+        if !paint.follow((step, y), is_fine) {
             return false;
         }
-        (paint.to, paint.is_fine, paint.brush) = (step, is_fine, brush);
         let paint = paint.clone();
         self.paint_lane(&paint);
         true
@@ -206,13 +124,9 @@ impl Session {
 
     /// The zone of `paint`, widened to whole snaps, painted on its lane as it was pressed.
     fn paint_lane(&mut self, paint: &LanePaint) {
-        let snap = if paint.is_fine { 1 } else { paint.snap.max(1) };
-        let (first, last) = (paint.from.min(paint.to), paint.from.max(paint.to));
-        let zone = match paint.brush {
-            Brush::Segment { zone, .. } => zone,
-            _ => (first / snap * snap, (last / snap * snap + snap - 1).min(self.song_step_count() - 1)),
-        };
-        match self.editor.paint_automation(None, paint.lane, &paint.base, zone, paint.stroke(), &paint.key) {
+        let (lane, base) = paint.lane();
+        let zone = paint.zone(self.song_step_count());
+        match self.editor.paint_automation(None, lane, base, zone, paint.stroke(), paint.undo_key()) {
             Ok(()) => self.edited(),
             Err(message) => self.message = message,
         }
@@ -222,7 +136,10 @@ impl Session {
     /// pointer's step: `KICK Volume 60 % at 2.3`.
     pub(super) fn lane_tooltip(&self) -> Option<String> {
         let (lane, step, value) = match self.song_panel.paint() {
-            Some(paint) => (&paint.base, paint.to, paint.stroke().value_at(paint.to)),
+            Some(paint) => {
+                let (step, value) = paint.painted_value();
+                (paint.lane().1, step, value)
+            }
             None => {
                 let (lane, step) = self.song_panel.hovered_lane()?;
                 let lane = self.song_lane(lane)?;

@@ -2,7 +2,6 @@
 //! clip, on the release (one undo step); its menu gives a few energies.
 
 use super::Session;
-use super::session_song_panel::DragSource;
 use crate::menu_action::SongAction;
 use crate::panel::{Dropdown, Id};
 use crate::song_view::{SongLayout, energy_label};
@@ -14,11 +13,7 @@ const MENU_ENERGIES: [(f64, &str); 5] =
 impl Session {
     /// The clip whose hill is held and the energy it would take.
     pub(super) fn song_pulled_hill(&self, layout: &SongLayout) -> Option<(usize, f64)> {
-        let drag = self.live_song_drag()?;
-        let DragSource::Hill(clip) = drag.source else { return None };
-        let patterns = &self.editor.library().patterns;
-        let energy = layout.pulled_energy(patterns, self.song()?.clips.get(clip)?, drag.press.1 - drag.y)?;
-        Some((clip, energy))
+        self.live_song_drag()?.pulled_hill(self.song()?, self.editor.library(), layout)
     }
 
     /// A right-click on the hill of clip `clip`: a few energies to pick.

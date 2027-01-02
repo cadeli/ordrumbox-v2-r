@@ -5,11 +5,11 @@
 use super::Session;
 use super::session_chrome::GridHold;
 use super::session_overlay::Overlay;
-use super::session_song_zoom::BarDrag;
 use crate::panel::Id;
 use crate::roll_state::RollGesture;
 use crate::scale::Scale;
 use crate::song_button::SongButton;
+use crate::song_panel::BarDrag;
 
 /// A hold of the pointer: a drag, a handle or a scroll bar of a view.
 #[derive(Debug, Clone, Copy)]

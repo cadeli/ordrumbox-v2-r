@@ -21,10 +21,11 @@
 //! (`session_program.rs`) and `Flash` (`session_toast.rs`).
 //!
 //! The song panel (F3) and the piano roll (F4) take the grid's place:
-//! `session_song*.rs`, `session_roll*.rs`. The roll's state and its gestures
-//! (`roll_state.rs`), the synth editor's state (`synth_editor.rs`), the synth
-//! presets (`synths.rs`) and the kit editor's state (`kit_editor.rs`) are no part
-//! of the session, which applies what they say.
+//! `session_song*.rs`, `session_roll*.rs`. Their states and their gestures
+//! (`song_panel.rs`, `roll_state.rs`), the synth editor's state
+//! (`synth_editor.rs`), the synth presets (`synths.rs`) and the kit editor's
+//! state (`kit_editor.rs`) are no part of the session, which applies what
+//! they say.
 //!
 //! A click on the grid is `session_grid_cell.rs`.
 
@@ -49,6 +50,7 @@ use crate::kit_editor::KitEditor;
 use crate::kits::KitSet;
 use crate::play_mode::PlayMode;
 use crate::roll_state::RollState;
+use crate::song_panel::SongPanel;
 use crate::song_view::GroundCache;
 use crate::spectrum_bars::SpectrumBars;
 use crate::synth_editor::SynthEditor;
@@ -65,7 +67,6 @@ use session_program::Program;
 use session_saving::Saving;
 pub use session_selection::CopyScope;
 use session_selection::Selection;
-use session_song_panel::SongPanel;
 use session_toast::Flash;
 use session_transport::Transport;
 use session_update::Updates;
@@ -272,8 +273,6 @@ mod session_song_loop;
 mod session_song_menu;
 #[path = "session_song_mouse.rs"]
 mod session_song_mouse;
-#[path = "session_song_panel.rs"]
-mod session_song_panel;
 #[path = "session_song_shake.rs"]
 mod session_song_shake;
 #[path = "session_song_value.rs"]

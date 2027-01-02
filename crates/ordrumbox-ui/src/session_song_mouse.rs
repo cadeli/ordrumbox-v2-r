@@ -7,14 +7,13 @@ use std::time::Instant;
 use super::Session;
 use super::session_pattern_tags::PatternPick;
 use super::session_song_menu::clip_label;
-use super::session_song_panel::DragSource;
-use super::session_song_zoom::BarDrag;
 use crate::canvas::Canvas;
 use crate::menu_action::{LoopTarget, SongAction};
 use crate::panel::scroll_thumb::Axis;
 use crate::play_mode::PlayMode;
 use crate::rect::Rect;
 use crate::scale::Scale;
+use crate::song_panel::{BarDrag, DragSource};
 use crate::song_view::{Row, SongLayout, SongSpot};
 use crate::ui_input::Button;
 
@@ -305,7 +304,7 @@ mod tests {
     use super::super::session_types::Workspace;
     use super::*;
     use crate::session::session_song::tests::session;
-    use crate::session::session_song_drag::TAIL_MEASURES;
+    use crate::song_panel::TAIL_MEASURES;
     use crate::song_view;
     use crate::test_support::SIZE;
     use ordrumbox_core::Library;

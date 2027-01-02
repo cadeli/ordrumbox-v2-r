@@ -4,29 +4,19 @@
 
 use super::Session;
 use crate::edge::Edge;
-use crate::panel::scroll_thumb::Axis;
 use crate::scale::Scale;
+use crate::song_panel::{BarDrag, TAIL_MEASURES, ZoomDrag};
 use ordrumbox_core::Song;
 
 /// A notch of Ctrl+wheel: a measure this many times wider (or narrower).
 pub(super) const ZOOM_STEP: f64 = 1.25;
-
-/// What the mouse holds on the song's scroll bars.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum BarDrag {
-    /// A bar's thumb, centred on the pointer.
-    Scroll(Axis),
-    /// An end of the measures' thumb: the other end stays on measure
-    /// `fixed`; the track spans `span` measures while it is held.
-    Zoom { edge: Edge, fixed: u32, span: u32 },
-}
 
 impl Session {
     /// The bar held by the mouse, moved to `(x, y)`; whether to redraw.
     pub(super) fn song_bar_held(&mut self, size: (i32, i32, Scale), drag: BarDrag, x: i32, y: i32) -> bool {
         match drag {
             BarDrag::Scroll(axis) => self.song_bar_to(size, axis, x, y),
-            BarDrag::Zoom { edge, fixed, span } => self.song_zoom_to(size, (edge, fixed, span), x),
+            BarDrag::Zoom(drag) => self.song_zoom_to(size, drag, x),
         }
     }
 
@@ -34,39 +24,27 @@ impl Session {
     pub(super) fn press_zoom_handle(&mut self, size: (i32, i32, Scale), edge: Edge) {
         let layout = self.song_layout(size);
         let first = self.first_song_measure(&layout);
-        let shown = layout.visible_measures();
-        let span = self.song_measure_total(&layout).max(shown);
-        let fixed = match edge {
-            Edge::Start => first + shown,
-            Edge::End => first,
-        };
-        self.song_panel.hold_bar(BarDrag::Zoom { edge, fixed, span });
+        let drag = ZoomDrag::new(edge, first, layout.visible_measures(), self.song_measure_total(&layout));
+        self.song_panel.hold_bar(BarDrag::Zoom(drag));
     }
 
     /// The end of the measures' thumb held at `x`: the measures from the
     /// other end to `x` fill the song; whether to redraw.
-    fn song_zoom_to(&mut self, size: (i32, i32, Scale), (edge, fixed, span): (Edge, u32, u32), x: i32) -> bool {
+    fn song_zoom_to(&mut self, size: (i32, i32, Scale), drag: ZoomDrag, x: i32) -> bool {
         let layout = self.song_layout(size);
-        let at = layout.track_measure(x, span).max(0.0);
-        let measures = match edge {
-            Edge::Start => f64::from(fixed) - at,
-            Edge::End => at - f64::from(fixed),
-        };
         let before = (self.song_panel.zoom(), self.song_panel.scroll().0);
         // The end held stays where it is, the playhead's pages aside.
         self.hold_song_view();
-        self.song_panel.set_zoom(layout.zoom_for(measures));
-        self.song_panel.set_first_measure(match edge {
-            Edge::Start => fixed.saturating_sub(self.song_layout(size).visible_measures()),
-            Edge::End => fixed,
-        });
+        self.song_panel.set_zoom(layout.zoom_for(drag.measures_to(&layout, x)));
+        let visible = self.song_layout(size).visible_measures();
+        self.song_panel.set_first_measure(drag.first_measure(visible));
         before != (self.song_panel.zoom(), self.song_panel.scroll().0)
     }
 
     /// FIT: the whole song and the room after it across, from its first measure.
     pub(super) fn fit_song_zoom(&mut self) {
         let Some(length) = self.song().map(Song::whole_measures) else { return };
-        let measures = f64::from(length + super::session_song_drag::TAIL_MEASURES);
+        let measures = f64::from(length + TAIL_MEASURES);
         let layout = self.song_layout(self.chrome.panel_size);
         self.song_panel.set_zoom(layout.zoom_for(measures));
         self.song_panel.set_first_measure(0);
@@ -85,7 +63,7 @@ impl Session {
         self.hold_song_view();
         let factor = if lines > 0 { ZOOM_STEP } else { 1.0 / ZOOM_STEP };
         for _ in 0..lines.unsigned_abs() {
-            self.song_panel.set_zoom(self.song_panel.zoom().times(factor));
+            self.song_panel.zoom_by(factor);
         }
         let across = self.song_layout(size).measure_under(x, 0);
         self.song_panel.set_first_measure((anchor - across).round().max(0.0) as u32);
@@ -96,6 +74,7 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::panel::scroll_thumb::Axis;
     use crate::song_view::MeasureZoom;
     use crate::test_support::SIZE;
     use crate::ui_input::Button;

@@ -72,6 +72,7 @@ mod shortcut_list;
 mod shown_part;
 mod single_instance;
 mod song_button;
+mod song_panel;
 mod song_view;
 mod sound_map;
 mod spectrum_bars;

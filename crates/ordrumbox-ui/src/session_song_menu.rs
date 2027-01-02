@@ -53,7 +53,7 @@ impl Session {
         let add = SongAction::Add { measure, pattern_id: row.id.clone() };
         let mut lines =
             vec![(add, format!("Add \"{}\"", row.name)), (SongAction::PlayFrom(measure), "Play from here".to_owned())];
-        if !self.song_panel.clipboard().is_empty() {
+        if !self.song_panel.clips().copied().is_empty() {
             lines.push((SongAction::PasteClips(measure), "Paste the clips here".to_owned()));
         }
         self.chrome.widgets.open_dropdown(Dropdown::menu(Id::SongMenu, x, y, title, lines));

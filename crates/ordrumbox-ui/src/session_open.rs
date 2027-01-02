@@ -12,7 +12,7 @@ use super::session_selection::Selection;
 use super::session_toast::Flash;
 use super::session_transport::Transport;
 use super::session_types::Workspace;
-use super::{Session, session_mixer, session_output, session_song_panel, session_update};
+use super::{Session, session_mixer, session_output, session_update};
 use crate::action_log::ActionLog;
 use crate::audio_output::{DEVICE_KEY, StartOutput, device_issue};
 use crate::editors::EditorState;
@@ -20,6 +20,7 @@ use crate::kit_editor::KitEditor;
 use crate::kits::KitSet;
 use crate::play_mode::PlayMode;
 use crate::roll_state::RollState;
+use crate::song_panel::SongPanel;
 use crate::synth_editor::SynthEditor;
 use crate::synths::{Synths, read_user_synths};
 use crate::{assets, store};
@@ -285,7 +286,7 @@ impl Session {
             workspace: Workspace::Grid,
             mode: PlayMode::Pattern,
             transport: Transport::default(),
-            song_panel: session_song_panel::SongPanel::default(),
+            song_panel: SongPanel::default(),
             roll: RollState::default(),
             render: None,
             playback: Playback::default(),

@@ -3,21 +3,12 @@
 //! segment; a right button dragged erases, as on any lane.
 
 use super::Session;
-use super::session_song_panel::Gesture;
-use crate::gesture::is_drag_start;
 use crate::menu_action::AutomationAction;
 use crate::panel::{Dropdown, Id};
 use crate::scale::Scale;
+use crate::song_panel::{Gesture, LanePress};
 use crate::ui_input::Button;
 use ordrumbox_core::automation::{AutomationKind, AutomationStroke, step_label};
-
-/// A level lane pressed with the right button, not dragged yet.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct LanePress {
-    lane: usize,
-    step: u32,
-    at: (i32, i32),
-}
 
 impl Session {
     /// Lane `lane` of the song shown sets a level.
@@ -34,7 +25,7 @@ impl Session {
     /// pressed; whether to redraw.
     pub(super) fn lane_press_move(&mut self, size: (i32, i32, Scale), (x, y): (i32, i32), shift: bool) -> bool {
         let Some(&Gesture::LanePress(press)) = self.song_panel.gesture() else { return false };
-        if !is_drag_start(press.at, x, y) {
+        if !press.is_dragged_to((x, y)) {
             return false;
         }
         self.song_panel.let_go();
