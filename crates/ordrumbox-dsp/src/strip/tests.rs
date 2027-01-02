@@ -1,4 +1,3 @@
-
 use std::f64::consts::TAU;
 
 use super::blocks::COMP_MAKEUP_SHARE;
