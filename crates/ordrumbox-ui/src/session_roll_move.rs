@@ -6,24 +6,13 @@
 use std::time::Instant;
 
 use ordrumbox_core::json::Value;
-use ordrumbox_core::midi_keys::ROLL_KEY_COUNT;
 use ordrumbox_core::steps::absolute_step;
 use ordrumbox_logic::UndoStep;
 
 use super::Session;
-use super::session_roll_state::RollGesture;
 use crate::note_drag::NoteMove;
 use crate::piano_roll::note_row;
-
-/// A note being pressed in the piano roll.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct RollDrag {
-    track: usize,
-    note: usize,
-    motion: NoteMove,
-    /// The library as the drag left it: an edit from elsewhere may have moved the note.
-    revision: u64,
-}
+use crate::roll_state::{RollDrag, RollGesture};
 
 impl Session {
     /// A press at `(x, y)` on note `n` of track `t`, a cell being `cell` px
@@ -34,21 +23,20 @@ impl Session {
         let from = (absolute_step(note.beat, note.step, track.steps_per_beat()), note_row(note, track));
         self.editor.start_gesture();
         let (motion, revision) = (NoteMove::new((x, y), from, cell), self.editor.revision());
-        self.roll.hold(RollGesture::Note(RollDrag { track: t, note: n, motion, revision }));
+        self.roll.hold(RollGesture::Note(RollDrag::new((t, n), motion, revision)));
     }
 
     /// The mouse moved to `(x, y)` with a note pressed: the note at the cell
     /// as far from its own as the pointer is from the press, unless another
     /// note is there; whether to redraw.
     pub(super) fn roll_note_move(&mut self, x: i32, y: i32) -> bool {
-        let Some(RollGesture::Note(RollDrag { track: t, note: n, mut motion, revision })) = self.roll.gesture() else {
-            return false;
-        };
-        if revision != self.editor.revision() {
+        let Some(RollGesture::Note(mut drag)) = self.roll.gesture() else { return false };
+        if drag.is_stale(self.editor.revision()) {
             self.roll.let_go();
-            self.roll.gauge = None;
+            self.roll.set_gauge(None);
             return true;
         }
+        let (t, n) = drag.note();
         // Read once: the selection below changes no note.
         let Some((steps_per_beat, place)) = self
             .track(t)
@@ -56,10 +44,10 @@ impl Session {
         else {
             return false;
         };
-        let was_moved = motion.has_moved();
-        let (step, row) = motion.target((x, y), (self.roll_step_count(steps_per_beat), ROLL_KEY_COUNT));
-        self.roll.hold(RollGesture::Note(RollDrag { track: t, note: n, motion, revision }));
-        if motion.has_moved() && !was_moved {
+        let was_moved = drag.has_moved();
+        let (step, row) = drag.follow((x, y), self.roll_step_count(steps_per_beat));
+        self.roll.hold(RollGesture::Note(drag));
+        if drag.has_moved() && !was_moved {
             // A drag makes no click: the note is selected as it leaves its cell.
             self.roll_select(t, n);
         }
@@ -74,12 +62,11 @@ impl Session {
         let updates = [("beat", Value::from(beat)), ("step", Value::from(beat_step)), ("pitch", Value::Number(pitch))];
         if self.editor.update_note(self.pattern_index, t, n, &updates, Some(&description), UndoStep::Joined) {
             self.edited();
-            let revision = self.editor.revision();
-            self.roll.hold(RollGesture::Note(RollDrag { track: t, note: n, motion, revision }));
+            self.roll.hold(RollGesture::Note(drag.at_revision(self.editor.revision())));
             self.audition(t, Some(n));
         }
         self.roll_follow();
-        self.roll.gauge = Some(self.pitch_gauge(t, n));
+        self.roll.set_gauge(Some(self.pitch_gauge(t, n)));
         true
     }
 
@@ -87,14 +74,14 @@ impl Session {
     /// selects the note and plays it, or deletes it when it is the second
     /// click on it.
     pub(super) fn roll_note_release(&mut self, drag: RollDrag) {
-        let RollDrag { track: t, note: n, motion, revision } = drag;
-        self.roll.gauge = None;
-        if motion.has_moved() || revision != self.editor.revision() {
-            self.roll.last_note_click.forget();
+        let (t, n) = drag.note();
+        self.roll.set_gauge(None);
+        if drag.has_moved() || drag.is_stale(self.editor.revision()) {
+            self.roll.forget_note_click();
             return;
         }
         let now = Instant::now();
-        if self.roll.last_note_click.is_double((t, n), now) {
+        if self.roll.is_double_note_click((t, n), now) {
             self.roll_delete_note(t, n);
         } else if self.track(t).is_some_and(|track| n < track.notes.len()) {
             self.roll_select(t, n);
@@ -194,7 +181,7 @@ mod tests {
         s.mouse_up();
         assert_eq!((s.selection.selected, notes(&s).len()), (Some((0, 1)), 2));
         // A click on the note already selected, long after: it stays.
-        s.roll.last_note_click.expire();
+        s.roll.expire_note_click();
         s.roll_click(SIZE, x, y, Button::Left);
         s.mouse_up();
         assert_eq!((s.selection.selected, notes(&s).len()), (Some((0, 1)), 2));

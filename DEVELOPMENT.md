@@ -48,7 +48,8 @@ table above, the cycles between the modules of a crate, the banned names (`nb_`,
 a measure…), in identifiers and in file names (`helpers.rs`), a
 comment citing the web version's JS (`.js` files, "the JS"), `#[allow]`, `static mut`, `thread_local` and a `static` that can change (a lock, a cell, an atomic), a `pub use` outside `lib.rs` of
 something that is not one of the file's own submodules, the size of files
-(about 500 lines of code, 800 at most), the nesting of `if`/`match`/loops
+(about 500 lines of code, 800 at most), the `impl Session` blocks and the modules of `session.rs`
+(frozen: `audit/session_size.rs` holds their limits, lowered when a subject leaves the session), the nesting of `if`/`match`/loops
 (read from the indentation), duplicated blocks, and, through clippy, functions
 over 60 lines (`clippy.toml`) or too complex, a value taken by value and not
 used, a useless clone. Errors fail it (CI runs it with `--no-clippy`);

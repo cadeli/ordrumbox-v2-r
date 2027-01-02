@@ -19,7 +19,7 @@ impl Session {
     /// that key.
     pub(super) fn roll_key_menu(&mut self, t: usize, midi: i32, x: i32, y: i32) {
         let Some(track) = self.track(t) else { return };
-        let progression = composition::progression(self.roll.progression_index);
+        let progression = composition::progression(self.roll.progression_index());
         let title = format!("{} - {} {}", track.name, key_name(midi), progression.name);
         let tonic = self.roll_pitch(t, midi - ROLL_LOWEST_KEY);
         let lines = [
@@ -82,16 +82,16 @@ impl Session {
     /// Replace the track's notes with the next progression from `tonic`,
     /// a chord per measure (one undo step).
     pub(super) fn roll_sequence_from(&mut self, t: usize, tonic: f64) {
-        let progression = composition::progression(self.roll.progression_index);
+        let progression = composition::progression(self.roll.progression_index());
         let count = self.editor.write_progression(self.pattern_index, t, progression, tonic);
         if count == 0 {
             return;
         }
-        self.roll.progression_index += 1;
+        self.roll.next_progression();
         self.edited();
         self.selection.selected = Some((t, 0));
         let row = pitch_row(self.track_transpose(t) + tonic);
-        self.roll.cursor = Some((0, row));
+        self.roll.set_cursor((0, row));
         let name = self.track_name(t);
         self.message = format!(
             "Replaced with sequence \"{}\" ({}, 1 chord/measure) - {name}",

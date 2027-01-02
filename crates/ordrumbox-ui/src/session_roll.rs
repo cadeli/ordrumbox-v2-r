@@ -21,7 +21,6 @@ use ordrumbox_logic::block::StepAt;
 
 use super::session_labels::beat_label;
 use super::session_roll_bar::{bar_at, bar_hold};
-use super::session_roll_state::RollGesture;
 use super::session_roll_zone::roll_span;
 use super::session_selection::NoteFocus;
 use super::session_types::{MainEditor, Move, WheelMode, Workspace};
@@ -31,6 +30,7 @@ use crate::editors;
 use crate::panel::{Id, Item, Kind};
 use crate::piano_roll::{self, BEATS_PER_PAGE, NoteGrip, RollLayout, RollSpot, RollView, note_row};
 use crate::rect::Rect;
+use crate::roll_state::RollGesture;
 use crate::scale::Scale;
 use crate::theme::TrackColor;
 use crate::ui_input::Button;
@@ -50,7 +50,7 @@ impl Session {
     /// back; it opens centered on the track's pitch, with nothing selected.
     pub fn toggle_piano_roll(&mut self) {
         self.toggle_workspace(Workspace::PianoRoll);
-        self.roll.top = None;
+        self.roll.center_rows();
         self.clear_roll_marks();
     }
 
@@ -58,9 +58,7 @@ impl Session {
     pub(super) fn clear_roll_marks(&mut self) {
         self.selection.roll_zone = None;
         self.selection.selected = None;
-        self.roll.cursor = None;
-        self.roll.zone_anchor = None;
-        self.roll.gauge = None;
+        self.roll.clear_marks();
     }
 
     pub(super) fn roll_layout(&self, size: (i32, i32, Scale)) -> RollLayout {
@@ -80,7 +78,7 @@ impl Session {
     /// The beats across the grid: four, or as many as the scroll bar zoomed to
     /// (without a pattern, a pattern of one beat).
     pub(super) fn roll_shown_beats(&self) -> i32 {
-        self.roll.window.shown(BEATS_PER_PAGE, self.pattern().map_or(1, |p| p.beat_count()))
+        self.roll.window().shown(BEATS_PER_PAGE, self.pattern().map_or(1, |p| p.beat_count()))
     }
 
     /// The step playing on the roll's track, while the pattern plays (alone
@@ -113,9 +111,9 @@ impl Session {
             track,
             color: TrackColor::of(&track.name).color(),
             beat_count: pattern.beat_count(),
-            first_beat: self.roll.window.first(),
+            first_beat: self.roll.window().first(),
             shown_beats: self.roll_shown_beats(),
-            top_row: self.roll.top.map_or_else(
+            top_row: self.roll.top().map_or_else(
                 || layout.centered_top(piano_roll::pitch_row(track.transpose)),
                 |top| layout.clamp_top(top),
             ),
@@ -158,7 +156,7 @@ impl Session {
         }
         self.selection.cursor = Some(StepAt { track: t, beat: 0, step: 0 });
         self.selection.note_focus = Some(NoteFocus::Track(t));
-        self.roll.top = None;
+        self.roll.center_rows();
         self.clear_roll_marks();
     }
 
@@ -204,7 +202,7 @@ impl Session {
     /// The keyboard cursor (step, row), kept inside the pattern: another one,
     /// shorter, may be shown since it was put, or a track of other steps.
     pub(super) fn roll_cursor(&self) -> Option<(i64, i32)> {
-        let (step, row) = self.roll.cursor?;
+        let (step, row) = self.roll.cursor()?;
         let steps_per_beat = self.track(self.editor_track()?)?.steps_per_beat();
         Some((step.min(self.roll_step_count(steps_per_beat) - 1), row))
     }
@@ -218,14 +216,14 @@ impl Session {
         let steps_per_beat = track.steps_per_beat();
         let step = absolute_step(note.beat, note.step, steps_per_beat);
         let row = note_row(note, track);
-        self.roll.cursor = Some((step, row));
+        self.roll.set_cursor((step, row));
         self.roll_reveal(step, steps_per_beat);
     }
 
     /// The keyboard cursor on `step`, in sight, on the row it is on (the middle one without a cursor).
     pub(super) fn roll_cursor_to(&mut self, step: i64) {
         let row = self.roll_cursor().map_or(ROLL_KEY_COUNT / 2, |(_, row)| row);
-        self.roll.cursor = Some((step, row));
+        self.roll.set_cursor((step, row));
         if let Some(steps_per_beat) = self.editor_track().and_then(|t| self.track(t)).map(Track::steps_per_beat) {
             self.roll_reveal(step, steps_per_beat);
         }
@@ -233,7 +231,8 @@ impl Session {
 
     /// Bring `step` of a track of `steps_per_beat` steps per beat in sight.
     fn roll_reveal(&mut self, step: i64, steps_per_beat: i32) {
-        self.roll.window.reveal(self.roll_shown_beats(), beat_of_step(step, steps_per_beat));
+        let shown = self.roll_shown_beats();
+        self.roll.window_mut().reveal(shown, beat_of_step(step, steps_per_beat));
     }
 
     /// Add a note at `step`, `row` and select it.
@@ -241,9 +240,9 @@ impl Session {
         let (beat, beat_step) = self.roll_beat(t, step);
         let n = self.editor.add_note(self.pattern_index, t, beat, beat_step, self.roll_pitch(t, row))?;
         self.selection.selected = Some((t, n));
-        self.roll.cursor = Some((step, row));
+        self.roll.set_cursor((step, row));
         // The click that adds a note is not the first of a double-click on it.
-        self.roll.last_note_click.forget();
+        self.roll.forget_note_click();
         self.edited();
         Some(n)
     }
@@ -285,7 +284,7 @@ impl Session {
             RollSpot::ScrollBar(edge) => Some((bar_hold(&layout, &view, edge), bar_at(&layout, &view, x))),
             _ => None,
         };
-        self.roll.gauge = None;
+        self.roll.set_gauge(None);
         // The zone's grips reach past the cells: before what is under them.
         if button == Button::Left && self.roll_grip_press(size, x, y) {
             return true;
@@ -359,7 +358,7 @@ impl Session {
     pub(super) fn roll_release(&mut self) {
         match self.roll.let_go() {
             Some(RollGesture::Note(drag)) => self.roll_note_release(drag),
-            Some(RollGesture::Length(_)) => self.roll.gauge = None,
+            Some(RollGesture::Length(_)) => self.roll.set_gauge(None),
             Some(RollGesture::ZoneDraw(drag)) => self.roll_zone_release(drag),
             Some(RollGesture::ZoneMove(drag)) => self.roll_zone_move_release(drag),
             // The window and the zone are already where they were brought.
@@ -382,11 +381,12 @@ impl Session {
         match mode {
             WheelMode::Zoom => {
                 let bar = (layout.bar.x, layout.bar.w);
-                self.roll.window.zoom_at(lines, shown, (layout.beat_under(&view, x), x), bar);
+                let at = (layout.beat_under(&view, x), x);
+                self.roll.window_mut().zoom_at(lines, shown, at, bar);
             }
-            WheelMode::Scroll => self.roll.window.scroll_by(lines, shown.0, shown.1),
+            WheelMode::Scroll => self.roll.window_mut().scroll_by(lines, shown.0, shown.1),
             WheelMode::Plain => {
-                self.roll.top = Some(layout.clamp_top(view.top_row + i32::try_from(lines).unwrap_or(0) * WHEEL_ROWS))
+                self.roll.set_top(layout.clamp_top(view.top_row + i32::try_from(lines).unwrap_or(0) * WHEEL_ROWS))
             }
         }
         true
@@ -401,9 +401,7 @@ impl Session {
                 (0..view.track.notes.len()).find(|&n| layout.note_rect(&view, n).is_some_and(|r| r.contains(x, y)))
             })
             .flatten();
-        let changed = hover != self.roll.hover;
-        self.roll.hover = hover;
-        changed
+        self.roll.hover(hover)
     }
 
     /// The bubble over a note: the drag's value (the gauge), else the hovered
@@ -414,8 +412,8 @@ impl Session {
         }
         let layout = self.roll_layout(size);
         let Some(view) = self.roll_view(&layout) else { return };
-        let (n, text) = match (&self.roll.gauge, self.selection.selected, self.roll.hover) {
-            (Some(gauge), Some((_, n)), _) => (n, gauge.clone()),
+        let (n, text) = match (self.roll.gauge(), self.selection.selected, self.roll.hovered()) {
+            (Some(gauge), Some((_, n)), _) => (n, gauge.to_owned()),
             (None, _, Some(n)) => match view.track.notes.get(n) {
                 Some(note) => (n, editors::note_tooltip(note, view.track.transpose)),
                 None => return,
@@ -457,18 +455,18 @@ impl Session {
         self.roll_follow();
         let pitch = matches!(direction, Move::Up | Move::Down);
         if let Some((_, n)) = self.selection.selected {
-            self.roll.gauge = pitch.then(|| self.pitch_gauge(t, n));
+            self.roll.set_gauge(pitch.then(|| self.pitch_gauge(t, n)));
         }
     }
 
     /// An arrow: the cursor, wrapping, the page following.
     pub fn roll_move_cursor(&mut self, direction: Move) {
         let Some(t) = self.editor_track() else { return };
-        self.roll.zone_anchor = None;
-        self.roll.gauge = None;
+        self.roll.set_zone_anchor(None);
+        self.roll.set_gauge(None);
         let Some(steps_per_beat) = self.track(t).map(Track::steps_per_beat) else { return };
         let total = self.roll_step_count(steps_per_beat);
-        let page_start = i64::from(self.roll.window.first() * steps_per_beat);
+        let page_start = i64::from(self.roll.window().first() * steps_per_beat);
         let middle = ROLL_KEY_COUNT - 1 - ROLL_KEY_COUNT / 2;
         // Without a cursor, every arrow moves from the page's start, in the
         // middle of the keyboard.
@@ -479,7 +477,7 @@ impl Session {
             Move::Up => (s, (r + 1).rem_euclid(ROLL_KEY_COUNT)),
             Move::Down => (s, (r - 1).rem_euclid(ROLL_KEY_COUNT)),
         };
-        self.roll.cursor = Some((step, row));
+        self.roll.set_cursor((step, row));
         // The page follows, the note there is selected.
         self.roll_reveal(step, steps_per_beat);
         self.selection.selected = self.roll_note_at(t, step, row).map(|n| (t, n));
@@ -494,9 +492,9 @@ impl Session {
         let Some(top) = self.roll_view(&layout).map(|v| v.top_row) else { return };
         let rows = layout.visible_rows();
         if row > top {
-            self.roll.top = Some(layout.clamp_top(row));
+            self.roll.set_top(layout.clamp_top(row));
         } else if row <= top - rows {
-            self.roll.top = Some(layout.clamp_top(row + rows - 1));
+            self.roll.set_top(layout.clamp_top(row + rows - 1));
         }
     }
 
@@ -517,7 +515,7 @@ impl Session {
 
     /// Esc: no zone, no selection and no cursor, else back to the grid.
     pub fn roll_escape(&mut self) {
-        if self.selection.selected.is_some() || self.roll.cursor.is_some() || self.selection.roll_zone.is_some() {
+        if self.selection.selected.is_some() || self.roll.cursor().is_some() || self.selection.roll_zone.is_some() {
             self.clear_roll_marks();
         } else {
             self.toggle_piano_roll();
@@ -610,7 +608,7 @@ mod tests {
     fn keys_move_the_cursor_and_edit() {
         let mut s = session();
         s.roll_move_cursor(Move::Right);
-        assert_eq!(s.roll.cursor, Some((1, ROLL_KEY_COUNT - 1 - ROLL_KEY_COUNT / 2)));
+        assert_eq!(s.roll.cursor(), Some((1, ROLL_KEY_COUNT - 1 - ROLL_KEY_COUNT / 2)));
         s.roll_enter();
         assert_eq!(notes(&s).len(), 2);
         s.roll_nudge(Move::Up);
@@ -620,9 +618,9 @@ mod tests {
         s.roll_delete();
         assert_eq!(notes(&s).len(), 1);
         // Left from step 0 wraps to the last step, on page 2.
-        s.roll.cursor = Some((0, 40));
+        s.roll.set_cursor((0, 40));
         s.roll_move_cursor(Move::Left);
-        assert_eq!((s.roll.cursor, s.roll.window.first()), (Some((31, 40)), 4));
+        assert_eq!((s.roll.cursor(), s.roll.window().first()), (Some((31, 40)), 4));
     }
 
     #[test]
@@ -630,10 +628,10 @@ mod tests {
         let middle = ROLL_KEY_COUNT - 1 - ROLL_KEY_COUNT / 2;
         let mut s = session();
         s.roll_move_cursor(Move::Up);
-        assert_eq!(s.roll.cursor, Some((0, middle + 1)), "a key above the middle, not the lowest");
+        assert_eq!(s.roll.cursor(), Some((0, middle + 1)), "a key above the middle, not the lowest");
         let mut s = session();
         s.roll_move_cursor(Move::Down);
-        assert_eq!(s.roll.cursor, Some((0, middle - 1)), "a key below the middle, not the highest");
+        assert_eq!(s.roll.cursor(), Some((0, middle - 1)), "a key below the middle, not the highest");
     }
 
     #[test]

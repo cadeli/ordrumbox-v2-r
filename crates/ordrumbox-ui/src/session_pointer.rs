@@ -9,12 +9,12 @@
 
 use super::Session;
 use super::session_chrome::GridHold;
-use super::session_roll_state::RollGesture;
 use super::session_song_panel::{DragSource, Gesture};
 use super::session_song_zoom::BarDrag;
 use crate::panel::scroll_thumb::Axis;
 use crate::panel::scroll_thumb::{self, BarSpot, HELD_SHAPE};
 use crate::piano_roll::{NoteGrip, RollSpot};
+use crate::roll_state::RollGesture;
 use crate::scale::Scale;
 use crate::song_view::SongSpot;
 use crate::ui_input::PointerShape;
@@ -100,7 +100,7 @@ impl Session {
         }
         match roll_gesture {
             Some(RollGesture::Note(_) | RollGesture::ZoneMove(_)) => return Some(PointerShape::Move),
-            Some(RollGesture::ZoneResize(resize)) => return Some(resize.grip.pointer_shape()),
+            Some(RollGesture::ZoneResize(resize)) => return Some(resize.grip().pointer_shape()),
             _ => {}
         }
         if let Some(GridHold::Cell(drag)) = self.chrome.grid_hold {

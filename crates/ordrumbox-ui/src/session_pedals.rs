@@ -45,7 +45,7 @@ impl Session {
             self.chrome.widgets.focus = None;
             self.chrome.widgets.close_dropdown();
             // The track may be another: nothing of the one before stays marked.
-            self.roll.top = None;
+            self.roll.center_rows();
             self.clear_roll_marks();
         }
     }

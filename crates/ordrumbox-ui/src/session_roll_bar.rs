@@ -3,9 +3,9 @@
 //! end stays), as on the grid's (`session_grid_bar.rs`).
 
 use super::Session;
-use super::session_roll_state::RollGesture;
 use crate::edge::Edge;
 use crate::piano_roll::{RollLayout, RollView};
+use crate::roll_state::RollGesture;
 use crate::scale::Scale;
 use crate::view::BarHold;
 use ordrumbox_core::Track;
@@ -35,7 +35,7 @@ impl Session {
         };
         let beat = self.roll_playhead().map(|step| beat_of_step(step, steps_per_beat));
         let shown = self.roll_shown_beats();
-        self.roll.window.follow(shown, beat, None);
+        self.roll.window_mut().follow(shown, beat, None);
     }
 
     /// The bar held, moved to `x`; whether to redraw.
@@ -49,9 +49,9 @@ impl Session {
     /// The bar held at `at`; whether it moved the window.
     pub(super) fn roll_bar_held(&mut self, (centred, at, total): BarAt) -> bool {
         let Some(RollGesture::Bar(hold)) = self.roll.gesture() else { return false };
-        let before = self.roll.window;
-        self.roll.window.hold(hold, centred, at, total);
-        before != self.roll.window
+        let before = self.roll.window();
+        self.roll.window_mut().hold(hold, centred, at, total);
+        before != self.roll.window()
     }
 }
 
@@ -132,9 +132,9 @@ mod tests {
     #[test]
     fn the_cursor_keys_bring_the_cursor_in_sight() {
         let mut s = long_roll();
-        s.roll.cursor = Some((0, 40));
+        s.roll.set_cursor((0, 40));
         s.roll_move_cursor(crate::session::Move::Left);
-        assert_eq!(s.roll.cursor.map(|c| c.0), Some(127), "wrapped to the last step");
+        assert_eq!(s.roll.cursor().map(|c| c.0), Some(127), "wrapped to the last step");
         assert_eq!(state(&s), (28, 4));
     }
 }

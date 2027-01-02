@@ -2,7 +2,7 @@
 //! AGENTS.md that a tool can check, over every crate.
 //!
 //! An *error* is a rule that holds today and must keep holding (the crate
-//! graph, the cycles of modules, the names, `#[allow]`); it fails the audit. A *warning* is a
+//! graph, the cycles of modules, the size of `Session`, the names, `#[allow]`); it fails the audit. A *warning* is a
 //! measure with known exceptions (a file or function that is too long, deep
 //! nesting, duplicated code); it fails only with `--strict`. A file that
 //! is exempt from a rule on purpose carries the line
@@ -13,6 +13,7 @@ mod duplicates;
 mod graph;
 mod module_cycles;
 mod rules;
+mod session_size;
 mod sources;
 
 use std::collections::BTreeMap;
@@ -63,6 +64,7 @@ pub fn run(args: &[String]) -> io::Result<()> {
     findings.extend(module_cycles::check(&files));
     findings.extend(rules::check(&files));
     findings.extend(sources::size_findings(&files));
+    findings.extend(session_size::check(&files));
     findings.extend(duplicates::check(&files));
     if !has("--no-clippy") {
         findings.extend(clippy::check(&root)?);

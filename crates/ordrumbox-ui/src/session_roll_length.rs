@@ -8,27 +8,8 @@ use ordrumbox_core::steps::absolute_step;
 use ordrumbox_logic::UndoStep;
 
 use super::Session;
-use super::session_roll_state::RollGesture;
 use crate::control::two_decimals;
-use ordrumbox_core::note::MIN_EDIT_LENGTH_STEPS;
-
-/// The steps a drag changes a length by: a quarter of a step.
-const LENGTH_SNAP_STEPS: f64 = 0.25;
-
-/// The right edge of a note, pressed.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct RollLengthDrag {
-    track: usize,
-    note: usize,
-    /// Where the press was.
-    x: i32,
-    /// The note's length at the press, in steps.
-    start_steps: f64,
-    /// The width of a step, px.
-    cell: i32,
-    /// The library as the drag left it: an edit from elsewhere may have moved the note.
-    revision: u64,
-}
+use crate::roll_state::{RollGesture, RollLengthDrag};
 
 impl Session {
     /// A press at `x` on the right edge of note `n` of track `t`, a step
@@ -39,34 +20,26 @@ impl Session {
         self.roll_select(t, n);
         self.editor.start_gesture();
         let revision = self.editor.revision();
-        self.roll.hold(RollGesture::Length(RollLengthDrag { track: t, note: n, x, start_steps, cell, revision }));
+        self.roll.hold(RollGesture::Length(RollLengthDrag::new((t, n), start_steps, x, cell, revision)));
     }
 
     /// The mouse moved to `x` with the edge of a note pressed: the note is
     /// as long as it was, and the steps dragged; whether to redraw.
     pub(super) fn roll_length_move(&mut self, x: i32) -> bool {
         let Some(RollGesture::Length(drag)) = self.roll.gesture() else { return false };
-        if drag.revision != self.editor.revision() {
+        if drag.is_stale(self.editor.revision()) {
             self.roll.let_go();
-            self.roll.gauge = None;
+            self.roll.set_gauge(None);
             return true;
         }
-        let RollLengthDrag { track: t, note: n, x: press_x, start_steps, cell, .. } = drag;
+        let (t, n) = drag.note();
         let Some(track) = self.track(t) else { return false };
         let Some(note) = track.notes.get(n) else { return false };
         let steps_per_beat = track.steps_per_beat();
         let pattern_steps = self.pattern().map_or(1, |p| i64::from(p.beat_count())) * i64::from(steps_per_beat);
         // To the end of the pattern at most: a note does not outlast the loop it is in.
         let room = (pattern_steps - absolute_step(note.beat, note.step, steps_per_beat)) as f64;
-        let dragged = f64::from(x - press_x) / f64::from(cell.max(1));
-        // Less than a quarter step dragged: the length pressed, as it was (a
-        // note off the quarters, or shorter than the slider's least, included).
-        let length = if (dragged / LENGTH_SNAP_STEPS).round() == 0.0 {
-            start_steps
-        } else {
-            let snapped = ((start_steps + dragged) / LENGTH_SNAP_STEPS).round() * LENGTH_SNAP_STEPS;
-            snapped.clamp(MIN_EDIT_LENGTH_STEPS, room.max(MIN_EDIT_LENGTH_STEPS))
-        };
+        let length = drag.length_at(x, room);
         if length == note.length_steps {
             return false;
         }
@@ -74,9 +47,8 @@ impl Session {
         let updates = [("lengthSteps", Value::Number(length))];
         if self.editor.update_note(self.pattern_index, t, n, &updates, Some(&description), UndoStep::Joined) {
             self.edited();
-            let revision = self.editor.revision();
-            self.roll.hold(RollGesture::Length(RollLengthDrag { revision, ..drag }));
-            self.roll.gauge = Some(format!("length {}", two_decimals(length)));
+            self.roll.hold(RollGesture::Length(drag.at_revision(self.editor.revision())));
+            self.roll.set_gauge(Some(format!("length {}", two_decimals(length))));
         }
         true
     }
@@ -88,6 +60,7 @@ mod tests {
     use crate::test_support::SIZE;
     use crate::ui_input::Button;
     use ordrumbox_core::Library;
+    use ordrumbox_core::note::MIN_EDIT_LENGTH_STEPS;
 
     fn session() -> Session {
         let (library, _) = Library::parse(

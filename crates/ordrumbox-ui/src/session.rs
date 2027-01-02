@@ -22,7 +22,8 @@
 //! (`session_toast.rs`).
 //!
 //! The song panel (F3) and the piano roll (F4) take the grid's place:
-//! `session_song*.rs`, `session_roll.rs`.
+//! `session_song*.rs`, `session_roll*.rs`. The roll's state and its gestures are
+//! no part of the session: `roll_state.rs`, whose answers it applies.
 //!
 //! A click on the grid is `session_grid_cell.rs`.
 
@@ -45,6 +46,7 @@ use crate::editors::EditorState;
 use crate::image::{FaceCache, ScaledCache};
 use crate::kits::KitSet;
 use crate::play_mode::PlayMode;
+use crate::roll_state::RollState;
 use crate::song_view::GroundCache;
 use crate::spectrum_bars::SpectrumBars;
 use crate::{mcp_link, menu};
@@ -57,7 +59,6 @@ use session_mixer::Mixer;
 use session_output::OutputPanel;
 use session_playback::Playback;
 use session_program::Program;
-use session_roll_state::RollState;
 use session_saving::Saving;
 pub use session_selection::CopyScope;
 use session_selection::Selection;
@@ -237,8 +238,6 @@ mod session_roll_length;
 mod session_roll_menu;
 #[path = "session_roll_move.rs"]
 mod session_roll_move;
-#[path = "session_roll_state.rs"]
-mod session_roll_state;
 #[path = "session_roll_zone.rs"]
 mod session_roll_zone;
 #[path = "session_roll_zone_move.rs"]
@@ -386,7 +385,7 @@ pub struct Session {
     transport: Transport,
     /// The song panel's scrolls and what the mouse holds in it.
     song_panel: SongPanel,
-    /// The piano roll's view and what the mouse holds in it.
+    /// The piano roll's view and what the mouse holds in it (`roll_state.rs`).
     roll: RollState,
     /// What offline renders (WAV exports) use; `None` without samples.
     render: Option<RenderSetup>,

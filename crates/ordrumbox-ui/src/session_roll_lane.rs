@@ -36,7 +36,7 @@ impl Session {
         let beat_count = self.pattern()?.beat_count();
         let geometry = layout.lane_geometry_at(
             track.steps_per_beat(),
-            self.roll.window.first(),
+            self.roll.window().first(),
             self.roll_shown_beats(),
             beat_count,
         );

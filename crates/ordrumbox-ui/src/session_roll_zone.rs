@@ -12,30 +12,13 @@ use ordrumbox_logic::roll_block::{RollBlock, RollZone, note_key};
 
 use super::Session;
 use super::session_labels::{ZoneEdit, placed_message, zone_message};
-use super::session_roll_state::RollGesture;
 use super::session_selection::Clipboard;
 use super::session_types::Move;
 use super::session_zone::beats_label;
-use crate::gesture::is_drag_start;
 use crate::piano_roll::{ROLL_KEYS, RollSpan, RollSpot, key_row, row_key};
+use crate::roll_state::{RollGesture, RollZoneDrag, zone_between};
 use crate::ui_input::Button;
 use ordrumbox_core::midi_keys::{MIDDLE_C_KEY, key_name};
-
-/// A press on a cell of the piano roll that may become a zone: with Shift,
-/// or on an empty cell (let go without a drag, that adds a note).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct RollZoneDrag {
-    /// The cell pressed (step, row): a corner of the zone.
-    anchor: (i64, i32),
-    /// Where the pointer was pressed, px.
-    press: (i32, i32),
-    /// The pointer has really moved: this is no longer a Shift+click.
-    is_started: bool,
-    /// An empty cell was pressed: let go without a drag, it adds a note.
-    adds_note: bool,
-    /// What it was pressed on; another edit cancels the drag.
-    revision: u64,
-}
 
 /// Where `zone` is on the roll of `track`: its steps and rows.
 pub(super) fn roll_span(zone: &RollZone, track: &Track) -> RollSpan {
@@ -75,7 +58,7 @@ impl Session {
     /// moves with its far corner; the corner it started from stays.
     pub fn extend_roll_zone(&mut self, direction: Move) {
         let start = self.roll_cursor();
-        let anchor = self.roll.zone_anchor.or(start);
+        let anchor = self.roll.zone_anchor().or(start);
         self.roll_move_cursor(direction);
         // Without a cursor, the arrow has just placed one: the zone starts there.
         if let Some(head) = self.roll_cursor() {
@@ -93,8 +76,8 @@ impl Session {
             return self.roll_click(size, x, y, Button::Left);
         };
         let head = (step, row);
-        let anchor = self.roll.zone_anchor.or(self.roll_cursor()).unwrap_or(head);
-        self.roll.cursor = Some(head);
+        let anchor = self.roll.zone_anchor().or(self.roll_cursor()).unwrap_or(head);
+        self.roll.set_cursor(head);
         self.roll_zone_to_cell(anchor, head);
         true
     }
@@ -102,10 +85,10 @@ impl Session {
     /// The zone from the cell `anchor`, which stays its fixed corner, to `head`.
     fn roll_zone_to_cell(&mut self, anchor: (i64, i32), head: (i64, i32)) {
         let (Some(t), Some(pattern)) = (self.editor_track(), self.pattern()) else { return };
-        let zone = RollZone::between(pattern, t, (anchor.0, row_key(anchor.1)), (head.0, row_key(head.1)));
+        let zone = zone_between(pattern, t, anchor, head);
         self.message = zone.as_ref().map_or_else(String::new, |zone| self.roll_zone_label(zone));
         self.selection.roll_zone = zone;
-        self.roll.zone_anchor = Some(anchor);
+        self.roll.set_zone_anchor(Some(anchor));
         // The zone, not a note, is what the edits take.
         self.selection.selected = None;
     }
@@ -113,18 +96,16 @@ impl Session {
     /// A press on the cell `step`, `row`, which may become a zone; `adds_note`:
     /// let go without a drag, it adds a note there.
     pub(super) fn roll_zone_press(&mut self, step: i64, row: i32, press: (i32, i32), adds_note: bool) {
-        let revision = self.editor.revision();
-        let drag = RollZoneDrag { anchor: (step, row), press, is_started: false, adds_note, revision };
+        let drag = RollZoneDrag::new((step, row), press, adds_note, self.editor.revision());
         self.roll.hold(RollGesture::ZoneDraw(drag));
     }
 
     /// The press `drag` ended: without a drag, an empty cell gets its note.
     pub(super) fn roll_zone_release(&mut self, drag: RollZoneDrag) {
-        if !drag.adds_note || drag.is_started || drag.revision != self.editor.revision() {
+        if drag.is_stale(self.editor.revision()) {
             return;
         }
-        let Some(t) = self.editor_track() else { return };
-        let (step, row) = drag.anchor;
+        let (Some(t), Some((step, row))) = (self.editor_track(), drag.clicked_cell()) else { return };
         if let Some(n) = self.roll_add(t, step, row) {
             self.audition(t, Some(n));
         }
@@ -134,22 +115,21 @@ impl Session {
     /// cell under the mouse (the nearest of the page); whether to redraw.
     pub(super) fn roll_zone_move(&mut self, size: (i32, i32, Scale), x: i32, y: i32) -> bool {
         let Some(RollGesture::ZoneDraw(mut drag)) = self.roll.gesture() else { return false };
-        if drag.revision != self.editor.revision() {
+        if drag.is_stale(self.editor.revision()) {
             self.roll.let_go();
             return false;
         }
-        drag.is_started |= is_drag_start(drag.press, x, y);
+        let is_started = drag.follow(x, y);
         self.roll.hold(RollGesture::ZoneDraw(drag));
-        if !drag.is_started {
+        if !is_started {
             return false;
         }
         let (Some(t), Some(pattern)) = (self.editor_track(), self.pattern()) else { return false };
         let layout = self.roll_layout(size);
-        let Some((step, row)) = self.roll_view(&layout).and_then(|v| layout.nearest_cell(&v, x, y)) else {
+        let Some(head) = self.roll_view(&layout).and_then(|v| layout.nearest_cell(&v, x, y)) else {
             return false;
         };
-        let (anchor_step, anchor_row) = drag.anchor;
-        let zone = RollZone::between(pattern, t, (anchor_step, row_key(anchor_row)), (step, row_key(row)));
+        let zone = drag.zone_to(pattern, t, head);
         let changed = zone != self.selection.roll_zone;
         self.selection.roll_zone = zone;
         // The zone, not a note, is what the edits take.
@@ -299,7 +279,7 @@ mod tests {
     #[test]
     fn shift_and_the_arrows_or_ctrl_click_grow_the_zone_from_the_cursor() {
         let mut s = session();
-        s.roll.cursor = Some((0, 36));
+        s.roll.set_cursor((0, 36));
         for direction in [Move::Up, Move::Up, Move::Right, Move::Down] {
             s.extend_roll_zone(direction);
         }
@@ -339,7 +319,7 @@ mod tests {
         assert!(matches!(&s.selection.clipboard, Some(Clipboard::Roll(b)) if b.note_count() == 3));
         assert_eq!(s.message, "copied 3 notes — BASS, beats 1-2, C3-G3");
         // Its top left corner on beat 3, a fourth up.
-        s.roll.cursor = Some((8, 48));
+        s.roll.set_cursor((8, 48));
         s.run(Command::Paste);
         let beat_3: Vec<_> = notes(&s).into_iter().filter(|n| n.0 == 2).collect();
         assert_eq!(beat_3, [(2, 0, -7), (2, 0, -3), (2, 2, 0)]);
@@ -371,7 +351,7 @@ mod tests {
         s.mouse_up();
         assert_eq!(s.selection.selected, Some((1, 3)), "D, selected");
         s.run(Command::CopyStep);
-        s.roll.cursor = Some((12, 40));
+        s.roll.set_cursor((12, 40));
         s.run(Command::Paste);
         assert!(notes(&s).contains(&(3, 0, -8)), "D pasted as E on beat 4");
         // Notes of the grid do not paste in the roll, nor the roll's in the grid.

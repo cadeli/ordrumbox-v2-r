@@ -344,6 +344,10 @@ saying why (`// audit: allow(<rule>): <why>` for the audit).
   shape a crate's public surface in `lib.rs`, or a folder module's in its
   parent (`mod draw;` then `pub use draw::draw;`); **do not** re-export
   what another module or crate holds: one type, one home.
+- **Do not** add a `session_*.rs` or an `impl Session` block: each reaches every
+  field of `Session`. A new subject is a module of the crate that knows nothing
+  of it, private fields and all, given what it needs or saying what to do
+  (`roll_state.rs`); the session only applies it. The audit holds the count.
 - **Do not** let a view mutate the model directly. A view reads state and
   returns a command; `Session` applies it as one undo step.
 - **Do not** use a global, a `static mut`, a `thread_local` or a singleton to

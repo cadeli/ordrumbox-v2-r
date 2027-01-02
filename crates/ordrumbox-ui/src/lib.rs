@@ -60,6 +60,7 @@ mod popup_list;
 mod process;
 mod rect;
 mod returns;
+mod roll_state;
 mod sample_overlay;
 mod scale;
 mod screenshot;
