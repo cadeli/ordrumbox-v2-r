@@ -159,7 +159,7 @@
 - A loop's length is in steps in the track editor too, as in Orbit and as it is typed (it read `16.4` for 64 steps).
 - A value copied from a knob is pasted on another as it reads.
 - **Each view keeps its own track editor and note editor**, shown or folded, at the next start too. The mixer and the synth
-  editor now fold the track editor at first, as the song view does, and have the whole width; **F2** shows it there.
+  editor now fold the track editor at first, as the song view does; the mixer then has the whole width. **F2** shows it there.
   **Simple view** folds both in every view.
 - **Ctrl+1** to **Ctrl+8** show the views in the order of the header's buttons (grid, Orbit, roll, synth, mixer, stage, kit,
   song), and the View menu lists them so; **Ctrl+9** is the track editor, **Ctrl+Shift+N** the note editor. The F keys

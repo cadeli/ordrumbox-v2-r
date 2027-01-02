@@ -9,7 +9,8 @@
 # Each view runs the program in a data folder of its own ($HOME set to
 # <work>/home-<view>), on a copy of the starter library: the user's library,
 # settings and lock are never touched. settings.json's "resume" opens the
-# view with the track and note editors shown (a first start folds them); ORDRUMBOX_VIEW opens the views resume cannot
+# view with the editors it has at first (a first start folds them), and the song view
+# with its track editor; ORDRUMBOX_VIEW opens the views resume cannot
 # (grid with its cursor, bands, gen, lfo, roll, orbit, synth, kit, stage, jam). A new data folder is a new
 # installation: the pictures are in its colour scheme, Cartoon. The program
 # draws the picture itself (ORDRUMBOX_SCREENSHOT: its first frame, without the
@@ -35,18 +36,19 @@ program=$repo/target/debug/ordrumbox
 
 # The library with another first track in funk-song-intro: the cursor starts
 # on the first track, whose part, notes, preset, lane and LFOs the views show.
-#   library-piano.json  PIANO, for the Generate tab, the piano roll and the synth editor
+#   library-piano.json  PIANO, for the Generate tab and the piano roll
+#   library-clav.json   PIANO on the preset PIANO_CLAV, for the synth editor
 #   library-snare.json  SNARE, an LFO on its volume and one on its pan, for the popup
 #   library-chh.json    CHH, some of its hits repeated, for the lane of two bands
 python3 -I - "$repo/assets/data/library.json" "$work" <<'EOF'
 import json, sys
 
-def save(name, change):
+def save(name, change, file=None):
     lib = json.load(open(sys.argv[1], encoding="utf-8"))
     tracks = next(p for p in lib["patterns"] if p["id"] == "funk-song-intro")["tracks"]
     tracks.insert(0, tracks.pop(next(i for i, t in enumerate(tracks) if t.get("name") == name)))
     change(tracks[0])
-    json.dump(lib, open(f"{sys.argv[2]}/library-{name.lower()}.json", "w", encoding="utf-8"))
+    json.dump(lib, open(f"{sys.argv[2]}/library-{file or name.lower()}.json", "w", encoding="utf-8"))
 
 def add_lfos(track):
     track["volumeLfo"] = {"type": "sine", "sync": "2/1", "min": 0.2, "max": 0.9}
@@ -62,6 +64,7 @@ def add_repeats(track):
         track["notes"][i] = (note + [0] * (3 - len(note))) + [hits, rate]
 
 save("PIANO", lambda track: None)
+save("PIANO", lambda track: track.update(useSynth=True, synthPreset="PIANO_CLAV"), "clav")
 save("SNARE", add_lfos)
 save("CHH", add_repeats)
 EOF
@@ -77,7 +80,7 @@ shoot() {
   cat > "$data/settings.json" <<EOF
 { "version": "$version", "updates": { "check": false },
   "resume": { "pattern": "funk-song-intro", "song": "demo", "mode": "pattern",
-    "trackEditor": true, "songTrackEditor": true, "noteEditor": true, "kitEditor": false,
+    "trackEditor": { "song": true }, "kitEditor": false,
     "synthFolded": [] $extra } }
 EOF
   # ORDRUMBOX_ASSETS relative: the kit editor shows assets/kits/matt, not the
@@ -136,7 +139,7 @@ for v in $views; do
       shoot orbit '' orbit "$repo/assets/data/library.json"
       whole orbit orbit.png ;;
     synth)
-      shoot synth '' synth "$work/library-piano.json"
+      shoot synth '' synth "$work/library-clav.json"
       whole synth synth-editor.png ;;
     kit)
       shoot kit '' kit "$repo/assets/data/library.json"
