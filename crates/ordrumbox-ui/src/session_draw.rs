@@ -212,7 +212,7 @@ impl Session {
     /// The view of an `editor` the session paints itself; the grid for the others.
     fn painted_view(&self, editor: MainEditor) -> MainView<'static> {
         match editor {
-            MainEditor::Synth if self.synth_editor.breed.is_some() => MainView::Breed,
+            MainEditor::Synth if self.synth_editor.breed().is_some() => MainView::Breed,
             MainEditor::Synth => MainView::Synth,
             MainEditor::Mixer => MainView::Mixer,
             MainEditor::Orbit => MainView::Orbit,

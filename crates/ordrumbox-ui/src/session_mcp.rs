@@ -135,7 +135,7 @@ impl Session {
     /// Run library tool `name` (`ordrumbox_logic::tools`) on the editor and
     /// what the generators read.
     pub(super) fn mcp_library_tool(&mut self, name: &str, args: &Value) -> Result<Value, String> {
-        let synth_presets = self.synths.presets.keys();
+        let synth_presets = self.synths.presets().keys();
         let mut tools = Tools {
             editor: &mut self.editor,
             scales: &self.generators.scales,
@@ -233,7 +233,7 @@ impl Session {
 
     /// A synth preset's key, by key (else in any case).
     pub(super) fn mcp_synth(&self, name: &str) -> Result<String, String> {
-        let keys = self.synths.presets.keys();
+        let keys = self.synths.presets().keys();
         let found = keys.iter().find(|k| **k == name.trim()).or_else(|| keys.iter().find(|k| same_name(k, name)));
         found
             .map(|k| (*k).to_owned())
@@ -251,7 +251,7 @@ impl Session {
         let draft = match optional_text(args, "from")?.filter(|f| !f.trim().is_empty()) {
             Some(from) => {
                 let from = self.mcp_synth(from)?;
-                let preset = self.synths.presets.get(&from).and_then(Value::as_object).cloned();
+                let preset = self.synths.presets().get(&from).and_then(Value::as_object).cloned();
                 preset.ok_or_else(|| format!("Synth preset \"{from}\" is not an object: nothing to copy"))?
             }
             None => model::defaults(),
@@ -275,7 +275,7 @@ impl Session {
 
     pub(super) fn mcp_remove_synth(&mut self, args: &Value) -> Result<Value, String> {
         let key = self.mcp_synth(text(args, "preset")?)?;
-        if self.synths.presets.len() <= 1 {
+        if self.synths.presets().len() <= 1 {
             return Err("The last synth preset stays".into());
         }
         let library = self.editor.library();
@@ -348,7 +348,7 @@ impl Session {
         // What the window says in its message is refused here.
         match text(args, "sounds")? {
             "kit" => self.auto_assign_all_tracks(&[p]),
-            "synth" if self.synths.presets.is_empty() => return Err("No synth preset (createSynthPreset)".into()),
+            "synth" if self.synths.presets().is_empty() => return Err("No synth preset (createSynthPreset)".into()),
             "synth" => self.convert_to_synth_presets(&[p]),
             "random" if self.kits.kits().iter().all(|k| k.samples.is_empty()) => {
                 return Err("No sample in the kits".into());

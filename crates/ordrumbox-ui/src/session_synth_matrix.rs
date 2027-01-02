@@ -1,6 +1,6 @@
 //! The session's side of the synth editor's matrix list (`synth_matrix.rs`):
-//! the first line shown, its scroll bar held or not, and what the wheel and
-//! a press on the bar do to them.
+//! where the wheel and a press on its scroll bar take it
+//! (`synth_editor/matrix_scroll.rs`).
 
 use crate::panel::scroll_thumb;
 use crate::scale::Scale;
@@ -9,20 +9,6 @@ use crate::ui_input::PointerShape;
 use ordrumbox_engine::synth_model as model;
 
 use super::Session;
-
-/// Where the matrix list is scrolled to, and whether its bar is held.
-#[derive(Debug, Default)]
-pub(super) struct MatrixScroll {
-    first: usize,
-    bar_held: bool,
-}
-
-impl MatrixScroll {
-    /// The first line of the list shown.
-    pub(super) const fn first(&self) -> usize {
-        self.first
-    }
-}
 
 impl Session {
     /// The matrix list of the synth editor on a `size` window, when its tab is shown.
@@ -39,28 +25,24 @@ impl Session {
         let Some(list) = self.synth_matrix_list(size).filter(|l| l.scrolls() && l.bar().contains(x, y)) else {
             return false;
         };
-        self.synth_editor.matrix.bar_held = true;
-        self.synth_editor.matrix.first = list.first_at(y);
+        self.synth_editor.matrix_mut().press_bar(&list, y);
         true
     }
 
     /// The held bar moved to `y`; whether to redraw.
     pub(super) fn synth_matrix_bar_to(&mut self, size: (i32, i32, Scale), y: i32) -> bool {
         let Some(list) = self.synth_matrix_list(size) else { return false };
-        let first = list.first_at(y);
-        let changed = first != list.first();
-        self.synth_editor.matrix.first = first;
-        changed
+        self.synth_editor.matrix_mut().move_bar(&list, y)
     }
 
     /// The matrix's scroll bar is held by the mouse.
-    pub(super) const fn is_synth_matrix_bar_held(&self) -> bool {
-        self.synth_editor.matrix.bar_held
+    pub(super) fn is_synth_matrix_bar_held(&self) -> bool {
+        self.synth_editor.matrix().is_bar_held()
     }
 
     /// The mouse let go of the matrix's scroll bar.
-    pub(super) const fn release_synth_matrix_bar(&mut self) {
-        self.synth_editor.matrix.bar_held = false;
+    pub(super) fn release_synth_matrix_bar(&mut self) {
+        self.synth_editor.matrix_mut().release_bar();
     }
 
     /// The wheel `lines` notches over the matrix card, off its controls: its
@@ -73,13 +55,7 @@ impl Session {
         if !over_card {
             return false;
         }
-        // The wheel turned up (`lines > 0`) goes back up the list.
-        let first = if lines > 0 {
-            list.first().saturating_sub(lines.unsigned_abs())
-        } else {
-            list.first().saturating_add(lines.unsigned_abs()).min(list.last_first())
-        };
-        self.synth_editor.matrix.first = first;
+        self.synth_editor.matrix_mut().wheel(&list, lines);
         true
     }
 
@@ -143,7 +119,7 @@ mod tests {
 
     /// The fields of the session's preset `b`, as the editor lists them.
     fn fields(s: &Session) -> Vec<String> {
-        let mut draft = s.synths.presets.get("b").unwrap().as_object().unwrap().clone();
+        let mut draft = s.synths.presets().get("b").unwrap().as_object().unwrap().clone();
         ordrumbox_engine::synth_model::hydrate(&mut draft);
         crate::synth_fields::all_fields(&draft)
     }

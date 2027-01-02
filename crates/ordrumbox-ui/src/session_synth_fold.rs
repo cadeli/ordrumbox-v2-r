@@ -59,7 +59,7 @@ mod tests {
         assert!(lines.iter().any(|l| l.ends_with("LFOs")), "{lines:?}");
         let undo = s.editor.history().next_undo().map(str::to_owned);
         s.synth_select(Id::SynthCards, "lfos");
-        assert_eq!(s.synth_editor.folded, ["lfos"]);
+        assert_eq!(s.synth_editor.folded(), ["lfos"]);
         assert_eq!(s.editor.history().next_undo().map(str::to_owned), undo, "no undo step");
         let (built, _) = s.synth_built(SIZE).unwrap();
         // Its strips and their controls hidden; its card as tall as its row (the matrix's).
@@ -70,8 +70,8 @@ mod tests {
         let mut again = session(&path);
         again.load_resume();
         assert_eq!(again.status, Vec::<String>::new());
-        assert_eq!(again.synth_editor.folded, ["lfos"]);
+        assert_eq!(again.synth_editor.folded(), ["lfos"]);
         again.synth_select(Id::SynthCards, "lfos");
-        assert!(again.synth_editor.folded.is_empty(), "unfolded");
+        assert!(again.synth_editor.folded().is_empty(), "unfolded");
     }
 }

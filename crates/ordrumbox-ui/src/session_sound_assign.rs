@@ -49,12 +49,12 @@ impl Session {
         if !self.check_patterns(patterns) {
             return;
         }
-        let keys: Vec<String> = self.synths.presets.keys().into_iter().map(str::to_owned).collect();
+        let keys: Vec<String> = self.synths.presets().keys().into_iter().map(str::to_owned).collect();
         if keys.is_empty() {
             self.message = "no synth presets loaded".into();
             return;
         }
-        let (rng, synths) = (&mut self.generators.rng, &self.synths.presets);
+        let (rng, synths) = (&mut self.generators.rng, self.synths.presets());
         let mut random = Vec::new();
         let changed = self.editor.update_tracks(patterns, "Convert tracks to synth presets", |track| {
             let mut pick = |n: usize| rng.index_below(n);

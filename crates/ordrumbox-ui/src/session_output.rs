@@ -178,7 +178,7 @@ impl Session {
         (!bank.samples().is_empty()).then(|| RenderSetup {
             bank: bank.clone(),
             scales: self.generators.scales.clone(),
-            synths: self.synths.presets.clone(),
+            synths: self.synths.presets().clone(),
             kit,
             sample_rate: offline::EXPORT_RATE,
             seed: EXPORT_SEED,

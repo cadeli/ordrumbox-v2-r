@@ -52,7 +52,7 @@ impl Session {
         let no_samples = SampleBank::default();
         let bank = self.render.as_ref().map_or(&no_samples, |render| &*render.bank);
         let kit = self.kit().map_or("", |k| k.name.as_str());
-        assign_track(track, bank, kit, &self.synths.presets, &mut |_| 0)
+        assign_track(track, bank, kit, self.synths.presets(), &mut |_| 0)
     }
 
     /// The bank the tracks play from: the playback's, else the render's.
@@ -427,13 +427,13 @@ impl Session {
 
     /// The synth presets of track `t`'s cartridge, the one it shows selected.
     pub(super) fn synth_choice(&self, t: usize) -> Choice {
-        synth_choice(&self.synths.presets, self.shown_preset(t).as_deref())
+        synth_choice(self.synths.presets(), self.shown_preset(t).as_deref())
     }
 
     /// The front panel of track `t`, whose instrument is `instrument`: lit
     /// while it plays a synth preset.
     pub(super) fn front_panel_view(&self, t: usize, instrument: &str) -> FrontPanelView {
         let is_playing = self.track(t).is_some_and(|track| track.use_synth);
-        FrontPanelView::of(&self.synths.presets, self.shown_preset(t).as_deref(), is_playing, instrument)
+        FrontPanelView::of(self.synths.presets(), self.shown_preset(t).as_deref(), is_playing, instrument)
     }
 }

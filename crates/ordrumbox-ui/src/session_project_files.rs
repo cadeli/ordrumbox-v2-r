@@ -135,7 +135,7 @@ impl Session {
     /// The file of song `s` alone: the song, its patterns and the synth
     /// presets they play (`Library::song_record`). `None` past the last song.
     pub(super) fn song_record(&self, s: usize, stamp: &str) -> Option<Value> {
-        self.editor.library().song_record(s, self.synths.presets.as_object(), (stamp, now_ms()))
+        self.editor.library().song_record(s, self.synths.presets().as_object(), (stamp, now_ms()))
     }
 
     /// Song `s` alone to `path`; what was written, or why not.
@@ -250,7 +250,7 @@ impl Session {
     fn with_own_synths(&self, presets: &Object) -> Object {
         let mut own = self.editor.library().synths.clone().unwrap_or_default();
         let (shipped, others): (Vec<_>, Vec<_>) =
-            presets.iter().partition(|(key, preset)| self.synths.assets.get(key) == Some(preset));
+            presets.iter().partition(|(key, preset)| self.synths.assets().get(key) == Some(preset));
         for (key, _) in shipped {
             own.remove(key);
         }
@@ -373,9 +373,9 @@ mod tests {
         assert_eq!(library.songs.iter().map(|song| song.name.as_str()).collect::<Vec<_>>(), ["s"]);
         assert_eq!(library.patterns.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["b"]);
         s.refresh_synths();
-        assert_eq!(s.synths.presets.get("lead"), Some(&lead));
-        assert_eq!(s.synths.presets.get("keep"), Some(&lead));
-        assert_eq!(s.synths.presets.get("pad"), None, "a preset the song does not play is not in its file");
+        assert_eq!(s.synths.presets().get("lead"), Some(&lead));
+        assert_eq!(s.synths.presets().get("keep"), Some(&lead));
+        assert_eq!(s.synths.presets().get("pad"), None, "a preset the song does not play is not in its file");
     }
 
     #[test]
@@ -401,7 +401,7 @@ mod tests {
         assert_eq!(s.editor.selected_song(), 1);
         assert_eq!(s.project_name(), "mine", "the project stays");
         s.refresh_synths();
-        assert_eq!(s.synths.presets.get("lead"), Some(&lead));
+        assert_eq!(s.synths.presets().get("lead"), Some(&lead));
         s.undo();
         assert_eq!(s.editor.library().songs.len(), 1);
     }

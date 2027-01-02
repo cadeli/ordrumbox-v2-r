@@ -434,7 +434,7 @@ impl Session {
             {
                 Some(NOTHING_TO_RENDER)
             }
-            Export::Synths if self.synths.presets.is_empty() => Some(NO_SYNTHS),
+            Export::Synths if self.synths.presets().is_empty() => Some(NO_SYNTHS),
             _ => None,
         };
         if let Some(refusal) = refusal {

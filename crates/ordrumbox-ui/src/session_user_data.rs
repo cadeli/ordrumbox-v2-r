@@ -426,10 +426,10 @@ mod tests {
         assert_eq!(s.editor.history().next_undo(), Some("Import library"));
         // Its preset comes back with it, in the place of the one of that name.
         assert!(s.message.ends_with(", 1 synth preset"), "{}", s.message);
-        assert_eq!(s.synths.presets.get("lead"), Some(&lead));
+        assert_eq!(s.synths.presets().get("lead"), Some(&lead));
         // Undone with the library.
         s.undo();
-        assert_eq!(s.synths.presets.get("lead").map(ordrumbox_core::json::Value::to_json).as_deref(), Some("{}"));
+        assert_eq!(s.synths.presets().get("lead").map(ordrumbox_core::json::Value::to_json).as_deref(), Some("{}"));
         s.redo();
 
         // What had to be repaired is said with its place.

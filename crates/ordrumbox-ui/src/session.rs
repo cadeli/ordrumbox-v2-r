@@ -16,14 +16,15 @@
 //!
 //! The state is held in groups, each declared with the code that owns it:
 //! `Chrome`, `Selection`, `Saving`, `Playback`, `Transport`
-//! (`session_transport.rs`), `Generators` (`session_generators.rs`), `Synths`
-//! (`session_synth.rs`), `Followed` (`session_clock.rs`), `Program`
+//! (`session_transport.rs`), `Generators` (`session_generators.rs`),
+//! `Followed` (`session_clock.rs`), `Program`
 //! (`session_program.rs`), `KitEditor` (`session_kit.rs`) and `Flash`
 //! (`session_toast.rs`).
 //!
 //! The song panel (F3) and the piano roll (F4) take the grid's place:
-//! `session_song*.rs`, `session_roll*.rs`. The roll's state and its gestures are
-//! no part of the session: `roll_state.rs`, whose answers it applies.
+//! `session_song*.rs`, `session_roll*.rs`. The roll's state and its gestures
+//! (`roll_state.rs`), the synth editor's state (`synth_editor.rs`) and the synth
+//! presets (`synths.rs`) are no part of the session, which applies what they say.
 //!
 //! A click on the grid is `session_grid_cell.rs`.
 
@@ -49,6 +50,8 @@ use crate::play_mode::PlayMode;
 use crate::roll_state::RollState;
 use crate::song_view::GroundCache;
 use crate::spectrum_bars::SpectrumBars;
+use crate::synth_editor::SynthEditor;
+use crate::synths::Synths;
 use crate::{mcp_link, menu};
 use session_automation_live::LiveAutomation;
 use session_chrome::Chrome;
@@ -63,8 +66,6 @@ use session_saving::Saving;
 pub use session_selection::CopyScope;
 use session_selection::Selection;
 use session_song_panel::SongPanel;
-use session_synth::SynthEditor;
-use session_synth_presets::Synths;
 use session_toast::Flash;
 use session_transport::Transport;
 use session_update::Updates;
@@ -370,7 +371,7 @@ pub struct Session {
     kit_editor: KitEditor,
     /// The octave the keyboard plays in the kit and synth editors (`session_piano.rs`).
     piano_octave: i8,
-    /// The synth presets: those played, the assets' (`session_synth_presets.rs`).
+    /// The synth presets: those played, the assets' (`synths.rs`).
     synths: Synths,
     /// The pattern shown, in the library.
     pattern_index: usize,
@@ -431,7 +432,7 @@ pub struct Session {
     song_ground: RefCell<GroundCache>,
     /// The wheel of chords under the mouse (`session_chords.rs`).
     chords: session_chords::WheelState,
-    /// The synth editor (`session_synth.rs`).
+    /// The synth editor's state (`synth_editor.rs`).
     synth_editor: SynthEditor,
     /// Sample analyses of the track editor, by sample path.
     track_analysis: RefCell<HashMap<String, Analysis>>,

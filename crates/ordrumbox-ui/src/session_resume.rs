@@ -155,7 +155,7 @@ impl Session {
         let keys: Option<Vec<String>> =
             value.as_array().and_then(|keys| keys.iter().map(|k| k.as_str().map(str::to_owned)).collect());
         match keys {
-            Some(keys) => self.synth_editor.folded = keys,
+            Some(keys) => self.synth_editor.set_folded(keys),
             None => wrong.push(format!("{SYNTH_FOLDED_KEY}: {} is not a list of cards, none folded", value.to_json())),
         }
     }
@@ -216,7 +216,7 @@ impl Session {
         for panel in EditorPanel::ALL {
             place.insert(panel.key(), Value::from(self.panel_shown(panel)));
         }
-        let folded = self.synth_editor.folded.iter().map(|key| Value::from(key.as_str())).collect();
+        let folded = self.synth_editor.folded().iter().map(|key| Value::from(key.as_str())).collect();
         place.insert(SYNTH_FOLDED_KEY, Value::Array(folded));
         Value::from(place)
     }

@@ -82,6 +82,7 @@ mod synth_card;
 mod synth_cells;
 mod synth_column;
 mod synth_control;
+mod synth_editor;
 mod synth_faders;
 mod synth_family;
 mod synth_fields;
@@ -93,6 +94,7 @@ mod synth_rows;
 mod synth_spread;
 mod synth_strip;
 mod synth_view;
+mod synths;
 #[cfg(test)]
 mod test_support;
 mod text_size;

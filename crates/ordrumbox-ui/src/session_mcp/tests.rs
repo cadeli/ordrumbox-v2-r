@@ -163,7 +163,7 @@ fn lists_exports_and_imports() {
 fn a_synth_preset_takes_unison_settings_even_copied_from_one_without() {
     let mut s = session();
     let plain = json::parse(r#"{"vco1":{"gain":0.6,"wave":"sawtooth"},"filter":{"freq":3500}}"#).unwrap();
-    s.synths.presets.set("PLAIN", plain);
+    s.synths.set_played("PLAIN", plain);
     let args =
         r#"{"preset":"saws","from":"PLAIN","settings":{"unison.count":7,"unison.detune":30,"unison.spread":0.8}}"#;
     let made = call(&mut s, "createSynthPreset", args).unwrap();
@@ -269,14 +269,14 @@ fn synth_presets_are_designed() {
     let read = call(&mut s, "getSynthPreset", r#"{"preset":"acid"}"#).unwrap();
     assert_ne!(get(&read, &["settings", "envelope", "decay"]).as_f64(), Some(0.2));
     call(&mut s, "undo", "{}").unwrap();
-    assert_eq!(s.synths.presets.keys(), ["acid"], "the copy undone");
+    assert_eq!(s.synths.presets().keys(), ["acid"], "the copy undone");
     call(&mut s, "redo", "{}").unwrap();
     let preset = r#"{"patternName":"rock","trackName":"KICK","updates":{"useSynth":true,"synthPreset":"acid"}}"#;
     call(&mut s, "updateTrack", preset).unwrap();
     let removed = call(&mut s, "removeSynthPreset", r#"{"preset":"acid"}"#).unwrap();
     assert_eq!(removed.to_json(), r#"{"removed":"acid","tracksUsing":["rock/KICK"]}"#);
     assert!(call(&mut s, "removeSynthPreset", r#"{"preset":"acid 2"}"#).is_err(), "the last preset stays");
-    assert_eq!(s.synths.presets.keys(), ["acid 2"]);
+    assert_eq!(s.synths.presets().keys(), ["acid 2"]);
 }
 
 #[test]

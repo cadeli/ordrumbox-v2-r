@@ -10,6 +10,7 @@ use crate::panel::{Step, SynthButton};
 use crate::picker::Outcome;
 use crate::session::WavDrop;
 use crate::store;
+use crate::synths::{merged_synths, read_user_synths};
 use crate::view::NoticeButton;
 use ordrumbox_core::{Library, json};
 use ordrumbox_dsp::SampleBuffer;
@@ -145,7 +146,7 @@ fn synth_presets_exported_are_imported_and_saved_ones_read_at_start() {
     let (mut s, _audio) = demo_session(&dir.join("samples"));
     let presets = |text: &str| SynthPresets::from_json(&json::parse(text).unwrap()).unwrap();
     s.set_asset_synths(presets(r#"{"bass":{"vco1":{"gain":0.5}},"lead":{"vco1":{"gain":0.25}}}"#));
-    let exported = s.synths.presets.to_json().to_json();
+    let exported = s.synths.presets().to_json().to_json();
 
     // Export, from the synth editor's preset bar: a folder picked.
     s.run(Command::SynthEditor);
@@ -166,15 +167,15 @@ fn synth_presets_exported_are_imported_and_saved_ones_read_at_start() {
     other.picker_outcome(Outcome::Picked(file.clone()));
     assert_eq!(other.message, "imported 2 synth presets");
     assert_eq!(other.synth_keys(), ["bass", "lead", "pad"]);
-    assert_eq!(other.synths.presets.get("lead"), s.synths.presets.get("lead"));
+    assert_eq!(other.synths.presets().get("lead"), s.synths.presets().get("lead"));
     assert!(other.saving.library.is_pending(), "the imported presets wait to be saved with the library");
     draw(&mut other);
     // Revert goes back to the imported preset, not the one it replaced.
     other.synth_button(SynthButton::Revert);
-    assert_eq!(other.synths.presets.get("lead"), s.synths.presets.get("lead"));
+    assert_eq!(other.synths.presets().get("lead"), s.synths.presets().get("lead"));
 
     // Files that are not presets change nothing.
-    let before = other.synths.presets.to_json().to_json();
+    let before = other.synths.presets().to_json().to_json();
     for (name, text, message) in [
         ("list.json", "[1]", "import failed: "),
         ("cut.json", "{", "import failed: "),
@@ -186,7 +187,7 @@ fn synth_presets_exported_are_imported_and_saved_ones_read_at_start() {
         }
         other.import_synths(&path);
         assert!(other.message.starts_with(message), "{name}: {}", other.message);
-        assert_eq!(other.synths.presets.to_json().to_json(), before, "{name}");
+        assert_eq!(other.synths.presets().to_json().to_json(), before, "{name}");
     }
     // The same presets again change nothing, and say so; what is not a preset is said.
     other.import_synths(&file);
@@ -205,18 +206,18 @@ fn synth_presets_exported_are_imported_and_saved_ones_read_at_start() {
     // asset's preset it does not hold is kept.
     let assets = presets(r#"{"bass":{"vco1":{"gain":0.5}},"new":{"vco1":{"gain":1}}}"#);
     let mut status = Vec::new();
-    let own = Session::read_user_synths(Some(file.clone()), &assets, &mut status).expect("read");
+    let own = read_user_synths(Some(file.clone()), &assets, &mut status).expect("read");
     assert!(status.is_empty(), "{status:?}");
     assert_eq!(json::Value::Object(own.clone()).to_json(), r#"{"lead":{"vco1":{"gain":0.25}}}"#);
-    let merged = crate::session::session_synth_presets::merged_synths(Some(&own), &assets);
+    let merged = merged_synths(Some(&own), &assets);
     assert_eq!(merged.keys(), ["lead", "bass", "new"]);
     // No file: none of its own.
     for path in [Some(dir.join("none.json")), None] {
-        assert_eq!(Session::read_user_synths(path, &assets, &mut status), Some(json::Object::new()));
+        assert_eq!(read_user_synths(path, &assets, &mut status), Some(json::Object::new()));
     }
     assert!(status.is_empty(), "{status:?}");
     // A file that cannot be read: said, and read again at the next start.
-    assert_eq!(Session::read_user_synths(Some(dir.join("cut.json")), &assets, &mut status), None);
+    assert_eq!(read_user_synths(Some(dir.join("cut.json")), &assets, &mut status), None);
     assert_eq!(status.len(), 1);
     assert!(status[0].starts_with("synth presets not loaded: "), "{}", status[0]);
 }

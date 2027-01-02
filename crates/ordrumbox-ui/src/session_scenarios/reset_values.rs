@@ -127,7 +127,7 @@ fn a_tag_taken_off_a_factory_preset_stays_off() {
     type_entry(&mut s, "");
     assert_eq!(s.message, "tags set: listed under other");
     let groups = |s: &Session, facet| {
-        s.synths.presets.groups(facet).iter().map(|(tag, _)| tag.map(str::to_owned)).collect::<Vec<_>>()
+        s.synths.presets().groups(facet).iter().map(|(tag, _)| tag.map(str::to_owned)).collect::<Vec<_>>()
     };
     for facet in Facet::ALL {
         assert_eq!(groups(&s, facet), [None], "{facet:?}");

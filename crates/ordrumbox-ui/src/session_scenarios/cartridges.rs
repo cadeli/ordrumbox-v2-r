@@ -282,7 +282,7 @@ fn the_front_panel_screen_sets_the_first_oscillator_s_wave() {
     s.select(Id::Synth, "sub");
     s.activate(Id::SynthOn);
     let wave = |s: &Session| {
-        let preset = s.synths.presets.get("sub").unwrap().as_object().unwrap().clone();
+        let preset = s.synths.presets().get("sub").unwrap().as_object().unwrap().clone();
         ordrumbox_engine::synth_model::get(&preset, "vco1.wave").and_then(json::Value::to_text)
     };
     s.select(Id::FrontWave, "square");
@@ -303,7 +303,7 @@ fn a_front_panel_knob_edits_the_preset_in_one_undo_step() {
     s.set_value(Id::FrontKnob("filter.freq"), 500.0);
     s.set_value(Id::FrontKnob("filter.freq"), 800.0);
     assert_eq!(freq(&s), Some(800.0));
-    let preset = s.synths.presets.get("sub").unwrap().as_object().unwrap().clone();
+    let preset = s.synths.presets().get("sub").unwrap().as_object().unwrap().clone();
     assert_eq!(ordrumbox_engine::synth_model::number(&preset, "filter.freq"), Some(800.0));
     // The glide lives in a group the preset lacks: it is made.
     s.set_value(Id::FrontKnob("voice.glide"), 0.1);

@@ -17,7 +17,7 @@ impl Session {
     /// under `rect`: the instruments, then the styles, each with how many
     /// presets it has; the instrument of `current` highlighted.
     pub(super) fn synth_preset_menu(&mut self, control: Id, current: &str, rect: Rect) {
-        let presets = &self.synths.presets;
+        let presets = self.synths.presets();
         let instruments = presets.groups(Facet::Instrument);
         let at = instruments.iter().position(|(_, keys)| keys.contains(&current)).unwrap_or(0);
         let instrument_lines = instruments.iter().enumerate().map(|(i, (tag, keys))| {
@@ -48,7 +48,7 @@ impl Session {
             SynthPresetAction::Preset(key) => return self.select(control, &key),
             SynthPresetAction::Group(facet, index) => (facet, index),
         };
-        let groups = self.synths.presets.groups(facet);
+        let groups = self.synths.presets().groups(facet);
         let Some((tag, keys)) = groups.get(index) else { return };
         let title = tag.unwrap_or(NO_INSTRUMENT).to_owned();
         let current = self.synth_preset_shown(control);
@@ -93,7 +93,7 @@ impl Session {
                 return;
             }
         };
-        let factory = self.synth_editor.key().and_then(|key| self.synths.assets.get(key)).cloned();
+        let factory = self.synth_editor.key().and_then(|key| self.synths.assets().get(key)).cloned();
         let mut set = |facet, tag: &Option<String>| self.synth_editor.set_tag(facet, tag.as_deref(), factory.as_ref());
         let instrument_changed = set(Facet::Instrument, &instrument);
         let style_changed = set(Facet::Style, &style);
@@ -176,10 +176,10 @@ mod tests {
         assert_eq!(s.chrome.widgets.entry().map(|e| e.text()), Some("SYNTHLEAD"));
         type_entry(&mut s, " bass , Dub ");
         assert_eq!(s.message, "tags set: listed under BASS");
-        let groups = s.synths.presets.groups(Facet::Style);
+        let groups = s.synths.presets().groups(Facet::Style);
         assert_eq!(groups[1], (Some("dub"), vec!["LEAD", "SUB"]));
         s.undo();
-        assert_eq!(s.synths.presets.groups(Facet::Instrument)[1], (Some("SYNTHLEAD"), vec!["LEAD"]), "one undo step");
+        assert_eq!(s.synths.presets().groups(Facet::Instrument)[1], (Some("SYNTHLEAD"), vec!["LEAD"]), "one undo step");
         // An instrument the catalog does not hold: refused, nothing changes.
         s.synth_tags_entry();
         type_entry(&mut s, "kazoo, dub");

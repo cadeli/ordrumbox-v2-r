@@ -10,19 +10,18 @@ use super::session_program::Program;
 use super::session_resume::is_first_start;
 use super::session_saving::Saving;
 use super::session_selection::Selection;
-use super::session_synth_presets::Synths;
 use super::session_toast::Flash;
 use super::session_transport::Transport;
 use super::session_types::Workspace;
-use super::{
-    Session, session_mixer, session_output, session_song_panel, session_synth, session_synth_presets, session_update,
-};
+use super::{Session, session_mixer, session_output, session_song_panel, session_update};
 use crate::action_log::ActionLog;
 use crate::audio_output::{DEVICE_KEY, StartOutput, device_issue};
 use crate::editors::EditorState;
 use crate::kits::KitSet;
 use crate::play_mode::PlayMode;
 use crate::roll_state::RollState;
+use crate::synth_editor::SynthEditor;
+use crate::synths::{Synths, read_user_synths};
 use crate::{assets, store};
 use ordrumbox_core::wording::count_label;
 use ordrumbox_core::{Library, Scales, issues_line, json};
@@ -143,15 +142,16 @@ impl Session {
         // A library saved before the synth presets were saved with it takes
         // those of the presets file.
         if library.synths.is_none() {
-            library.synths = Self::read_user_synths(user.synths, &assets.synths, &mut status);
+            library.synths = read_user_synths(user.synths, &assets.synths, &mut status);
         }
-        let synths = session_synth_presets::merged_synths(library.synths.as_ref(), &assets.synths);
         let mut session = Self::new(library, kits, status);
         let is_first_start = is_first_start(user.settings.as_deref());
         session.saving.set_start(user.projects, user.exports, is_first_start);
         session.saving.set_library_file(library_path, is_on_disk);
         session.saving.has_user_files = has_user_files;
-        session.synths = Synths::new(synths.clone(), assets.synths, session.editor.revision());
+        let own = session.editor.library().synths.as_ref();
+        session.synths = Synths::new(own, assets.synths, session.editor.revision());
+        let synths = session.synths.presets().clone();
         session.generators.set_sources(assets.scales.clone(), assets.styles.clone());
         session.assets_dir = Some(dir);
         session.demo_styles = assets.demos;
@@ -279,7 +279,7 @@ impl Session {
             kit_revision: None,
             kit_editor: KitEditor::default(),
             piano_octave: 0,
-            synths: session_synth_presets::Synths::default(),
+            synths: Synths::default(),
             pattern_index: 0,
             patterns_before: Vec::new(),
             workspace: Workspace::Grid,
@@ -312,7 +312,7 @@ impl Session {
             scaled_images: crate::image::ScaledCache::default(),
             song_ground: std::cell::RefCell::default(),
             chords: WheelState::default(),
-            synth_editor: session_synth::SynthEditor::new(),
+            synth_editor: SynthEditor::new(),
             track_analysis: std::cell::RefCell::default(),
         }
     }

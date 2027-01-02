@@ -10,15 +10,12 @@
 
 use crate::scale::Scale;
 use crate::theme;
-use std::time::Instant;
 
 use ordrumbox_core::SoundChoice;
-use ordrumbox_core::json::{Object, Value};
+use ordrumbox_core::json::Value;
 use ordrumbox_engine::synth_model as model;
 
-use super::session_breed::Breed;
 use super::session_files::NO_SYNTHS;
-use super::session_synth_matrix::MatrixScroll;
 use super::session_types::{MainEditor, Workspace};
 use super::{Session, session_panel};
 use crate::canvas::{Canvas, chars_width, fit};
@@ -28,97 +25,8 @@ use crate::frame;
 use crate::panel::{Id, Item, Kind, Skin, SynthButton, hardware};
 use crate::rect::Rect;
 use crate::synth_bar::push_bar;
-use crate::synth_fields;
-use crate::synth_view::{self, Built, SynthLayout};
+use crate::synth_view::{Built, SynthLayout};
 use crate::view::LABEL_CHARS;
-use ordrumbox_engine::synth_preset::tags::{self, Facet};
-
-/// The preset being edited.
-#[derive(Debug, Clone)]
-pub(super) struct SynthEdit {
-    key: String,
-    /// As it was when opened (Revert).
-    original: Object,
-    draft: Object,
-}
-
-/// The synth editor: the preset edited, when the session
-/// started (the LFO clock), where the matrix list is scrolled to, and the
-/// cards the user folded (by their key, `synth_fold.rs`), whatever the preset.
-#[derive(Debug)]
-pub(super) struct SynthEditor {
-    edit: Option<SynthEdit>,
-    started: Instant,
-    pub(super) matrix: MatrixScroll,
-    pub(super) folded: Vec<String>,
-    /// The family shown in the place of the cards (`session_breed.rs`).
-    pub(super) breed: Option<Breed>,
-}
-
-impl SynthEditor {
-    pub(super) fn new() -> Self {
-        Self { edit: None, started: Instant::now(), matrix: MatrixScroll::default(), folded: Vec::new(), breed: None }
-    }
-
-    /// Whether the card of `key` is folded.
-    pub(super) fn is_folded(&self, key: &str) -> bool {
-        self.folded.iter().any(|k| k == key)
-    }
-
-    /// The card of `key` folded if it was not, unfolded if it was.
-    pub(super) fn toggle_fold(&mut self, key: &str) {
-        match self.folded.iter().position(|k| k == key) {
-            Some(at) => {
-                self.folded.remove(at);
-            }
-            None => self.folded.push(key.to_owned()),
-        }
-    }
-
-    /// Preset `key` is the one edited.
-    pub(super) fn edits(&self, key: &str) -> bool {
-        self.edit.as_ref().is_some_and(|edit| edit.key == key)
-    }
-
-    /// No preset edited any more, nor its family shown.
-    pub(super) fn close(&mut self) {
-        self.edit = None;
-        self.breed = None;
-    }
-
-    /// The key and the draft of the preset edited.
-    pub(super) fn draft(&self) -> Option<(&str, &Object)> {
-        self.edit.as_ref().map(|edit| (edit.key.as_str(), &edit.draft))
-    }
-
-    /// The preset edited is now as `draft`.
-    pub(super) fn set_draft(&mut self, draft: Object) {
-        if let Some(edit) = &mut self.edit {
-            edit.draft = draft;
-        }
-    }
-
-    /// The key of the preset edited.
-    pub(super) fn key(&self) -> Option<&str> {
-        self.edit.as_ref().map(|edit| edit.key.as_str())
-    }
-
-    /// The tag of `facet` of the preset edited.
-    pub(super) fn tag(&self, facet: Facet) -> Option<&str> {
-        facet.in_object(&self.edit.as_ref()?.draft)
-    }
-
-    /// The draft's tag of `facet` set to `tag` (`None`: removed, also from
-    /// what `factory` gives it); whether it changed.
-    pub(super) fn set_tag(&mut self, facet: Facet, tag: Option<&str>, factory: Option<&Value>) -> bool {
-        let Some(edit) = &mut self.edit else { return false };
-        if facet.in_object(&edit.draft) == tag {
-            return false;
-        }
-        tags::set_tag(&mut edit.draft, facet, tag, factory);
-        true
-    }
-}
 
 /// The label of the button that puts the track on the preset shown, before the track's name.
 const USE_ON: &str = "USE ON ";
@@ -137,8 +45,9 @@ impl Session {
             return;
         }
         let track_key = self.editor_track().and_then(|t| self.track(t)).and_then(|t| t.synth_preset.clone());
-        let key =
-            track_key.filter(|k| self.synths.presets.get(k).is_some()).or_else(|| self.synth_keys().into_iter().next());
+        let key = track_key
+            .filter(|k| self.synths.presets().get(k).is_some())
+            .or_else(|| self.synth_keys().into_iter().next());
         match key {
             Some(key) => {
                 self.load_synth(&key);
@@ -154,7 +63,7 @@ impl Session {
     /// the preset shown (`None`: it plays it).
     fn track_plays(&self) -> Option<(String, Option<String>)> {
         let track = self.track(self.editor_track()?)?;
-        let key = self.synth_editor.edit.as_ref().map(|e| e.key.as_str());
+        let key = self.synth_editor.key();
         let plays = match SoundChoice::of(track) {
             SoundChoice::Synth(Some(preset)) if Some(preset.as_str()) == key => None,
             SoundChoice::Synth(Some(preset)) => Some(format!("plays synth \"{preset}\"")),
@@ -189,16 +98,14 @@ impl Session {
 
     /// The presets' keys, sorted.
     pub(super) fn synth_keys(&self) -> Vec<String> {
-        let mut keys: Vec<String> = self.synths.presets.keys().into_iter().map(str::to_owned).collect();
-        keys.sort_by(|a, b| crate::editors::name_cmp(a, b));
-        keys
+        self.synths.sorted_keys()
     }
 
     /// Hear the preset edited, as the draft is now, `semitones` above C3; its
     /// child under the mouse instead, when it is on one.
     pub(super) fn synth_audition(&mut self, semitones: f64) {
-        let Some(edit) = &self.synth_editor.edit else { return };
-        let preset = Value::Object(self.hovered_child().unwrap_or_else(|| edit.draft.clone()));
+        let Some((_, draft)) = self.synth_editor.draft() else { return };
+        let preset = Value::Object(self.hovered_child().unwrap_or_else(|| draft.clone()));
         if let Some(controller) = self.playback.controller_mut() {
             controller.audition_synth(&preset, semitones);
         }
@@ -206,20 +113,18 @@ impl Session {
 
     /// Edit preset `key`; one that is not an object is not opened, and said.
     pub(super) fn load_synth(&mut self, key: &str) {
-        let Some(preset) = self.synths.presets.get(key) else { return };
+        let Some(preset) = self.synths.presets().get(key) else { return };
         let Some(original) = preset.as_object().cloned() else {
             self.message = format!("synth preset \"{key}\" is not an object: not opened");
             return;
         };
-        let mut draft = original.clone();
-        model::hydrate(&mut draft);
-        self.synth_editor.edit = Some(SynthEdit { key: key.to_owned(), original, draft });
+        self.synth_editor.open(key, original);
     }
 
     /// The draft into its preset (`commit`): a knob turned is one undo step.
     pub(super) fn commit_synth(&mut self) {
-        let Some(edit) = &self.synth_editor.edit else { return };
-        let (key, preset) = (edit.key.clone(), Value::Object(edit.draft.clone()));
+        let Some((key, draft)) = self.synth_editor.draft() else { return };
+        let (key, preset) = (key.to_owned(), Value::Object(draft.clone()));
         let description = format!("Edit synth preset \"{key}\"");
         self.put_synths(&[(&key, Some(preset))], description, Some(format!("synth:{key}")));
     }
@@ -227,9 +132,7 @@ impl Session {
     /// Set `path` of the draft (a group off by default is switched on when
     /// one of its controls is touched).
     fn edit_synth(&mut self, path: &str, value: Value) {
-        let Some(edit) = &mut self.synth_editor.edit else { return };
-        model::implicit_enable(&mut edit.draft, path);
-        if model::set(&mut edit.draft, path, value) {
+        if self.synth_editor.set_value(path, value) {
             self.commit_synth();
         }
     }
@@ -250,24 +153,10 @@ impl Session {
         self.synth_layout(size).area
     }
 
-    /// Seconds the LFOs are at, and the tempo they sync to.
-    fn synth_clock(&self) -> (f64, f64) {
-        (self.synth_editor.started.elapsed().as_secs_f64(), self.playing_bpm())
-    }
-
     /// The editor as built for a `size` window, if it shows the cards of a preset.
     pub(super) fn synth_built(&self, size: (i32, i32, Scale)) -> Option<(Built, SynthLayout)> {
-        let edit = self.synth_editor.edit.as_ref().filter(|_| self.synth_editor.breed.is_none())?;
         let layout = self.synth_layout(size);
-        let (time, bpm) = self.synth_clock();
-        let lfo = |path: &str| {
-            let modulation = model::lfo_mod_on(&edit.draft, path, time, bpm);
-            (modulation != 0.0).then(|| model::number(&edit.draft, path).unwrap_or(0.0) + modulation)
-        };
-        let keys = self.synth_keys();
-        let first = self.synth_editor.matrix.first();
-        let built =
-            synth_view::build(&edit.draft, (&keys, &edit.key), &layout, (first, &self.synth_editor.folded), &lfo);
+        let built = self.synth_editor.built(&self.synth_keys(), &layout, self.playing_bpm())?;
         Some((built, layout))
     }
 
@@ -275,7 +164,7 @@ impl Session {
     pub(super) fn synth_items(&self, layout: &mut session_panel::PanelLayout, size: (i32, i32, Scale)) {
         let Some(key) = self.synth_editor.key() else { return };
         let synth_layout = self.synth_layout(size);
-        if self.synth_editor.breed.is_some() {
+        if self.synth_editor.breed().is_some() {
             let first = layout.items.len();
             push_bar(&mut layout.items, (&self.synth_keys(), key), &synth_layout.bar, true);
             for item in &mut layout.items[first..] {
@@ -293,46 +182,35 @@ impl Session {
         if !self.synth_open() {
             return;
         }
-        let Some(edit) = &self.synth_editor.edit else {
+        let Some((_, draft)) = self.synth_editor.draft() else {
             let s = scale;
             canvas.text(16 * s, frame::body_top(scale), NO_SYNTHS, s, theme::muted());
             return;
         };
         let size = (canvas.width(), canvas.height(), scale);
-        if self.synth_editor.breed.is_some() {
+        if self.synth_editor.breed().is_some() {
             let layout = self.synth_layout(size);
             hardware::draw_metal(canvas, layout.panel());
             return self.draw_breed(canvas, layout.area, scale);
         }
         let Some((built, layout)) = self.synth_built(size) else { return };
-        let (time, bpm) = self.synth_clock();
-        crate::synth_paint::draw(canvas, &edit.draft, &built, &layout, time, bpm);
+        let (time, bpm) = (self.synth_editor.lfo_seconds(), self.playing_bpm());
+        crate::synth_paint::draw(canvas, draft, &built, &layout, time, bpm);
     }
 
     /// An LFO moves a knob or the plots, a face of the family jumps: keep redrawing.
     pub fn synth_animating(&self) -> bool {
-        if self.synth_editor.breed.is_some() {
+        if self.synth_editor.breed().is_some() {
             return self.synth_open() && self.is_breed_jumping();
         }
-        self.synth_open() && self.synth_editor.edit.as_ref().is_some_and(|e| model::is_any_lfo_routed(&e.draft))
+        self.synth_open() && self.synth_editor.has_moving_lfo()
     }
 
     // ─── The controls ────────────────────────────────────────────────────────
 
-    /// The path of field `fi` of the draft.
-    fn synth_field(&self, fi: u16) -> Option<String> {
-        synth_fields::all_fields(&self.synth_editor.edit.as_ref()?.draft).into_iter().nth(usize::from(fi))
-    }
-
-    /// The tooltip of field `fi`: what it is and its value (a fader or an
-    /// oscillator's knob by its full name, the FM algorithm by its routing).
+    /// The tooltip of field `fi`: what it is and its value.
     pub(super) fn synth_field_tip(&self, fi: u16) -> Option<[String; 2]> {
-        let path = self.synth_field(fi)?;
-        let draft = &self.synth_editor.edit.as_ref()?.draft;
-        let tip = crate::synth_faders::tip(draft, &path)
-            .or_else(|| crate::synth_strip::tip(draft, &path))
-            .or_else(|| synth_fields::fm_tip(draft, &path));
-        Some(tip.unwrap_or_else(|| crate::synth_cells::field_tip(draft, &path)))
+        self.synth_editor.field_tip(fi)
     }
 
     /// A knob, a fader or a slider of the editor moved (a value that is not
@@ -341,7 +219,7 @@ impl Session {
         if !value.is_finite() {
             return;
         }
-        let Some(path) = self.synth_field(fi) else { return };
+        let Some(path) = self.synth_editor.field(fi) else { return };
         self.edit_synth(&path, Value::from(value));
     }
 
@@ -349,12 +227,12 @@ impl Session {
     pub(super) fn synth_select(&mut self, id: Id, value: &str) {
         match id {
             Id::SynthPreset => {
-                if self.synth_editor.edit.as_ref().is_none_or(|e| e.key != value) {
+                if !self.synth_editor.edits(value) {
                     self.load_synth(value);
                 }
             }
             Id::SynthField(fi) => {
-                if let Some(path) = self.synth_field(fi) {
+                if let Some(path) = self.synth_editor.field(fi) {
                     self.edit_synth(&path, model::choice_value(&path, value));
                 }
             }
@@ -368,24 +246,13 @@ impl Session {
         match id {
             Id::SynthButton(button) => self.synth_button(button),
             Id::SynthPower(gi) => {
-                let Some(edit) = &mut self.synth_editor.edit else { return };
-                let Some(group) = model::groups(&edit.draft).into_iter().nth(usize::from(gi)) else { return };
-                model::toggle_card(&mut edit.draft, &group);
-                self.commit_synth();
+                if self.synth_editor.toggle_power(gi) {
+                    self.commit_synth();
+                }
             }
             Id::SynthField(fi) => {
-                let Some(path) = self.synth_field(fi) else { return };
-                let Some(edit) = &self.synth_editor.edit else { return };
-                let value = if path == model::OSC2_SYNC {
-                    Some(model::osc2_sync_value(!model::is_osc2_synced(&edit.draft)))
-                } else if model::SWITCHES.contains(&path.as_str()) {
-                    // Off while the preset does not set it.
-                    let on = model::get(&edit.draft, &path).and_then(Value::as_bool).unwrap_or(false);
-                    Some(Value::Bool(!on))
-                } else {
-                    model::get(&edit.draft, &path).and_then(Value::as_bool).map(|on| Value::Bool(!on))
-                };
-                if let Some(value) = value {
+                let Some(path) = self.synth_editor.field(fi) else { return };
+                if let Some(value) = self.synth_editor.switched_value(&path) {
                     self.edit_synth(&path, value);
                 }
             }
@@ -397,7 +264,7 @@ impl Session {
     pub(super) fn synth_button(&mut self, button: SynthButton) {
         match button {
             SynthButton::Delete => {
-                let Some(key) = self.synth_editor.edit.as_ref().map(|e| e.key.clone()) else { return };
+                let Some(key) = self.synth_editor.key().map(str::to_owned) else { return };
                 let keys = self.synth_keys();
                 if keys.len() <= 1 {
                     self.message = "cannot delete the last preset".into();
@@ -407,29 +274,23 @@ impl Session {
                 self.undoable(|s| s.remove_synth(&key));
             }
             SynthButton::New => {
-                let name = model::free_preset_name(model::NEW_PRESET, &self.synths.presets.keys());
+                let name = model::free_preset_name(model::NEW_PRESET, &self.synths.presets().keys());
                 let description = format!("New synth preset \"{name}\"");
                 self.put_synths(&[(&name, Some(Value::Object(model::defaults())))], description, None);
                 self.load_synth(&name);
             }
             SynthButton::Duplicate => {
-                let Some(copy_of) = self.synth_editor.edit.as_ref().map(|e| format!("{}_copy", e.key)) else { return };
-                let key = model::free_preset_name(&copy_of, &self.synths.presets.keys());
-                let Some(edit) = &mut self.synth_editor.edit else { return };
-                edit.key = key.clone();
-                edit.original = edit.draft.clone();
-                let preset = Value::Object(edit.original.clone());
+                let Some(copy_of) = self.synth_editor.key().map(|key| format!("{key}_copy")) else { return };
+                let key = model::free_preset_name(&copy_of, &self.synths.presets().keys());
+                let Some(preset) = self.synth_editor.duplicate_as(&key) else { return };
                 self.put_synths(&[(&key, Some(preset))], format!("Duplicate synth preset as \"{key}\""), None);
             }
             SynthButton::Revert => {
-                let Some(edit) = &mut self.synth_editor.edit else { return };
-                edit.draft = edit.original.clone();
-                model::hydrate(&mut edit.draft);
-                let (key, original) = (edit.key.clone(), Value::Object(edit.original.clone()));
+                let Some((key, original)) = self.synth_editor.revert() else { return };
                 self.put_synths(&[(&key, Some(original))], format!("Revert synth preset \"{key}\""), None);
             }
             SynthButton::Use => {
-                let Some(key) = self.synth_editor.edit.as_ref().map(|e| e.key.clone()) else { return };
+                let Some(key) = self.synth_editor.key().map(str::to_owned) else { return };
                 let Some(t) = self.editor_track() else { return };
                 self.assign_synth(t, &key);
                 self.message = format!("{} plays \"{key}\"", self.track_name(t));
@@ -446,8 +307,10 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::session::session_synth_presets::merged_synths;
+    use crate::synth_fields;
+    use crate::synths::merged_synths;
     use ordrumbox_core::Library;
+    use ordrumbox_core::json::Object;
     use ordrumbox_engine::SynthPresets;
     use ordrumbox_logic::block::StepAt;
 
@@ -474,7 +337,7 @@ mod tests {
 
     /// The draft of the preset open in the synth editor.
     fn draft(s: &Session) -> &Object {
-        &s.synth_editor.edit.as_ref().expect("the synth editor is open").draft
+        s.synth_editor.draft().expect("the synth editor is open").1
     }
 
     /// Where `field` is among the synth editor's fields.
@@ -487,7 +350,7 @@ mod tests {
     fn opens_on_the_track_preset_and_edits_it() {
         let mut s = session();
         s.toggle_synth();
-        assert_eq!(s.synth_editor.edit.as_ref().map(|e| e.key.as_str()), Some("b"));
+        assert_eq!(s.synth_editor.key(), Some("b"));
         // VCO2's wave, two clicks on its ▲: VCO2 switches on (gain 0.5), the preset follows.
         let wave = field_index(&s, "vco2.wave");
         let spin = item(&s, |i| i.id == Some(Id::SynthField(wave)));
@@ -496,7 +359,7 @@ mod tests {
         let (x, y) = up.center();
         click(&mut s, x, y);
         click(&mut s, x, y);
-        let preset = s.synths.presets.get("b").unwrap();
+        let preset = s.synths.presets().get("b").unwrap();
         assert_eq!(model::get(preset.as_object().unwrap(), "vco2.wave"), Some(&Value::from("sawtooth")));
         assert_eq!(model::number(preset.as_object().unwrap(), "vco2.gain"), Some(0.5));
         assert!(s.saving.library.is_pending(), "saved with the library");
@@ -505,7 +368,7 @@ mod tests {
         let knob = item(&s, |i| i.id == Some(Id::SynthField(fi)));
         let (x, y) = knob.rect.center();
         s.wheel(SIZE, x, y, 2, false, false);
-        assert_eq!(model::number(s.synths.presets.get("b").unwrap().as_object().unwrap(), "vco1.gain"), Some(0.52));
+        assert_eq!(model::number(s.synths.presets().get("b").unwrap().as_object().unwrap(), "vco1.gain"), Some(0.52));
         // Its right-click menu says which knob it is.
         s.mouse_down(SIZE, x, y, crate::ui_input::Button::Right, false);
         let title = s.chrome.widgets.dropdown().and_then(|menu| menu.title().map(str::to_owned));
@@ -513,7 +376,7 @@ mod tests {
         s.chrome.close_popups();
         // Revert: as it was.
         s.synth_button(SynthButton::Revert);
-        assert_eq!(s.synths.presets.get("b").unwrap().to_json(), r#"{"vco1":{"gain":0.5}}"#);
+        assert_eq!(s.synths.presets().get("b").unwrap().to_json(), r#"{"vco1":{"gain":0.5}}"#);
         assert_eq!(model::number(draft(&s), "vco2.gain"), Some(0.0));
     }
 
@@ -581,7 +444,7 @@ mod tests {
     fn a_switch_absent_is_off() {
         let mut s = session();
         s.toggle_synth();
-        let preset = |s: &Session| s.synths.presets.get("b").unwrap().as_object().unwrap().clone();
+        let preset = |s: &Session| s.synths.presets().get("b").unwrap().as_object().unwrap().clone();
         let fi = field_index(&s, "lfo.retrigger");
         assert_eq!(model::get(&preset(&s), "lfo.retrigger"), None);
         s.synth_activate(Id::SynthField(fi));
@@ -600,7 +463,7 @@ mod tests {
         click(&mut s, x, y);
         let direct = field_index(&s, "sub.direct");
         s.synth_activate(Id::SynthField(direct));
-        let preset = s.synths.presets.get("b").unwrap().as_object().unwrap().clone();
+        let preset = s.synths.presets().get("b").unwrap().as_object().unwrap().clone();
         assert_eq!(model::get(&preset, "sub.octave"), Some(&Value::from(0.0)), "a number, as a preset holds it");
         assert_eq!(model::get(&preset, "sub.direct"), Some(&Value::Bool(true)));
     }
@@ -624,7 +487,7 @@ mod tests {
         for _ in 0..3 {
             click(&mut s, x, y);
         }
-        let preset = s.synths.presets.get("b").unwrap();
+        let preset = s.synths.presets().get("b").unwrap();
         assert_eq!(model::get(preset.as_object().unwrap(), "lfo2.sync"), Some(&Value::from("1/4")));
     }
 
@@ -638,7 +501,7 @@ mod tests {
         let up = crate::panel::spin_parts(spin.rect, Scale::ONE)[2];
         let (x, y) = up.center();
         click(&mut s, x, y);
-        let preset = s.synths.presets.get("b").unwrap();
+        let preset = s.synths.presets().get("b").unwrap();
         assert_eq!(model::get(preset.as_object().unwrap(), "lfo.wave"), Some(&Value::from("triangle")));
     }
 
@@ -654,7 +517,7 @@ mod tests {
         let (x, y) = up.center();
         click(&mut s, x, y);
         click(&mut s, x, y);
-        let preset = s.synths.presets.get("b").unwrap();
+        let preset = s.synths.presets().get("b").unwrap();
         assert_eq!(model::number(preset.as_object().unwrap(), "filter.slope"), Some(24.0));
         let spin = item(&s, |i| i.id == Some(Id::SynthField(fi)));
         assert!(matches!(spin.kind, Kind::Spin { selected: 1, .. }));
@@ -670,7 +533,7 @@ mod tests {
         s.editor = ordrumbox_logic::editor::Editor::new(library);
         s.selection.cursor = Some(StepAt::FIRST);
         s.toggle_synth();
-        assert_eq!(s.synth_editor.edit.as_ref().map(|e| e.key.as_str()), Some("a"), "the first preset");
+        assert_eq!(s.synth_editor.key(), Some("a"), "the first preset");
         assert_eq!(s.message, "KICK plays a sample: \"a\" shown, USE ON KICK to play it");
         let text = |s: &Session| {
             let layout = s.panel_layout(SIZE.0, SIZE.1, Scale::ONE);
@@ -714,14 +577,14 @@ mod tests {
         let mut s = session();
         s.toggle_synth();
         s.synth_button(SynthButton::New);
-        assert_eq!(s.synth_editor.edit.as_ref().unwrap().key, "new_preset");
+        assert_eq!(s.synth_editor.key(), Some("new_preset"));
         s.synth_button(SynthButton::Duplicate);
         assert_eq!(s.synth_keys(), ["a", "b", "new_preset", "new_preset_copy"]);
         // Deleted at once, as an undo step: no confirmation.
         s.synth_button(SynthButton::Delete);
         assert!(!s.overlay_open());
         assert_eq!(s.synth_keys(), ["a", "b", "new_preset"]);
-        assert_eq!(s.synth_editor.edit.as_ref().unwrap().key, "new_preset");
+        assert_eq!(s.synth_editor.key(), Some("new_preset"));
         s.undo();
         assert_eq!(s.synth_keys(), ["a", "b", "new_preset", "new_preset_copy"]);
         // A second copy beside the first, never over it.
@@ -734,14 +597,14 @@ mod tests {
         s.synth_activate(Id::SynthPower(env));
         assert!(model::bypassed(draft(&s), "envelope"));
         s.toggle_synth();
-        assert!(s.synth_editor.edit.is_none() && s.workspace == Workspace::Grid);
+        assert!(s.synth_editor.key().is_none() && s.workspace == Workspace::Grid);
     }
 
     #[test]
     fn preset_edits_are_undone_and_saved_with_the_library() {
         let mut s = session();
         s.toggle_synth();
-        let gain = |s: &Session| model::number(s.synths.presets.get("b").unwrap().as_object().unwrap(), "vco1.gain");
+        let gain = |s: &Session| model::number(s.synths.presets().get("b").unwrap().as_object().unwrap(), "vco1.gain");
         let revision = s.library_revision();
         let fi = field_index(&s, "vco1.gain");
         s.synth_value(fi, 0.3);
@@ -762,7 +625,7 @@ mod tests {
         let (library, _) = Library::parse(&s.library_text()).unwrap();
         let own = library.synths.clone().unwrap();
         assert!(own.get("a").is_some_and(Value::is_null));
-        assert_eq!(merged_synths(Some(&own), &s.synths.assets).keys(), ["b"]);
+        assert_eq!(merged_synths(Some(&own), s.synths.assets()).keys(), ["b"]);
         s.undo();
         assert_eq!(s.synth_keys(), ["a", "b"]);
     }

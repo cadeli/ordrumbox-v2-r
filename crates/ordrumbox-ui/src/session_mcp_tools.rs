@@ -132,7 +132,7 @@ impl Session {
         match name {
             "getSynthPreset" => {
                 let key = self.mcp_synth(text(args, "preset")?)?;
-                let mut draft = self.synths.presets.get(&key).and_then(Value::as_object).cloned().unwrap_or_default();
+                let mut draft = self.synths.presets().get(&key).and_then(Value::as_object).cloned().unwrap_or_default();
                 model::hydrate(&mut draft);
                 Ok(object([("preset", Value::from(key)), ("settings", Value::Object(draft))]))
             }
@@ -140,12 +140,12 @@ impl Session {
             "updateSynthPreset" => {
                 let key = self.mcp_synth(text(args, "preset")?)?;
                 let settings = synth_settings(args, Settings::Required)?;
-                let draft = self.synths.presets.get(&key).and_then(Value::as_object).cloned().unwrap_or_default();
+                let draft = self.synths.presets().get(&key).and_then(Value::as_object).cloned().unwrap_or_default();
                 Ok(self.mcp_write_synth(&key, draft, &settings))
             }
             "removeSynthPreset" => self.mcp_remove_synth(args),
             "listSynthPresets" => {
-                let presets = &self.synths.presets;
+                let presets = self.synths.presets();
                 let listed = presets
                     .keys()
                     .into_iter()
