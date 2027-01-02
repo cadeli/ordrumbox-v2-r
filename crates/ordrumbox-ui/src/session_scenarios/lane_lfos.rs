@@ -2,7 +2,6 @@
 //! roll, and the song's automation.
 
 use super::{BEAT_FRAMES, run, session};
-use crate::canvas::Canvas;
 use crate::command::Command;
 use crate::editors::LANES;
 use crate::play_mode::PlayMode;
@@ -18,9 +17,8 @@ fn one_track(lfo: &str) -> String {
 
 /// The pixels of `area` of the window.
 fn pixels(s: &mut Session, area: Rect) -> Vec<u32> {
-    let (width, height, scale) = SIZE;
-    let mut window = vec![0; (width * height) as usize];
-    s.draw(&mut Canvas::new(&mut window, width as usize, height as usize), scale);
+    let (width, ..) = SIZE;
+    let window = crate::test_support::drawn(s, SIZE);
     let rows = window.chunks_exact(width as usize).take(area.bottom() as usize).skip(area.y as usize);
     rows.flat_map(|row| &row[area.x as usize..area.right() as usize]).copied().collect()
 }

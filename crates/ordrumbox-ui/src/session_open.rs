@@ -19,6 +19,7 @@ use crate::editors::EditorState;
 use crate::kit_editor::KitEditor;
 use crate::play_mode::PlayMode;
 use crate::roll_state::RollState;
+use crate::sample_analyses::SampleAnalyses;
 use crate::song_panel::SongPanel;
 use crate::synth_editor::SynthEditor;
 use crate::synths::{Synths, read_user_synths};
@@ -309,12 +310,9 @@ impl Session {
             automation_live: Default::default(),
             updates: session_update::Updates::default(),
             mcp: None,
-            crew: crate::image::FaceCache::default(),
-            scaled_images: crate::image::ScaledCache::default(),
-            song_ground: std::cell::RefCell::default(),
             chords: WheelState::default(),
             synth_editor: SynthEditor::new(),
-            track_analysis: std::cell::RefCell::default(),
+            sample_analyses: SampleAnalyses::default(),
         }
     }
 }

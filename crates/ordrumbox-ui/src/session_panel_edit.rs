@@ -210,7 +210,6 @@ impl Session {
         let replaced = self.target_sample(target).and_then(|(kit, sample)| self.kits.replace_sample(kit, sample, path));
         match replaced {
             Ok(message) => {
-                self.track_analysis.borrow_mut().clear();
                 self.kits_changed(message);
             }
             Err(e) => self.message = e,

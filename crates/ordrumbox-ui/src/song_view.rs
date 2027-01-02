@@ -594,7 +594,7 @@ mod tests {
                     lasso: Some(((0, 1), (3, 40))),
                 };
                 let region = Rect::new(0, 0, w as i32, h as i32);
-                draw_cached(&mut canvas, &view, &layout, region, &std::cell::RefCell::default());
+                draw_cached(&mut canvas, &view, &layout, region, &mut GroundCache::default());
             }
         }
     }

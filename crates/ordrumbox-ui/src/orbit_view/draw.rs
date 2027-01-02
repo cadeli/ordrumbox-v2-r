@@ -35,8 +35,6 @@ pub struct OrbitView<'a> {
     /// Each track's level, and which are heard.
     pub levels: &'a [f32],
     pub heard: Heard<'a>,
-    /// The faces, at the sizes they are drawn at.
-    pub crew: &'a FaceCache,
 }
 
 impl OrbitView<'_> {
@@ -75,14 +73,14 @@ const JUMP: f64 = 0.1;
 /// The part of the middle the DJ's record takes.
 const DJ: f64 = 0.9;
 
-/// Paint Orbit under its controls.
-pub fn draw(canvas: &mut Canvas, view: &OrbitView, layout: &OrbitLayout) {
+/// Paint Orbit under its controls, the DJ made in `faces`.
+pub fn draw(canvas: &mut Canvas, view: &OrbitView, layout: &OrbitLayout, faces: &mut FaceCache) {
     let painter = Painter { view, layout, unit: f64::from(layout.scale.px()) };
     hardware::draw_screen(canvas, layout.stage, layout.scale);
     for t in layout.tracks().rev() {
         painter.draw_ring(canvas, t);
     }
-    painter.draw_middle(canvas);
+    painter.draw_middle(canvas, faces);
     painter.draw_trail(canvas);
     painter.draw_beat_numbers(canvas);
     for t in layout.tracks() {
@@ -147,7 +145,7 @@ impl Painter<'_> {
 
     /// The middle, with the DJ, who jumps on each beat; and the end of the
     /// turn when the pattern stops before it.
-    fn draw_middle(&self, canvas: &mut Canvas) {
+    fn draw_middle(&self, canvas: &mut Canvas, faces: &mut FaceCache) {
         let (layout, turn) = (self.layout, self.layout.turn);
         let ground = hardware::screen_color();
         let left = (turn.first_beat + turn.beats - turn.total_beats).max(0);
@@ -158,7 +156,7 @@ impl Painter<'_> {
         // Whole pixels: the face is resampled once per size.
         let size = (2.0 * layout.hub * DJ) as i32;
         let (x, y) = (layout.center.0 as i32 - size / 2, (layout.center.1 - jump) as i32 - size / 2);
-        canvas.draw_resampled(x, y, &self.view.crew.face(Face::Bred(0), usize::try_from(size).unwrap_or(0)));
+        canvas.draw_resampled(x, y, &faces.face(Face::Bred(0), usize::try_from(size).unwrap_or(0)));
     }
 
     /// How far along the turn it plays, when it plays there.

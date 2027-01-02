@@ -1,7 +1,6 @@
 //! An image at another size, each pixel weighted from the source pixels
 //! round it: smooth larger as well as smaller, made once and drawn often.
 
-use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -19,7 +18,7 @@ pub struct Resampled {
 /// first use.
 #[derive(Debug, Default)]
 pub struct FaceCache {
-    made: RefCell<HashMap<(Face, usize), Rc<Resampled>>>,
+    made: HashMap<(Face, usize), Rc<Resampled>>,
 }
 
 /// The most faces kept: those of a window being resized are not.
@@ -27,12 +26,11 @@ const MOST_KEPT: usize = 64;
 
 impl FaceCache {
     /// `face`, `width` pixels wide, its aspect kept.
-    pub fn face(&self, face: Face, width: usize) -> Rc<Resampled> {
-        let mut made = self.made.borrow_mut();
-        if made.len() >= MOST_KEPT && !made.contains_key(&(face, width)) {
-            made.clear();
+    pub fn face(&mut self, face: Face, width: usize) -> Rc<Resampled> {
+        if self.made.len() >= MOST_KEPT && !self.made.contains_key(&(face, width)) {
+            self.made.clear();
         }
-        made.entry((face, width)).or_insert_with(|| Rc::new(resampled(&face.image(), width))).clone()
+        self.made.entry((face, width)).or_insert_with(|| Rc::new(resampled(&face.image(), width))).clone()
     }
 }
 
@@ -90,7 +88,7 @@ mod tests {
 
     #[test]
     fn a_face_keeps_its_ground_and_its_corners_at_every_size() {
-        let cache = FaceCache::default();
+        let mut cache = FaceCache::default();
         for size in [100, 256, 312] {
             let face = cache.face(Face::Bred(1), size);
             assert_eq!(face.pixels.len(), size * size);

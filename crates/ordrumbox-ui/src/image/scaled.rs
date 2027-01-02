@@ -2,7 +2,6 @@
 //! pixels it covers (weighted by their opacity), so that a logo shrunk to a
 //! few pixels stays smooth: made once, drawn at every frame.
 
-use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -22,7 +21,7 @@ pub struct Scaled {
 #[derive(Debug, Default)]
 pub struct ScaledCache {
     /// By the image's pixels (where they are, how many) and its height.
-    made: RefCell<HashMap<(usize, usize, i32), Rc<Scaled>>>,
+    made: HashMap<(usize, usize, i32), Rc<Scaled>>,
 }
 
 /// The most images kept: those of a window being resized are not.
@@ -30,13 +29,12 @@ const MOST_KEPT: usize = 32;
 
 impl ScaledCache {
     /// `image`, `height` pixels high, its aspect kept.
-    pub fn image(&self, image: &Image, height: i32) -> Rc<Scaled> {
+    pub fn image(&mut self, image: &Image, height: i32) -> Rc<Scaled> {
         let key = (image.rgba.as_ptr().addr(), image.rgba.len(), height);
-        let mut made = self.made.borrow_mut();
-        if made.len() >= MOST_KEPT && !made.contains_key(&key) {
-            made.clear();
+        if self.made.len() >= MOST_KEPT && !self.made.contains_key(&key) {
+            self.made.clear();
         }
-        made.entry(key).or_insert_with(|| Rc::new(Scaled::new(image, height))).clone()
+        self.made.entry(key).or_insert_with(|| Rc::new(Scaled::new(image, height))).clone()
     }
 }
 

@@ -1,5 +1,4 @@
 use super::*;
-use crate::canvas::Canvas;
 use crate::command::Command;
 use crate::overlay_key::OverlayKey;
 use crate::panel::{self, GenerationTab, ViewButton};
@@ -48,8 +47,7 @@ fn the_mouse_over_a_tab_or_a_knob_shows_what_it_is() {
     assert!(!s.control_hover(SIZE, x, y), "unchanged");
     let (x, y) = center(&s, Id::KnobBar("transpose"));
     assert!(s.control_hover(SIZE, x, y));
-    let mut pixels = vec![0; (width * height) as usize];
-    s.draw(&mut Canvas::new(&mut pixels, width as usize, height as usize), scale);
+    crate::test_support::drawn(&s, (width, height, scale));
     // Off every control: no tooltip.
     assert!(s.control_hover(SIZE, 1, height - 1));
     assert_eq!(s.chrome.control_hover, None);

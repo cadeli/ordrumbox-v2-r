@@ -20,7 +20,6 @@ use ordrumbox_logic::midi::{self, PPQN, smf};
 use super::Session;
 use super::session_playback::Playback;
 use super::session_types::Workspace;
-use crate::canvas::Canvas;
 use crate::panel::ViewButton;
 use crate::play_mode::PlayMode;
 use crate::view::Spot;
@@ -449,10 +448,8 @@ const WINDOW: (i32, i32, Scale) = (1100, 680, Scale::ONE);
 
 /// One frame of the window, as the UI thread draws it after each event.
 fn draw(s: &mut Session) {
-    let (width, height, scale) = WINDOW;
-    let mut pixels = vec![0; (width * height) as usize];
     s.set_size(WINDOW);
-    s.draw(&mut Canvas::new(&mut pixels, width as usize, height as usize), scale);
+    let pixels = crate::test_support::drawn(s, WINDOW);
     assert!(pixels.iter().any(|&p| p != pixels[0]), "a blank window");
 }
 

@@ -8,14 +8,11 @@ mod open_map;
 mod sample_list;
 mod wave_drag;
 
-use std::cell::RefCell;
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use ordrumbox_core::num::step_index;
 use ordrumbox_core::wording::count_label;
-use ordrumbox_dsp::SampleBuffer;
-use ordrumbox_engine::analysis::{self, Analysis, SoundTraits, sound_traits};
+use ordrumbox_engine::analysis::{self, Analysis};
 use ordrumbox_engine::kit::{Kit, folder};
 
 use crate::view::KitLayout;
@@ -38,8 +35,6 @@ pub(crate) struct KitEditor {
     list: SampleList,
     /// The map of the sounds a track could play, when it takes the table's place.
     map: Option<OpenMap>,
-    /// The traits of the samples the map has shown so far, by path.
-    traits: RefCell<HashMap<String, SoundTraits>>,
     /// A handle of a sample's waveform held by the mouse.
     wave_drag: Option<WaveDrag>,
 }
@@ -99,10 +94,9 @@ impl KitEditor {
         };
     }
 
-    /// The samples changed: nothing measured of them holds any more.
-    pub(crate) fn forget_measures(&mut self) {
+    /// The samples changed: the analysis of the one shown holds no more.
+    pub(crate) fn forget_analysis(&mut self) {
         self.analysis = None;
-        self.traits.borrow_mut().clear();
     }
 
     /// The analysis of the sample shown, if it is the one of `path`.
@@ -118,11 +112,6 @@ impl KitEditor {
     /// The file the sample shown is read from.
     pub(crate) fn file(&self) -> Option<&Path> {
         self.files.1.as_deref()
-    }
-
-    /// The traits of the sample of `path`, which plays `buffer`, measured once.
-    pub(crate) fn traits_of(&self, path: &str, buffer: &SampleBuffer) -> SoundTraits {
-        *self.traits.borrow_mut().entry(path.to_owned()).or_insert_with(|| sound_traits(buffer))
     }
 
     // ─── The table ───────────────────────────────────────────────────────────

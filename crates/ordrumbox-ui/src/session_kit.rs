@@ -92,8 +92,8 @@ impl Session {
     /// saved.
     pub(super) fn kits_changed_told(&mut self, message: String) -> Result<String, String> {
         self.saving.kits.clear();
-        self.track_analysis.borrow_mut().clear();
-        self.kit_editor.forget_measures();
+        self.sample_analyses.forget();
+        self.kit_editor.forget_analysis();
         let (bank, errors) = self.kits.bank();
         self.roots = super::session_open::root_notes(&bank);
         let bank = Arc::new(bank);

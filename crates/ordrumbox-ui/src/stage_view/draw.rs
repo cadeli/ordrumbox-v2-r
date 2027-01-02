@@ -39,8 +39,6 @@ pub struct StageView<'a> {
     /// The tick that plays, while a fill or a drop is heard.
     pub confetti: Option<u64>,
     pub live: LiveState,
-    /// Where the musician is made at the height drawn.
-    pub images: &'a ScaledCache,
 }
 
 impl StageView<'_> {
@@ -63,15 +61,16 @@ const HALO_OPACITY: f64 = 110.0;
 /// How high a player jumps at full level, in its radius.
 const JUMP: f64 = 0.35;
 
-/// Paint the stage under the controls of its strip and of its list.
-pub fn draw(canvas: &mut Canvas, view: &StageView, layout: &StageLayout) {
+/// Paint the stage under the controls of its strip and of its list, the
+/// musician made in `images`.
+pub fn draw(canvas: &mut Canvas, view: &StageView, layout: &StageLayout, images: &mut ScaledCache) {
     let painter = Painter { view, layout, unit: f64::from(layout.scale.px()) };
     hardware::draw_screen(canvas, layout.stage, layout.scale);
     painter.draw_floor(canvas);
     if let Some(tick) = view.confetti {
         performer::draw_confetti(canvas, layout.stage.inset(2 * layout.scale), tick, layout.scale.px());
     }
-    painter.draw_musician(canvas);
+    painter.draw_musician(canvas, images);
     let order = StageLayout::from_the_back(view.players, view.focused);
     for &t in &order {
         painter.draw_player(canvas, t);
@@ -156,9 +155,9 @@ impl Painter<'_> {
         }
     }
 
-    fn draw_musician(&self, canvas: &mut Canvas) {
+    fn draw_musician(&self, canvas: &mut Canvas, images: &mut ScaledCache) {
         let place = self.layout.musician();
-        let image = self.view.images.image(&self.view.performer.image(self.view.pose), place.h);
+        let image = images.image(&self.view.performer.image(self.view.pose), place.h);
         canvas.draw_scaled(place.x, place.y, &image, u8::MAX);
     }
 

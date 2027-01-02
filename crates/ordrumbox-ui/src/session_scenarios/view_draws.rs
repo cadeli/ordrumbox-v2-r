@@ -4,7 +4,6 @@
 use super::super::Session;
 use super::super::session_types::MainEditor;
 use super::{WINDOW, demo_session, run};
-use crate::canvas::Canvas;
 use crate::command::Command;
 use crate::frame;
 use crate::overlay_key::OverlayKey;
@@ -22,10 +21,9 @@ const LIBRARY: &str = r#"{"patterns":[{"id":"b1","name":"beat","bpm":120,"tracks
 /// The main editor's part of the window, drawn as the session is: without
 /// the toasts, which a frame of the window notes first, and the footer's message.
 fn picture(s: &mut Session) -> Vec<u32> {
-    let (width, height, scale) = WINDOW;
-    let mut pixels = vec![0; (width * height) as usize];
+    let (width, _, scale) = WINDOW;
     s.set_size(WINDOW);
-    s.draw(&mut Canvas::new(&mut pixels, width as usize, height as usize), scale);
+    let pixels = crate::test_support::drawn(s, WINDOW);
     let body = s.body(WINDOW);
     let rows =
         pixels.chunks_exact(width as usize).take(body.main_bottom as usize).skip(frame::body_top(scale) as usize);

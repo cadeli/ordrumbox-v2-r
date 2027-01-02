@@ -1,8 +1,6 @@
 //! The song panel while the song plays: all of it but the cursor is drawn
 //! once, kept, and laid again in each frame until what it shows changes.
 
-use std::cell::RefCell;
-
 use super::draw::{draw_ground, draw_moving};
 use super::{Row, SongLayout, SongSpot, SongView};
 use crate::canvas::Canvas;
@@ -160,14 +158,7 @@ fn playing_clips<'a>(view: &'a SongView) -> impl Iterator<Item = usize> + 'a {
 /// canvas the panel is drawn in, over the window's ground. While the song plays,
 /// its ground is kept in `cache` and laid again as long as it would be drawn
 /// the same; stopped, it is drawn each time, and nothing is kept.
-pub fn draw_cached(
-    canvas: &mut Canvas,
-    view: &SongView,
-    layout: &SongLayout,
-    region: Rect,
-    cache: &RefCell<GroundCache>,
-) {
-    let mut cache = cache.borrow_mut();
+pub fn draw_cached(canvas: &mut Canvas, view: &SongView, layout: &SongLayout, region: Rect, cache: &mut GroundCache) {
     if !view.playing {
         *cache = GroundCache::default();
         draw_ground(canvas, view, layout);

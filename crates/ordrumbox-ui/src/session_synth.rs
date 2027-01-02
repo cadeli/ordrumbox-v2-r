@@ -8,6 +8,7 @@
 //! it (`library.json`, the host's project). Revert puts back the preset as it
 //! was when it was opened.
 
+use crate::render_caches::RenderCaches;
 use crate::scale::Scale;
 use crate::theme;
 
@@ -178,7 +179,7 @@ impl Session {
     }
 
     /// What the view paints under the items: the cards and the plots.
-    pub(super) fn draw_synth(&self, canvas: &mut Canvas, scale: Scale) {
+    pub(super) fn draw_synth(&self, canvas: &mut Canvas, caches: &mut RenderCaches, scale: Scale) {
         if !self.synth_open() {
             return;
         }
@@ -191,7 +192,7 @@ impl Session {
         if self.synth_editor.breed().is_some() {
             let layout = self.synth_layout(size);
             hardware::draw_metal(canvas, layout.panel());
-            return self.draw_breed(canvas, layout.area, scale);
+            return self.draw_breed(canvas, caches, layout.area, scale);
         }
         let Some((built, layout)) = self.synth_built(size) else { return };
         let (time, bpm) = (self.synth_editor.lfo_seconds(), self.playing_bpm());

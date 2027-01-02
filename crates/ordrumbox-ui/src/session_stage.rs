@@ -16,6 +16,7 @@ use crate::editors;
 use crate::gesture::is_drag_start;
 use crate::mixer::TrackKnob;
 use crate::panel::{Id, Item, JamControl, Kind, TriggerLight};
+use crate::render_caches::RenderCaches;
 use crate::scale::Scale;
 use crate::stage_view::{self, Grip, Performer, Player, SENDS, StageLayout, StageSpot, StageView};
 use crate::track_switches::MuteSolo;
@@ -133,7 +134,7 @@ impl Session {
     }
 
     /// The stage painted, under its controls.
-    pub(super) fn draw_stage(&self, canvas: &mut Canvas, scale: Scale, levels: &[f32]) {
+    pub(super) fn draw_stage(&self, canvas: &mut Canvas, caches: &mut RenderCaches, scale: Scale, levels: &[f32]) {
         let size = (canvas.width(), canvas.height(), scale);
         let (Some(layout), Some(pattern)) = (self.stage_layout(size), self.pattern()) else { return };
         let names: Vec<&str> = pattern.tracks.iter().map(|track| track.name.as_str()).collect();
@@ -150,9 +151,8 @@ impl Session {
             pose: tick.map(pose_at),
             confetti: tick.filter(|_| is_heard(Trigger::Fill) || is_heard(Trigger::Drop)),
             live: self.live_state(),
-            images: &self.scaled_images,
         };
-        stage_view::draw(canvas, &view, &layout);
+        stage_view::draw(canvas, &view, &layout, &mut caches.images);
     }
 
     /// What of the stage is at `(x, y)`.

@@ -29,14 +29,11 @@
 //!
 //! A click on the grid is `session_grid_cell.rs`.
 
-use std::cell::RefCell;
-use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use ordrumbox_core::automation::step_tick;
 use ordrumbox_core::{Pattern, Scales, Track};
-use ordrumbox_engine::analysis::Analysis;
 use ordrumbox_engine::kit::Kit;
 use ordrumbox_engine::offline::RenderSetup;
 use ordrumbox_engine::{ControlMap, SongLoop, SynthPresets};
@@ -45,13 +42,12 @@ use ordrumbox_logic::demo_catalog::DemoStyle;
 
 use crate::action_log::ActionLog;
 use crate::editors::EditorState;
-use crate::image::{FaceCache, ScaledCache};
 use crate::kit_editor::KitEditor;
 use crate::menu;
 use crate::play_mode::PlayMode;
 use crate::roll_state::RollState;
+use crate::sample_analyses::SampleAnalyses;
 use crate::song_panel::SongPanel;
-use crate::song_view::GroundCache;
 use crate::spectrum_bars::SpectrumBars;
 use crate::synth_editor::SynthEditor;
 use crate::synths::Synths;
@@ -424,18 +420,12 @@ pub struct Session {
     updates: Updates,
     /// The MCP link (`mcp_link.rs`): the calls of `ordrumbox --mcp`.
     mcp: Option<mcp_link::Server>,
-    /// The faces, at the sizes they are drawn at (Orbit, the family of a preset).
-    crew: FaceCache,
-    /// The logo and the DJ, at the heights they are drawn at.
-    scaled_images: ScaledCache,
-    /// The song panel's ground while the song plays (`song_view/ground_cache.rs`).
-    song_ground: RefCell<GroundCache>,
     /// The wheel of chords under the mouse (`session_chords.rs`).
     chords: session_chords::WheelState,
     /// The synth editor's state (`synth_editor.rs`).
     synth_editor: SynthEditor,
-    /// Sample analyses of the track editor, by sample path.
-    track_analysis: RefCell<HashMap<String, Analysis>>,
+    /// What was worked out of the samples' sound (`sample_analyses.rs`).
+    sample_analyses: SampleAnalyses,
 }
 
 /// The message of an action on the selected pattern when there is none.

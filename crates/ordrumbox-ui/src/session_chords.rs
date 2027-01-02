@@ -29,6 +29,7 @@ use crate::gesture::is_drag_start;
 use crate::panel::{self, ChordControl, EditorTab, Id, Item};
 use crate::piano_roll::{RollSpot, row_midi};
 use crate::rect::Rect;
+use crate::render_caches::RenderCaches;
 use crate::scale::Scale;
 use crate::view::Spot;
 
@@ -314,16 +315,15 @@ impl Session {
     // ─── Drawing ─────────────────────────────────────────────────────────────
 
     /// The wheel painted at its place among `items`, and the name of the chord dragged.
-    pub(super) fn draw_chords(&self, canvas: &mut Canvas, items: &[Item], scale: Scale) {
+    pub(super) fn draw_chords(&self, canvas: &mut Canvas, caches: &mut RenderCaches, items: &[Item], scale: Scale) {
         let (Some(item), Some(chords)) = (panel::find(items, WHEEL), self.wheel_chords()) else { return };
         let view = WheelView {
             chords: &chords,
             chosen: self.editors.chords.chosen,
             hovered: self.chords.hovered,
             jump: self.chord_jump().unwrap_or(0.0),
-            crew: &self.crew,
         };
-        ChordWheel::new(item.rect, scale).draw(canvas, &view);
+        ChordWheel::new(item.rect, scale).draw(canvas, &view, &mut caches.faces);
         if let Some(GridHold::Chord(ChordDrag { slice, is_started: true, .. })) = self.chrome.grid_hold {
             chord_view::draw_dragged(canvas, &chords[slice].name, self.chrome.widgets.pointer, scale);
         }

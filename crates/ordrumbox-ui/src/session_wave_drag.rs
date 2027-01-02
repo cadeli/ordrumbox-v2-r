@@ -71,7 +71,6 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::canvas::Canvas;
     use crate::test_support::SIZE;
     use crate::ui_input::{Button, PointerShape};
     use crate::{theme, view};
@@ -129,8 +128,7 @@ mod tests {
             s.set_size(size);
             s.chrome.color_scheme = scheme;
             let item = s.panel_layout(w, h, scale).items.into_iter().find(|i| matches!(i.kind, Kind::Envelope { .. }));
-            let mut pixels = vec![0; (w * h) as usize];
-            s.draw(&mut Canvas::new(&mut pixels, w as usize, h as usize), scale);
+            let pixels = crate::test_support::drawn(&s, size);
             for screen in [s.kit_layout(size).envelope_rect(), item.expect("the track editor's waveform").rect] {
                 // The lines of the start and of the end, near the foot of the screen, under the marks.
                 let y = screen.bottom() - 4 * scale;

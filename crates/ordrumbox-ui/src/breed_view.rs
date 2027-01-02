@@ -39,8 +39,6 @@ pub struct Family<'a> {
     pub heard: Option<(BreedControl, f64)>,
     /// The pose of the musicians ([`Musician::image`]).
     pub pose: usize,
-    /// The faces, at the sizes they are drawn at.
-    pub crew: &'a FaceCache,
 }
 
 /// The size of a record, its parent's and a child's: a part of the height
@@ -178,8 +176,8 @@ impl FamilyLayout {
         ));
     }
 
-    /// Paint the family under its controls.
-    pub fn draw(&self, canvas: &mut Canvas, family: &Family) {
+    /// Paint the family under its controls, its faces made in `faces`.
+    pub fn draw(&self, canvas: &mut Canvas, family: &Family, faces: &mut FaceCache) {
         let s = self.scale;
         hardware::draw_card(canvas, self.strip, None, false, s);
         hardware::draw_screen(canvas, self.stage, s);
@@ -188,23 +186,23 @@ impl FamilyLayout {
         canvas.text(x, y + TITLE_LINE * s.title(), HINT, s, LCD_TEXT);
         for (musician, rect) in self.musicians.into_iter().flatten() {
             let face = Face::Playing(musician, family.pose);
-            canvas.draw_resampled(rect.x, rect.y, &family.crew.face(face, usize::try_from(rect.w).unwrap_or(0)));
+            canvas.draw_resampled(rect.x, rect.y, &faces.face(face, usize::try_from(rect.w).unwrap_or(0)));
         }
         let middle = as_f64(self.parent.center);
         for child in self.children {
             canvas.fill_capsule(middle, as_f64(child.center), f64::from(LINE * s), theme::CHANCE);
         }
-        self.draw_member(canvas, (BreedControl::Parent, self.parent), (family.face, family.name), family);
+        self.draw_member((canvas, faces), (BreedControl::Parent, self.parent), (family.face, family.name), family);
         for (i, circle) in (0u8..).zip(self.children) {
             let face = child_face(usize::from(i), family.face);
-            self.draw_member(canvas, (BreedControl::Child(i), circle), (face, FACES[face]), family);
+            self.draw_member((canvas, faces), (BreedControl::Child(i), circle), (face, FACES[face]), family);
         }
     }
 
     /// The face `face` in `circle`, `name` under it, jumping when it is the one heard in `family`.
     fn draw_member(
         &self,
-        canvas: &mut Canvas,
+        (canvas, faces): (&mut Canvas, &mut FaceCache),
         (control, circle): (BreedControl, FaceRecord),
         (face, name): (usize, &str),
         family: &Family,
@@ -214,7 +212,7 @@ impl FamilyLayout {
         let name_w = 2 * circle.radius + if control == BreedControl::Parent { 4 * PAD * self.scale } else { 0 };
         let member =
             Member { face: Face::Bred(face), name, name_w, jump: jump.unwrap_or(0.0), is_ringed: jump.is_some() };
-        circle.draw(canvas, &member, family.crew, self.scale);
+        circle.draw(canvas, &member, faces, self.scale);
     }
 }
 

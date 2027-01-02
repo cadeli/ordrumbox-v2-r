@@ -11,6 +11,7 @@ use crate::canvas::Canvas;
 use crate::orbit_view::{self, OrbitLayout, OrbitView, Turn};
 use crate::panel::{OrbitControl, Step};
 use crate::rect::Rect;
+use crate::render_caches::RenderCaches;
 use crate::scale::Scale;
 use crate::ui_input::PointerShape;
 use crate::view::{self, Heard, Spot};
@@ -48,7 +49,7 @@ impl Session {
     }
 
     /// Orbit painted, under its controls.
-    pub(super) fn draw_orbit(&self, canvas: &mut Canvas, scale: Scale, levels: &[f32]) {
+    pub(super) fn draw_orbit(&self, canvas: &mut Canvas, caches: &mut RenderCaches, scale: Scale, levels: &[f32]) {
         let size = (canvas.width(), canvas.height(), scale);
         let (Some(layout), Some(pattern)) = (self.orbit_layout(size), self.pattern()) else { return };
         let preview = self.drag_preview();
@@ -62,9 +63,8 @@ impl Session {
             played_beats: played.map(|played| played * f64::from(pattern.beat_count())),
             levels,
             heard: Heard { switches: &self.every_switch(), live_muted: self.followed.muted },
-            crew: &self.crew,
         };
-        orbit_view::draw(canvas, &view, &layout);
+        orbit_view::draw(canvas, &view, &layout, &mut caches.faces);
     }
 
     /// What of Orbit is at `(x, y)`.

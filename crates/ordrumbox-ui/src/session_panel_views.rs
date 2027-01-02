@@ -6,7 +6,7 @@ use ordrumbox_core::arp::ArpDirection;
 use ordrumbox_core::drum_taxonomy::instrument_family;
 use ordrumbox_core::instruments::catalog;
 use ordrumbox_core::{Note, Track};
-use ordrumbox_engine::analysis::{self, Analysis};
+use ordrumbox_engine::analysis::Analysis;
 use ordrumbox_engine::assign::{assign_track, substitute_for};
 use ordrumbox_engine::kit::KitSample;
 use ordrumbox_engine::kit::edit::find_path;
@@ -157,12 +157,7 @@ impl Session {
     }
 
     fn analysis_of(&self, path: &str) -> Option<Analysis> {
-        if let Some(a) = self.track_analysis.borrow().get(path) {
-            return Some(a.clone());
-        }
-        let analysis = analysis::analyze(self.kits.buffer(path)?);
-        self.track_analysis.borrow_mut().insert(path.to_owned(), analysis.clone());
-        Some(analysis)
+        Some(self.sample_analyses.analysis_of(path, self.kits.buffer(path)?))
     }
 
     /// The other tracks of the pattern, which can key `track`, `none` first.

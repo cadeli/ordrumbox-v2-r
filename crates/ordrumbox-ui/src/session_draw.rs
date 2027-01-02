@@ -8,9 +8,11 @@ use super::session_types::{MainEditor, Workspace};
 use crate::action_log::LogLayout;
 use crate::canvas::Canvas;
 use crate::demo_browser::{self, DemoLayout};
+use crate::image::ScaledCache;
 use crate::menu::search::SearchLayout;
 use crate::panel::Item;
 use crate::picker::PickerLayout;
+use crate::render_caches::RenderCaches;
 use crate::scale::Scale;
 use crate::shown_part::{Bands, ShownPart};
 use crate::song_view::Row;
@@ -113,14 +115,15 @@ impl Session {
         frame::fixed_bands(height, scale, self.status.len(), self.is_jam_open())
     }
 
-    /// Draw the window as [`Self::update_view`] left it, when it shows the whole UI.
-    pub fn draw(&self, canvas: &mut Canvas, scale: Scale) {
-        self.draw_view(canvas, scale);
+    /// Draw the window as [`Self::update_view`] left it, when it shows the
+    /// whole UI, with what `caches` kept of the frame before.
+    pub(crate) fn draw(&self, canvas: &mut Canvas, caches: &mut RenderCaches, scale: Scale) {
+        self.draw_view(canvas, caches, scale);
         self.draw_over_view(canvas, (canvas.width(), canvas.height(), scale));
     }
 
     /// Draw the UI, without what opens over it.
-    pub(crate) fn draw_view(&self, canvas: &mut Canvas, scale: Scale) {
+    pub(crate) fn draw_view(&self, canvas: &mut Canvas, caches: &mut RenderCaches, scale: Scale) {
         self.set_colors();
         let size = (canvas.width(), canvas.height(), scale);
         let layout = self.panel_layout(size.0, size.1, scale);
@@ -162,9 +165,9 @@ impl Session {
             message: self.message_shown(),
             status: &self.status,
         };
-        view::draw(canvas, &view, scale);
+        view::draw(canvas, &view, &mut caches.song_ground, scale);
         let (items, over) = layout.items.split_at(layout.over);
-        self.draw_editors(canvas, scale, items, &view.levels);
+        self.draw_editors((canvas, caches), scale, items, &view.levels);
         self.draw_learn(canvas, &layout, scale);
         // The LFO popup, beside its control.
         crate::panel::draw(canvas, over, self.chrome.widgets.focus, scale);
@@ -186,7 +189,7 @@ impl Session {
             }
             MainEditor::Song => {
                 let layout = self.song_layout(size);
-                Some(MainView::Song(self.song_view_data(rows, &layout), layout, &self.song_ground))
+                Some(MainView::Song(self.song_view_data(rows, &layout), layout))
             }
             MainEditor::PianoRoll => {
                 let layout = self.roll_layout(size);
@@ -274,35 +277,41 @@ impl Session {
 
     /// What goes over the view: the synth, the map of sounds, the mixer, Orbit, the stage, its pads or its pedals, the panel's
     /// controls, the header's and the live bar's pictures.
-    fn draw_editors(&self, canvas: &mut Canvas, scale: Scale, items: &[Item], levels: &[f32]) {
-        self.draw_synth(canvas, scale);
-        self.draw_sound_map(canvas, scale);
+    fn draw_editors(
+        &self,
+        (canvas, caches): (&mut Canvas, &mut RenderCaches),
+        scale: Scale,
+        items: &[Item],
+        levels: &[f32],
+    ) {
+        self.draw_synth(canvas, caches, scale);
+        self.draw_sound_map(canvas, caches, scale);
         self.draw_mixer(canvas, scale, levels);
-        self.draw_orbit(canvas, scale, levels);
-        self.draw_stage(canvas, scale, levels);
+        self.draw_orbit(canvas, caches, scale, levels);
+        self.draw_stage(canvas, caches, scale, levels);
         self.draw_jam(canvas, scale);
         self.draw_pedals(canvas, scale, levels);
         // Under the LFO popup, the focus is its own.
         let focus = self.chrome.widgets.focus.filter(|_| self.chrome.widgets.lfo_popup.is_none());
         crate::panel::draw(canvas, items, focus, scale);
-        self.draw_header(canvas, scale);
+        self.draw_header(canvas, &mut caches.images, scale);
         if self.is_jam_open() {
             // The pads are in the live bar's place.
             return;
         }
-        self.draw_dj(canvas, scale);
-        self.draw_chords(canvas, items, scale);
+        self.draw_dj(canvas, &mut caches.images, scale);
+        self.draw_chords(canvas, caches, items, scale);
         self.draw_tries(canvas, scale);
     }
 
     /// The header's pictures: the logo and the spectrum.
-    fn draw_header(&self, canvas: &mut Canvas, scale: Scale) {
+    fn draw_header(&self, canvas: &mut Canvas, images: &mut ScaledCache, scale: Scale) {
         let logo = view::header_controls(canvas.width(), scale).logo;
         let logo_opacity = match theme::look() {
             Look::Flat => view::LOGO_OPACITY,
             Look::Cartoon => u8::MAX,
         };
-        canvas.draw_scaled(logo.x, logo.y, &self.scaled_images.image(&image::LOGO, logo.h), logo_opacity);
+        canvas.draw_scaled(logo.x, logo.y, &images.image(&image::LOGO, logo.h), logo_opacity);
         self.draw_spectrum(canvas, scale);
     }
 
@@ -338,9 +347,9 @@ impl Session {
     }
 
     /// The DJ of the cartoon look, who plays along.
-    fn draw_dj(&self, canvas: &mut Canvas, scale: Scale) {
+    fn draw_dj(&self, canvas: &mut Canvas, images: &mut ScaledCache, scale: Scale) {
         let Some(rect) = view::live_bar(canvas.width(), canvas.height(), scale).dj else { return };
-        let dj = self.scaled_images.image(&image::dj(self.dj_pose()), rect.h);
+        let dj = images.image(&image::dj(self.dj_pose()), rect.h);
         canvas.draw_scaled(rect.x, rect.y, &dj, u8::MAX);
     }
 

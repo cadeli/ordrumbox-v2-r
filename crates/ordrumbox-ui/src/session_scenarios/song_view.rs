@@ -4,6 +4,7 @@ use super::super::Session;
 use super::{pass_frames, run, session};
 use crate::panel::scroll_thumb::Axis;
 use crate::play_mode::PlayMode;
+use crate::render_caches::RenderCaches;
 use crate::song_view::{MeasureZoom, SongSpot};
 use crate::test_support::SIZE;
 use crate::ui_input::Button;
@@ -111,18 +112,17 @@ fn a_lane_of_a_song_without_a_clip_is_still_taken() {
 
 /// The window as a frame draws it, the song panel's ground laid from what
 /// is kept of it if it can be.
-fn frame(s: &mut Session) -> Vec<u32> {
+fn frame(s: &mut Session, caches: &mut RenderCaches) -> Vec<u32> {
     let (width, height, scale) = SIZE;
     let mut pixels = vec![0; width as usize * height as usize];
     s.set_size(SIZE);
-    s.draw(&mut crate::canvas::Canvas::new(&mut pixels, width as usize, height as usize), scale);
+    s.draw(&mut crate::canvas::Canvas::new(&mut pixels, width as usize, height as usize), caches, scale);
     pixels
 }
 
 /// The same frame drawn whole, nothing kept used.
 fn frame_drawn_whole(s: &mut Session) -> Vec<u32> {
-    s.song_ground.take();
-    frame(s)
+    frame(s, &mut RenderCaches::default())
 }
 
 #[test]
@@ -133,6 +133,7 @@ fn the_song_playing_looks_the_same_with_its_ground_kept() {
         let (mut s, mut audio) = super::demo_session(&std::env::temp_dir().join("song_ground"));
         let text = ordrumbox_test_support::asset_text("library.json");
         s.put_library(ordrumbox_core::Library::parse(&text).unwrap().0, "the starter library");
+        let mut caches = RenderCaches::default();
         s.chrome.color_scheme = scheme;
         s.show_mode(PlayMode::Song);
         if !s.is_song_view_open() {
@@ -144,19 +145,19 @@ fn the_song_playing_looks_the_same_with_its_ground_kept() {
         // each laid from the ground kept looks as drawn whole.
         let clip = super::super::session_song::tests::find_spot(&s, |spot| matches!(spot, SongSpot::Clip(_)));
         for step in 0..6 {
-            frame(&mut s);
+            frame(&mut s, &mut caches);
             run(&mut s, &mut audio, measure / 4);
             match step {
                 2 => drop(s.song_hover(SIZE, clip.0, clip.1)),
                 4 => s.select_clip(1),
                 _ => {}
             }
-            let kept = frame(&mut s);
+            let kept = frame(&mut s, &mut caches);
             assert!(kept == frame_drawn_whole(&mut s), "scheme {scheme}, frame {step}");
         }
         // And it is laid from what is kept while nothing on it changes.
         run(&mut s, &mut audio, 64);
-        s.song_ground.borrow_mut().paint_kept(0x00AB_CDEF);
-        assert!(frame(&mut s).contains(&0x00AB_CDEF), "scheme {scheme}: drawn again for nothing");
+        caches.song_ground.paint_kept(0x00AB_CDEF);
+        assert!(frame(&mut s, &mut caches).contains(&0x00AB_CDEF), "scheme {scheme}: drawn again for nothing");
     }
 }

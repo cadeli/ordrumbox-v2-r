@@ -3,6 +3,7 @@
 //! [`crate::ui_input`] and calls these; each says whether the window must be
 //! redrawn.
 
+use crate::render_caches::RenderCaches;
 use crate::scale::Scale;
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -41,6 +42,8 @@ pub struct Idle {
 #[derive(Debug)]
 pub struct Ui {
     pub session: Session,
+    /// What the frame before left for the next one.
+    caches: RenderCaches,
     modifiers: Modifiers,
     /// The pointer, in physical pixels.
     pointer: (f64, f64),
@@ -68,6 +71,7 @@ impl Ui {
     pub fn new(session: Session) -> Self {
         Self {
             session,
+            caches: RenderCaches::default(),
             modifiers: Modifiers::default(),
             pointer: (0.0, 0.0),
             window: (0, 0),
@@ -201,12 +205,12 @@ impl Ui {
         let now = Instant::now();
         self.session.update_view((content_w, content_h, scale), now);
         if !viewport.scrolls() {
-            self.session.draw(&mut Canvas::new(pixels, width, height), scale);
+            self.session.draw(&mut Canvas::new(pixels, width, height), &mut self.caches, scale);
             return;
         }
         let content = self.scroll.content_buffer(&viewport);
         let (w, h) = (usize::try_from(content_w).unwrap_or(0), usize::try_from(content_h).unwrap_or(0));
-        self.session.draw_view(&mut Canvas::new(content, w, h), scale);
+        self.session.draw_view(&mut Canvas::new(content, w, h), &mut self.caches, scale);
         self.scroll.show(&viewport, pixels, width, height);
         self.session.draw_over_view(&mut Canvas::new(pixels, width, height), (content_w, content_h, scale));
     }

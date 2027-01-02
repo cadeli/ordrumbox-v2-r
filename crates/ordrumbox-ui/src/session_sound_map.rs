@@ -12,6 +12,7 @@ use super::Session;
 use crate::canvas::Canvas;
 use crate::panel::{Id, Item, MapControl};
 use crate::rect::Rect;
+use crate::render_caches::RenderCaches;
 use crate::scale::Scale;
 use crate::sound_map::{MapLayout, MapSound, PAGE, SoundMap};
 
@@ -60,15 +61,14 @@ impl Session {
         let chosen = sounds.iter().position(|sound| Some(&sound.path) == path.as_ref());
         let hovered = open.hovered();
         let plays = self.track_sound_label(t);
-        let faces = &self.crew;
-        Some(SoundMap { track: &track.name, plays, sounds, page, page_count, chosen, hovered, heard, faces })
+        Some(SoundMap { track: &track.name, plays, sounds, page, page_count, chosen, hovered, heard })
     }
 
     /// Sample `sample` of the bank as the map shows it, measured once.
     fn map_sound(&self, sample: usize) -> Option<MapSound> {
         let shown = self.shown_bank()?.get(sample)?;
         let path = shown.sample.path.clone();
-        let traits = self.kit_editor.traits_of(&path, &shown.buffer);
+        let traits = self.sample_analyses.traits_of(&path, &shown.buffer);
         Some(MapSound { sample, path, kit: shown.kit.clone(), traits })
     }
 
@@ -79,10 +79,10 @@ impl Session {
     }
 
     /// The map painted under its controls, while it is open.
-    pub(super) fn draw_sound_map(&self, canvas: &mut Canvas, scale: Scale) {
+    pub(super) fn draw_sound_map(&self, canvas: &mut Canvas, caches: &mut RenderCaches, scale: Scale) {
         if let Some(map) = self.sound_map() {
             let area = self.kit_layout((canvas.width(), canvas.height(), scale)).map_area();
-            MapLayout::new(area, scale).draw(canvas, &map);
+            MapLayout::new(area, scale).draw(canvas, &map, &mut caches.faces);
         }
     }
 

@@ -16,6 +16,7 @@ use crate::breed_view::{FACES, Family, FamilyLayout};
 use crate::canvas::Canvas;
 use crate::panel::{BreedControl, Id, Item};
 use crate::rect::Rect;
+use crate::render_caches::RenderCaches;
 use crate::scale::Scale;
 use crate::synths::place_synths;
 
@@ -44,7 +45,6 @@ impl Session {
             can_save: self.home_of_bred().is_some(),
             heard: breed.jump(now),
             pose: self.playback.tick().map_or_else(|| breed.pose(now), pose_at),
-            crew: &self.crew,
         })
     }
 
@@ -62,9 +62,9 @@ impl Session {
     }
 
     /// The family painted in `area`, under its controls.
-    pub(super) fn draw_breed(&self, canvas: &mut Canvas, area: Rect, scale: Scale) {
+    pub(super) fn draw_breed(&self, canvas: &mut Canvas, caches: &mut RenderCaches, area: Rect, scale: Scale) {
         if let Some(family) = self.family() {
-            FamilyLayout::new(area, scale).draw(canvas, &family);
+            FamilyLayout::new(area, scale).draw(canvas, &family, &mut caches.faces);
         }
     }
 

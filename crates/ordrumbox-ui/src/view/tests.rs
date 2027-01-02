@@ -275,7 +275,7 @@ fn draws_without_panicking_at_any_size() {
             message: "hello",
             status: &["warning".into()],
         };
-        draw(&mut canvas, &view, Scale::ONE);
+        draw(&mut canvas, &view, &mut crate::song_view::GroundCache::default(), Scale::ONE);
     }
 }
 

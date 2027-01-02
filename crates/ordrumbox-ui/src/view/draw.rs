@@ -13,10 +13,12 @@ use crate::frame::jam_bands_top;
 use crate::frame::{LINE_HEIGHT, footer_top, info_line, live_bar_top, margin};
 use crate::rect::Rect;
 use crate::scale::Scale;
+use crate::song_view::GroundCache;
 use crate::{menu, piano_roll, song_view, theme};
 
-/// Draw `view`; `scale` is the UI scale, in quarters (4 at 100 %).
-pub fn draw(canvas: &mut Canvas, view: &View, scale: Scale) {
+/// Draw `view`, the song panel's ground kept in `song_ground`; `scale` is the
+/// UI scale, in quarters (4 at 100 %).
+pub fn draw(canvas: &mut Canvas, view: &View, song_ground: &mut GroundCache, scale: Scale) {
     canvas.clear(theme::bg());
     draw_footer(canvas, view, scale);
 
@@ -26,10 +28,10 @@ pub fn draw(canvas: &mut Canvas, view: &View, scale: Scale) {
     // The main editor (top-left): exactly one of the song panel, the kit
     // editor, the synth editor (painted by the session), the piano roll, the grid.
     match &view.main {
-        MainView::Song(song, layout, ground) => {
+        MainView::Song(song, layout) => {
             // Above the footer, which changes as the song plays: nothing else is drawn there yet.
             let region = Rect::new(0, 0, body.main_w, footer_top(canvas.height(), scale, view.status.len()));
-            song_view::draw_cached(canvas, song, layout, region, ground);
+            song_view::draw_cached(canvas, song, layout, region, song_ground);
         }
         MainView::Kit(kit, layout) => draw_kit(canvas, kit, layout),
         // Painted by the session (`draw_synth`, `draw_mixer`, `draw_orbit`, `draw_stage`, `draw_jam`, `draw_pedals`).

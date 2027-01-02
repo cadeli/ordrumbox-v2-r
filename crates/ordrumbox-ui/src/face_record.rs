@@ -70,7 +70,7 @@ impl FaceRecord {
     }
 
     /// `member` on the record, on the ground of a screen.
-    pub fn draw(self, canvas: &mut Canvas, member: &Member, faces: &FaceCache, s: Scale) {
+    pub fn draw(self, canvas: &mut Canvas, member: &Member, faces: &mut FaceCache, s: Scale) {
         let name = fit(member.name, member.name_w, s);
         let (x, y) = (self.center.0 - text_width(&name, s) / 2, self.center.1 + self.radius + NAME_GAP * s);
         // The name on the bare ground: no line behind crosses it.

@@ -47,7 +47,6 @@ pub struct SoundMap<'a> {
     pub hovered: Option<usize>,
     /// Who was heard last, and how high it jumps now (0 to 1).
     pub heard: Option<(usize, f64)>,
-    pub faces: &'a FaceCache,
 }
 
 /// The heights of the strip of controls, and of the lines that name the top
@@ -184,8 +183,8 @@ impl MapLayout {
         items
     }
 
-    /// Paint the map under its controls.
-    pub fn draw(&self, canvas: &mut Canvas, map: &SoundMap) {
+    /// Paint the map under its controls, its faces made in `faces`.
+    pub fn draw(&self, canvas: &mut Canvas, map: &SoundMap, faces: &mut FaceCache) {
         let s = self.scale;
         hardware::draw_card(canvas, self.strip, None, false, s);
         hardware::draw_screen(canvas, self.stage, s);
@@ -208,7 +207,7 @@ impl MapLayout {
                 jump,
                 is_ringed: map.chosen == Some(i),
             };
-            record.draw(canvas, &member, map.faces, s);
+            record.draw(canvas, &member, faces, s);
         }
     }
 

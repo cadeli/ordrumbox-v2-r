@@ -66,7 +66,6 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::super::Session;
-    use crate::canvas::Canvas;
     use crate::command::Command;
     use crate::panel::{self, Id, Item, Kind};
     use crate::scale::Scale;
@@ -138,8 +137,7 @@ mod tests {
         let mut s = session();
         let (w, h) = (size().0, size().1);
         let draw = |s: &mut Session| {
-            let mut pixels = vec![0; (w * h) as usize];
-            s.draw(&mut Canvas::new(&mut pixels, w as usize, h as usize), Scale::ONE);
+            let pixels = crate::test_support::drawn(s, (w, h, Scale::ONE));
             let r = view::live_bar(w, h, Scale::ONE).tries.places[1];
             (r.y..r.bottom())
                 .flat_map(|y| (r.x..r.right()).map(move |x| (x, y)))

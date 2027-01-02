@@ -123,7 +123,6 @@ pub struct WheelView<'a> {
     pub hovered: Option<usize>,
     /// How high the DJ jumps, 0 to 1.
     pub jump: f64,
-    pub crew: &'a FaceCache,
 }
 
 /// The angle of the middle of slice `i`, in degrees clockwise from the right.
@@ -158,8 +157,8 @@ impl ChordWheel {
         ((self.center.0 + radius * cos) as i32, (self.center.1 + radius * sin) as i32)
     }
 
-    /// Paint the wheel.
-    pub fn draw(&self, canvas: &mut Canvas, view: &WheelView) {
+    /// Paint the wheel, the DJ made in `faces`.
+    pub fn draw(&self, canvas: &mut Canvas, view: &WheelView, faces: &mut FaceCache) {
         let ground = theme::cartoon::ink();
         let ground = if theme::look() == Look::Cartoon { ground } else { hardware::screen_color() };
         canvas.fill_disc(self.center, RIM * self.radius, (ground, ground));
@@ -171,7 +170,7 @@ impl ChordWheel {
         let size = (2.0 * HUB * DJ * self.radius) as i32;
         let up = view.jump * JUMP * HUB * self.radius;
         let (x, y) = (self.center.0 as i32 - size / 2, (self.center.1 - up) as i32 - size / 2);
-        canvas.draw_resampled(x, y, &view.crew.face(Face::Bred(0), usize::try_from(size).unwrap_or(0)));
+        canvas.draw_resampled(x, y, &faces.face(Face::Bred(0), usize::try_from(size).unwrap_or(0)));
     }
 
     /// Slice `i` with `chord`: its name, and how it feels under it.
